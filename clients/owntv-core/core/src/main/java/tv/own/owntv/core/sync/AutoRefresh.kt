@@ -98,7 +98,16 @@ class AutoRefresh(
         // Owner 16.11: a playlist/portal refreshed on its own timer (new sources: every 72 h) takes its own guide
         // with it — «полное обновление портала: каналы и ЭПГ оператора».
         val dueGuideUrls = playlists.filter { it.active && it.due }.flatMap { it.guideUrls }.map { it.trim().lowercase() }.toSet()
-        val feeds = all.filter { !it.builtin || it.id == firstBuiltinId }.map { src ->
+        // miptv (owner 28.11): only the guide of the playlist / portal that is open now — the other one loads when
+        // it is opened, never both at once in the background.
+        val ownGuideUrls = if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) {
+            (playlists.filter { it.active }.flatMap { it.guideUrls } +
+                active.filter { it.type == tv.own.owntv.core.model.SourceType.STALKER }.map { tv.own.owntv.core.repository.EpgRepository.stalkerGuideUrl(it.id) })
+                .map { it.trim().lowercase() }.toSet()
+        } else null
+        val feeds = all.filter { !it.builtin || it.id == firstBuiltinId }
+            .filter { ownGuideUrls == null || it.url.trim().lowercase() in ownGuideUrls }
+            .map { src ->
             val mode = epgModes[src.id] ?: EpgRefresh.OFF
             val due = shouldRefreshEpg(mode, src.lastSyncAt, nowMs, includeStartup) ||
                 (staleCatchUp && WeeklySchedule.isGuideDue(src.lastSyncAt, nowMs)) ||

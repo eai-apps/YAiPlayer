@@ -1050,6 +1050,8 @@ fun OwnTVShell(
             selectedSection == MainSection.SETTINGS -> { restoreFocus = true; onSelectSection(MainSection.MORE) }
             // Reached from a Search result: Back returns to Search once, its query, tab and row kept.
             searchReturn == selectedSection && focusedLayer != ShellLayer.SIDEBAR -> returnToSearch()
+            // miptv (owner 28.11): Back from the menu returns to «Что смотрим?», not «exit the app».
+            focusedLayer == ShellLayer.SIDEBAR && tv.own.owntv.BuildConfig.MIP -> onSwitchProfile()
             focusedLayer == ShellLayer.SIDEBAR -> showExit = true
             else -> focusRail()
         }

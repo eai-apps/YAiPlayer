@@ -304,7 +304,11 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
         if (!trendingFirst) item("brand-badge") {
-            tv.own.owntv.mobile.ui.YaiBadge(Modifier.padding(horizontal = 16.dp))
+            androidx.compose.foundation.layout.Column {
+                tv.own.owntv.mobile.ui.YaiBadge(Modifier.padding(horizontal = 16.dp))
+                // miptv (owner 28.11): which source is on and when its TV guide was last updated.
+                if (tv.own.owntv.mobile.BuildConfig.MIP) tv.own.owntv.mobile.ui.mip.MipGuideStampLine(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
+            }
         }
         loadingNote?.let { note -> item("library-loading") { note() } }
         if (onOpenFavorites != null) item {

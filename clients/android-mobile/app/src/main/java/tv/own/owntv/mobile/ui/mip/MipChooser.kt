@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import tv.own.owntv.core.R as CoreR
 import tv.own.owntv.core.mip.MipService
+import tv.own.owntv.core.mip.firstLoadNotice
 import tv.own.owntv.core.mip.logoutFlow
 import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
@@ -62,13 +63,19 @@ fun MipChooser(onEnter: (profileId: Long, pick: MipPick) -> Unit, modifier: Modi
         tv.own.owntv.extras.radio.RadioFeature.Screen(onBack = { showRadio = false })
         return
     }
+    val settings: tv.own.owntv.core.settings.SettingsRepository = koinInject()
+    val lastId by settings.activeProfileId.collectAsStateWithLifecycle(initialValue = -1L)
+    val session by mip.session.collectAsStateWithLifecycle()
     val playlistId = mip.playlistProfileId.takeIf { id -> all.any { it.id == id } }
     val portalId = mip.portalProfileId.takeIf { id -> all.any { it.id == id } }
 
-    fun enter(id: Long, pick: MipPick) = scope.launch {
+    val resumeId = lastId.takeIf { it >= 0 && (it == playlistId || it == portalId) }
+    fun enter(id: Long, pick: MipPick, resume: Boolean = false) = scope.launch {
+        if (resume) tv.own.owntv.core.settings.ResumeRequest.request() else tv.own.owntv.core.settings.ResumeRequest.consume()
         profiles.switchTo(id)
         mip.entered(id)
         onEnter(id, pick)
+        mip.firstLoadNotice(ctx, id)
     }
 
     Column(
@@ -79,12 +86,27 @@ fun MipChooser(onEnter: (profileId: Long, pick: MipPick) -> Unit, modifier: Modi
         tv.own.owntv.mobile.ui.profiles.GateVersionLine(Modifier.align(Alignment.End).padding(bottom = 18.dp))
         MipLockup(markSize = 44, stacked = false)
         if (tv.own.owntv.mobile.BuildConfig.BETA) MipBetaBadge(Modifier.padding(top = 14.dp))
-        Text(stringResource(CoreR.string.mip_choose_title), style = stageText(28f, 800), color = palette.text, modifier = Modifier.padding(top = 36.dp, bottom = 24.dp))
+        Text(stringResource(CoreR.string.mip_choose_title), style = stageText(28f, 800), color = palette.text, modifier = Modifier.padding(top = 36.dp, bottom = 12.dp))
+        // Owner 28.11: which login is in use now, in the brand colour.
+        session?.login?.takeIf { it.isNotBlank() }?.let { login ->
+            Text(
+                stringResource(CoreR.string.mip_signed_in_as, login),
+                style = stageText(16f, 800),
+                color = androidx.compose.ui.graphics.Color(0xFFFFB86B),
+                modifier = Modifier.background(androidx.compose.ui.graphics.Color(0x33FF3D9A), RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 5.dp),
+            )
+        }
+        Spacer(Modifier.height(20.dp))
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (playlistId != null) PickRow(stringResource(CoreR.string.mip_source_playlist), MobileIcons.PlaylistPlay) { enter(playlistId, MipPick.PLAYLIST) }
             if (portalId != null) {
                 PickRow(stringResource(CoreR.string.mip_source_portal), MobileIcons.LiveTv) { enter(portalId, MipPick.PORTAL) }
                 PickRow(stringResource(CoreR.string.mip_videoclub), MobileIcons.Movie) { enter(portalId, MipPick.VIDEOCLUB) }
+            }
+            if (resumeId != null) {
+                PickRow(stringResource(CoreR.string.gate_continue), MobileIcons.PlayArrow, yellow = true) {
+                    enter(resumeId, if (resumeId == playlistId) MipPick.PLAYLIST else MipPick.PORTAL, resume = true)
+                }
             }
             if (tv.own.owntv.extras.radio.RadioFeature.AVAILABLE) PickRow(tv.own.owntv.extras.radio.RadioFeature.label(), MobileIcons.MusicNote) { showRadio = true }
             Spacer(Modifier.height(8.dp))
@@ -94,7 +116,7 @@ fun MipChooser(onEnter: (profileId: Long, pick: MipPick) -> Unit, modifier: Modi
 }
 
 @Composable
-private fun PickRow(label: String, icon: ImageVector, onClick: () -> Unit) {
+private fun PickRow(label: String, icon: ImageVector, yellow: Boolean = false, onClick: () -> Unit) {
     val palette = LocalStagePalette.current
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(palette.text.copy(alpha = 0.07f)).clickable(onClick = onClick)
@@ -102,8 +124,9 @@ private fun PickRow(label: String, icon: ImageVector, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(palette.text.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
-            tv.own.owntv.mobile.ui.stage.StageIcon(icon, 24.dp, palette.text)
+        val yellowFill = androidx.compose.ui.graphics.Color(0xFFFFC83D)
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (yellow) yellowFill else palette.text.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
+            tv.own.owntv.mobile.ui.stage.StageIcon(icon, 24.dp, if (yellow) androidx.compose.ui.graphics.Color(0xFF1A1030) else palette.text)
         }
         Text(label, style = stageText(18f, 700), color = palette.text)
     }

@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import tv.own.owntv.core.R as CoreR
 import tv.own.owntv.core.mip.MipService
+import tv.own.owntv.core.mip.firstLoadNotice
 import tv.own.owntv.core.mip.logoutFlow
 import tv.own.owntv.core.nav.MainSection
 import tv.own.owntv.ui.components.OwnTVIcon
@@ -57,16 +58,26 @@ fun MipChooser(onEnter: (profileId: Long, section: MainSection?) -> Unit, modifi
         tv.own.owntv.features.radio.RadioFeature.Screen(onBack = { showRadio = false })
         return
     }
+    val settings: tv.own.owntv.core.settings.SettingsRepository = koinInject()
+    val lastId by settings.activeProfileId.collectAsStateWithLifecycle(initialValue = -1L)
+    val session by mip.session.collectAsStateWithLifecycle()
     val playlistId = mip.playlistProfileId.takeIf { id -> all.any { it.id == id } }
     val portalId = mip.portalProfileId.takeIf { id -> all.any { it.id == id } }
+    // «Продолжить» (owner 28.11): the last profile straight into its last channel; the remote lands on it first.
+    val resumeId = lastId.takeIf { it >= 0 && (it == playlistId || it == portalId) }
     val first = remember { FocusRequester() }
-    LaunchedEffect(playlistId, portalId) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }
+    val resumeFocus = remember { FocusRequester() }
+    LaunchedEffect(playlistId, portalId, resumeId != null) {
+        kotlinx.coroutines.delay(60)
+        runCatching { (if (resumeId != null) resumeFocus else first).requestFocus() }
+    }
 
-    fun enter(id: Long, section: MainSection? = null) = scope.launch {
-        tv.own.owntv.core.settings.ResumeRequest.consume()
+    fun enter(id: Long, section: MainSection? = null, resume: Boolean = false) = scope.launch {
+        if (resume) tv.own.owntv.core.settings.ResumeRequest.request() else tv.own.owntv.core.settings.ResumeRequest.consume()
         profiles.switchTo(id)
         mip.entered(id)
         onEnter(id, section)
+        mip.firstLoadNotice(ctx, id)
     }
 
     Box(modifier.fillMaxSize().background(tv.own.owntv.ui.theme.LocalStagePalette.current.page), contentAlignment = Alignment.Center) {
@@ -74,6 +85,18 @@ fun MipChooser(onEnter: (profileId: Long, section: MainSection?) -> Unit, modifi
             MipLockup(markSize = 56, stacked = false)
             Spacer(Modifier.height(24.dp))
             Text(stringResource(CoreR.string.mip_choose_title), style = stageText(54, 700), color = StageColors.Text)
+            // Owner 28.11: which login is in use now, in the middle, in the brand colour.
+            session?.login?.takeIf { it.isNotBlank() }?.let { login ->
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    stringResource(CoreR.string.mip_signed_in_as, login),
+                    style = stageText(26, 800),
+                    color = androidx.compose.ui.graphics.Color(0xFFFFB86B),
+                    modifier = Modifier
+                        .background(androidx.compose.ui.graphics.Color(0x33FF3D9A), androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .padding(horizontal = 22.dp, vertical = 6.dp),
+                )
+            }
             Spacer(Modifier.height(36.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                 var firstUsed = false
@@ -82,6 +105,9 @@ fun MipChooser(onEnter: (profileId: Long, section: MainSection?) -> Unit, modifi
                 if (portalId != null) {
                     Tile(stringResource(CoreR.string.mip_source_portal), OwnTVIcon.LIVE_TV, focus()) { enter(portalId) }
                     Tile(stringResource(CoreR.string.mip_videoclub), OwnTVIcon.MOVIES) { enter(portalId, MainSection.MOVIES) }
+                }
+                if (resumeId != null) {
+                    Tile(stringResource(CoreR.string.gate_continue), OwnTVIcon.PLAY, Modifier.focusRequester(resumeFocus), yellow = true) { enter(resumeId, resume = true) }
                 }
                 if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) {
                     Tile(tv.own.owntv.features.radio.RadioFeature.label(), OwnTVIcon.EQ, focus()) { showRadio = true }
@@ -95,7 +121,7 @@ fun MipChooser(onEnter: (profileId: Long, section: MainSection?) -> Unit, modifi
 }
 
 @Composable
-private fun Tile(label: String, icon: OwnTVIcon, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun Tile(label: String, icon: OwnTVIcon, modifier: Modifier = Modifier, yellow: Boolean = false, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         tv.own.owntv.ui.stage.StageSurface(
             onClick = onClick,
@@ -105,10 +131,11 @@ private fun Tile(label: String, icon: OwnTVIcon, modifier: Modifier = Modifier, 
             contentAlignment = Alignment.Center,
         ) { _ ->
             Box(
-                modifier = Modifier.size(116.dp).clip(CircleShape).background(StageColors.Ink.copy(alpha = 0.08f)),
+                modifier = Modifier.size(116.dp).clip(CircleShape)
+                    .background(if (yellow) androidx.compose.ui.graphics.Color(0xFFFFC83D) else StageColors.Ink.copy(alpha = 0.08f)),
                 contentAlignment = Alignment.Center,
             ) {
-                OwnTVIcon(icon, tint = StageColors.Text, modifier = Modifier.size(46.dp))
+                OwnTVIcon(icon, tint = if (yellow) androidx.compose.ui.graphics.Color(0xFF1A1030) else StageColors.Text, modifier = Modifier.size(46.dp))
             }
         }
         Spacer(Modifier.height(12.dp))

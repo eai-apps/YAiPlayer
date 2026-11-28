@@ -42,4 +42,9 @@
     <string name="mip_err_network">Немає зв\'язку з сервером. Перевірте інтернет.</string>
     <string name="mip_err_failed">Не вдалося увійти</string>
     <string name="mip_support">Техпідтримка: зверніться до людини, яка вас підключила.</string>
+    <string name="mip_signed_in_as">Ви увійшли як %1$s</string>
+    <string name="mip_first_load_title">Завантажуємо телепрограму</string>
+    <string name="mip_first_load_body">Перше завантаження каналів і телепрограми триває приблизно 5–7 хвилин і йде у фоні. Дивитися можна одразу, але в цей час меню може трохи пригальмовувати.</string>
+    <string name="mip_guide_updated">Телепрограму оновлено %1$s</string>
+    <string name="mip_guide_loading">Телепрограма завантажується…</string>
 </resources>

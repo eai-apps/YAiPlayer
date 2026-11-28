@@ -51,4 +51,9 @@
     <string name="mip_log_sent">The log has been sent to the operator.</string>
     <string name="mip_log_failed">Could not send the log. Check your internet and try again.</string>
     <string name="mip_radio">Radio</string>
+    <string name="mip_signed_in_as">Signed in as %1$s</string>
+    <string name="mip_first_load_title">Loading the TV guide</string>
+    <string name="mip_first_load_body">The first load of channels and the TV guide takes about 5–7 minutes and runs in the background. You can watch right away, but meanwhile the menu may be a little slower.</string>
+    <string name="mip_guide_updated">TV guide updated %1$s</string>
+    <string name="mip_guide_loading">TV guide is loading…</string>
 </resources>

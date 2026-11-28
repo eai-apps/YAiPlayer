@@ -170,6 +170,11 @@ fun YaiBadge(modifier: Modifier = Modifier, scale: Float = 1f, extra: String? = 
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
+            // miptv (owner 28.11): when this playlist's / portal's TV guide was last updated, in its own colour.
+            if (tv.own.owntv.BuildConfig.MIP) tv.own.owntv.features.mip.rememberMipGuideStamp()?.let { stamp ->
+                androidx.compose.foundation.layout.Spacer(Modifier.width((16 * scale).dp))
+                BasicText(stamp, style = TextStyle(color = Color(0xFF7DD3FC), fontSize = (16 * scale).sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
+            }
         }
     }
 }

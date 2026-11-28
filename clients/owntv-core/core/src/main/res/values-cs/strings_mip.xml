@@ -42,4 +42,9 @@
     <string name="mip_err_network">Žádné spojení se serverem. Zkontrolujte internet.</string>
     <string name="mip_err_failed">Přihlášení se nezdařilo</string>
     <string name="mip_support">Podpora: obraťte se na osobu, která vás připojila.</string>
+    <string name="mip_signed_in_as">Přihlášen jako %1$s</string>
+    <string name="mip_first_load_title">Načítáme TV program</string>
+    <string name="mip_first_load_body">První načtení kanálů a TV programu trvá asi 5–7 minut a probíhá na pozadí. Sledovat můžete hned, ale menu může být mezitím trochu pomalejší.</string>
+    <string name="mip_guide_updated">TV program aktualizován %1$s</string>
+    <string name="mip_guide_loading">TV program se načítá…</string>
 </resources>

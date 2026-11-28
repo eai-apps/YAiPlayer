@@ -59,6 +59,12 @@ object EpgLogoStore {
     private var fallbackIds by mutableStateOf<Map<String, String>>(emptyMap())
     private var fallbackNames by mutableStateOf<Map<String, String>>(emptyMap())
 
+    /**
+     * miptv (owner 28.11): the operator's Stalker portal sends no channel logos at all, while its playlist has them
+     * for the same channels. Normalized channel name → a logo some playlist gives it. Operator edition only.
+     */
+    private var channelNameLogos by mutableStateOf<Map<String, String>>(emptyMap())
+
     /** Playlists the user switched "Logos from the guide" on for. */
     private var guideLogoSources by mutableStateOf<Set<Long>>(emptySet())
 
@@ -112,6 +118,18 @@ object EpgLogoStore {
         scope.launch {
             epgDao.observeAllChannelNameIcons().collectLatest { rows ->
                 fallbackNames = withContext(Dispatchers.Default) { buildNameIcons(rows) }
+            }
+        }
+        if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) scope.launch {
+            val channelDao = runCatching { org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.database.dao.ChannelDao>() }.getOrNull()
+                ?: return@launch
+            // A light query (names with logos), repeated now and then: a playlist synced later fills the portal's logos.
+            while (true) {
+                runCatching {
+                    val built = withContext(Dispatchers.IO) { buildNameIcons(channelDao.namedLogosOnce()) }
+                    if (built != channelNameLogos) channelNameLogos = built
+                }
+                kotlinx.coroutines.delay(if (channelNameLogos.isEmpty()) 60_000L else 15 * 60_000L)
             }
         }
         scope.launch {
@@ -179,10 +197,11 @@ object EpgLogoStore {
     fun fallbackFor(channel: ChannelEntity): String? {
         if (!channel.logoUrl.isNullOrBlank()) return null
         if (isRegionalVariant(channel.name)) return null
-        if (fallbackIds.isEmpty() && fallbackNames.isEmpty()) return null
+        if (fallbackIds.isEmpty() && fallbackNames.isEmpty() && channelNameLogos.isEmpty()) return null
         matches.epgIdFor(channel)?.let { id -> fallbackIds[id.trim().lowercase()]?.let { return it } }
         channel.epgChannelId?.takeIf { it.isNotBlank() }?.let { id -> fallbackIds[id.trim().lowercase()]?.let { return it } }
-        return fallbackNames[EpgMatcher.normalizeForEpg(channel.name)]
+        val key = EpgMatcher.normalizeForEpg(channel.name)
+        return fallbackNames[key] ?: channelNameLogos[key]
     }
 
     /** Exact-name logo for a channel of an opted-in playlist that carries none itself. */

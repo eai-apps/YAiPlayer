@@ -37,6 +37,8 @@ class MipStore(context: Context) {
     /** A source made from the panel that has not been synced yet: it loads when its profile is entered. */
     fun pendingSync(sourceId: Long) = prefs.getBoolean("pending_$sourceId", false)
     fun setPendingSync(sourceId: Long, pending: Boolean) { prefs.edit().putBoolean("pending_$sourceId", pending).apply() }
+    fun noticeShown(sourceId: Long) = prefs.getBoolean("notice_$sourceId", false)
+    fun setNoticeShown(sourceId: Long) { prefs.edit().putBoolean("notice_$sourceId", true).apply() }
     var playlistSourceId: Long
         get() = prefs.getLong("playlist_source", -1L)
         set(v) { prefs.edit().putLong("playlist_source", v).apply() }

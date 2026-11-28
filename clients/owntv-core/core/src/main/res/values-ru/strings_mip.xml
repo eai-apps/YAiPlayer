@@ -50,4 +50,9 @@
     <string name="mip_log_sent">Журнал отправлен оператору.</string>
     <string name="mip_log_failed">Не удалось отправить журнал. Проверьте интернет и попробуйте ещё раз.</string>
     <string name="mip_radio">Радио</string>
+    <string name="mip_signed_in_as">Вы вошли как %1$s</string>
+    <string name="mip_first_load_title">Загружаем телепрограмму</string>
+    <string name="mip_first_load_body">Первая загрузка каналов и телепрограммы занимает примерно 5–7 минут и идёт в фоне. Смотреть можно сразу, но в это время меню может немного подтормаживать.</string>
+    <string name="mip_guide_updated">ТВ-программа обновлена %1$s</string>
+    <string name="mip_guide_loading">ТВ-программа загружается…</string>
 </resources>

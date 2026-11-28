@@ -38,6 +38,10 @@ data class ChannelWithWatchedAt(
  */
 @Dao
 interface ChannelDao {
+    /** Every channel name that carries a logo — miptv gives a portal channel without one the logo its playlist twin has. */
+    @Query("SELECT name AS displayName, logoUrl AS iconUrl FROM channels WHERE logoUrl IS NOT NULL AND logoUrl != ''")
+    suspend fun namedLogosOnce(): List<tv.own.owntv.core.database.entity.EpgChannelNameIcon>
+
     /** Batch insert; the sync layer calls this in chunks (~500) inside a transaction. */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(channels: List<ChannelEntity>)

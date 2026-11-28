@@ -95,3 +95,19 @@ suspend fun MipService.sendLogFlow(context: Context, report: String) {
     val ok = runCatching { sendLog(report, version) }
     say(a, a.getString(if (ok.isSuccess) R.string.mip_log_sent else R.string.mip_log_failed))
 }
+
+/**
+ * Owner 28.11: the first entry into the playlist or the portal loads all channels and the whole TV guide, which takes
+ * minutes and makes the menu slower meanwhile — say so once per source instead of leaving the person puzzled.
+ */
+suspend fun MipService.firstLoadNotice(context: Context, profileId: Long) {
+    if (!takeFirstLoadNotice(profileId)) return
+    val a = context.activity() ?: return
+    suspendCancellableCoroutine<Unit> { cont ->
+        val d = AlertDialog.Builder(a).setTitle(R.string.mip_first_load_title).setMessage(R.string.mip_first_load_body)
+            .setPositiveButton(android.R.string.ok, null)
+            .setOnDismissListener { if (cont.isActive) cont.resume(Unit) }.create()
+        cont.invokeOnCancellation { runCatching { d.dismiss() } }
+        d.show()
+    }
+}

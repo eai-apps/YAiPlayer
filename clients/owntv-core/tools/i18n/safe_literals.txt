@@ -1335,6 +1335,7 @@
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT c.id FROM channels c WHERE c.sourceId = :sourceId AND (
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT categoryId, COUNT(*) AS itemCount FROM channels
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT id, remoteId, sortOrder, number FROM channels WHERE sourceId = :sourceId ORDER BY sortOrder ASC, id ASC
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT name AS displayName, logoUrl AS iconUrl FROM channels WHERE logoUrl IS NOT NULL AND logoUrl != ''
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT remoteId FROM channels WHERE sourceId = :sourceId AND categoryId IN (:categoryIds) AND remoteId IS NOT NULL
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT remoteId FROM channels WHERE sourceId = :sourceId AND remoteId IS NOT NULL
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT remoteId FROM channels WHERE sourceId = :sourceId AND remoteId IS NOT NULL LIMIT 1
@@ -2971,6 +2972,7 @@
 4	preference-key	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	login
 1	preference-key	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	mip_saved_login_v1
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	mip_session_v1
+2	preference-key	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	notice_$sourceId
 2	preference-key	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	password
 2	technical	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	payment_message
 2	preference-key	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	pending_$sourceId
@@ -3739,6 +3741,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill sourceId=$sourceId channelsWithoutProgrammes=${missing.size}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill sourceId=$sourceId skipped — same gap and same cache as the last empty attempt
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide storage stats failed
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide: removed $removed guide(s) of deleted portals
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	http://
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	https://
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	inserted=$inserted updated=$updated skipped=$skipped

@@ -42,4 +42,9 @@
     <string name="mip_err_network">Keine Verbindung zum Server. Prüfen Sie das Internet.</string>
     <string name="mip_err_failed">Anmeldung fehlgeschlagen</string>
     <string name="mip_support">Support: Wenden Sie sich an die Person, die Sie angeschlossen hat.</string>
+    <string name="mip_signed_in_as">Angemeldet als %1$s</string>
+    <string name="mip_first_load_title">TV-Programm wird geladen</string>
+    <string name="mip_first_load_body">Das erste Laden der Sender und des TV-Programms dauert etwa 5–7 Minuten und läuft im Hintergrund. Sie können sofort schauen, das Menü kann in dieser Zeit aber etwas langsamer sein.</string>
+    <string name="mip_guide_updated">TV-Programm aktualisiert %1$s</string>
+    <string name="mip_guide_loading">TV-Programm wird geladen…</string>
 </resources>

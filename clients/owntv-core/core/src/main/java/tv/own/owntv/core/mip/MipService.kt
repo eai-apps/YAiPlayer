@@ -141,6 +141,7 @@ class MipService(
         for (p in profileDao.getAllOnce()) if (p.id != playlistPid && p.id != portalPid && (playlistPid >= 0 || portalPid >= 0)) {
             runCatching { profiles.delete(p) }
         }
+        purgeOrphanGuides()
     }
 
     /** The profile was entered from the chooser: its source loads now if it has not been loaded yet. */
@@ -154,6 +155,37 @@ class MipService(
             store.setPendingSync(sid, false)
             runCatching { catalog.enqueueSync(sid, reason = "mip") }
         }
+    }
+
+    /**
+     * When the TV guide of [profileId]'s source was last updated (owner 28.11: shown on Home next to «Плейлист» /
+     * «Сталкер-портал»); null = not loaded yet.
+     */
+    suspend fun guideUpdatedAt(profileId: Long): Long? {
+        val sid = when (profileId) {
+            store.playlistProfileId -> store.playlistSourceId
+            store.portalProfileId -> store.portalSourceId
+            else -> return null
+        }
+        val source = sourceDao.getById(sid) ?: return null
+        val koin = org.koin.core.context.GlobalContext.get()
+        val guides = runCatching { koin.get<tv.own.owntv.core.epg.EpgSourceStore>().getAll() }.getOrNull() ?: return null
+        val repo = runCatching { koin.get<tv.own.owntv.core.repository.EpgRepository>() }.getOrNull() ?: return null
+        val urls = repo.guideUrls(source).toSet() +
+            (if (source.type == tv.own.owntv.core.model.SourceType.STALKER) setOf(tv.own.owntv.core.repository.EpgRepository.stalkerGuideUrl(source.id)) else emptySet())
+        return guides.filter { !it.builtin && it.url in urls }.mapNotNull { it.lastSyncAt }.maxOrNull()
+    }
+
+    /** True once per source: its first load (channels + whole guide) is about to run (see firstLoadNotice). */
+    fun takeFirstLoadNotice(profileId: Long): Boolean {
+        val sid = when (profileId) {
+            store.playlistProfileId -> store.playlistSourceId
+            store.portalProfileId -> store.portalSourceId
+            else -> -1L
+        }
+        if (sid < 0 || store.noticeShown(sid)) return false
+        store.setNoticeShown(sid)
+        return true
     }
 
     private suspend fun ensureProfile(known: Long, name: String, avatar: Int): Long {
@@ -247,6 +279,12 @@ class MipService(
         for (pid in listOf(store.playlistProfileId, store.portalProfileId, store.profileId)) dropProfile(pid)
         if (forget) store.forget()
         store.clear()
+        purgeOrphanGuides()
+    }
+
+    /** The guides of deleted portals go with them (owner 28.11: four copies of one guide made everything lag). */
+    private suspend fun purgeOrphanGuides() {
+        runCatching { org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.repository.EpgRepository>().purgeOrphanPortalGuides() }
     }
 
     /** The error log to the operator (panel «Журналы ошибок»). Throws [MipException]. */
