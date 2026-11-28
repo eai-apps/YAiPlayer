@@ -102,7 +102,14 @@ jobs:
         run: |
           chmod +x gradlew
           beta=false; [ "${{ needs.number.outputs.channel }}" = "beta" ] && beta=true
-          ./gradlew :app:compileStandardReleaseKotlin -Powntv.mip=true -Powntv.beta=$beta -Powntv.corePath=${GITHUB_WORKSPACE}/clients/owntv-core --no-daemon --stacktrace
+          set +e
+          ./gradlew :app:compileStandardReleaseKotlin -Powntv.mip=true -Powntv.beta=$beta -Powntv.corePath=${GITHUB_WORKSPACE}/clients/owntv-core --no-daemon --stacktrace 2>&1 | tee "$RUNNER_TEMP/compile.log"
+          code=${PIPESTATUS[0]}
+          if [ "$code" != "0" ]; then
+            # the real compiler errors as public annotations (the raw log needs a login to read)
+            grep -E "^e: |error:|AAPT|What went wrong" -A2 "$RUNNER_TEMP/compile.log" | head -40 | while IFS= read -r l; do echo "::error::${l:0:380}"; done
+            exit "$code"
+          fi
       - name: Restore MIP signing key
         run: |
           echo "${{ secrets.MIP_KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/mip-release.jks"
