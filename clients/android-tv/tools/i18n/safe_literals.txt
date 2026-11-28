@@ -45,6 +45,7 @@
 1	technical	app/src/main/java/tv/own/owntv/OwnTVApp.kt	mip-beta
 1	technical	app/src/main/java/tv/own/owntv/OwnTVApp.kt	mip-release
 1	technical	app/src/main/java/tv/own/owntv/OwnTVApp.kt	miptv-TV
+1	json	app/src/main/java/tv/own/owntv/OwnTVApp.kt	mlist-bid/miptv
 3	empty	app/src/main/java/tv/own/owntv/core/i18n/LocalizedContent.kt	\0
 1	empty	app/src/main/java/tv/own/owntv/extras/categories/CategoriesVisibilityDialog.kt	\0
 3	json	app/src/main/java/tv/own/owntv/extras/portal/PortalResyncDialog.kt	\0

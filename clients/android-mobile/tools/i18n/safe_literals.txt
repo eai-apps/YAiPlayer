@@ -526,6 +526,7 @@
 1	technical	app/src/main/java/tv/own/owntv/mobile/OwnTVMobileApp.kt	mip-beta
 1	technical	app/src/main/java/tv/own/owntv/mobile/OwnTVMobileApp.kt	mip-release
 1	technical	app/src/main/java/tv/own/owntv/mobile/OwnTVMobileApp.kt	miptv-Mobile
+1	json	app/src/main/java/tv/own/owntv/mobile/OwnTVMobileApp.kt	mlist-bid/miptv
 1	protocol	app/src/main/java/tv/own/owntv/mobile/cast/CastPlaybackEngine.kt	CAST
 1	file-path	app/src/main/java/tv/own/owntv/mobile/cast/CastRequest.kt	.aac
 1	file-path	app/src/main/java/tv/own/owntv/mobile/cast/CastRequest.kt	.m3u8
