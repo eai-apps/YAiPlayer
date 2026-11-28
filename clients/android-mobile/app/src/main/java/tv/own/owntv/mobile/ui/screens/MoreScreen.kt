@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import tv.own.owntv.core.mip.feedbackFlow
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -154,6 +155,16 @@ fun MoreScreen(
                 StageGroupLabel(stringResource(R.string.more_group_your_things))
                 MoreItem(R.string.content_category_favorites, MobileIcons.FavoriteBorder, favorites.total.toString()) { onOpenLeaf(MoreLeaf.FAVORITES) }
                 MoreItem(R.string.content_category_history, MobileIcons.History, history.total.toString()) { onOpenLeaf(MoreLeaf.HISTORY) }
+                if (tv.own.owntv.mobile.BuildConfig.MIP) {
+                    // miptv (owner 29.11): no backup and no local sync — «Сообщение оператору» takes their place.
+                    val mipSvc: tv.own.owntv.core.mip.MipService = org.koin.compose.koinInject()
+                    StageGroupLabel(stringResource(tv.own.owntv.core.R.string.mip_fb_title))
+                    StageMenuItem(
+                        label = stringResource(tv.own.owntv.core.R.string.mip_fb_title),
+                        onClick = { scope.launch { runCatching { mipSvc.feedbackFlow(context) } } },
+                        icon = MobileIcons.Info, height = 48.dp, chevron = true,
+                    )
+                } else {
                 StageGroupLabel(stringResource(R.string.more_group_keep_safe))
                 // Never backed up is the one row that warns (`.tag.warn`); a backup says how long ago.
                 val backupValue = lastBackup?.let { relativeShort(it.at) }
@@ -169,6 +180,7 @@ fun MoreScreen(
                     chevron = true,
                 )
                 MoreItem(R.string.local_sync_title, MobileIcons.Phone, stringResource(if (syncOn) R.string.common_on else R.string.common_off)) { onOpenLeaf(MoreLeaf.LOCAL_SYNC) }
+                }
                 StageMenuItem(label = stringResource(tv.own.owntv.core.R.string.remote_title), onClick = { onOpenLeaf(MoreLeaf.REMOTE) }, icon = MobileIcons.Tv, height = 48.dp, chevron = true)
                 StageGroupLabel(stringResource(R.string.more_group_quick_actions))
                 if (showQuickStart) {

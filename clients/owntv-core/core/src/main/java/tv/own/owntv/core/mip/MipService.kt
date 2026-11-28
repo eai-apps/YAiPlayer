@@ -262,6 +262,17 @@ class MipService(
         if (sid >= 0 && store.pendingSync(sid)) {
             store.setPendingSync(sid, false)
             runCatching { catalog.enqueueSync(sid, reason = "mip") }
+        } else if (sid >= 0) {
+            // Owner 29.11: a source is refreshed (channels + its own guide) when it is opened, once a day — not in the
+            // background while the other one is in use. Skipped when the person chose «offer once a day» instead.
+            runCatching {
+                val koin = org.koin.core.context.GlobalContext.get()
+                val offer = koin.get<tv.own.owntv.core.settings.SettingsRepository>().dailyRefreshOffer.first()
+                val source = sourceDao.getById(sid)
+                if (!offer && source != null && !tv.own.owntv.core.sync.syncedToday(source.lastSyncAt, System.currentTimeMillis())) {
+                    koin.get<tv.own.owntv.core.sync.AutoRefresh>().refreshNow(listOf(source))
+                }
+            }
         }
     }
 
