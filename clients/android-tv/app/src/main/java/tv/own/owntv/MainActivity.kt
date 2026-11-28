@@ -373,7 +373,8 @@ open class MainActivity : ComponentActivity() {
                 gateRequired = gateRequired,
             )
             // Back from a user-requested switch returns to the shell (the cold-start gate exits the app).
-            BackHandler(enabled = switchProfileRequested && !addingProfile) {
+            // miptv: on «Что смотрим?» Back leaves the app (owner 28.11), it does not return into the program.
+            BackHandler(enabled = switchProfileRequested && !addingProfile && !tv.own.owntv.core.CoreBuildInfo.operatorEdition) {
                 gateSession.cancelSwitchProfileRequest(loadedProfileId)
             }
             LaunchedEffect(profilesLoaded) {
