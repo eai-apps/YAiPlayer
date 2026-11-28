@@ -427,7 +427,18 @@ fun HomeScreen(
                     // The row right under a folded hero goes back to the top too, so the folded title
                     // shows above it again instead of being scrolled away.
                     val scrollsToTop = topRow || row == firstRowUnderHero
-                    val toTop = Modifier.onFocusChanged { if (it.hasFocus) homeScope.launch { listState.animateScrollToItem(0) } }
+                    val toTop = Modifier.onFocusChanged {
+                        if (it.hasFocus) homeScope.launch {
+                            // miptv (owner 28.11): while the guide is being written in the background the list is re-laid out
+                            // all the time and the animated scroll was cut short — the rows stayed half-way and overlapped the
+                            // title. An immediate jump (twice, the second after the layout settles) always reaches the top.
+                            if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) {
+                                listState.scrollToItem(0)
+                                kotlinx.coroutines.delay(180)
+                                listState.scrollToItem(0)
+                            } else listState.animateScrollToItem(0)
+                        }
+                    }
                     val rowModifier = when {
                         row == firstRowUnderHero -> unfoldOnUp.then(toTop)
                         topRow -> toTop
