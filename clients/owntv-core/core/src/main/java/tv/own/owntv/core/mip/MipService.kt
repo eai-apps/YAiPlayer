@@ -120,12 +120,22 @@ class MipService(
      * Owner 28.11: the playlist and the Stalker portal are two separate profiles, never one mixed list;
      * nothing else (no guest, no profiles of YAiPlayer) is kept on the device.
      */
-    suspend fun refresh() = mutex.withLock {
-        val token = store.session.value?.token ?: store.pendingToken ?: return@withLock
+    suspend fun refresh() {
+        val later = mutableListOf<suspend () -> Unit>()
+        mutex.withLock { refreshLocked(later) }
+        // Owner 28.11: sign-in took 3 minutes — deleting the old data (guest, 1.0.4 profiles, orphan guides) is slow and
+        // is not needed to enter, so it runs after the sign-in, in the background.
+        if (later.isNotEmpty()) cleaner.launch { mutex.withLock { later.forEach { runCatching { it() } } } }
+    }
+
+    private val cleaner = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    private suspend fun refreshLocked(later: MutableList<suspend () -> Unit>) {
+        val token = store.session.value?.token ?: store.pendingToken ?: return
         val cfg = call("GET", "/api/app/config", null, token) as? JSONObject ?: throw MipException(false, "")
         store.expires = cfg.optString("expires")
         store.paymentMessage = cfg.optString("payment_message")
-        dropLegacyProfile()
+        dropLegacyProfile(later)
         val playlist = cfg.optString("playlist_url").takeIf { it.isNotBlank() && it != "null" }
         val portal = cfg.optString("portal_url").takeIf { it.isNotBlank() && it != "null" }
         val mac = cfg.optString("mac").takeIf { it.isNotBlank() && it != "null" }
@@ -141,15 +151,17 @@ class MipService(
             else -> portalPid
         }
         if (playlistPid >= 0) syncPlaylist(playlistPid, playlist!!, epg, now = playlistPid == firstPid)
-        else dropSource(store.playlistSourceId).also { store.playlistSourceId = -1; store.playlistProfileId = dropProfile(store.playlistProfileId) }
+        else { val sid = store.playlistSourceId; val pid0 = store.playlistProfileId; store.playlistSourceId = -1; store.playlistProfileId = -1L
+            later += { dropSource(sid); dropProfile(pid0) } }
         if (portalPid >= 0) syncPortal(portalPid, portal!!, mac!!, cfg, now = portalPid == firstPid)
-        else dropSource(store.portalSourceId).also { store.portalSourceId = -1; store.portalProfileId = dropProfile(store.portalProfileId) }
+        else { val sid = store.portalSourceId; val pid0 = store.portalProfileId; store.portalSourceId = -1; store.portalProfileId = -1L
+            later += { dropSource(sid); dropProfile(pid0) } }
         if (firstPid >= 0 && firstPid != active) settings.setActiveProfile(firstPid)
         // Anything else (the guest of the base app, a profile left from an earlier sign-in) goes.
-        for (p in profileDao.getAllOnce()) if (p.id != playlistPid && p.id != portalPid && (playlistPid >= 0 || portalPid >= 0)) {
-            runCatching { profiles.delete(p) }
+        if (playlistPid >= 0 || portalPid >= 0) later += {
+            for (p in profileDao.getAllOnce()) if (p.id != playlistPid && p.id != portalPid) runCatching { profiles.delete(p) }
         }
-        purgeOrphanGuides()
+        later += { purgeOrphanGuides() }
     }
 
     /** The profile was entered from the chooser: its source loads now if it has not been loaded yet. */
@@ -206,11 +218,12 @@ class MipService(
     }
 
     /** Before 1.0.4 one profile «MIP» held both the playlist and the portal: its sources and itself go. */
-    private suspend fun dropLegacyProfile() {
+    private fun dropLegacyProfile(later: MutableList<suspend () -> Unit>) {
         val legacy = store.profileId.takeIf { it >= 0 } ?: return
         if (legacy == store.playlistProfileId || legacy == store.portalProfileId) { store.profileId = -1; return }
-        dropSource(store.playlistSourceId); store.playlistSourceId = -1
-        dropSource(store.portalSourceId); store.portalSourceId = -1
+        val a = store.playlistSourceId; val b = store.portalSourceId
+        store.playlistSourceId = -1; store.portalSourceId = -1
+        later += { dropSource(a); dropSource(b) }
         store.profileId = -1
         // The profile itself is removed with the other foreign ones once the new profiles exist.
     }
