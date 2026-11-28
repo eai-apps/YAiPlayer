@@ -786,6 +786,7 @@
 2	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	jpg
 2	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	live_layout
 2	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	live_opens_in
+1	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	mip_feedback
 1	protocol	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	mpv
 2	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	navigation
 2	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	png
