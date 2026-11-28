@@ -125,7 +125,7 @@ class MipService(
         mutex.withLock { refreshLocked(later) }
         // Owner 28.11: sign-in took 3 minutes — deleting the old data (guest, 1.0.4 profiles, orphan guides) is slow and
         // is not needed to enter, so it runs after the sign-in, in the background.
-        if (later.isNotEmpty()) cleaner.launch { mutex.withLock { later.forEach { runCatching { it() } } } }
+        if (later.isNotEmpty()) cleaner.launch { mutex.withLock { for (job in later) runCatching { job() } } }
     }
 
     private val cleaner = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)

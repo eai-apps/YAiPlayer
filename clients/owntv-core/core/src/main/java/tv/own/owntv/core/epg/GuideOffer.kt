@@ -61,13 +61,14 @@ class GuideOffer(
     @Volatile private var declined = false
 
     /** A playlist's own guide finished: start over from source 1. */
-    fun afterPlaylistGuide() { declined = false; evaluate(after = 0) }
+    fun afterPlaylistGuide() { if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) return; declined = false; evaluate(after = 0) }
 
     /** The portal the current chain of offers is for (after its own guide, then source 1, then 2). */
     @Volatile private var chainPortal: Long? = null
 
     /** A portal's own guide finished: what it covered, then source 1 for the rest (owner 16.11). */
     fun afterPortalGuide(portalId: Long) {
+        if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) return  // miptv: the operator's guide only, no offers (owner 28.11)
         scope.launch {
             runCatching {
                 val active = db.profileDao().resolveExistingProfileId(settings.activeProfileId.first()) ?: return@launch
@@ -89,6 +90,7 @@ class GuideOffer(
 
     /** Additional source [number] finished: offer the next one if channels are still missing. */
     fun afterFeed(feedId: Long, filled: Int = 0) {
+        if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) return
         scope.launch {
             val n = store.getAll().filter { it.builtin }.indexOfFirst { it.id == feedId }
             if (n < 0) return@launch
@@ -289,6 +291,7 @@ class GuideOffer(
         .getSharedPreferences("guide_offer", android.content.Context.MODE_PRIVATE)
 
     private fun evaluate(after: Int) {
+        if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) { _offer.value = null; return }
         scope.launch {
             runCatching {
                 if (declined || !store.builtinEnabled.first()) { _offer.value = null; return@launch }
