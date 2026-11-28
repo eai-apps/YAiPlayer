@@ -73,7 +73,8 @@ class MipService(
                 val text = r.body.string()
                 if (!r.isSuccessful) {
                     val detail = runCatching { JSONObject(text).optString("detail") }.getOrNull().orEmpty()
-                    throw MipException(false, detail.also { if (r.code == 401 && token != null) store.clear() })
+                    if (r.code == 401 && token != null) { store.lastError = detail.ifBlank { null }; store.clear() }
+                    throw MipException(false, detail)
                 }
                 when {
                     text.isBlank() -> null
@@ -85,18 +86,25 @@ class MipService(
 
     /** Signs in and builds the profiles and their sources from the panel. Throws [MipException]. */
     suspend fun login(login: String, password: String, device: String) {
+        // Remembered right away: whatever happens next, the fields are not empty again (owner 28.11).
+        store.remember(login.trim(), password)
+        store.lastError = null
         val res = call("POST", "/api/app/login", JSONObject().put("login", login.trim()).put("password", password).put("device", device)) as? JSONObject
             ?: throw MipException(false, "")
-        store.signIn(res.getString("token"), login.trim())
+        store.signIn(res.getString("token"), login.trim(), publish = false)
         try {
             refresh()
         } catch (e: Exception) {
-            // Without the profiles the app has nothing to show: back to the sign-in screen with the error.
+            // Without the profiles the app has nothing to show: stay on the sign-in screen with the reason.
             store.clear()
-            throw (e as? MipException) ?: MipException(true, e.message ?: "")
+            throw (e as? MipException) ?: MipException(false, e.message ?: e.javaClass.simpleName)
         }
-        store.remember(login.trim(), password)
+        if (store.pendingToken == null) throw MipException(false, "")
+        store.publish()
     }
+
+    /** Why the last sign-in failed or the session ended; read once by the sign-in screen. */
+    fun takeLastError(): String? = store.lastError.also { store.lastError = null }
 
     /** What the device remembers for the sign-in screen (empty when the user chose «forget»). */
     val savedLogin get() = store.savedLogin
@@ -113,8 +121,8 @@ class MipService(
      * nothing else (no guest, no profiles of YAiPlayer) is kept on the device.
      */
     suspend fun refresh() = mutex.withLock {
-        val token = store.session.value?.token ?: return@withLock
-        val cfg = call("GET", "/api/app/config", null, token) as? JSONObject ?: return@withLock
+        val token = store.session.value?.token ?: store.pendingToken ?: return@withLock
+        val cfg = call("GET", "/api/app/config", null, token) as? JSONObject ?: throw MipException(false, "")
         store.expires = cfg.optString("expires")
         store.paymentMessage = cfg.optString("payment_message")
         dropLegacyProfile()

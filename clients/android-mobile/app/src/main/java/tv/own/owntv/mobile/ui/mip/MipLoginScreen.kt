@@ -49,7 +49,7 @@ fun MipLoginScreen(modifier: Modifier = Modifier) {
     // Owner 28.11: the login and the password are remembered on the device — not typed again after «Выход».
     var login by remember { mutableStateOf(mip.savedLogin) }
     var password by remember { mutableStateOf(mip.savedPassword) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(mip.takeLastError()) }
     var busy by remember { mutableStateOf(false) }
     val errEmpty = stringResource(CoreR.string.mip_err_empty)
     val errNetwork = stringResource(CoreR.string.mip_err_network)

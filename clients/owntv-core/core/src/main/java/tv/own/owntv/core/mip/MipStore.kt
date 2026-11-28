@@ -18,10 +18,24 @@ class MipStore(context: Context) {
         return Session(t, prefs.getString("login", "") ?: "")
     }
 
-    fun signIn(token: String, login: String) {
+    /**
+     * Owner 28.11: the session goes live only after the profiles are built ([publish] = true at the end of login).
+     * Until then the sign-in screen stays on screen, so a failure shows its reason with the typed login kept.
+     */
+    fun signIn(token: String, login: String, publish: Boolean = true) {
         prefs.edit().putString("token", token).putString("login", login).apply()
-        _session.value = read()
+        pendingToken = token
+        if (publish) _session.value = read()
     }
+
+    fun publish() { pendingToken = null; _session.value = read() }
+
+    /** The token of a sign-in still being set up (not yet published). */
+    @Volatile var pendingToken: String? = null
+        private set
+
+    /** Why the last sign-in failed or the session ended, shown once on the sign-in screen. */
+    @Volatile var lastError: String? = null
 
     /** Before 1.0.4 one profile held both sources; now kept only to clean it up. */
     var profileId: Long
@@ -59,6 +73,7 @@ class MipStore(context: Context) {
 
     fun clear() {
         prefs.edit().clear().apply()
+        pendingToken = null
         _session.value = null
     }
 

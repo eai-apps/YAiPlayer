@@ -425,7 +425,13 @@ internal fun GateVersionCorner(modifier: Modifier = Modifier) {
     val manager = runCatching { org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.update.UpdateManager>() }.getOrNull()
     val current = tv.own.owntv.BuildConfig.VERSION_NAME
     val state = manager?.state?.collectAsStateWithLifecycle()?.value
-    LaunchedEffect(manager) { if (manager?.state?.value == tv.own.owntv.core.update.UpdateManager.State.Idle) manager.check() }
+    // Owner 28.11: checked again every time this screen appears (a release that came out meanwhile was missed).
+    LaunchedEffect(manager) {
+        val now = manager?.state?.value
+        if (manager != null && now !is tv.own.owntv.core.update.UpdateManager.State.Checking &&
+            now !is tv.own.owntv.core.update.UpdateManager.State.Downloading && now !is tv.own.owntv.core.update.UpdateManager.State.Available
+        ) manager.check()
+    }
     Column(modifier, horizontalAlignment = Alignment.End) {
         Text(if (tv.own.owntv.BuildConfig.BETA) tv.own.owntv.core.CoreBuildInfo.displayVersion else "v$current", style = tv.own.owntv.ui.theme.stageText(22, 700), color = StageColors.Text)
         val line = when (state) {
@@ -452,6 +458,19 @@ internal fun GateVersionCorner(modifier: Modifier = Modifier) {
                 tinted = true,
             )
             if (showNotes) tv.own.owntv.features.update.UpdateDialog(onDismiss = { showNotes = false }, checkOnOpen = false)
+        } else if (manager != null && state !is tv.own.owntv.core.update.UpdateManager.State.Checking &&
+            state !is tv.own.owntv.core.update.UpdateManager.State.Downloading
+        ) {
+            // Owner 28.11: a plain «Проверить обновления» here too — the check opens the same dialog with the notes.
+            Spacer(Modifier.height(10.mpx))
+            var showCheck by remember { mutableStateOf(false) }
+            tv.own.owntv.ui.stage.StageButton(
+                text = stringResource(tv.own.owntv.core.R.string.settings_check_updates),
+                onClick = { showCheck = true },
+                height = 46.mpx,
+                textSize = 17,
+            )
+            if (showCheck) tv.own.owntv.features.update.UpdateDialog(onDismiss = { showCheck = false }, checkOnOpen = true)
         }
     }
 }

@@ -432,8 +432,12 @@ internal fun GateVersionLine(modifier: Modifier = Modifier) {
     val manager = runCatching { org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.update.UpdateManager>() }.getOrNull()
     val current = tv.own.owntv.mobile.BuildConfig.VERSION_NAME
     val state = manager?.state?.collectAsStateWithLifecycle()?.value
+    // Owner 28.11: checked again every time this screen appears (a release that came out meanwhile was missed).
     androidx.compose.runtime.LaunchedEffect(manager) {
-        if (manager?.state?.value == tv.own.owntv.core.update.UpdateManager.State.Idle) manager.check()
+        val now = manager?.state?.value
+        if (manager != null && now !is tv.own.owntv.core.update.UpdateManager.State.Checking &&
+            now !is tv.own.owntv.core.update.UpdateManager.State.Downloading && now !is tv.own.owntv.core.update.UpdateManager.State.Available
+        ) manager.check()
     }
     val palette = tv.own.owntv.mobile.ui.stage.LocalStagePalette.current
     var showNotes by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -455,6 +459,17 @@ internal fun GateVersionLine(modifier: Modifier = Modifier) {
                 modifier = Modifier.padding(top = 6.dp),
             )
             if (showNotes) tv.own.owntv.mobile.ui.screens.settings.UpdateSheet(onDismiss = { showNotes = false }, checkOnOpen = false)
+        } else if (manager != null && state !is tv.own.owntv.core.update.UpdateManager.State.Checking &&
+            state !is tv.own.owntv.core.update.UpdateManager.State.Downloading
+        ) {
+            // Owner 28.11: a plain «Проверить обновления» here too — it opens the sheet with the notes.
+            var showCheck by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            tv.own.owntv.mobile.ui.stage.StageButton(
+                text = stringResource(tv.own.owntv.core.R.string.settings_check_updates),
+                onClick = { showCheck = true },
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            if (showCheck) tv.own.owntv.mobile.ui.screens.settings.UpdateSheet(onDismiss = { showCheck = false }, checkOnOpen = true)
         }
     }
 }
