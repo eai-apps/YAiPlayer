@@ -2,6 +2,7 @@
 package tv.own.owntv.core.mip
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -40,6 +41,7 @@ class MipException(val network: Boolean, message: String) : Exception(message) {
  * guest and no own playlists or portals; the playlist and the Stalker portal come from the panel and are written into
  * one local profile, so the rest of the app (channels, guide, VOD, radio, remote) works exactly as in YAiPlayer.
  */
+@OptIn(kotlinx.coroutines.FlowPreview::class)
 class MipService(
     private val http: OkHttpClient,
     private val store: MipStore,
@@ -53,6 +55,9 @@ class MipService(
     private val profileName: String,
     private val playlistName: String,
     private val portalName: String,
+    /** Favorites travel between the devices of one login through the panel (owner 28.11, 96я46). */
+    private val favorites: tv.own.owntv.core.account.AccountFavorites? = null,
+    private val favoriteDao: tv.own.owntv.core.database.dao.FavoriteDao? = null,
 ) {
     val session = store.session
     val signedIn get() = store.session.value != null
@@ -136,6 +141,54 @@ class MipService(
     }
 
     private val cleaner = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
+
+    private val favLock = Mutex()
+
+    init {
+        // Whenever the favorites change (or a session appears) — a few seconds later — bring them in line with the panel.
+        if (favorites != null && favoriteDao != null) cleaner.launch {
+            kotlinx.coroutines.flow.combine(store.session, favoriteDao.observeChangeMarker()) { s, _ -> s?.token }
+                .debounce(4000)
+                .collect { if (it != null) runCatching { syncFavorites() } }
+        }
+    }
+
+    /**
+     * Favorites of the playlist and of the portal profile, both ways (owner 28.11, 96я46): what the panel holds for this
+     * login arrives first, then what changed here goes up. A conflict (another device wrote meanwhile) is merged and retried once.
+     */
+    suspend fun syncFavorites() {
+        val fav = favorites ?: return
+        favLock.withLock {
+            val token = store.session.value?.token ?: return
+            val pairs = listOf(
+                Triple("playlist", store.playlistProfileId, store.playlistSourceId),
+                Triple("portal", store.portalProfileId, store.portalSourceId),
+            ).filter { it.second >= 0 && it.third >= 0 }
+            if (pairs.isEmpty()) return
+            suspend fun pull() {
+                val arr = call("GET", "/api/app/favorites", null, token) as? JSONArray ?: return
+                val byId = (0 until arr.length()).map { arr.getJSONObject(it) }.associateBy { it.getString("id") }
+                for ((key, pid, sid) in pairs) byId[fav.recordId(key, key)]?.let { fav.apply(it, pid, sid) }
+            }
+            pull()
+            for (round in 0..1) {
+                var conflict = false
+                for ((key, pid, sid) in pairs) {
+                    val (id, c) = fav.change(key, pid, key, sid) ?: continue
+                    try {
+                        val res = call("PUT", "/api/app/favorites/$id", JSONObject().put("baseRev", c.optInt("baseRev")).put("data", c.getJSONObject("data")), token) as? JSONObject
+                        fav.accepted(id, res?.optInt("rev") ?: continue, c)
+                    } catch (e: MipException) {
+                        if (e.network) throw e
+                        conflict = true
+                    }
+                }
+                if (!conflict) break
+                pull()
+            }
+        }
+    }
 
     private suspend fun refreshLocked(later: MutableList<suspend () -> Unit>) {
         val token = store.session.value?.token ?: store.pendingToken ?: return
@@ -321,6 +374,7 @@ class MipService(
         val playlistSource = store.playlistSourceId; val portalSource = store.portalSourceId
         val ids = listOf(store.playlistProfileId, store.portalProfileId, store.profileId)
         store.clear()
+        favorites?.clear()
         dropSource(playlistSource); dropSource(portalSource)
         for (pid in ids) dropProfile(pid)
         purgeOrphanGuides()

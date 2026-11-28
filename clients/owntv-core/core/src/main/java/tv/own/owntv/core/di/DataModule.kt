@@ -440,6 +440,8 @@ val dataModule = module {
             profileName = androidContext().getString(tv.own.owntv.core.R.string.mip_profile_name),
             playlistName = androidContext().getString(tv.own.owntv.core.R.string.mip_source_playlist),
             portalName = androidContext().getString(tv.own.owntv.core.R.string.mip_source_portal),
+            favorites = tv.own.owntv.core.account.AccountFavorites(androidContext(), get(), get(), prefsName = "mip_fav_v1"),
+            favoriteDao = get(),
         )
     }
     single { EpgSyncScheduler(androidContext()) }

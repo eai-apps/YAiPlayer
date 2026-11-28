@@ -21,8 +21,9 @@ class AccountFavorites(
     context: Context,
     private val favoriteDao: FavoriteDao,
     private val resolver: UserDataResolver,
+    prefsName: String = "yai_account_fav_v1",
 ) {
-    private val prefs = context.getSharedPreferences("yai_account_fav_v1", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
 
     /** What was last agreed for one record: server rev, the local list's fingerprint, the item keys. */
     private data class State(val rev: Int, val localFp: String, val keys: Set<String>)
