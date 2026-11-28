@@ -180,3 +180,22 @@ jobs:
             gh release upload "$tag" --repo "$REPO" --clobber dist/*.apk
             gh release edit "$tag" --repo "$REPO" $flags --latest=false --title "$name" --notes "$notes"
           fi
+      # miptv's own address: https://github.com/mlist-bid/miptv (owner 28.11). Needs the secret MIP_PUBLISH_TOKEN
+      # (a token with write access to that repo). The copy above stays only as a bridge for builds <= 1.0.9,
+      # which still look for updates there; build 1.0.10+ looks only in mlist-bid/miptv.
+      - name: Publish to the miptv repository
+        env:
+          GH_TOKEN: ${{ secrets.MIP_PUBLISH_TOKEN }}
+          REPO: mlist-bid/miptv
+        run: |
+          if [ -z "$GH_TOKEN" ]; then echo "MIP_PUBLISH_TOKEN is not set: skipping mlist-bid/miptv"; exit 0; fi
+          tag="${{ needs.number.outputs.tag }}"; name="${{ needs.number.outputs.name }}"
+          if [ "${{ needs.number.outputs.channel }}" = "release" ]; then file=docs/MIP_RELEASE_NOTES.md; flags=""; else file=docs/MIP_NOTES.md; flags="--prerelease"; fi
+          [ -f "$file" ] || file=docs/MIP_NOTES.md
+          notes="$(cat "$file")"
+          if ! gh release view "$tag" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "$tag" --repo "$REPO" $flags --latest=false --title "$name" --notes "$notes" dist/*.apk
+          else
+            gh release upload "$tag" --repo "$REPO" --clobber dist/*.apk
+            gh release edit "$tag" --repo "$REPO" $flags --latest=false --title "$name" --notes "$notes"
+          fi

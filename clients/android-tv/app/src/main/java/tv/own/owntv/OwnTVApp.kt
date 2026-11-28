@@ -114,7 +114,7 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         // this value, so the line changes nothing today — it is here so the television names its own
         // repository instead of relying on core to guess it, the same as the phone app does. A
         // default that happens to be right for one app is a trap for every other one.
-        tv.own.owntv.core.CoreBuildInfo.releaseRepo = "eai-apps/YAiPlayer"
+        tv.own.owntv.core.CoreBuildInfo.releaseRepo = if (BuildConfig.MIP) "mlist-bid/miptv" else "eai-apps/YAiPlayer"
         tv.own.owntv.core.CoreBuildInfo.releaseAssetMarker = if (BuildConfig.MIP) "miptv-TV" else "YAiPlayer-TV"
         // miptv (operator edition) has its own fixed releases: «mip-release» (main) and «mip-beta» (beta).
         if (BuildConfig.MIP) {

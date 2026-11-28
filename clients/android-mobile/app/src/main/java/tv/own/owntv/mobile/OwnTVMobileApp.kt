@@ -100,7 +100,7 @@ class OwnTVMobileApp : Application(), androidx.work.Configuration.Provider {
         // This app's own releases, not the television's. Left at its default, an update check here
         // would offer OwnTV-v*.apk — a different applicationId, which the installer refuses after
         // the whole download.
-        CoreBuildInfo.releaseRepo = "eai-apps/YAiPlayer"
+        CoreBuildInfo.releaseRepo = if (BuildConfig.MIP) "mlist-bid/miptv" else "eai-apps/YAiPlayer"
         CoreBuildInfo.releaseAssetMarker = if (BuildConfig.MIP) "miptv-Mobile" else "YAiPlayer-Mobile"
         // miptv (operator edition) has its own fixed releases: «mip-release» (main) and «mip-beta» (beta).
         if (BuildConfig.MIP) {
