@@ -222,6 +222,34 @@ class MipService(
             for (p in profileDao.getAllOnce()) if (p.id != playlistPid && p.id != portalPid) runCatching { profiles.delete(p) }
         }
         later += { purgeOrphanGuides() }
+        if (playlistPid >= 0) later += { adoptPlaylistGuide() }
+    }
+
+    /**
+     * 96я57 (owner 28.11): devices set up before 1.0.14 have only the panel's cinema-hall guide on the playlist, so most
+     * channels showed no programme. Read just the first line of the playlist for its own guide address (url-tvg), add it,
+     * and load the guide once — no full re-sync of the channels.
+     */
+    private suspend fun adoptPlaylistGuide() {
+        val source = store.playlistSourceId.takeIf { it >= 0 }?.let { sourceDao.getById(it) } ?: return
+        val have = source.epgUrl.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        if (have.any { !it.startsWith(MipConfig.BASE) }) return
+        val head = withContext(Dispatchers.IO) {
+            runCatching {
+                http.newCall(Request.Builder().url(source.url).build()).execute().use { r ->
+                    if (!r.isSuccessful) return@use null
+                    val stream = r.body.byteStream()
+                    val buf = ByteArray(8192); var n = 0
+                    while (n < buf.size) { val k = stream.read(buf, n, buf.size - n); if (k <= 0) break; n += k; if (buf.take(n).contains('\n'.code.toByte())) break }
+                    String(buf, 0, n, Charsets.UTF_8).lineSequence().firstOrNull()
+                }
+            }.getOrNull()
+        } ?: return
+        val urls = Regex("(?:url-tvg|x-tvg-url)=\"([^\"]+)\"").findAll(head).flatMap { it.groupValues[1].split(',') }
+            .map { it.trim() }.filter { it.startsWith("http") }.distinct().toList()
+        if (urls.isEmpty()) return
+        sourceDao.update(source.copy(epgUrl = (urls + have).distinct().joinToString(",")))
+        runCatching { org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.sync.work.EpgSyncScheduler>().enqueueSync(source.id, reason = "mip-guide") }
     }
 
     /** The profile was entered from the chooser: its source loads now if it has not been loaded yet. */
@@ -309,8 +337,13 @@ class MipService(
             val s = sources.addM3uSource(pid, playlistName, url, epgUrl = epg)
             store.playlistSourceId = s.id
             start(s.id, now)
-        } else if (old.url != url || old.epgUrl != epg) {
+        } else if (old.url != url) {
             sourceDao.update(old.copy(url = url, epgUrl = epg))
+            start(old.id, now)
+        } else if (epg != null && epg !in old.epgUrl.orEmpty().split(',').map { it.trim() }) {
+            // The playlist's own guide (adopted from its url-tvg at sync, 96я57) stays; only the panel's address is added.
+            val kept = old.epgUrl.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith(MipConfig.BASE) }
+            sourceDao.update(old.copy(epgUrl = (kept + epg).joinToString(",")))
             start(old.id, now)
         }
     }
@@ -342,9 +375,11 @@ class MipService(
     }
 
     /** A message to the operator (problem with a channel or a film, a wish). Throws [MipException]; shows in the panel's «Сообщения от абонентов». */
-    suspend fun sendFeedback(kind: String, target: String, text: String, version: String, lang: String) {
+    suspend fun sendFeedback(kind: String, target: String, text: String, version: String, lang: String, log: String = "") {
         val token = store.session.value?.token ?: throw MipException(false, "")
-        call("POST", "/api/app/feedback", JSONObject().put("kind", kind).put("target", target).put("text", text).put("version", version).put("lang", lang), token)
+        val body = JSONObject().put("kind", kind).put("target", target).put("text", text).put("version", version).put("lang", lang)
+        if (log.isNotBlank()) body.put("log", log.take(390_000))
+        call("POST", "/api/app/feedback", body, token)
     }
 
     suspend fun markRead(id: Long) { runCatching { call("POST", "/api/app/notices/$id/read", null, store.session.value?.token) } }

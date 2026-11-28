@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.text.InputType
 import android.widget.EditText
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import tv.own.owntv.core.R
 import kotlin.coroutines.resume
@@ -47,35 +48,62 @@ private suspend fun say(a: Activity, text: String) = suspendCancellableCoroutine
     d.show()
 }
 
+/** Builds the device's diagnostic report (set by the app at start: the report lives in a module the core cannot see). */
+object MipReport {
+    @Volatile var build: (suspend (Context) -> String?)? = null
+}
+
+private val uiScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main.immediate)
+
+/** Starts [feedbackFlow] outside the caller's lifetime — from a menu that closes as soon as an item is picked. */
+fun MipService.reportLater(context: Context, kind: String? = null, target: String? = null) {
+    uiScope.launch { runCatching { feedbackFlow(context, kind, target) } }
+}
+
+/** The kinds of message, in the order the menu shows them (owner 28.11 23:47). */
+private val KINDS = listOf(
+    "channel" to R.string.mip_fb_k_channel, "sound" to R.string.mip_fb_k_sound, "wish_channels" to R.string.mip_fb_k_wish_channels,
+    "movie" to R.string.mip_fb_k_movie, "series" to R.string.mip_fb_k_series,
+    "wish_movies" to R.string.mip_fb_k_wish_movies, "wish_series" to R.string.mip_fb_k_wish_series,
+    "message" to R.string.mip_fb_k_other,
+)
+private val PROBLEMS = setOf("channel", "sound", "slow", "movie", "series")
+
 /**
- * Settings → «Сообщить оператору» (owner 28.11): a short questionnaire. First what it is about (a channel does not
- * work / lags / a film does not work / new channels / new films / other), then which channel or film, then the
- * words; the message arrives in the panel's «Сообщения от абонентов».
+ * «Сообщение оператору» (owner 28.11): from the round tile on «Что смотрим?», from Settings, or — with [kind] and [target]
+ * already known — from holding OK on a channel or a movie. Every field is typed on the remote's or phone's keyboard; a
+ * problem report carries the device log by itself. Arrives in the panel's «Сообщения от абонентов».
  */
-suspend fun MipService.feedbackFlow(context: Context) {
+suspend fun MipService.feedbackFlow(context: Context, kind: String? = null, target: String? = null) {
     val a = context.activity() ?: return
-    val kinds = listOf(
-        "channel" to R.string.mip_fb_k_channel, "slow" to R.string.mip_fb_k_slow, "movie" to R.string.mip_fb_k_movie,
-        "wish_channels" to R.string.mip_fb_k_wish_channels, "wish_movies" to R.string.mip_fb_k_wish_movies, "other" to R.string.mip_fb_k_other,
-    )
-    val idx = pick(a, a.getString(R.string.mip_fb_kind), kinds.map { a.getString(it.second) }) ?: return
-    val kind = kinds[idx].first
-    val send = a.getString(R.string.mip_fb_send)
-    var target = ""
-    if (kind == "channel" || kind == "movie") {
-        target = ask(a, a.getString(if (kind == "channel") R.string.mip_fb_t_channel else R.string.mip_fb_t_movie), a.getString(android.R.string.ok), false) ?: return
+    val chosen = kind ?: run {
+        val idx = pick(a, a.getString(R.string.mip_fb_kind), KINDS.map { a.getString(it.second) }) ?: return
+        KINDS[idx].first
     }
-    val textTitle = a.getString(when (kind) {
-        "channel", "slow", "movie" -> R.string.mip_fb_x_problem
-        "other" -> R.string.mip_fb_x_other
+    val send = a.getString(R.string.mip_fb_send)
+    val ok = a.getString(android.R.string.ok)
+    val targetTitle = when (chosen) {
+        "channel", "sound" -> R.string.mip_fb_t_channel
+        "movie" -> R.string.mip_fb_t_movie
+        "series" -> R.string.mip_fb_t_series
+        "wish_channels" -> R.string.mip_fb_t_add_channel
+        "wish_movies" -> R.string.mip_fb_t_add_movie
+        "wish_series" -> R.string.mip_fb_t_add_series
+        else -> null
+    }
+    val what = target ?: targetTitle?.let { ask(a, a.getString(it), ok, false) ?: return } ?: ""
+    val textTitle = when {
+        chosen in PROBLEMS -> R.string.mip_fb_x_problem
+        chosen == "message" -> R.string.mip_fb_x_other
         else -> R.string.mip_fb_x_wish
-    })
-    val text = ask(a, textTitle, send, true) ?: return
-    if (target.isBlank() && text.isBlank()) { say(a, a.getString(R.string.mip_fb_empty)); return }
+    }
+    val text = ask(a, a.getString(textTitle), send, true) ?: return
+    if (what.isBlank() && text.isBlank()) { say(a, a.getString(R.string.mip_fb_empty)); return }
     val version = runCatching { a.packageManager.getPackageInfo(a.packageName, 0).versionName }.getOrNull().orEmpty()
     val lang = java.util.Locale.getDefault().language
-    val ok = runCatching { sendFeedback(kind, target, text, version, lang) }
-    say(a, a.getString(if (ok.isSuccess) R.string.mip_fb_sent else R.string.mip_fb_failed))
+    val log = if (chosen in PROBLEMS) runCatching { MipReport.build?.invoke(a) }.getOrNull().orEmpty() else ""
+    val sent = runCatching { sendFeedback(chosen, what, text, version, lang, log) }
+    say(a, a.getString(if (sent.isSuccess) R.string.mip_fb_sent else R.string.mip_fb_failed))
 }
 
 /**

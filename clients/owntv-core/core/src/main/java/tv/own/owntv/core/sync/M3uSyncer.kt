@@ -510,6 +510,16 @@ internal class M3uSyncer(
         // Persist the playlist's EPG url (url-tvg) for the EPG engine if the source didn't have one.
         if (!header.urlTvg.isNullOrBlank() && s.epgUrl.isNullOrBlank()) {
             sourceDao.update(s.copy(epgUrl = header.urlTvg))
+        } else if (tv.own.owntv.core.CoreBuildInfo.operatorEdition && !header.urlTvg.isNullOrBlank()) {
+            // miptv (owner 28.11, 96я57): the panel gives the playlist only its own cinema-hall guide (a few dozen channels),
+            // which used to hide the playlist's full guide (url-tvg) — the Home cards had no programme. Both are kept:
+            // the playlist's own guide first (it covers the channels), the panel's after it.
+            val have = s.epgUrl.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            val header0 = header.urlTvg!!.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            if (header0.any { it !in have }) {
+                val merged = (header0 + have).distinct().joinToString(",")
+                sourceDao.update((sourceDao.getById(s.id) ?: s).copy(epgUrl = merged))
+            }
         }
         progress.update(SyncPhase.LIVE, processed)
         if (moviesProcessed > 0) progress.update(SyncPhase.MOVIES, moviesProcessed)

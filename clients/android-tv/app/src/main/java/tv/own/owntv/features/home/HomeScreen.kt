@@ -395,7 +395,10 @@ fun HomeScreen(
     Box(modifier.fillMaxSize()) {
         trendingItem?.let { TrendingBackdrop(it, folded = inRows, modifier = Modifier.align(Alignment.TopEnd)) }
         posterItem?.let { TrendingBackdrop(it, folded = true, modifier = Modifier.align(Alignment.TopEnd)) }
-        if (!fullBleed && posterItem == null) {
+        // miptv (owner 28.11, 96я56): the badge is the first item of the list, not drawn over it — cards could never cover it
+        // again, its two lines never run into «Продолжить просмотр», and going back to the top always shows it.
+        val mipHeader = tv.own.owntv.BuildConfig.MIP && !fullBleed && posterItem == null
+        if (!fullBleed && posterItem == null && !mipHeader) {
             tv.own.owntv.ui.YaiBadge(Modifier.align(Alignment.TopStart).padding(start = contentStart, top = 30.mpx), scale = 1.1f, extra = tv.own.owntv.ui.rememberProfileSourceLabel())
         }
         CompositionLocalProvider(LocalBringIntoViewSpec provides homeBringIntoViewSpec) {
@@ -407,9 +410,12 @@ fun HomeScreen(
                     // of the list remembers its focused child.
                     .focusGroup(),
                 state = listState,
-                contentPadding = PaddingValues(top = if (fullBleed || posterItem != null) 0.dp else NoHeroTop, bottom = 48.mpx),
+                contentPadding = PaddingValues(top = if (fullBleed || posterItem != null) 0.dp else if (mipHeader) 30.mpx else NoHeroTop, bottom = 48.mpx),
                 verticalArrangement = Arrangement.spacedBy(RowGap),
             ) {
+                if (mipHeader) item(key = "mip_header") {
+                    tv.own.owntv.ui.YaiBadge(Modifier.padding(start = contentStart, bottom = 8.mpx), scale = 1.1f, extra = tv.own.owntv.ui.rememberProfileSourceLabel())
+                }
                 if (showGuestHook) item(key = "guest_hook") {
                     GuestHookCard(
                         onClick = { showLimitPopup = true },

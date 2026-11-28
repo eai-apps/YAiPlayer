@@ -26,12 +26,12 @@
     <string name="mip_fb_kind">What is it about?</string>
     <string name="mip_fb_k_channel">A channel does not work</string>
     <string name="mip_fb_k_slow">Lagging or poor quality</string>
-    <string name="mip_fb_k_movie">A movie or series does not work</string>
-    <string name="mip_fb_k_wish_channels">I want new channels</string>
-    <string name="mip_fb_k_wish_movies">I want new movies or series</string>
-    <string name="mip_fb_k_other">Something else</string>
+    <string name="mip_fb_k_movie">A movie does not work</string>
+    <string name="mip_fb_k_wish_channels">Add a channel</string>
+    <string name="mip_fb_k_wish_movies">Add a movie</string>
+    <string name="mip_fb_k_other">Just a message</string>
     <string name="mip_fb_t_channel">Which channel?</string>
-    <string name="mip_fb_t_movie">Which movie or series?</string>
+    <string name="mip_fb_t_movie">Which movie?</string>
     <string name="mip_fb_x_problem">What exactly is wrong? (optional)</string>
     <string name="mip_fb_x_wish">Write what you would like to see</string>
     <string name="mip_fb_x_other">Write your message</string>
@@ -60,4 +60,15 @@
     <string name="mip_updating_banner">Updating the guide and the video club in the background (about 5 min). Better not to press buttons meanwhile.</string>
     <string name="mip_movies_updated">Video club updated %1$s</string>
     <string name="mip_series_updated">Series updated %1$s</string>
+    <string name="mip_fb_k_sound">Bad sound on a channel</string>
+    <string name="mip_fb_k_series">A series does not work</string>
+    <string name="mip_fb_k_wish_series">Add a series</string>
+    <string name="mip_fb_t_series">Which series?</string>
+    <string name="mip_fb_t_add_channel">Which channel should be added?</string>
+    <string name="mip_fb_t_add_movie">Which movie should be added?</string>
+    <string name="mip_fb_t_add_series">Which series should be added?</string>
+    <string name="mip_fb_channel_dead">Tell the operator: channel does not work</string>
+    <string name="mip_fb_channel_sound">Tell the operator: bad sound</string>
+    <string name="mip_fb_movie_dead">Tell the operator: does not work</string>
+    <string name="mip_fb_movie_wish">Ask the operator to add a movie</string>
 </resources>

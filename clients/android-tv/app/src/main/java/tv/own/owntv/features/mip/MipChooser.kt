@@ -34,6 +34,7 @@ import org.koin.compose.koinInject
 import tv.own.owntv.core.R as CoreR
 import tv.own.owntv.core.mip.MipService
 import tv.own.owntv.core.mip.firstLoadNotice
+import tv.own.owntv.core.mip.feedbackFlow
 import tv.own.owntv.core.mip.logoutFlow
 import tv.own.owntv.core.nav.MainSection
 import tv.own.owntv.ui.components.OwnTVIcon
@@ -112,6 +113,8 @@ fun MipChooser(onEnter: (profileId: Long, section: MainSection?) -> Unit, modifi
                 if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) {
                     Tile(tv.own.owntv.features.radio.RadioFeature.label(), OwnTVIcon.EQ, focus()) { showRadio = true }
                 }
+                // Owner 28.11: «Сообщение оператору» right here, next to «Выход» — what does not work, what to add, or just a message.
+                Tile(stringResource(CoreR.string.mip_fb_title), OwnTVIcon.INFO, focus()) { scope.launch { runCatching { mip.feedbackFlow(ctx) } } }
                 Tile(stringResource(CoreR.string.mip_logout), OwnTVIcon.POWER, focus()) { scope.launch { mip.logoutFlow(ctx) } }
             }
         }

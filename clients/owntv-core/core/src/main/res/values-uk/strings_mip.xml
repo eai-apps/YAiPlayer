@@ -5,12 +5,12 @@
     <string name="mip_fb_kind">Про що повідомлення?</string>
     <string name="mip_fb_k_channel">Не працює канал</string>
     <string name="mip_fb_k_slow">Гальмує або погана якість</string>
-    <string name="mip_fb_k_movie">Не працює фільм чи серіал</string>
-    <string name="mip_fb_k_wish_channels">Хочу нові канали</string>
-    <string name="mip_fb_k_wish_movies">Хочу нові фільми чи серіали</string>
-    <string name="mip_fb_k_other">Інше</string>
+    <string name="mip_fb_k_movie">Не працює фільм</string>
+    <string name="mip_fb_k_wish_channels">Додати канал</string>
+    <string name="mip_fb_k_wish_movies">Додати фільм</string>
+    <string name="mip_fb_k_other">Просто повідомлення</string>
     <string name="mip_fb_t_channel">Який канал?</string>
-    <string name="mip_fb_t_movie">Який фільм чи серіал?</string>
+    <string name="mip_fb_t_movie">Який фільм?</string>
     <string name="mip_fb_x_problem">Що саме не так? (можна не писати)</string>
     <string name="mip_fb_x_wish">Напишіть, що хотіли б бачити</string>
     <string name="mip_fb_x_other">Напишіть повідомлення</string>
@@ -51,4 +51,15 @@
     <string name="mip_updating_banner">Триває оновлення телепрограми й відеотеки (близько 5 хвилин). Краще не натискати кнопки.</string>
     <string name="mip_movies_updated">Відеоклуб оновлено %1$s</string>
     <string name="mip_series_updated">Серіали оновлено %1$s</string>
+    <string name="mip_fb_k_sound">Поганий звук на каналі</string>
+    <string name="mip_fb_k_series">Не працює серіал</string>
+    <string name="mip_fb_k_wish_series">Додати серіал</string>
+    <string name="mip_fb_t_series">Який серіал?</string>
+    <string name="mip_fb_t_add_channel">Який канал додати?</string>
+    <string name="mip_fb_t_add_movie">Який фільм додати?</string>
+    <string name="mip_fb_t_add_series">Який серіал додати?</string>
+    <string name="mip_fb_channel_dead">Повідомити оператору: канал не працює</string>
+    <string name="mip_fb_channel_sound">Повідомити оператору: поганий звук</string>
+    <string name="mip_fb_movie_dead">Повідомити оператору: не працює</string>
+    <string name="mip_fb_movie_wish">Попросити оператора додати фільм</string>
 </resources>

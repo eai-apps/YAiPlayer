@@ -5,12 +5,12 @@
     <string name="mip_fb_kind">Worum geht es?</string>
     <string name="mip_fb_k_channel">Ein Sender funktioniert nicht</string>
     <string name="mip_fb_k_slow">Ruckelt oder schlechte Qualität</string>
-    <string name="mip_fb_k_movie">Ein Film oder eine Serie funktioniert nicht</string>
-    <string name="mip_fb_k_wish_channels">Ich wünsche neue Sender</string>
-    <string name="mip_fb_k_wish_movies">Ich wünsche neue Filme oder Serien</string>
-    <string name="mip_fb_k_other">Etwas anderes</string>
+    <string name="mip_fb_k_movie">Ein Film funktioniert nicht</string>
+    <string name="mip_fb_k_wish_channels">Sender hinzufügen</string>
+    <string name="mip_fb_k_wish_movies">Film hinzufügen</string>
+    <string name="mip_fb_k_other">Einfach eine Nachricht</string>
     <string name="mip_fb_t_channel">Welcher Sender?</string>
-    <string name="mip_fb_t_movie">Welcher Film oder welche Serie?</string>
+    <string name="mip_fb_t_movie">Welcher Film?</string>
     <string name="mip_fb_x_problem">Was genau ist das Problem? (optional)</string>
     <string name="mip_fb_x_wish">Schreiben Sie, was Sie sich wünschen</string>
     <string name="mip_fb_x_other">Schreiben Sie Ihre Nachricht</string>
@@ -51,4 +51,15 @@
     <string name="mip_updating_banner">TV-Programm und Videothek werden im Hintergrund aktualisiert (ca. 5 Min.). Bitte währenddessen keine Tasten drücken.</string>
     <string name="mip_movies_updated">Videoclub aktualisiert %1$s</string>
     <string name="mip_series_updated">Serien aktualisiert %1$s</string>
+    <string name="mip_fb_k_sound">Schlechter Ton auf einem Sender</string>
+    <string name="mip_fb_k_series">Eine Serie funktioniert nicht</string>
+    <string name="mip_fb_k_wish_series">Serie hinzufügen</string>
+    <string name="mip_fb_t_series">Welche Serie?</string>
+    <string name="mip_fb_t_add_channel">Welcher Sender soll hinzukommen?</string>
+    <string name="mip_fb_t_add_movie">Welcher Film soll hinzukommen?</string>
+    <string name="mip_fb_t_add_series">Welche Serie soll hinzukommen?</string>
+    <string name="mip_fb_channel_dead">Dem Betreiber melden: Sender funktioniert nicht</string>
+    <string name="mip_fb_channel_sound">Dem Betreiber melden: schlechter Ton</string>
+    <string name="mip_fb_movie_dead">Dem Betreiber melden: funktioniert nicht</string>
+    <string name="mip_fb_movie_wish">Betreiber bitten, einen Film hinzuzufügen</string>
 </resources>

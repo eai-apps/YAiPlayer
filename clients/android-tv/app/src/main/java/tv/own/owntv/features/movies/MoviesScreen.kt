@@ -2,6 +2,7 @@
 
 package tv.own.owntv.features.movies
 
+import tv.own.owntv.core.mip.reportLater
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.PaddingValues
@@ -905,7 +906,18 @@ fun MoviesScreen(
         val trailerKey = if (metadataMode.enrich) cacheForM?.trailerKey else null
         val inHistory by androidx.compose.runtime.produceState(selectedKey == LiveKey.History, m.id) { value = vm.isInHistory(m) }
         val canMove = selectedKey is LiveKey.Folder || selectedKey is LiveKey.Custom || selectedKey == LiveKey.Favorites
+        val mipCtx = androidx.compose.ui.platform.LocalContext.current
+        val mipService: tv.own.owntv.core.mip.MipService? = if (tv.own.owntv.BuildConfig.MIP) org.koin.compose.koinInject() else null
         val actions = buildList {
+            // miptv (owner 28.11): tell the operator this title does not work (log goes along), or ask for another one.
+            if (mipService != null) {
+                add(MenuAction("mip_dead", stringResource(tv.own.owntv.core.R.string.mip_fb_movie_dead), OwnTVIcon.WARNING, group = VodGroupWatch) {
+                    contextMovie = null; mipService.reportLater(mipCtx, "movie", m.name)
+                })
+                add(MenuAction("mip_wish", stringResource(tv.own.owntv.core.R.string.mip_fb_movie_wish), OwnTVIcon.ADD, group = VodGroupWatch) {
+                    contextMovie = null; mipService.reportLater(mipCtx, "wish_movies")
+                })
+            }
             add(MenuAction("play_trailer", stringResource(R.string.content_play_trailer), OwnTVIcon.PLAY_CIRCLE, group = VodGroupWatch) {
                 trailerKey?.let { contextMovie = null; trailerTitle = m.name; trailerVideoKey = it }
             })

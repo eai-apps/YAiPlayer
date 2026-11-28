@@ -1,5 +1,6 @@
 package tv.own.owntv.features.live
 
+import tv.own.owntv.core.mip.reportLater
 import tv.own.owntv.ui.components.onDpadLeft
 import tv.own.owntv.core.epg.displayLogoUrl
 import androidx.activity.compose.BackHandler
@@ -1397,7 +1398,22 @@ private fun ChannelContextMenu(
                 )
                 var previousGroup: Int? = null
                 val menu = arranged(ContentMenu.LIVE, actions)
-                menu.actions.forEachIndexed { index, action ->
+                // miptv (owner 28.11): holding OK on a channel tells the operator it does not work or the sound is bad —
+                // first in the menu; the device log goes along by itself.
+                val mipCtx = androidx.compose.ui.platform.LocalContext.current
+                val mipActions = if (tv.own.owntv.BuildConfig.MIP) {
+                    val mip: tv.own.owntv.core.mip.MipService = org.koin.compose.koinInject()
+                    val name = ProviderTags.parse(channel.name).name
+                    listOf(
+                        MenuAction("mip_dead", stringResource(tv.own.owntv.core.R.string.mip_fb_channel_dead), OwnTVIcon.WARNING, group = watch, onClick = {
+                            onDismiss(); mip.reportLater(mipCtx, "channel", name)
+                        }),
+                        MenuAction("mip_sound", stringResource(tv.own.owntv.core.R.string.mip_fb_channel_sound), OwnTVIcon.AUDIO, group = watch, onClick = {
+                            onDismiss(); mip.reportLater(mipCtx, "sound", name)
+                        }),
+                    )
+                } else emptyList()
+                (mipActions + menu.actions).forEachIndexed { index, action ->
                     if (menu.headings && action.group != previousGroup) tv.own.owntv.ui.stage.StageGroupLabel(groupLabels[action.group])
                     previousGroup = action.group
                     tv.own.owntv.ui.stage.StageMenuItem(

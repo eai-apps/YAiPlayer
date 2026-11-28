@@ -5,12 +5,12 @@
     <string name="mip_fb_kind">Čeho se zpráva týká?</string>
     <string name="mip_fb_k_channel">Nefunguje kanál</string>
     <string name="mip_fb_k_slow">Sekání nebo špatná kvalita</string>
-    <string name="mip_fb_k_movie">Nefunguje film nebo seriál</string>
-    <string name="mip_fb_k_wish_channels">Chci nové kanály</string>
-    <string name="mip_fb_k_wish_movies">Chci nové filmy nebo seriály</string>
-    <string name="mip_fb_k_other">Jiné</string>
+    <string name="mip_fb_k_movie">Nefunguje film</string>
+    <string name="mip_fb_k_wish_channels">Přidat kanál</string>
+    <string name="mip_fb_k_wish_movies">Přidat film</string>
+    <string name="mip_fb_k_other">Jen zpráva</string>
     <string name="mip_fb_t_channel">Který kanál?</string>
-    <string name="mip_fb_t_movie">Který film nebo seriál?</string>
+    <string name="mip_fb_t_movie">Který film?</string>
     <string name="mip_fb_x_problem">Co přesně je špatně? (nepovinné)</string>
     <string name="mip_fb_x_wish">Napište, co byste chtěli vidět</string>
     <string name="mip_fb_x_other">Napište zprávu</string>
@@ -51,4 +51,15 @@
     <string name="mip_updating_banner">Na pozadí se aktualizuje TV program a videotéka (asi 5 min). Mezitím raději nemačkejte tlačítka.</string>
     <string name="mip_movies_updated">Videoklub aktualizován %1$s</string>
     <string name="mip_series_updated">Seriály aktualizovány %1$s</string>
+    <string name="mip_fb_k_sound">Špatný zvuk na kanálu</string>
+    <string name="mip_fb_k_series">Nefunguje seriál</string>
+    <string name="mip_fb_k_wish_series">Přidat seriál</string>
+    <string name="mip_fb_t_series">Který seriál?</string>
+    <string name="mip_fb_t_add_channel">Který kanál přidat?</string>
+    <string name="mip_fb_t_add_movie">Který film přidat?</string>
+    <string name="mip_fb_t_add_series">Který seriál přidat?</string>
+    <string name="mip_fb_channel_dead">Nahlásit operátorovi: kanál nefunguje</string>
+    <string name="mip_fb_channel_sound">Nahlásit operátorovi: špatný zvuk</string>
+    <string name="mip_fb_movie_dead">Nahlásit operátorovi: nefunguje</string>
+    <string name="mip_fb_movie_wish">Požádat operátora o přidání filmu</string>
 </resources>

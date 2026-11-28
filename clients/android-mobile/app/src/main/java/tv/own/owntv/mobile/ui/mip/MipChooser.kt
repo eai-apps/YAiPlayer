@@ -37,6 +37,7 @@ import org.koin.compose.koinInject
 import tv.own.owntv.core.R as CoreR
 import tv.own.owntv.core.mip.MipService
 import tv.own.owntv.core.mip.firstLoadNotice
+import tv.own.owntv.core.mip.feedbackFlow
 import tv.own.owntv.core.mip.logoutFlow
 import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
@@ -110,6 +111,7 @@ fun MipChooser(onEnter: (profileId: Long, pick: MipPick) -> Unit, modifier: Modi
             }
             if (tv.own.owntv.extras.radio.RadioFeature.AVAILABLE) PickRow(tv.own.owntv.extras.radio.RadioFeature.label(), MobileIcons.MusicNote) { showRadio = true }
             Spacer(Modifier.height(8.dp))
+            PickRow(stringResource(CoreR.string.mip_fb_title), MobileIcons.Info) { scope.launch { runCatching { mip.feedbackFlow(ctx) } } }
             PickRow(stringResource(CoreR.string.mip_logout), MobileIcons.Close) { scope.launch { mip.logoutFlow(ctx) } }
         }
     }

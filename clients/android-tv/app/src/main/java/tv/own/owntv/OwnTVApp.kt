@@ -1,5 +1,6 @@
 package tv.own.owntv
 
+import kotlinx.coroutines.flow.first
 import android.app.Application
 import android.content.Context
 import android.content.Intent
@@ -115,6 +116,15 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         // repository instead of relying on core to guess it, the same as the phone app does. A
         // default that happens to be right for one app is a trap for every other one.
         tv.own.owntv.core.CoreBuildInfo.releaseRepo = if (BuildConfig.MIP) "mlist-bid/miptv" else "eai-apps/YAiPlayer"
+
+        // miptv (owner 28.11): a problem report to the operator carries the device log by itself.
+        if (BuildConfig.MIP) tv.own.owntv.core.mip.MipReport.build = { ctx ->
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val dao = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.database.dao.SourceDao>()
+                val sources = runCatching { dao.observeAll().first() }.getOrDefault(emptyList())
+                tv.own.owntv.player.diagnostic.DiagnosticLogExporter.buildReport(ctx, sources)
+            }
+        }
         tv.own.owntv.core.CoreBuildInfo.releaseAssetMarker = if (BuildConfig.MIP) "miptv-TV" else "YAiPlayer-TV"
         // miptv (operator edition) has its own fixed releases: «mip-release» (main) and «mip-beta» (beta).
         if (BuildConfig.MIP) {
