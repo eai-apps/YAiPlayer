@@ -769,6 +769,7 @@ fun MobileShell(
                             onOpenDownloads = { navController.navigate(MobileDestination.DOWNLOADS.route) },
                         )
                     }
+                    if (!fullscreen) tv.own.owntv.mobile.ui.mip.MipUpdateBanner(Modifier.align(Alignment.TopCenter))
                     // Over the content rather than beside it, because that is what a floating window is.
                     if (showMini && miniStyle == SettingsRepository.MiniPlayerStyle.FLOATING) {
                         val live = channel
