@@ -441,6 +441,7 @@ internal fun GateVersionLine(modifier: Modifier = Modifier) {
     }
     val palette = tv.own.owntv.mobile.ui.stage.LocalStagePalette.current
     var showNotes by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var showCheck by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Column(modifier, horizontalAlignment = Alignment.End) {
         Text("v$current", style = stageText(13f, 700), color = palette.text)
         val line = when (state) {
@@ -458,18 +459,17 @@ internal fun GateVersionLine(modifier: Modifier = Modifier) {
                 style = tv.own.owntv.mobile.ui.stage.StageButtonStyle.PRIMARY,
                 modifier = Modifier.padding(top = 6.dp),
             )
-            if (showNotes) tv.own.owntv.mobile.ui.screens.settings.UpdateSheet(onDismiss = { showNotes = false }, checkOnOpen = false)
         } else if (manager != null && state !is tv.own.owntv.core.update.UpdateManager.State.Checking &&
             state !is tv.own.owntv.core.update.UpdateManager.State.Downloading
         ) {
             // Owner 28.11: a plain «Проверить обновления» here too — it opens the sheet with the notes.
-            var showCheck by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
             tv.own.owntv.mobile.ui.stage.StageButton(
                 text = stringResource(tv.own.owntv.core.R.string.settings_check_updates),
                 onClick = { showCheck = true },
                 modifier = Modifier.padding(top = 6.dp),
             )
-            if (showCheck) tv.own.owntv.mobile.ui.screens.settings.UpdateSheet(onDismiss = { showCheck = false }, checkOnOpen = true)
         }
+        if (showNotes) tv.own.owntv.mobile.ui.screens.settings.UpdateSheet(onDismiss = { showNotes = false }, checkOnOpen = false)
+        if (showCheck) tv.own.owntv.mobile.ui.screens.settings.UpdateSheet(onDismiss = { showCheck = false }, checkOnOpen = true)
     }
 }

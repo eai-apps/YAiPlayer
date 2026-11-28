@@ -432,6 +432,10 @@ internal fun GateVersionCorner(modifier: Modifier = Modifier) {
             now !is tv.own.owntv.core.update.UpdateManager.State.Downloading && now !is tv.own.owntv.core.update.UpdateManager.State.Available
         ) manager.check()
     }
+    // The dialogs live outside the state branches: the check itself changes the state (Checking), which used to remove
+    // the button — and the dialog with it — so it flashed and closed (owner 28.11).
+    var showNotes by remember { mutableStateOf(false) }
+    var showCheck by remember { mutableStateOf(false) }
     Column(modifier, horizontalAlignment = Alignment.End) {
         Text(if (tv.own.owntv.BuildConfig.BETA) tv.own.owntv.core.CoreBuildInfo.displayVersion else "v$current", style = tv.own.owntv.ui.theme.stageText(22, 700), color = StageColors.Text)
         val line = when (state) {
@@ -449,7 +453,6 @@ internal fun GateVersionCorner(modifier: Modifier = Modifier) {
             Spacer(Modifier.height(10.mpx))
             // Owner 26.11: «Обновить сейчас» here used to install at once, without the notes. Now one button opens the
             // same dialog as Settings (Added / Fixed / Improved of THIS version, then «Позже» / «Обновить сейчас»).
-            var showNotes by remember { mutableStateOf(false) }
             tv.own.owntv.ui.stage.StageButton(
                 text = stringResource(tv.own.owntv.core.R.string.update_now),
                 onClick = { showNotes = true },
@@ -457,20 +460,19 @@ internal fun GateVersionCorner(modifier: Modifier = Modifier) {
                 textSize = 19,
                 tinted = true,
             )
-            if (showNotes) tv.own.owntv.features.update.UpdateDialog(onDismiss = { showNotes = false }, checkOnOpen = false)
         } else if (manager != null && state !is tv.own.owntv.core.update.UpdateManager.State.Checking &&
             state !is tv.own.owntv.core.update.UpdateManager.State.Downloading
         ) {
             // Owner 28.11: a plain «Проверить обновления» here too — the check opens the same dialog with the notes.
             Spacer(Modifier.height(10.mpx))
-            var showCheck by remember { mutableStateOf(false) }
             tv.own.owntv.ui.stage.StageButton(
                 text = stringResource(tv.own.owntv.core.R.string.settings_check_updates),
                 onClick = { showCheck = true },
                 height = 46.mpx,
                 textSize = 17,
             )
-            if (showCheck) tv.own.owntv.features.update.UpdateDialog(onDismiss = { showCheck = false }, checkOnOpen = true)
         }
+        if (showNotes) tv.own.owntv.features.update.UpdateDialog(onDismiss = { showNotes = false }, checkOnOpen = false)
+        if (showCheck) tv.own.owntv.features.update.UpdateDialog(onDismiss = { showCheck = false }, checkOnOpen = true)
     }
 }

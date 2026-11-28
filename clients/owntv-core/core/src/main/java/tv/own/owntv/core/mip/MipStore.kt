@@ -71,6 +71,17 @@ class MipStore(context: Context) {
         get() = prefs.getString("expiry_shown_day", "") ?: ""
         set(v) { prefs.edit().putString("expiry_shown_day", v).apply() }
 
+    /**
+     * The session ends, but the profiles and sources made from the panel stay known (owner 28.11: a stale 401 or a failed
+     * sign-in used to wipe their ids, so the playlist and the channels were «lost» after signing in again).
+     */
+    fun endSession() {
+        prefs.edit().remove("token").remove("login").apply()
+        pendingToken = null
+        _session.value = null
+    }
+
+    /** Everything made from the panel is forgotten — only after the profiles and sources were removed (sign-out). */
     fun clear() {
         prefs.edit().clear().apply()
         pendingToken = null

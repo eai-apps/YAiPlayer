@@ -74,7 +74,10 @@ class MipService(
                 val text = r.body.string()
                 if (!r.isSuccessful) {
                     val detail = runCatching { JSONObject(text).optString("detail") }.getOrNull().orEmpty()
-                    if (r.code == 401 && token != null) { store.lastError = detail.ifBlank { null }; store.clear() }
+                    // Only the CURRENT session is ended by a 401; a late answer to an old token must not touch the new one.
+                    if (r.code == 401 && token != null && (token == store.session.value?.token || token == store.pendingToken)) {
+                        store.lastError = detail.ifBlank { null }; store.endSession()
+                    }
                     throw MipException(false, detail)
                 }
                 when {
@@ -97,7 +100,7 @@ class MipService(
             refresh()
         } catch (e: Exception) {
             // Without the profiles the app has nothing to show: stay on the sign-in screen with the reason.
-            store.clear()
+            store.endSession()
             throw (e as? MipException) ?: MipException(false, e.message ?: e.javaClass.simpleName)
         }
         if (store.pendingToken == null) throw MipException(false, "")
@@ -294,14 +297,23 @@ class MipService(
      * Signs out: the panel session ends, the profiles with their sources are removed from this device.
      * [forget] = also forget the remembered login and password (owner 28.11: by default they stay).
      */
-    suspend fun logout(forget: Boolean = false) = mutex.withLock {
-        runCatching { call("POST", "/api/app/logout", null, store.session.value?.token) }
-        dropSource(store.playlistSourceId)
-        dropSource(store.portalSourceId)
-        for (pid in listOf(store.playlistProfileId, store.portalProfileId, store.profileId)) dropProfile(pid)
+    suspend fun logout(forget: Boolean = false) {
+        // The session ends FIRST (owner 28.11: a stale request used to answer «Сессия недействительна» on the sign-in screen
+        // after a deliberate sign-out); the panel is told with the token that was current.
+        val token = store.session.value?.token
+        store.lastError = null
+        store.endSession()
+        if (token != null) runCatching { call("POST", "/api/app/logout", null, token) }
+        store.lastError = null
+        val playlistSource = store.playlistSourceId; val portalSource = store.portalSourceId
+        val ids = listOf(store.playlistProfileId, store.portalProfileId, store.profileId)
         if (forget) store.forget()
         store.clear()
-        purgeOrphanGuides()
+        mutex.withLock {
+            dropSource(playlistSource); dropSource(portalSource)
+            for (pid in ids) dropProfile(pid)
+            purgeOrphanGuides()
+        }
     }
 
     /** The guides of deleted portals go with them (owner 28.11: four copies of one guide made everything lag). */
