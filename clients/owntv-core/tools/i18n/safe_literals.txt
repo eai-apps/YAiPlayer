@@ -21,6 +21,7 @@
 
 3	technical	core/src/main/java/tv/own/owntv/core/CoreBuildInfo.kt	\0
 1	technical	core/src/main/java/tv/own/owntv/core/CoreBuildInfo.kt	Beta $versionName
+1	technical	core/src/main/java/tv/own/owntv/core/CoreBuildInfo.kt	YAiPlayer
 1	technical	core/src/main/java/tv/own/owntv/core/CoreBuildInfo.kt	ahXN00/OwnTV
 1	technical	core/src/main/java/tv/own/owntv/core/CoreBuildInfo.kt	beta
 1	log	core/src/main/java/tv/own/owntv/core/CorePerf.kt	OwnTVPerf
@@ -2919,18 +2920,19 @@
 2	technical	core/src/main/java/tv/own/owntv/core/mip/MipFeedback.kt	slow
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipFeedback.kt	wish_channels
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipFeedback.kt	wish_movies
-4	empty	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	\0
+6	empty	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	\0
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	/
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	/api/app/config
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	/api/app/feedback
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	/api/app/login
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	/api/app/logout
+1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	/api/app/logs
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	/api/app/notices/$id/read
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	/api/app/notices?lang=$lang
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	Authorization
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	Bearer $token
 3	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	GET
-4	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	POST
+5	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	POST
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	[
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	application/json
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	body
@@ -2945,7 +2947,7 @@
 1	json	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	lang
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	login
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	mac
-4	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	mip
+2	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	mip
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	network
 5	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	null
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	password
@@ -2953,6 +2955,7 @@
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	playlist_url
 3	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	portal_login
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	portal_url
+1	json	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	report
 2	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	ru
 2	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	serial
 1	json	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	target
@@ -2960,15 +2963,20 @@
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	title
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	token
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	uk
-1	json	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	version
+2	json	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	version
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipService.kt	{}
-8	empty	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	\0
+12	empty	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	\0
 2	technical	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	expires
 2	technical	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	expiry_shown_day
-2	technical	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	login
+4	preference-key	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	login
+1	preference-key	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	mip_saved_login_v1
 1	technical	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	mip_session_v1
+2	preference-key	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	password
 2	technical	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	payment_message
+2	preference-key	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	pending_$sourceId
+2	preference-key	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	playlist_profile
 2	technical	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	playlist_source
+2	preference-key	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	portal_profile
 2	technical	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	portal_source
 2	technical	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	profile_id
 2	technical	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	token
@@ -7981,6 +7989,7 @@
 1	log	player-core/src/main/java/tv/own/owntv/player/ZapTiming.kt	(zap key press to first frame ${it}ms)
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	$1***
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	$PREFIX${fmt.format(Date(timestamp))}$EXTENSION
+1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	${CoreBuildInfo.appName} Diagnostic Report
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	${m.groupValues[1]}***
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	${m.groupValues[1]}: ***
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	${match.groupValues[1]}***:***@
@@ -8004,7 +8013,7 @@
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Active Sources (${sources.size})
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Address : $REDACTED
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Android : ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})
-1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	App Version : YAiPlayer $appVer ($appCode)
+1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	App Version : ${CoreBuildInfo.appName} $appVer ($appCode)
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Device : ${Build.MANUFACTURER} ${Build.MODEL}
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	EPG URLs : $REDACTED ($count feed(s) configured)
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Export Time : ${dateFmt.format(Date(timestamp))}
@@ -8021,7 +8030,6 @@
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Sync : Live=${s.syncLive}, Movies=${s.syncMovies}, Series=${s.syncSeries}
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Type : ${s.type}
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	User : $REDACTED
-1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	YAiPlayer Diagnostic Report
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	[$timeStr] ${e.kind} · ${e.engine} · $liveStr
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	[Source #${idx + 1}]
 1	file-path	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	backup-share

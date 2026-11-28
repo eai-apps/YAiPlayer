@@ -46,8 +46,9 @@ private const val DEVICE = "Phone"
 fun MipLoginScreen(modifier: Modifier = Modifier) {
     val mip: MipService = koinInject()
     val scope = rememberCoroutineScope()
-    var login by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    // Owner 28.11: the login and the password are remembered on the device — not typed again after «Выход».
+    var login by remember { mutableStateOf(mip.savedLogin) }
+    var password by remember { mutableStateOf(mip.savedPassword) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val errEmpty = stringResource(CoreR.string.mip_err_empty)

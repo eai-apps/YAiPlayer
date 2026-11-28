@@ -2,6 +2,7 @@
 package tv.own.owntv.core.mip
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -82,54 +83,127 @@ class MipService(
             }
         }
 
-    /** Signs in and builds the profile and its sources from the panel. Throws [MipException]. */
+    /** Signs in and builds the profiles and their sources from the panel. Throws [MipException]. */
     suspend fun login(login: String, password: String, device: String) {
         val res = call("POST", "/api/app/login", JSONObject().put("login", login.trim()).put("password", password).put("device", device)) as? JSONObject
             ?: throw MipException(false, "")
         store.signIn(res.getString("token"), login.trim())
-        refresh()
+        try {
+            refresh()
+        } catch (e: Exception) {
+            // Without the profiles the app has nothing to show: back to the sign-in screen with the error.
+            store.clear()
+            throw (e as? MipException) ?: MipException(true, e.message ?: "")
+        }
+        store.remember(login.trim(), password)
     }
 
-    /** Pulls the panel's config (playlist, portal, expiry) and brings the local sources in line with it. */
+    /** What the device remembers for the sign-in screen (empty when the user chose «forget»). */
+    val savedLogin get() = store.savedLogin
+    val savedPassword get() = store.savedPassword
+
+    /** The profiles made from the panel: the playlist first, then the portal (ids, -1 = none). */
+    val playlistProfileId get() = store.playlistProfileId
+    val portalProfileId get() = store.portalProfileId
+    fun ownsProfile(id: Long) = id >= 0 && (id == store.playlistProfileId || id == store.portalProfileId)
+
+    /**
+     * Pulls the panel's config (playlist, portal, expiry) and brings the local profiles in line with it.
+     * Owner 28.11: the playlist and the Stalker portal are two separate profiles, never one mixed list;
+     * nothing else (no guest, no profiles of YAiPlayer) is kept on the device.
+     */
     suspend fun refresh() = mutex.withLock {
         val token = store.session.value?.token ?: return@withLock
         val cfg = call("GET", "/api/app/config", null, token) as? JSONObject ?: return@withLock
         store.expires = cfg.optString("expires")
         store.paymentMessage = cfg.optString("payment_message")
-        val pid = ensureProfile()
+        dropLegacyProfile()
         val playlist = cfg.optString("playlist_url").takeIf { it.isNotBlank() && it != "null" }
         val portal = cfg.optString("portal_url").takeIf { it.isNotBlank() && it != "null" }
+        val mac = cfg.optString("mac").takeIf { it.isNotBlank() && it != "null" }
         val epg = cfg.optString("epg_url").takeIf { it.isNotBlank() && it != "null" }?.let { if (it.startsWith("/")) MipConfig.BASE + it else it }
-        syncPlaylist(pid, playlist, epg)
-        syncPortal(pid, portal, cfg)
-        settings.setActiveProfile(pid)
-    }
+        val active = settings.activeProfileId.first()
 
-    private suspend fun ensureProfile(): Long {
-        val known = store.profileId
-        if (known >= 0 && profileDao.getById(known) != null) return known
-        val id = profiles.create(profileName, avatarId = 0, isKids = false, pin = null, fallbackName = profileName)
-        store.profileId = id
-        return id
-    }
-
-    private suspend fun syncPlaylist(pid: Long, url: String?, epg: String?) {
-        val old = store.playlistSourceId.takeIf { it >= 0 }?.let { sourceDao.getById(it) }
-        if (url == null) { old?.let { sources.deleteSource(it) }; store.playlistSourceId = -1; return }
-        if (old == null) {
-            val s = sources.addM3uSource(pid, playlistName, url, epgUrl = epg)
-            store.playlistSourceId = s.id
-            runCatching { catalog.enqueueSync(s.id, reason = "mip") }
-        } else if (old.url != url || old.epgUrl != epg) {
-            sourceDao.update(old.copy(url = url, epgUrl = epg))
-            runCatching { catalog.enqueueSync(old.id, reason = "mip") }
+        val playlistPid = if (playlist != null) ensureProfile(store.playlistProfileId, playlistName, avatar = 0).also { store.playlistProfileId = it } else -1L
+        val portalPid = if (portal != null && mac != null) ensureProfile(store.portalProfileId, portalName, avatar = 1).also { store.portalProfileId = it } else -1L
+        // The profile that will be on screen loads first; the other one loads when it is entered (no two big syncs at once).
+        val firstPid = when {
+            ownsProfile(active) && (active == playlistPid || active == portalPid) -> active
+            playlistPid >= 0 -> playlistPid
+            else -> portalPid
+        }
+        if (playlistPid >= 0) syncPlaylist(playlistPid, playlist!!, epg, now = playlistPid == firstPid)
+        else dropSource(store.playlistSourceId).also { store.playlistSourceId = -1; store.playlistProfileId = dropProfile(store.playlistProfileId) }
+        if (portalPid >= 0) syncPortal(portalPid, portal!!, mac!!, cfg, now = portalPid == firstPid)
+        else dropSource(store.portalSourceId).also { store.portalSourceId = -1; store.portalProfileId = dropProfile(store.portalProfileId) }
+        if (firstPid >= 0 && firstPid != active) settings.setActiveProfile(firstPid)
+        // Anything else (the guest of the base app, a profile left from an earlier sign-in) goes.
+        for (p in profileDao.getAllOnce()) if (p.id != playlistPid && p.id != portalPid && (playlistPid >= 0 || portalPid >= 0)) {
+            runCatching { profiles.delete(p) }
         }
     }
 
-    private suspend fun syncPortal(pid: Long, url: String?, cfg: JSONObject) {
+    /** The profile was entered from the chooser: its source loads now if it has not been loaded yet. */
+    suspend fun entered(profileId: Long) {
+        val sid = when (profileId) {
+            store.playlistProfileId -> store.playlistSourceId
+            store.portalProfileId -> store.portalSourceId
+            else -> -1L
+        }
+        if (sid >= 0 && store.pendingSync(sid)) {
+            store.setPendingSync(sid, false)
+            runCatching { catalog.enqueueSync(sid, reason = "mip") }
+        }
+    }
+
+    private suspend fun ensureProfile(known: Long, name: String, avatar: Int): Long {
+        val existing = known.takeIf { it >= 0 }?.let { profileDao.getById(it) }
+        if (existing != null) {
+            if (existing.name != name) profileDao.update(existing.copy(name = name))
+            return existing.id
+        }
+        return profiles.create(name, avatarId = avatar, isKids = false, pin = null, fallbackName = name)
+    }
+
+    /** Before 1.0.4 one profile «MIP» held both the playlist and the portal: its sources and itself go. */
+    private suspend fun dropLegacyProfile() {
+        val legacy = store.profileId.takeIf { it >= 0 } ?: return
+        if (legacy == store.playlistProfileId || legacy == store.portalProfileId) { store.profileId = -1; return }
+        dropSource(store.playlistSourceId); store.playlistSourceId = -1
+        dropSource(store.portalSourceId); store.portalSourceId = -1
+        store.profileId = -1
+        // The profile itself is removed with the other foreign ones once the new profiles exist.
+    }
+
+    private suspend fun dropSource(id: Long) {
+        if (id < 0) return
+        sourceDao.getById(id)?.let { runCatching { sources.deleteSource(it) } }
+    }
+
+    private suspend fun dropProfile(id: Long): Long {
+        if (id >= 0) profileDao.getById(id)?.let { runCatching { profiles.delete(it) } }
+        return -1L
+    }
+
+    private suspend fun start(sourceId: Long, now: Boolean) {
+        if (now) { store.setPendingSync(sourceId, false); runCatching { catalog.enqueueSync(sourceId, reason = "mip") } }
+        else store.setPendingSync(sourceId, true)
+    }
+
+    private suspend fun syncPlaylist(pid: Long, url: String, epg: String?, now: Boolean) {
+        val old = store.playlistSourceId.takeIf { it >= 0 }?.let { sourceDao.getById(it) }
+        if (old == null) {
+            val s = sources.addM3uSource(pid, playlistName, url, epgUrl = epg)
+            store.playlistSourceId = s.id
+            start(s.id, now)
+        } else if (old.url != url || old.epgUrl != epg) {
+            sourceDao.update(old.copy(url = url, epgUrl = epg))
+            start(old.id, now)
+        }
+    }
+
+    private suspend fun syncPortal(pid: Long, url: String, mac: String, cfg: JSONObject, now: Boolean) {
         val old = store.portalSourceId.takeIf { it >= 0 }?.let { sourceDao.getById(it) }
-        val mac = cfg.optString("mac").takeIf { it.isNotBlank() && it != "null" }
-        if (url == null || mac == null) { old?.let { sources.deleteSource(it) }; store.portalSourceId = -1; return }
         fun f(k: String) = cfg.optString(k).takeIf { it.isNotBlank() && it != "null" }
         if (old == null) {
             val s = sources.addStalkerSource(
@@ -138,11 +212,11 @@ class MipService(
                 login = f("portal_login"),
             )
             store.portalSourceId = s.id
-            runCatching { catalog.enqueueSync(s.id, reason = "mip") }
+            start(s.id, now)
         } else if (old.url != url || old.mac != mac || old.username != f("portal_login")) {
             sourceDao.update(old.copy(url = url, mac = mac, username = f("portal_login"),
                 stalkerSerialNumber = f("serial"), stalkerDeviceId = f("device_id"), stalkerDeviceId2 = f("device_id2")))
-            runCatching { catalog.enqueueSync(old.id, reason = "mip") }
+            start(old.id, now)
         }
     }
 
@@ -162,12 +236,23 @@ class MipService(
 
     suspend fun markRead(id: Long) { runCatching { call("POST", "/api/app/notices/$id/read", null, store.session.value?.token) } }
 
-    /** Signs out: the panel session ends, and the profile with its sources is removed from this device. */
-    suspend fun logout() = mutex.withLock {
+    /**
+     * Signs out: the panel session ends, the profiles with their sources are removed from this device.
+     * [forget] = also forget the remembered login and password (owner 28.11: by default they stay).
+     */
+    suspend fun logout(forget: Boolean = false) = mutex.withLock {
         runCatching { call("POST", "/api/app/logout", null, store.session.value?.token) }
-        for (sid in listOf(store.playlistSourceId, store.portalSourceId)) if (sid >= 0) sourceDao.getById(sid)?.let { runCatching { sources.deleteSource(it) } }
-        if (store.profileId >= 0) profileDao.getById(store.profileId)?.let { runCatching { profiles.delete(it) } }
+        dropSource(store.playlistSourceId)
+        dropSource(store.portalSourceId)
+        for (pid in listOf(store.playlistProfileId, store.portalProfileId, store.profileId)) dropProfile(pid)
+        if (forget) store.forget()
         store.clear()
+    }
+
+    /** The error log to the operator (panel «Журналы ошибок»). Throws [MipException]. */
+    suspend fun sendLog(report: String, version: String) {
+        val token = store.session.value?.token ?: throw MipException(false, "")
+        call("POST", "/api/app/logs", JSONObject().put("report", report.takeLast(300_000)).put("version", version), token)
     }
 
     /** What is to be shown now: the subscription warning (once a day, 5 days before the end and after it) and unread notices. */

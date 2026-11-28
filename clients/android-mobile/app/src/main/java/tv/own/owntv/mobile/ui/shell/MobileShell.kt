@@ -156,6 +156,8 @@ fun MobileShell(
     // miptv (operator edition): the only way in is the login and password from the panel.
     val mipService: tv.own.owntv.core.mip.MipService? = if (tv.own.owntv.mobile.BuildConfig.MIP) koinInject() else null
     val mipScope = androidx.compose.runtime.rememberCoroutineScope()
+    // «Видеоклуб» on «Что смотрим?» opens the portal profile on Movies once the shell is there.
+    var mipOpenMovies by remember { mutableStateOf(false) }
     if (mipService != null) {
         val mipSession by mipService.session.collectAsStateWithLifecycle()
         // Every start: pick up a changed playlist / portal / expiry from the panel.
@@ -188,6 +190,13 @@ fun MobileShell(
     }
     val loadedProfiles = profilesNow
     val activeId = activeNow
+    if (mipService != null && (activeId < 0L || loadedProfiles.none { it.id == activeId })) {
+        // miptv: the profiles come from the panel (MipService.refresh) — never YAiPlayer's setup wizard.
+        Box(modifier.fillMaxSize().background(tv.own.owntv.mobile.ui.stage.LocalStagePalette.current.page), contentAlignment = Alignment.Center) {
+            tv.own.owntv.mobile.ui.mip.MipLockup(markSize = 56, stacked = true)
+        }
+        return
+    }
     if (activeId < 0L || loadedProfiles.none { it.id == activeId }) {
         // The wizard reports the profile it activated, and that is the unlock — the same handover the
         // television does. Without it the shell would have a valid active profile and no session for
@@ -217,6 +226,17 @@ fun MobileShell(
             gateRequired = gateRequired,
         )
     ) {
+        if (mipService != null) {
+            // miptv (owner 28.11): «Что смотрим?» — playlist / Stalker portal / video club / radio / exit.
+            tv.own.owntv.mobile.ui.mip.MipChooser(
+                onEnter = { id, pick ->
+                    if (pick == tv.own.owntv.mobile.ui.mip.MipPick.VIDEOCLUB) mipOpenMovies = true
+                    gateSession.unlock(id)
+                },
+                modifier = modifier,
+            )
+            return
+        }
         ProfileGate(
             profiles = loadedProfiles,
             onEntered = { gateSession.unlock(it.id) },
@@ -233,7 +253,16 @@ fun MobileShell(
             onDismissRequest = { choosingProfile = false },
             properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
         ) {
-            ProfileGate(
+            if (mipService != null) {
+                tv.own.owntv.mobile.ui.mip.MipChooser(
+                    onEnter = { id, pick ->
+                        if (pick == tv.own.owntv.mobile.ui.mip.MipPick.VIDEOCLUB) mipOpenMovies = true
+                        gateSession.unlock(id)
+                        choosingProfile = false
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else ProfileGate(
                 profiles = loadedProfiles,
                 onEntered = {
                     gateSession.unlock(it.id)
@@ -329,6 +358,9 @@ fun MobileShell(
     val startupLive: StartupLiveSelection = koinInject()
     val startupUnavailable = stringResource(tv.own.owntv.mobile.R.string.settings_startup_channel_unavailable)
     var startupHandled by remember { mutableStateOf(false) }
+    LaunchedEffect(mipOpenMovies) {
+        if (mipOpenMovies) { mipOpenMovies = false; navController.navigateToTab(MobileDestination.MOVIES) }
+    }
     // Reaching this point already means the setup flow and the profile chooser are both behind us —
     // that is what the branches above guarantee — so there is nothing left to wait for.
     LaunchedEffect(Unit) {
@@ -716,7 +748,7 @@ fun MobileShell(
                         MobileNavHost(
                             navController = navController,
                             scrollToTop = shellViewModel.scrollToTop,
-                            onSwitchProfile = { if (mipService != null) mipScope.launch { mipService.logout() } else choosingProfile = true },
+                            onSwitchProfile = { choosingProfile = true },
                         )
                     }
                     // Low over the page, under the mini player: a sync running while the user browses is

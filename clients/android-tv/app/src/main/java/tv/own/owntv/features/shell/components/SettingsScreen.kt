@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberCoroutineScope
 import tv.own.owntv.core.mip.feedbackFlow
+import tv.own.owntv.core.mip.logoutFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -768,6 +769,13 @@ fun SettingsScreen(
             title = stringResource(R.string.mip_fb_title),
             desc = stringResource(R.string.mip_fb_desc),
             onClick = { ingestScope.launch { runCatching { mipFeedbackService?.feedbackFlow(mipFeedbackContext) } } },
+        ) else null,
+        // miptv (owner 28.11): «Выход» — by default the login and the password stay remembered on the device.
+        if (tv.own.owntv.BuildConfig.MIP) RootRow(
+            "mip_logout", TileTone.SECONDARY, OwnTVIcon.POWER,
+            title = stringResource(R.string.mip_logout),
+            desc = stringResource(R.string.mip_logout_desc),
+            onClick = { ingestScope.launch { runCatching { mipFeedbackService?.logoutFlow(mipFeedbackContext) } } },
         ) else null,
         RootRow(
             "app_icon", TileTone.SECONDARY, OwnTVIcon.PALETTE,

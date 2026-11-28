@@ -1,5 +1,6 @@
 package tv.own.owntv.mobile.ui.screens.settings
 
+import tv.own.owntv.core.mip.sendLogFlow
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.rememberScrollState
@@ -218,6 +219,24 @@ fun SettingsErrorLogPage(modifier: Modifier = Modifier) {
                         icon = MobileIcons.OpenInNew,
                         small = true,
                     )
+                    // miptv (owner 28.11): the same report straight to the operator's panel («Журналы ошибок»).
+                    if (tv.own.owntv.mobile.BuildConfig.MIP) {
+                        val mip: tv.own.owntv.core.mip.MipService = org.koin.compose.koinInject()
+                        StageButton(
+                            onClick = {
+                                scope.launch {
+                                    val report = withContext(Dispatchers.IO) {
+                                        val sources = runCatching { sourceDao.observeAll().first() }.getOrDefault(emptyList())
+                                        tv.own.owntv.player.diagnostic.DiagnosticLogExporter.buildReport(context, sources)
+                                    }
+                                    mip.sendLogFlow(context, report)
+                                }
+                            },
+                            text = stringResource(R.string.mip_log_send),
+                            icon = MobileIcons.Share,
+                            small = true,
+                        )
+                    }
                     if (!list.isNullOrEmpty()) {
                         StageButton(
                             onClick = {

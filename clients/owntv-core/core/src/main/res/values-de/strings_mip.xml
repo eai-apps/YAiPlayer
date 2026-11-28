@@ -19,4 +19,27 @@
     <string name="mip_fb_failed">Senden fehlgeschlagen. Prüfen Sie das Internet und versuchen Sie es erneut.</string>
     <string name="mip_fb_empty">Bitte schreiben Sie zuerst ein paar Worte.</string>
     <string name="mip_fb_back">Zurück</string>
+    <string name="mip_source_playlist">Playlist</string>
+    <string name="mip_source_portal">Stalker-Portal</string>
+    <string name="mip_videoclub">Videothek</string>
+    <string name="mip_choose_title">Was schauen wir?</string>
+    <string name="mip_logout">Abmelden</string>
+    <string name="mip_logout_desc">miptv auf diesem Gerät verlassen</string>
+    <string name="mip_logout_q">Von miptv abmelden?</string>
+    <string name="mip_logout_keep">Abmelden, Login und Passwort merken</string>
+    <string name="mip_logout_forget">Abmelden und Login vergessen</string>
+    <string name="mip_log_send">An den Betreiber senden</string>
+    <string name="mip_log_sent">Das Protokoll wurde an den Betreiber gesendet.</string>
+    <string name="mip_log_failed">Protokoll konnte nicht gesendet werden. Prüfen Sie das Internet.</string>
+    <string name="mip_radio">Radio</string>
+    <string name="mip_login_title">Anmeldung</string>
+    <string name="mip_login_hint">Geben Sie Login und Passwort ein, die Sie vom Betreiber erhalten haben</string>
+    <string name="mip_login_label">Login</string>
+    <string name="mip_password_label">Passwort</string>
+    <string name="mip_sign_in">Anmelden</string>
+    <string name="mip_signing_in">Anmeldung…</string>
+    <string name="mip_err_empty">Login und Passwort eingeben</string>
+    <string name="mip_err_network">Keine Verbindung zum Server. Prüfen Sie das Internet.</string>
+    <string name="mip_err_failed">Anmeldung fehlgeschlagen</string>
+    <string name="mip_support">Support: Wenden Sie sich an die Person, die Sie angeschlossen hat.</string>
 </resources>

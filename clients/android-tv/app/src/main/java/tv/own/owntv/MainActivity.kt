@@ -484,6 +484,27 @@ open class MainActivity : ComponentActivity() {
                             ) {
                                 tv.own.owntv.ui.components.BrandLockup(markSize = 72)
                             }
+                            // miptv: the profiles come from the panel (MipService.refresh) — never YAiPlayer's onboarding.
+                            mipService != null && (profile < 0L || !activeProfileKnown) -> Box(
+                                modifier = Modifier.fillMaxSize().background(tv.own.owntv.ui.theme.LocalStagePalette.current.page),
+                                contentAlignment = androidx.compose.ui.Alignment.Center,
+                            ) {
+                                tv.own.owntv.ui.components.BrandLockup(markSize = 72)
+                            }
+                            // miptv (owner 28.11): «Что смотрим?» — playlist / Stalker portal / video club / radio / exit.
+                            mipService != null && gateRequired && !authenticatedForActiveProfile -> {
+                                androidx.compose.runtime.LaunchedEffect(Unit) {
+                                    engines.onAppBackgrounded()
+                                    engines.discardBackgroundRestore()
+                                }
+                                tv.own.owntv.features.mip.MipChooser(
+                                    onEnter = { profileId, section ->
+                                        section?.let(viewModel::selectSection)
+                                        gateSession.authenticateProfile(profileId)
+                                    },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                             // Adding a profile from the gate → onboard the new profile.
                             addingProfile -> Onboarding(
                                 firstRun = false,
@@ -557,15 +578,9 @@ open class MainActivity : ComponentActivity() {
                                 onSwitchProfile = {
                                     // Stop playback first, in both editions.
                                     tv.own.owntv.features.profiles.stopPlaybackForProfileGate(shellViewModel, engines)
-                                    if (mipService != null) {
-                                        // MIP: no profile chooser — this is «sign out» (back to the login screen).
-                                        this@MainActivity.lifecycleScope.launch { mipService.logout() }
-                                    } else {
-                                        // Return to the "Who's watching?" gate — no app restart; force it open even with a
-                                        // single unpinned profile. requestSwitchProfile() clears the active profile
-                                        // authentication and raises the request.
-                                        gateSession.requestSwitchProfile()
-                                    }
+                                    // Return to the chooser — no app restart; force it open even with a single unpinned
+                                    // profile. miptv (owner 28.11): its own «Что смотрим?», never back to the sign-in screen.
+                                    gateSession.requestSwitchProfile()
                                 },
                                 modifier = Modifier.fillMaxSize(),
                             )

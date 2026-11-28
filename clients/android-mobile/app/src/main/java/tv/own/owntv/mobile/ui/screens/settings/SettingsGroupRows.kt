@@ -2,6 +2,7 @@ package tv.own.owntv.mobile.ui.screens.settings
 
 import androidx.compose.runtime.getValue
 import tv.own.owntv.core.mip.feedbackFlow
+import tv.own.owntv.core.mip.logoutFlow
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
@@ -601,6 +602,12 @@ private fun appSections(vm: SettingsViewModel): List<SettingSection> {
             "mip_feedback", MobileIcons.Info, stringResource(R.string.mip_fb_title), stringResource(R.string.mip_fb_desc),
             SettingValue.Opens(null),
             onClick = { mipScope.launch { runCatching { mipService.feedbackFlow(context) } } },
+        ),
+        // miptv (owner 28.11): «Выход» — by default the login and the password stay remembered on the device.
+        SettingItem(
+            "mip_logout", MobileIcons.Close, stringResource(R.string.mip_logout), stringResource(R.string.mip_logout_desc),
+            SettingValue.Opens(null),
+            onClick = { mipScope.launch { runCatching { mipService.logoutFlow(context) } } },
         ),
     )
 

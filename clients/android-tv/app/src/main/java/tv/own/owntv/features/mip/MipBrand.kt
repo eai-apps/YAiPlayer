@@ -204,3 +204,21 @@ fun MipBrandIntro(enabled: Boolean, beta: Boolean, modifier: Modifier = Modifier
         }
     }
 }
+
+/** The beta seal of miptv (owner 28.11: the YAiPlayer seal must not show here): mark, name and «BETA». */
+@Composable
+fun MipBetaBadge(modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .background(Brush.horizontalGradient(listOf(Violet, Pink, Orange)), androidx.compose.foundation.shape.RoundedCornerShape(50))
+            .padding(horizontal = 22.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        MipMark(28.dp)
+        BasicText(
+            stringResource(tv.own.owntv.core.R.string.mip_app_name) + " · " + stringResource(tv.own.owntv.core.R.string.mip_beta_tag),
+            style = androidx.compose.ui.text.TextStyle(color = NameWhite, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold),
+        )
+    }
+}

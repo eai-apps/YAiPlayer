@@ -138,6 +138,7 @@ class GuideOffer(
      * offer to load the reserve for it.
      */
     fun onProfileEntered() {
+        if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) return
         scope.launch {
             runCatching {
                 val active = db.profileDao().resolveExistingProfileId(settings.activeProfileId.first()) ?: return@launch

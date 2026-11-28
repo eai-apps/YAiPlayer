@@ -19,4 +19,27 @@
     <string name="mip_fb_failed">Odeslání se nezdařilo. Zkontrolujte internet a zkuste to znovu.</string>
     <string name="mip_fb_empty">Nejdřív napište pár slov.</string>
     <string name="mip_fb_back">Zpět</string>
+    <string name="mip_source_playlist">Playlist</string>
+    <string name="mip_source_portal">Stalker portál</string>
+    <string name="mip_videoclub">Videotéka</string>
+    <string name="mip_choose_title">Co budeme sledovat?</string>
+    <string name="mip_logout">Odhlásit</string>
+    <string name="mip_logout_desc">Odhlásit se z miptv na tomto zařízení</string>
+    <string name="mip_logout_q">Odhlásit se z miptv?</string>
+    <string name="mip_logout_keep">Odhlásit, zapamatovat přihlašovací údaje</string>
+    <string name="mip_logout_forget">Odhlásit a zapomenout přihlášení</string>
+    <string name="mip_log_send">Odeslat provozovateli</string>
+    <string name="mip_log_sent">Protokol byl odeslán provozovateli.</string>
+    <string name="mip_log_failed">Protokol se nepodařilo odeslat. Zkontrolujte internet.</string>
+    <string name="mip_radio">Rádio</string>
+    <string name="mip_login_title">Přihlášení</string>
+    <string name="mip_login_hint">Zadejte přihlašovací jméno a heslo od provozovatele</string>
+    <string name="mip_login_label">Přihlašovací jméno</string>
+    <string name="mip_password_label">Heslo</string>
+    <string name="mip_sign_in">Přihlásit</string>
+    <string name="mip_signing_in">Přihlašování…</string>
+    <string name="mip_err_empty">Zadejte jméno a heslo</string>
+    <string name="mip_err_network">Žádné spojení se serverem. Zkontrolujte internet.</string>
+    <string name="mip_err_failed">Přihlášení se nezdařilo</string>
+    <string name="mip_support">Podpora: obraťte se na osobu, která vás připojila.</string>
 </resources>

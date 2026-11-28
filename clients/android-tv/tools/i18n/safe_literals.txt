@@ -222,7 +222,8 @@
 1	log	app/src/main/java/tv/own/owntv/features/live/ZapTuneDelay.kt	(single-connection)
 1	log	app/src/main/java/tv/own/owntv/features/live/ZapTuneDelay.kt	isolated$panel
 1	log	app/src/main/java/tv/own/owntv/features/live/ZapTuneDelay.kt	rapid (previous press ${nowMs - (lastPressMs ?: nowMs)}ms ago)$panel
-3	empty	app/src/main/java/tv/own/owntv/features/mip/MipLoginScreen.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/features/mip/MipBrand.kt	·
+1	empty	app/src/main/java/tv/own/owntv/features/mip/MipLoginScreen.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/features/mip/MipLoginScreen.kt	TV
 1	technical	app/src/main/java/tv/own/owntv/features/mip/MipLoginScreen.kt	—
 1	technical	app/src/main/java/tv/own/owntv/features/mip/MipLoginScreen.kt	•
@@ -787,6 +788,7 @@
 2	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	live_layout
 2	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	live_opens_in
 1	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	mip_feedback
+1	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	mip_logout
 1	protocol	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	mpv
 2	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	navigation
 2	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	png

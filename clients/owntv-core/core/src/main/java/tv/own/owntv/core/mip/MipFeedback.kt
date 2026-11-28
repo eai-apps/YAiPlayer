@@ -77,3 +77,21 @@ suspend fun MipService.feedbackFlow(context: Context) {
     val ok = runCatching { sendFeedback(kind, target, text, version, lang) }
     say(a, a.getString(if (ok.isSuccess) R.string.mip_fb_sent else R.string.mip_fb_failed))
 }
+
+/**
+ * Settings / chooser → «Выход» (owner 28.11): sign out, by default remembering the login and the password so
+ * they need not be typed again; «forget» clears them too.
+ */
+suspend fun MipService.logoutFlow(context: Context) {
+    val a = context.activity() ?: return
+    val choice = pick(a, a.getString(R.string.mip_logout_q), listOf(a.getString(R.string.mip_logout_keep), a.getString(R.string.mip_logout_forget))) ?: return
+    logout(forget = choice == 1)
+}
+
+/** Error log → «Отправить оператору» (owner 28.11): the same report as the export, to the panel. */
+suspend fun MipService.sendLogFlow(context: Context, report: String) {
+    val a = context.activity() ?: return
+    val version = runCatching { a.packageManager.getPackageInfo(a.packageName, 0).versionName }.getOrNull().orEmpty()
+    val ok = runCatching { sendLog(report, version) }
+    say(a, a.getString(if (ok.isSuccess) R.string.mip_log_sent else R.string.mip_log_failed))
+}

@@ -96,6 +96,15 @@ object CoreBuildInfo {
         get() = if (releaseTag == "beta") "Beta $versionName" else versionName
 
 
+    /** The name in reports and diagnostics ("YAiPlayer"; the operator edition sets "miptv"). */
+    var appName: String = "YAiPlayer"
+
+    /**
+     * miptv (operator edition): the sources come from the operator's panel, so the app does not offer
+     * extra guide feeds when a profile is entered, before the operator's own guide has loaded (owner 28.11).
+     */
+    var operatorEdition: Boolean = false
+
     /** Whether channel preview (small player) is on until the user chooses; the phone app turns it off so a tap opens full screen. */
     var livePreviewDefault: Boolean = true
 

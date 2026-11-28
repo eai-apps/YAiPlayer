@@ -1,0 +1,110 @@
+// miptv (operator edition of YAiPlayer). Original code. See docs/MIP_PLAYER.md.
+package tv.own.owntv.mobile.ui.mip
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
+import tv.own.owntv.core.R as CoreR
+import tv.own.owntv.core.mip.MipService
+import tv.own.owntv.core.mip.logoutFlow
+import tv.own.owntv.mobile.ui.components.MobileIcons
+import tv.own.owntv.mobile.ui.stage.LocalStagePalette
+import tv.own.owntv.mobile.ui.stage.stageText
+
+/** What the person picked on «Что смотрим?»: the profile, and the video club opens on Movies. */
+enum class MipPick { PLAYLIST, PORTAL, VIDEOCLUB }
+
+/**
+ * miptv's «Что смотрим?» (owner 28.11) in place of YAiPlayer's «Кто смотрит?»: no account, no guest — the
+ * operator's playlist, the Stalker portal and its video club, the radio, and «Выход».
+ */
+@Composable
+fun MipChooser(onEnter: (profileId: Long, pick: MipPick) -> Unit, modifier: Modifier = Modifier) {
+    val mip: MipService = koinInject()
+    val profiles: tv.own.owntv.core.profile.ProfileManager = koinInject()
+    val profileDao: tv.own.owntv.core.database.dao.ProfileDao = koinInject()
+    val all by profileDao.observeAll().collectAsStateWithLifecycle(emptyList())
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val palette = LocalStagePalette.current
+    var showRadio by remember { mutableStateOf(false) }
+    if (showRadio) {
+        tv.own.owntv.extras.radio.RadioFeature.Screen(onBack = { showRadio = false })
+        return
+    }
+    val playlistId = mip.playlistProfileId.takeIf { id -> all.any { it.id == id } }
+    val portalId = mip.portalProfileId.takeIf { id -> all.any { it.id == id } }
+
+    fun enter(id: Long, pick: MipPick) = scope.launch {
+        profiles.switchTo(id)
+        mip.entered(id)
+        onEnter(id, pick)
+    }
+
+    Column(
+        modifier.fillMaxSize().background(palette.page).statusBarsPadding().verticalScroll(rememberScrollState())
+            .padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        tv.own.owntv.mobile.ui.profiles.GateVersionLine(Modifier.align(Alignment.End).padding(bottom = 18.dp))
+        MipLockup(markSize = 44, stacked = false)
+        if (tv.own.owntv.mobile.BuildConfig.BETA) MipBetaBadge(Modifier.padding(top = 14.dp))
+        Text(stringResource(CoreR.string.mip_choose_title), style = stageText(28f, 800), color = palette.text, modifier = Modifier.padding(top = 36.dp, bottom = 24.dp))
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (playlistId != null) PickRow(stringResource(CoreR.string.mip_source_playlist), MobileIcons.PlaylistPlay) { enter(playlistId, MipPick.PLAYLIST) }
+            if (portalId != null) {
+                PickRow(stringResource(CoreR.string.mip_source_portal), MobileIcons.LiveTv) { enter(portalId, MipPick.PORTAL) }
+                PickRow(stringResource(CoreR.string.mip_videoclub), MobileIcons.Movie) { enter(portalId, MipPick.VIDEOCLUB) }
+            }
+            if (tv.own.owntv.extras.radio.RadioFeature.AVAILABLE) PickRow(tv.own.owntv.extras.radio.RadioFeature.label(), MobileIcons.MusicNote) { showRadio = true }
+            Spacer(Modifier.height(8.dp))
+            PickRow(stringResource(CoreR.string.mip_logout), MobileIcons.Close) { scope.launch { mip.logoutFlow(ctx) } }
+        }
+    }
+}
+
+@Composable
+private fun PickRow(label: String, icon: ImageVector, onClick: () -> Unit) {
+    val palette = LocalStagePalette.current
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(palette.text.copy(alpha = 0.07f)).clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(palette.text.copy(alpha = 0.08f)), contentAlignment = Alignment.Center) {
+            tv.own.owntv.mobile.ui.stage.StageIcon(icon, 24.dp, palette.text)
+        }
+        Text(label, style = stageText(18f, 700), color = palette.text)
+    }
+}

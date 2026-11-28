@@ -4,7 +4,7 @@
     <string name="mip_app_name">miptv</string>
     <string name="mip_profile_name">MIP</string>
     <string name="mip_source_playlist">Плейлист</string>
-    <string name="mip_source_portal">Видеоклуб</string>
+    <string name="mip_source_portal">Сталкер-портал</string>
     <string name="mip_login_title">Вход</string>
     <string name="mip_login_hint">Введите логин и пароль, которые вам выдал оператор</string>
     <string name="mip_login_label">Логин</string>
@@ -39,4 +39,15 @@
     <string name="mip_fb_failed">Не удалось отправить. Проверьте интернет и попробуйте ещё раз.</string>
     <string name="mip_fb_empty">Сначала напишите пару слов.</string>
     <string name="mip_fb_back">Назад</string>
+    <string name="mip_videoclub">Видеоклуб</string>
+    <string name="mip_choose_title">Что смотрим?</string>
+    <string name="mip_logout">Выход</string>
+    <string name="mip_logout_desc">Выйти из miptv на этом устройстве</string>
+    <string name="mip_logout_q">Выйти из miptv?</string>
+    <string name="mip_logout_keep">Выйти, запомнить логин и пароль</string>
+    <string name="mip_logout_forget">Выйти и забыть логин</string>
+    <string name="mip_log_send">Отправить оператору</string>
+    <string name="mip_log_sent">Журнал отправлен оператору.</string>
+    <string name="mip_log_failed">Не удалось отправить журнал. Проверьте интернет и попробуйте ещё раз.</string>
+    <string name="mip_radio">Радио</string>
 </resources>

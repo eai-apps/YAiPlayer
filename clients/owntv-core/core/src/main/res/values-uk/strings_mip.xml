@@ -19,4 +19,27 @@
     <string name="mip_fb_failed">Не вдалося надіслати. Перевірте інтернет і спробуйте ще раз.</string>
     <string name="mip_fb_empty">Спочатку напишіть кілька слів.</string>
     <string name="mip_fb_back">Назад</string>
+    <string name="mip_source_playlist">Плейлист</string>
+    <string name="mip_source_portal">Сталкер-портал</string>
+    <string name="mip_videoclub">Відеоклуб</string>
+    <string name="mip_choose_title">Що дивимось?</string>
+    <string name="mip_logout">Вихід</string>
+    <string name="mip_logout_desc">Вийти з miptv на цьому пристрої</string>
+    <string name="mip_logout_q">Вийти з miptv?</string>
+    <string name="mip_logout_keep">Вийти, запам\'ятати логін і пароль</string>
+    <string name="mip_logout_forget">Вийти й забути логін</string>
+    <string name="mip_log_send">Надіслати оператору</string>
+    <string name="mip_log_sent">Журнал надіслано оператору.</string>
+    <string name="mip_log_failed">Не вдалося надіслати журнал. Перевірте інтернет і спробуйте ще раз.</string>
+    <string name="mip_radio">Радіо</string>
+    <string name="mip_login_title">Вхід</string>
+    <string name="mip_login_hint">Введіть логін і пароль, які вам видав оператор</string>
+    <string name="mip_login_label">Логін</string>
+    <string name="mip_password_label">Пароль</string>
+    <string name="mip_sign_in">Увійти</string>
+    <string name="mip_signing_in">Входимо…</string>
+    <string name="mip_err_empty">Введіть логін і пароль</string>
+    <string name="mip_err_network">Немає зв\'язку з сервером. Перевірте інтернет.</string>
+    <string name="mip_err_failed">Не вдалося увійти</string>
+    <string name="mip_support">Техпідтримка: зверніться до людини, яка вас підключила.</string>
 </resources>

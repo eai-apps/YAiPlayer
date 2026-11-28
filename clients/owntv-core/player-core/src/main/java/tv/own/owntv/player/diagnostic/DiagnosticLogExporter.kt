@@ -73,11 +73,11 @@ object DiagnosticLogExporter {
         val dateFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
 
         appendLine("======================================================================")
-        appendLine("YAiPlayer Diagnostic Report")
+        appendLine("${CoreBuildInfo.appName} Diagnostic Report")
         appendLine("======================================================================")
         val appVer = CoreBuildInfo.versionName.ifBlank { "unknown" }
         val appCode = CoreBuildInfo.versionCode
-        appendLine("App Version : YAiPlayer $appVer ($appCode)")
+        appendLine("App Version : ${CoreBuildInfo.appName} $appVer ($appCode)")
         appendLine("Device      : ${Build.MANUFACTURER} ${Build.MODEL}")
         appendLine("Android     : ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
         appendLine("Export Time : ${dateFmt.format(Date(timestamp))}")

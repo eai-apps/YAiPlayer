@@ -5,7 +5,7 @@
     <string name="mip_beta_tag" translatable="false">BETA</string>
     <string name="mip_profile_name">MIP</string>
     <string name="mip_source_playlist">Playlist</string>
-    <string name="mip_source_portal">Video club</string>
+    <string name="mip_source_portal">Stalker portal</string>
     <string name="mip_login_title">Sign in</string>
     <string name="mip_login_hint">Enter the login and password you received from your operator</string>
     <string name="mip_login_label">Login</string>
@@ -40,4 +40,15 @@
     <string name="mip_fb_failed">Could not send the message. Check your internet and try again.</string>
     <string name="mip_fb_empty">Please write a few words first.</string>
     <string name="mip_fb_back">Back</string>
+    <string name="mip_videoclub">Video club</string>
+    <string name="mip_choose_title">What are we watching?</string>
+    <string name="mip_logout">Sign out</string>
+    <string name="mip_logout_desc">Leave miptv on this device</string>
+    <string name="mip_logout_q">Sign out of miptv?</string>
+    <string name="mip_logout_keep">Sign out, remember login and password</string>
+    <string name="mip_logout_forget">Sign out and forget login</string>
+    <string name="mip_log_send">Send to operator</string>
+    <string name="mip_log_sent">The log has been sent to the operator.</string>
+    <string name="mip_log_failed">Could not send the log. Check your internet and try again.</string>
+    <string name="mip_radio">Radio</string>
 </resources>

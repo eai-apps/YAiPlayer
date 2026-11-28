@@ -1,5 +1,6 @@
 package tv.own.owntv.features.more
 
+import tv.own.owntv.core.mip.sendLogFlow
 import androidx.compose.ui.graphics.asImageBitmap
 import tv.own.owntv.ui.theme.stageTone
 import androidx.activity.compose.BackHandler
@@ -561,6 +562,20 @@ internal fun ErrorLogPage(setEntry: (() -> Boolean) -> Unit, onCountChanged: () 
             StageTool(stringResource(R.string.settings_export_log), boxed = true, icon = OwnTVIcon.DOWNLOADS, modifier = Modifier.focusRequester(exportFocus), onClick = {
                 showExportDialog = true
             })
+            // miptv (owner 28.11): the same report straight to the operator's panel («Журналы ошибок»).
+            if (tv.own.owntv.BuildConfig.MIP) {
+                val mip: tv.own.owntv.core.mip.MipService = org.koin.compose.koinInject()
+                val sourceDao: tv.own.owntv.core.database.dao.SourceDao = org.koin.compose.koinInject()
+                StageTool(stringResource(tv.own.owntv.core.R.string.mip_log_send), boxed = true, icon = OwnTVIcon.SHARE, onClick = {
+                    scope.launch {
+                        val report = withContext(Dispatchers.IO) {
+                            val sources = runCatching { sourceDao.observeAll().first() }.getOrDefault(emptyList())
+                            tv.own.owntv.player.diagnostic.DiagnosticLogExporter.buildReport(context, sources)
+                        }
+                        mip.sendLogFlow(context, report)
+                    }
+                })
+            }
             if (!entries.isNullOrEmpty()) StageTool(stringResource(R.string.settings_clear_log), icon = OwnTVIcon.TRASH, danger = true, onClick = {
                 PlaybackErrorLog.clear(context)
                 exportPath = null

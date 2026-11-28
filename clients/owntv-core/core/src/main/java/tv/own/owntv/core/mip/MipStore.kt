@@ -23,9 +23,20 @@ class MipStore(context: Context) {
         _session.value = read()
     }
 
+    /** Before 1.0.4 one profile held both sources; now kept only to clean it up. */
     var profileId: Long
         get() = prefs.getLong("profile_id", -1L)
         set(v) { prefs.edit().putLong("profile_id", v).apply() }
+    /** Owner 28.11: the playlist and the portal are separate profiles, never mixed in one channel list. */
+    var playlistProfileId: Long
+        get() = prefs.getLong("playlist_profile", -1L)
+        set(v) { prefs.edit().putLong("playlist_profile", v).apply() }
+    var portalProfileId: Long
+        get() = prefs.getLong("portal_profile", -1L)
+        set(v) { prefs.edit().putLong("portal_profile", v).apply() }
+    /** A source made from the panel that has not been synced yet: it loads when its profile is entered. */
+    fun pendingSync(sourceId: Long) = prefs.getBoolean("pending_$sourceId", false)
+    fun setPendingSync(sourceId: Long, pending: Boolean) { prefs.edit().putBoolean("pending_$sourceId", pending).apply() }
     var playlistSourceId: Long
         get() = prefs.getLong("playlist_source", -1L)
         set(v) { prefs.edit().putLong("playlist_source", v).apply() }
@@ -48,4 +59,11 @@ class MipStore(context: Context) {
         prefs.edit().clear().apply()
         _session.value = null
     }
+
+    /** Login and password remembered on this device (owner 28.11: not typed again after every exit). */
+    private val saved = context.getSharedPreferences("mip_saved_login_v1", Context.MODE_PRIVATE)
+    val savedLogin: String get() = saved.getString("login", "") ?: ""
+    val savedPassword: String get() = saved.getString("password", "") ?: ""
+    fun remember(login: String, password: String) { saved.edit().putString("login", login).putString("password", password).apply() }
+    fun forget() { saved.edit().clear().apply() }
 }

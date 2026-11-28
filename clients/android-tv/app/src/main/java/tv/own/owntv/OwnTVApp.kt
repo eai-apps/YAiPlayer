@@ -118,6 +118,9 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         tv.own.owntv.core.CoreBuildInfo.releaseAssetMarker = if (BuildConfig.MIP) "miptv-TV" else "YAiPlayer-TV"
         // miptv (operator edition) has its own fixed releases: «mip-release» (main) and «mip-beta» (beta).
         if (BuildConfig.MIP) {
+            // Reports and diagnostics say miptv; no extra guide feeds are offered over the operator's own (owner 28.11).
+            tv.own.owntv.core.CoreBuildInfo.appName = getString(tv.own.owntv.core.R.string.mip_app_name)
+            tv.own.owntv.core.CoreBuildInfo.operatorEdition = true
             tv.own.owntv.core.CoreBuildInfo.releaseTag = if (BuildConfig.BETA) "mip-beta" else "mip-release"
         } else if (BuildConfig.BETA) tv.own.owntv.core.CoreBuildInfo.releaseTag = "beta"
         // Fixed for this process before any player exists: the setting applies only after a restart.
