@@ -428,7 +428,7 @@ internal val TV_OPTIMIZER_READY: Boolean = tv.own.owntv.mobile.BuildConfig.DEBUG
  * one exists, and «Обновить сейчас» right here.
  */
 @Composable
-private fun GateVersionLine(modifier: Modifier = Modifier) {
+internal fun GateVersionLine(modifier: Modifier = Modifier) {
     val manager = runCatching { org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.update.UpdateManager>() }.getOrNull()
     val current = tv.own.owntv.mobile.BuildConfig.VERSION_NAME
     val state = manager?.state?.collectAsStateWithLifecycle()?.value
@@ -436,6 +436,7 @@ private fun GateVersionLine(modifier: Modifier = Modifier) {
         if (manager?.state?.value == tv.own.owntv.core.update.UpdateManager.State.Idle) manager.check()
     }
     val palette = tv.own.owntv.mobile.ui.stage.LocalStagePalette.current
+    var showNotes by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Column(modifier, horizontalAlignment = Alignment.End) {
         Text("v$current", style = stageText(13f, 700), color = palette.text)
         val line = when (state) {
@@ -449,10 +450,11 @@ private fun GateVersionLine(modifier: Modifier = Modifier) {
         if (state is tv.own.owntv.core.update.UpdateManager.State.Available) {
             tv.own.owntv.mobile.ui.stage.StageButton(
                 text = stringResource(tv.own.owntv.core.R.string.update_now),
-                onClick = { manager.downloadAndInstall() },
+                onClick = { showNotes = true },
                 style = tv.own.owntv.mobile.ui.stage.StageButtonStyle.PRIMARY,
                 modifier = Modifier.padding(top = 6.dp),
             )
+            if (showNotes) tv.own.owntv.mobile.ui.screens.settings.UpdateSheet(onDismiss = { showNotes = false }, checkOnOpen = false)
         }
     }
 }

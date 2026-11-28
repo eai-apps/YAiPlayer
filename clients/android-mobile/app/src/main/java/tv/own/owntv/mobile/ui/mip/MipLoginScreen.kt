@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -92,5 +93,11 @@ fun MipLoginScreen(modifier: Modifier = Modifier) {
                 Text(stringResource(if (busy) CoreR.string.mip_signing_in else CoreR.string.mip_sign_in))
             }
         }
+        // Owner 28.11: the version and the update check (with the notes) on the sign-in screen, as in YAiPlayer.
+        tv.own.owntv.mobile.ui.profiles.GateVersionLine(
+            Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 12.dp, end = 16.dp),
+        )
     }
 }
+
+private fun Modifier.statusBarsPadding(): Modifier = this.then(Modifier.statusBarsPadding())

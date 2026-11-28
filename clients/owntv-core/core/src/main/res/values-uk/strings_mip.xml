@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mip_fb_title">Повідомити оператору</string>
+    <string name="mip_fb_desc">Повідомити про проблему або побажати канали та фільми</string>
+    <string name="mip_fb_kind">Про що повідомлення?</string>
+    <string name="mip_fb_k_channel">Не працює канал</string>
+    <string name="mip_fb_k_slow">Гальмує або погана якість</string>
+    <string name="mip_fb_k_movie">Не працює фільм чи серіал</string>
+    <string name="mip_fb_k_wish_channels">Хочу нові канали</string>
+    <string name="mip_fb_k_wish_movies">Хочу нові фільми чи серіали</string>
+    <string name="mip_fb_k_other">Інше</string>
+    <string name="mip_fb_t_channel">Який канал?</string>
+    <string name="mip_fb_t_movie">Який фільм чи серіал?</string>
+    <string name="mip_fb_x_problem">Що саме не так? (можна не писати)</string>
+    <string name="mip_fb_x_wish">Напишіть, що хотіли б бачити</string>
+    <string name="mip_fb_x_other">Напишіть повідомлення</string>
+    <string name="mip_fb_send">Надіслати</string>
+    <string name="mip_fb_sent">Дякуємо! Повідомлення надіслано оператору.</string>
+    <string name="mip_fb_failed">Не вдалося надіслати. Перевірте інтернет і спробуйте ще раз.</string>
+    <string name="mip_fb_empty">Спочатку напишіть кілька слів.</string>
+    <string name="mip_fb_back">Назад</string>
+</resources>

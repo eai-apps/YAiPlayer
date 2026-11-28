@@ -421,7 +421,7 @@ private fun AddTile(onClick: () -> Unit, label: String = stringResource(R.string
  * and «Обновить сейчас» when a newer build is out (the beta's own channel on the beta).
  */
 @Composable
-private fun GateVersionCorner(modifier: Modifier = Modifier) {
+internal fun GateVersionCorner(modifier: Modifier = Modifier) {
     val manager = runCatching { org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.update.UpdateManager>() }.getOrNull()
     val current = tv.own.owntv.BuildConfig.VERSION_NAME
     val state = manager?.state?.collectAsStateWithLifecycle()?.value

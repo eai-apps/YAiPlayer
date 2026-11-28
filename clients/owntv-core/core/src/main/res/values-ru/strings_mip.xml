@@ -20,4 +20,23 @@
     <string name="mip_expired_title">Подписка закончилась</string>
     <string name="mip_expired_body">Доступ закончился %1$s.</string>
     <string name="mip_support">Техподдержка: обратитесь к человеку, который вас подключил.</string>
+    <string name="mip_fb_title">Сообщить оператору</string>
+    <string name="mip_fb_desc">Сообщить о проблеме или пожелать каналы и фильмы</string>
+    <string name="mip_fb_kind">О чём сообщение?</string>
+    <string name="mip_fb_k_channel">Не работает канал</string>
+    <string name="mip_fb_k_slow">Тормозит или плохое качество</string>
+    <string name="mip_fb_k_movie">Не работает фильм или сериал</string>
+    <string name="mip_fb_k_wish_channels">Хочу новые каналы</string>
+    <string name="mip_fb_k_wish_movies">Хочу новые фильмы или сериалы</string>
+    <string name="mip_fb_k_other">Другое</string>
+    <string name="mip_fb_t_channel">Какой канал?</string>
+    <string name="mip_fb_t_movie">Какой фильм или сериал?</string>
+    <string name="mip_fb_x_problem">Что именно не так? (можно не писать)</string>
+    <string name="mip_fb_x_wish">Напишите, что хотели бы видеть</string>
+    <string name="mip_fb_x_other">Напишите сообщение</string>
+    <string name="mip_fb_send">Отправить</string>
+    <string name="mip_fb_sent">Спасибо! Сообщение отправлено оператору.</string>
+    <string name="mip_fb_failed">Не удалось отправить. Проверьте интернет и попробуйте ещё раз.</string>
+    <string name="mip_fb_empty">Сначала напишите пару слов.</string>
+    <string name="mip_fb_back">Назад</string>
 </resources>

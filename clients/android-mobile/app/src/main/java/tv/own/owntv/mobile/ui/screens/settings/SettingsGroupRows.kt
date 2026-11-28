@@ -1,6 +1,8 @@
 package tv.own.owntv.mobile.ui.screens.settings
 
 import androidx.compose.runtime.getValue
+import tv.own.owntv.core.mip.feedbackFlow
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -591,6 +593,17 @@ private fun appSections(vm: SettingsViewModel): List<SettingSection> {
     val dnsHost = dns.dohUrl.ifBlank { dns.host }.removePrefix("https://").substringBefore('/')
     val volume = remember(root) { volumeName(context, root.ifBlank { null }) }
 
+    // miptv (owner 28.11): a short questionnaire to the operator — a channel/film does not work, wishes.
+    val mipScope = androidx.compose.runtime.rememberCoroutineScope()
+    val mipService: tv.own.owntv.core.mip.MipService? = if (tv.own.owntv.mobile.BuildConfig.MIP) org.koin.compose.koinInject() else null
+    val mipFeedbackItems = if (mipService == null) emptyList() else listOf(
+        SettingItem(
+            "mip_feedback", MobileIcons.Info, stringResource(R.string.mip_fb_title), stringResource(R.string.mip_fb_desc),
+            SettingValue.Opens(null),
+            onClick = { mipScope.launch { runCatching { mipService.feedbackFlow(context) } } },
+        ),
+    )
+
     var channelSheet by remember { mutableStateOf(false) }
     if (channelSheet) {
         StartupChannelSheet(vm, onPick = { picked -> vm.setStartupChannel(picked); channelSheet = false }, onDismiss = { channelSheet = false })
@@ -634,7 +647,7 @@ private fun appSections(vm: SettingsViewModel): List<SettingSection> {
                     "update_startup", MobileIcons.Refresh, stringResource(R.string.settings_update_startup),
                     stringResource(R.string.settings_line_when_app_opens), updateOnStart,
                 ) { vm.edit { setUpdateCheckOnStart(it) } },
-            ),
+            ) + mipFeedbackItems,
         ),
         SettingSection(
             stringResource(R.string.settings_group_network),

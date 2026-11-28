@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mip_fb_title">Nachricht an den Betreiber</string>
+    <string name="mip_fb_desc">Ein Problem melden oder Sender und Filme vorschlagen</string>
+    <string name="mip_fb_kind">Worum geht es?</string>
+    <string name="mip_fb_k_channel">Ein Sender funktioniert nicht</string>
+    <string name="mip_fb_k_slow">Ruckelt oder schlechte Qualität</string>
+    <string name="mip_fb_k_movie">Ein Film oder eine Serie funktioniert nicht</string>
+    <string name="mip_fb_k_wish_channels">Ich wünsche neue Sender</string>
+    <string name="mip_fb_k_wish_movies">Ich wünsche neue Filme oder Serien</string>
+    <string name="mip_fb_k_other">Etwas anderes</string>
+    <string name="mip_fb_t_channel">Welcher Sender?</string>
+    <string name="mip_fb_t_movie">Welcher Film oder welche Serie?</string>
+    <string name="mip_fb_x_problem">Was genau ist das Problem? (optional)</string>
+    <string name="mip_fb_x_wish">Schreiben Sie, was Sie sich wünschen</string>
+    <string name="mip_fb_x_other">Schreiben Sie Ihre Nachricht</string>
+    <string name="mip_fb_send">Senden</string>
+    <string name="mip_fb_sent">Danke! Ihre Nachricht wurde an den Betreiber gesendet.</string>
+    <string name="mip_fb_failed">Senden fehlgeschlagen. Prüfen Sie das Internet und versuchen Sie es erneut.</string>
+    <string name="mip_fb_empty">Bitte schreiben Sie zuerst ein paar Worte.</string>
+    <string name="mip_fb_back">Zurück</string>
+</resources>

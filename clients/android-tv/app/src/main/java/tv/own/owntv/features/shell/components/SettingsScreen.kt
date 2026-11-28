@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberCoroutineScope
+import tv.own.owntv.core.mip.feedbackFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -371,6 +372,8 @@ fun SettingsScreen(
     // stale. From the entries there is nothing to keep in step. ROOT gets one it never uses, which
     // is cheaper than a list that can be wrong.
     val rowFocus = remember { SettingsTab.entries.associateWith { FocusRequester() } }
+    val mipFeedbackService: tv.own.owntv.core.mip.MipService? = if (tv.own.owntv.BuildConfig.MIP) org.koin.compose.koinInject() else null
+    val mipFeedbackContext = androidx.compose.ui.platform.LocalContext.current
     // Mini player is a popup on the Watching & recording page, not a screen of its own. The settings
     // search still lists it by name, so it needs a way to say "open that popup on arrival".
     var openMiniPlayer by rememberSaveable { mutableStateOf(false) }
@@ -759,6 +762,13 @@ fun SettingsScreen(
             focus = rowFocus.getValue(SettingsTab.LANGUAGE),
             onClick = { open(SettingsTab.LANGUAGE) },
         ),
+        // miptv (owner 28.11): a short questionnaire to the operator — a channel/film does not work, wishes.
+        if (tv.own.owntv.BuildConfig.MIP) RootRow(
+            "mip_feedback", TileTone.PRIMARY, OwnTVIcon.INFO,
+            title = stringResource(R.string.mip_fb_title),
+            desc = stringResource(R.string.mip_fb_desc),
+            onClick = { ingestScope.launch { runCatching { mipFeedbackService?.feedbackFlow(mipFeedbackContext) } } },
+        ) else null,
         RootRow(
             "app_icon", TileTone.SECONDARY, OwnTVIcon.PALETTE,
             title = stringResource(R.string.settings_app_icon), desc = stringResource(R.string.settings_app_icon_summary),

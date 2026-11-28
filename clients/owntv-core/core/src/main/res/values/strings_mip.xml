@@ -21,4 +21,23 @@
     <string name="mip_expired_title">Subscription has ended</string>
     <string name="mip_expired_body">Your access ended on %1$s.</string>
     <string name="mip_support">Support: contact the person who connected you.</string>
+    <string name="mip_fb_title">Message to the operator</string>
+    <string name="mip_fb_desc">Report a problem or suggest channels and movies</string>
+    <string name="mip_fb_kind">What is it about?</string>
+    <string name="mip_fb_k_channel">A channel does not work</string>
+    <string name="mip_fb_k_slow">Lagging or poor quality</string>
+    <string name="mip_fb_k_movie">A movie or series does not work</string>
+    <string name="mip_fb_k_wish_channels">I want new channels</string>
+    <string name="mip_fb_k_wish_movies">I want new movies or series</string>
+    <string name="mip_fb_k_other">Something else</string>
+    <string name="mip_fb_t_channel">Which channel?</string>
+    <string name="mip_fb_t_movie">Which movie or series?</string>
+    <string name="mip_fb_x_problem">What exactly is wrong? (optional)</string>
+    <string name="mip_fb_x_wish">Write what you would like to see</string>
+    <string name="mip_fb_x_other">Write your message</string>
+    <string name="mip_fb_send">Send</string>
+    <string name="mip_fb_sent">Thank you! Your message has been sent to the operator.</string>
+    <string name="mip_fb_failed">Could not send the message. Check your internet and try again.</string>
+    <string name="mip_fb_empty">Please write a few words first.</string>
+    <string name="mip_fb_back">Back</string>
 </resources>

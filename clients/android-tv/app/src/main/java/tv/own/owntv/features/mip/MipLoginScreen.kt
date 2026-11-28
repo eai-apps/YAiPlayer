@@ -110,5 +110,7 @@ fun MipLoginScreen(modifier: Modifier = Modifier) {
             })
             error?.let { Text(it, style = stageText(22, 600), color = Color(0xFFEF4444)) }
         }
+        // Owner 28.11: the version and the update check (with the notes) on the sign-in screen, as in YAiPlayer.
+        tv.own.owntv.features.profiles.GateVersionCorner(Modifier.align(Alignment.TopEnd).padding(top = 36.dp, end = 48.dp))
     }
 }

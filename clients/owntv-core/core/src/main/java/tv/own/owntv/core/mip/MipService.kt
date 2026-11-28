@@ -154,6 +154,12 @@ class MipService(
         }
     }
 
+    /** A message to the operator (problem with a channel or a film, a wish). Throws [MipException]; shows in the panel's «Сообщения от абонентов». */
+    suspend fun sendFeedback(kind: String, target: String, text: String, version: String, lang: String) {
+        val token = store.session.value?.token ?: throw MipException(false, "")
+        call("POST", "/api/app/feedback", JSONObject().put("kind", kind).put("target", target).put("text", text).put("version", version).put("lang", lang), token)
+    }
+
     suspend fun markRead(id: Long) { runCatching { call("POST", "/api/app/notices/$id/read", null, store.session.value?.token) } }
 
     /** Signs out: the panel session ends, and the profile with its sources is removed from this device. */
