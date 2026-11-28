@@ -26,8 +26,8 @@
     <string name="mip_logout">Abmelden</string>
     <string name="mip_logout_desc">miptv auf diesem Gerät verlassen</string>
     <string name="mip_logout_q">Von miptv abmelden?</string>
-    <string name="mip_logout_keep">Abmelden, Login und Passwort merken</string>
-    <string name="mip_logout_forget">Abmelden und Login vergessen</string>
+    <string name="mip_logout_keep">Abmelden (Kanäle, Programm und Login bleiben)</string>
+    <string name="mip_logout_forget">Abmelden und Login samt Passwort vergessen</string>
     <string name="mip_log_send">An den Betreiber senden</string>
     <string name="mip_log_sent">Das Protokoll wurde an den Betreiber gesendet.</string>
     <string name="mip_log_failed">Protokoll konnte nicht gesendet werden. Prüfen Sie das Internet.</string>
@@ -47,4 +47,8 @@
     <string name="mip_first_load_body">Das erste Laden der Sender und des TV-Programms dauert etwa 5–7 Minuten und läuft im Hintergrund. Sie können sofort schauen, das Menü kann in dieser Zeit aber etwas langsamer sein.</string>
     <string name="mip_guide_updated">TV-Programm aktualisiert %1$s</string>
     <string name="mip_guide_loading">TV-Programm wird geladen…</string>
+    <string name="mip_logout_wipe">Abmelden und alles löschen (Kanäle, Programm, Login)</string>
+    <string name="mip_updating_banner">TV-Programm und Videothek werden im Hintergrund aktualisiert (ca. 5 Min.). Bitte währenddessen keine Tasten drücken.</string>
+    <string name="mip_movies_updated">Videoclub aktualisiert %1$s</string>
+    <string name="mip_series_updated">Serien aktualisiert %1$s</string>
 </resources>

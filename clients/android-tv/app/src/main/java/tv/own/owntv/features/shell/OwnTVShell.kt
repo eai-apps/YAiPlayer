@@ -1666,6 +1666,7 @@ fun OwnTVShell(
       // backgrounded first import, remainder worker, auto refresh — but never over fullscreen video.
       if (playerMode != PlayerMode.FULLSCREEN) {
           tv.own.owntv.features.shell.components.SyncStatusPill(modifier = Modifier.align(Alignment.TopCenter))
+          tv.own.owntv.features.mip.MipUpdateBanner(modifier = Modifier.align(Alignment.TopCenter))
       }
 
       // Player surface — hoisted so it persists across fullscreen <-> mini (same call site = the

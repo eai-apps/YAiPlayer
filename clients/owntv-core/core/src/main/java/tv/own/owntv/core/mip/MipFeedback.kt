@@ -84,8 +84,8 @@ suspend fun MipService.feedbackFlow(context: Context) {
  */
 suspend fun MipService.logoutFlow(context: Context) {
     val a = context.activity() ?: return
-    val choice = pick(a, a.getString(R.string.mip_logout_q), listOf(a.getString(R.string.mip_logout_keep), a.getString(R.string.mip_logout_forget))) ?: return
-    logout(forget = choice == 1)
+    val choice = pick(a, a.getString(R.string.mip_logout_q), listOf(a.getString(R.string.mip_logout_keep), a.getString(R.string.mip_logout_forget), a.getString(R.string.mip_logout_wipe))) ?: return
+    logout(mode = choice)
 }
 
 /** Error log → «Отправить оператору» (owner 28.11): the same report as the export, to the panel. */

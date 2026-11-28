@@ -82,6 +82,12 @@ class MipStore(context: Context) {
     }
 
     /** Everything made from the panel is forgotten — only after the profiles and sources were removed (sign-out). */
+    /** The login whose profiles and sources are on the device: another login starts from scratch. */
+    var dataLogin: String
+        get() = dataPrefs.getString("login", "") ?: ""
+        set(v) { dataPrefs.edit().putString("login", v).apply() }
+    private val dataPrefs = context.getSharedPreferences("mip_data_owner_v1", Context.MODE_PRIVATE)
+
     fun clear() {
         prefs.edit().clear().apply()
         pendingToken = null

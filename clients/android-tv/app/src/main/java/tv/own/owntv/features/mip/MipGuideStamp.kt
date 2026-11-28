@@ -26,3 +26,21 @@ fun rememberMipGuideStamp(): String? {
     val text = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(time))
     return stringResource(CoreR.string.mip_guide_updated, text)
 }
+
+/** «Видеоклуб обновлён …» / «Сериалы обновлены …» (series = true) for the active profile; null outside miptv or before the first load. */
+@Composable
+fun rememberMipVodStamp(series: Boolean): String? {
+    if (!tv.own.owntv.core.CoreBuildInfo.operatorEdition) return null
+    val mip: tv.own.owntv.core.mip.MipService = koinInject()
+    val settings: tv.own.owntv.core.settings.SettingsRepository = koinInject()
+    val pid by settings.activeProfileId.collectAsState(initial = -1L)
+    val at by produceState<Long?>(null, pid) {
+        while (true) {
+            value = runCatching { mip.libraryUpdatedAt(pid) }.getOrNull()
+            kotlinx.coroutines.delay(60_000L)
+        }
+    }
+    val time = at ?: return null
+    val text = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(time))
+    return stringResource(if (series) CoreR.string.mip_series_updated else CoreR.string.mip_movies_updated, text)
+}

@@ -136,7 +136,7 @@ class StalkerEpgLoader(
         var best: Outcome? = null
         // Hours or days: learnt from the first reply (see below). Null until something answered.
         var unitIsHours: Boolean? = null
-        for (period in PERIODS) {
+        for (period in if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) OPERATOR_PERIODS else PERIODS) {
             // Once a request has answered, only one asking for more hours can improve on it. Owner 20.11:
             // this used to compare the raw numbers — after `7` (read as 7 hours → 10 h of guide) and a failed
             // `168`, the `3` stopped the loop and 72, 48 and 24 hours were never asked for.
@@ -329,6 +329,9 @@ class StalkerEpgLoader(
          * retains anyway; the shorter ones exist for panels that cannot build a week in one go.
          */
         val PERIODS = listOf(7, 168, 3, 72, 48, 1, 24)
+        // miptv (owner 28.11): the 7-day request is a ~190 MB answer that is refused after minutes of downloading and then
+        // 72 hours is taken anyway — it is simply not asked for.
+        val OPERATOR_PERIODS = listOf(7, 72, 3, 48, 1, 24)
 
         /** The hours of guide worth accepting for a request of [period]: half of it, read as days (≤ 14) or hours. */
         fun wantedSpanHours(period: Int, windowHours: Long = Long.MAX_VALUE): Long =

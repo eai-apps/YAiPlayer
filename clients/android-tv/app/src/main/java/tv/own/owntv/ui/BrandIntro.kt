@@ -157,23 +157,24 @@ fun YaiBadge(modifier: Modifier = Modifier, scale: Float = 1f, extra: String? = 
         // the badge, larger, in a warm yellow-to-orange «fire» gradient, like a sub-profile title.
         if (!extra.isNullOrBlank()) {
             androidx.compose.foundation.layout.Spacer(Modifier.width((22 * scale).dp))
+            androidx.compose.foundation.layout.Column {
             BasicText(
-                extra,
-                style = TextStyle(
-                    brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                        listOf(Color(0xFFFFE259), Color(0xFFFFA751), Color(0xFFFF6A3D)),
+                    extra,
+                    style = TextStyle(
+                        brush = androidx.compose.ui.graphics.Brush.linearGradient(
+                            listOf(Color(0xFFFFE259), Color(0xFFFFA751), Color(0xFFFF6A3D)),
+                        ),
+                        fontSize = (24 * scale).sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        shadow = androidx.compose.ui.graphics.Shadow(Color(0x99FF6A00), blurRadius = 14f),
                     ),
-                    fontSize = (24 * scale).sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    shadow = androidx.compose.ui.graphics.Shadow(Color(0x99FF6A00), blurRadius = 14f),
-                ),
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            )
-            // miptv (owner 28.11): when this playlist's / portal's TV guide was last updated, in its own colour.
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+                // miptv (owner 28.11): when the TV guide was last updated — small, under the title, so it never runs into the chips.
             if (tv.own.owntv.BuildConfig.MIP) tv.own.owntv.features.mip.rememberMipGuideStamp()?.let { stamp ->
-                androidx.compose.foundation.layout.Spacer(Modifier.width((16 * scale).dp))
-                BasicText(stamp, style = TextStyle(color = Color(0xFF7DD3FC), fontSize = (16 * scale).sp, fontWeight = FontWeight.SemiBold), maxLines = 1)
+                BasicText(stamp, style = TextStyle(color = Color(0xFF7DD3FC), fontSize = (13 * scale).sp, fontWeight = FontWeight.Medium), maxLines = 1)
+            }
             }
         }
     }

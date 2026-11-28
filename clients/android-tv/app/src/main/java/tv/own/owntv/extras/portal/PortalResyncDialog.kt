@@ -128,7 +128,7 @@ fun PortalResyncDialog(
         title = stringResource(R.string.portal_resync_submenu_title),
         // Owner 12.11: say at once when an update is already running, and which step it is on.
         body = running?.let { stringResource(R.string.sync_already_running, it.step, it.total, tv.own.owntv.core.sync.BuiltinGuide.displayName(androidx.compose.ui.platform.LocalContext.current, it.name)) }
-            ?: source?.name ?: stringResource(R.string.content_all_playlists),
+            ?: ((source?.name ?: stringResource(R.string.content_all_playlists)) + mipStampsLine()),
         buttons = {
             StageButton(stringResource(R.string.common_cancel), onClick = onDismiss, height = 56.mpx, textSize = 19)
         },
@@ -169,4 +169,14 @@ fun PortalResyncDialog(
             leading = { StagePopupIcon(OwnTVIcon.CALENDAR) },
         )
     }
+}
+
+/** miptv (owner 28.11): «· ТВ-программа … · Видеоклуб … · Сериалы …» next to the source name in the sync dialog. */
+@androidx.compose.runtime.Composable
+private fun mipStampsLine(): String {
+    if (!tv.own.owntv.core.CoreBuildInfo.operatorEdition) return ""
+    val guide = tv.own.owntv.features.mip.rememberMipGuideStamp()
+    val movies = tv.own.owntv.features.mip.rememberMipVodStamp(false)
+    val series = tv.own.owntv.features.mip.rememberMipVodStamp(true)
+    return listOfNotNull(guide, movies, series).joinToString(separator = "\n", prefix = "\n")
 }

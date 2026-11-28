@@ -159,8 +159,11 @@ fun cinematicQualityBadges(qualityRank: Int, advertisedCapabilities: String?): L
 
 /** "Movies" 46/800, then the crumb "‹ **Disney+ Kids Movies** · 136 titles" (no ‹ when the column is on screen). */
 @Composable
-internal fun VodHeader(section: String, category: String, count: String?, showChevron: Boolean, modifier: Modifier = Modifier) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(22.mpx), verticalAlignment = Alignment.Bottom) {
+internal fun VodHeader(section: String, category: String, count: String?, showChevron: Boolean, modifier: Modifier = Modifier, series: Boolean? = null) {
+    // miptv (owner 28.11): when the video club / the series were last updated, small, under the heading.
+    val stamp = if (series != null) tv.own.owntv.features.mip.rememberMipVodStamp(series) else null
+    androidx.compose.foundation.layout.Column(modifier) {
+    Row(Modifier, horizontalArrangement = Arrangement.spacedBy(22.mpx), verticalAlignment = Alignment.Bottom) {
         Text(section, style = stageText(46, 800, (-1).mpxSp), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(
             Modifier.padding(bottom = 3.mpx),
@@ -174,6 +177,8 @@ internal fun VodHeader(section: String, category: String, count: String?, showCh
             )
             if (count != null) Text("· $count", style = stageText(20, 500), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+    }
+    stamp?.let { Text(it, style = stageText(14, 500), color = Color(0xFF7DD3FC), maxLines = 1) }
     }
 }
 

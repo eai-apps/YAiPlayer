@@ -95,6 +95,9 @@ class MipService(
         store.lastError = null
         val res = call("POST", "/api/app/login", JSONObject().put("login", login.trim()).put("password", password).put("device", device)) as? JSONObject
             ?: throw MipException(false, "")
+        // Another login than the one whose lists are on the device: start from scratch (never show someone else's lists).
+        if (store.dataLogin.isNotBlank() && store.dataLogin != login.trim()) wipeLocal()
+        store.dataLogin = login.trim()
         store.signIn(res.getString("token"), login.trim(), publish = false)
         try {
             refresh()
@@ -297,7 +300,11 @@ class MipService(
      * Signs out: the panel session ends, the profiles with their sources are removed from this device.
      * [forget] = also forget the remembered login and password (owner 28.11: by default they stay).
      */
-    suspend fun logout(forget: Boolean = false) {
+    /**
+     * [mode]: 0 = sign out, the lists, the guide and the login stay (quick sign-in, nothing loads again);
+     * 1 = also forget the login and password; 2 = delete everything made from the panel on this device.
+     */
+    suspend fun logout(mode: Int = 0) {
         // The session ends FIRST (owner 28.11: a stale request used to answer «Сессия недействительна» on the sign-in screen
         // after a deliberate sign-out); the panel is told with the token that was current.
         val token = store.session.value?.token
@@ -305,15 +312,28 @@ class MipService(
         store.endSession()
         if (token != null) runCatching { call("POST", "/api/app/logout", null, token) }
         store.lastError = null
+        if (mode >= 1) store.forget()
+        if (mode >= 2) { store.dataLogin = ""; wipeLocal() }
+    }
+
+    /** Removes the profiles, the sources and the guides made from the panel (the rest of the device is untouched). */
+    private suspend fun wipeLocal() = mutex.withLock {
         val playlistSource = store.playlistSourceId; val portalSource = store.portalSourceId
         val ids = listOf(store.playlistProfileId, store.portalProfileId, store.profileId)
-        if (forget) store.forget()
         store.clear()
-        mutex.withLock {
-            dropSource(playlistSource); dropSource(portalSource)
-            for (pid in ids) dropProfile(pid)
-            purgeOrphanGuides()
+        dropSource(playlistSource); dropSource(portalSource)
+        for (pid in ids) dropProfile(pid)
+        purgeOrphanGuides()
+    }
+
+    /** When the channels and the video club (movies, series) of [profileId]'s source were last loaded; null = not yet. */
+    suspend fun libraryUpdatedAt(profileId: Long): Long? {
+        val sid = when (profileId) {
+            store.playlistProfileId -> store.playlistSourceId
+            store.portalProfileId -> store.portalSourceId
+            else -> return null
         }
+        return sourceDao.getById(sid)?.lastSyncAt
     }
 
     /** The guides of deleted portals go with them (owner 28.11: four copies of one guide made everything lag). */

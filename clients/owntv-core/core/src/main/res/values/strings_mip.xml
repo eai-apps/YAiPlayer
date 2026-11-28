@@ -45,8 +45,8 @@
     <string name="mip_logout">Sign out</string>
     <string name="mip_logout_desc">Leave miptv on this device</string>
     <string name="mip_logout_q">Sign out of miptv?</string>
-    <string name="mip_logout_keep">Sign out, remember login and password</string>
-    <string name="mip_logout_forget">Sign out and forget login</string>
+    <string name="mip_logout_keep">Sign out (keep channels, guide and login)</string>
+    <string name="mip_logout_forget">Sign out and forget login and password</string>
     <string name="mip_log_send">Send to operator</string>
     <string name="mip_log_sent">The log has been sent to the operator.</string>
     <string name="mip_log_failed">Could not send the log. Check your internet and try again.</string>
@@ -56,4 +56,8 @@
     <string name="mip_first_load_body">The first load of channels and the TV guide takes about 5–7 minutes and runs in the background. You can watch right away, but meanwhile the menu may be a little slower.</string>
     <string name="mip_guide_updated">TV guide updated %1$s</string>
     <string name="mip_guide_loading">TV guide is loading…</string>
+    <string name="mip_logout_wipe">Sign out and delete everything (channels, guide, login)</string>
+    <string name="mip_updating_banner">Updating the guide and the video club in the background (about 5 min). Better not to press buttons meanwhile.</string>
+    <string name="mip_movies_updated">Video club updated %1$s</string>
+    <string name="mip_series_updated">Series updated %1$s</string>
 </resources>

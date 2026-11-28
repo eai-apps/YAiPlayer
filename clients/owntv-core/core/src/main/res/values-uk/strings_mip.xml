@@ -26,8 +26,8 @@
     <string name="mip_logout">Вихід</string>
     <string name="mip_logout_desc">Вийти з miptv на цьому пристрої</string>
     <string name="mip_logout_q">Вийти з miptv?</string>
-    <string name="mip_logout_keep">Вийти, запам\'ятати логін і пароль</string>
-    <string name="mip_logout_forget">Вийти й забути логін</string>
+    <string name="mip_logout_keep">Вийти (канали, телепрограма й логін збережуться)</string>
+    <string name="mip_logout_forget">Вийти й забути логін і пароль</string>
     <string name="mip_log_send">Надіслати оператору</string>
     <string name="mip_log_sent">Журнал надіслано оператору.</string>
     <string name="mip_log_failed">Не вдалося надіслати журнал. Перевірте інтернет і спробуйте ще раз.</string>
@@ -47,4 +47,8 @@
     <string name="mip_first_load_body">Перше завантаження каналів і телепрограми триває приблизно 5–7 хвилин і йде у фоні. Дивитися можна одразу, але в цей час меню може трохи пригальмовувати.</string>
     <string name="mip_guide_updated">Телепрограму оновлено %1$s</string>
     <string name="mip_guide_loading">Телепрограма завантажується…</string>
+    <string name="mip_logout_wipe">Вийти й видалити все (канали, телепрограму, логін)</string>
+    <string name="mip_updating_banner">Триває оновлення телепрограми й відеотеки (близько 5 хвилин). Краще не натискати кнопки.</string>
+    <string name="mip_movies_updated">Відеоклуб оновлено %1$s</string>
+    <string name="mip_series_updated">Серіали оновлено %1$s</string>
 </resources>
