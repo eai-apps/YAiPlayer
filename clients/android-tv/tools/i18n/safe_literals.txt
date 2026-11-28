@@ -229,6 +229,8 @@
 1	log	app/src/main/java/tv/own/owntv/features/live/ZapTuneDelay.kt	isolated$panel
 1	log	app/src/main/java/tv/own/owntv/features/live/ZapTuneDelay.kt	rapid (previous press ${nowMs - (lastPressMs ?: nowMs)}ms ago)$panel
 1	technical	app/src/main/java/tv/own/owntv/features/mip/MipBrand.kt	·
+1	uri	app/src/main/java/tv/own/owntv/features/mip/MipChooser.kt	https://github.com/mlist-bid/miptv/releases/download/mip-beta/miptv-Mobile-beta.apk
+1	uri	app/src/main/java/tv/own/owntv/features/mip/MipChooser.kt	https://github.com/mlist-bid/miptv/releases/download/mip-release/miptv-Mobile.apk
 1	empty	app/src/main/java/tv/own/owntv/features/mip/MipLoginScreen.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/features/mip/MipLoginScreen.kt	TV
 1	technical	app/src/main/java/tv/own/owntv/features/mip/MipLoginScreen.kt	—

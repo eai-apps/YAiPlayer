@@ -46,7 +46,7 @@ class EpgSyncWorker(
         // miptv: a playlist's own guide must never queue behind a portal's ten-minute guide write
         // (the manual «refresh» then looked dead): it runs beside it, outside the shared gate.
         val sid = inputData.getLong(KEY_SOURCE_ID, Long.MIN_VALUE)
-        val isPortal = store.getAll().firstOrNull { it.id == sid }?.url?.startsWith("stalker://") == true
+        val isPortal = store.getAll().firstOrNull { it.id == sid }?.url?.let { tv.own.owntv.core.repository.EpgRepository.stalkerSourceIdOf(it) } != null
         if (tv.own.owntv.core.CoreBuildInfo.operatorEdition && !isPortal) return doWorkGated()
         return tv.own.owntv.core.sync.SyncGate.heavy { doWorkGated() }
     }
