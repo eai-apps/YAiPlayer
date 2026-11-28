@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -105,9 +106,10 @@ fun MipMark(size: Dp, modifier: Modifier = Modifier) {
 /** «miptv» in lowercase, «mip» white and «tv» warm. */
 @Composable
 fun MipWordmark(fontSize: Int, modifier: Modifier = Modifier) {
+    val name = stringResource(tv.own.owntv.core.R.string.mip_app_name)
     Row(modifier) {
-        "miptv".forEachIndexed { i, c ->
-            BasicText(c.toString(), style = TextStyle(color = if (i < 3) NameWhite else NameWarm, fontSize = fontSize.sp, fontFamily = MipFont, fontWeight = FontWeight.Bold))
+        name.forEachIndexed { i, c ->
+            BasicText(c.toString(), style = TextStyle(color = if (i < name.length - 2) NameWhite else NameWarm, fontSize = fontSize.sp, fontFamily = MipFont, fontWeight = FontWeight.Bold))
         }
     }
 }
@@ -137,6 +139,8 @@ fun MipLockup(markSize: Int, stacked: Boolean, modifier: Modifier = Modifier) {
 fun MipBrandIntro(enabled: Boolean, beta: Boolean, modifier: Modifier = Modifier) {
     var visible by remember { mutableStateOf(enabled && !MipIntroState.played) }
     if (!visible) return
+    val name = stringResource(tv.own.owntv.core.R.string.mip_app_name)
+    val betaTag = stringResource(tv.own.owntv.core.R.string.mip_beta_tag)
     val body = remember { Animatable(0f) }
     val line = remember { Animatable(0f) }
     val open = remember { Animatable(0f) }
@@ -175,8 +179,8 @@ fun MipBrandIntro(enabled: Boolean, beta: Boolean, modifier: Modifier = Modifier
             }
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                "miptv".forEachIndexed { i, c ->
-                    val p = letters[i].value
+                name.forEachIndexed { i, c ->
+                    val p = letters.getOrNull(i)?.value ?: 1f
                     BasicText(
                         c.toString(),
                         modifier = Modifier.graphicsLayer {
@@ -185,14 +189,14 @@ fun MipBrandIntro(enabled: Boolean, beta: Boolean, modifier: Modifier = Modifier
                             scaleX = s; scaleY = s
                             translationY = (1f - p) * 14.dp.toPx()
                         },
-                        style = TextStyle(color = if (i < 3) NameWhite else NameWarm, fontSize = 64.sp, fontFamily = MipFont, fontWeight = FontWeight.Bold),
+                        style = TextStyle(color = if (i < name.length - 2) NameWhite else NameWarm, fontSize = 64.sp, fontFamily = MipFont, fontWeight = FontWeight.Bold),
                     )
                 }
             }
             if (beta) {
                 Spacer(Modifier.height(14.dp))
                 BasicText(
-                    "BETA",
+                    betaTag,
                     modifier = Modifier.background(Color(0xFFFFC83D), androidx.compose.foundation.shape.RoundedCornerShape(50)).graphicsLayer { alpha = letters[4].value }.padding(horizontal = 18.dp, vertical = 4.dp),
                     style = TextStyle(color = Color(0xFF1B1147), fontSize = 20.sp, fontFamily = MipFont, fontWeight = FontWeight.Bold),
                 )

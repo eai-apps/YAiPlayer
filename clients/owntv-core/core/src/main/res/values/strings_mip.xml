@@ -2,6 +2,7 @@
 <!-- miptv (operator edition): login with the panel's login and password. See docs/MIP_PLAYER.md. -->
 <resources>
     <string name="mip_app_name">miptv</string>
+    <string name="mip_beta_tag" translatable="false">BETA</string>
     <string name="mip_profile_name">MIP</string>
     <string name="mip_source_playlist">Playlist</string>
     <string name="mip_source_portal">Video club</string>

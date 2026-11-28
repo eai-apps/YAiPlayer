@@ -143,7 +143,7 @@ fun YaiBadge(modifier: Modifier = Modifier, scale: Float = 1f) {
         YaiLogoMark((36 * scale).dp)
         androidx.compose.foundation.layout.Spacer(Modifier.width((10 * scale).dp))
         Column {
-            BasicText(if (tv.own.owntv.mobile.BuildConfig.MIP) "miptv" else "YAiPlayer", style = TextStyle(color = Color.White, fontSize = (17 * scale).sp, fontWeight = FontWeight.Bold))
+            BasicText(if (tv.own.owntv.mobile.BuildConfig.MIP) androidx.compose.ui.res.stringResource(tv.own.owntv.core.R.string.mip_app_name) else "YAiPlayer", style = TextStyle(color = Color.White, fontSize = (17 * scale).sp, fontWeight = FontWeight.Bold))
             BasicText(
                 "v" + androidx.compose.ui.platform.LocalContext.current.let { c ->
                     runCatching { c.packageManager.getPackageInfo(c.packageName, 0).versionName }.getOrNull().orEmpty()

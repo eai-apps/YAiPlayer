@@ -100,7 +100,7 @@ private val YAIPLAYER_TV_PACKAGE = if (tv.own.owntv.mobile.BuildConfig.BETA) "ya
 private data class AppShortcut(val label: String, val target: String, val color: Color)
 
 private val APP_SHORTCUTS = listOf(
-    AppShortcut(if (tv.own.owntv.mobile.BuildConfig.MIP) "miptv" else "YAiPlayer", if (tv.own.owntv.mobile.BuildConfig.MIP) "com.mlist.miptv.tv" else YAIPLAYER_TV_PACKAGE, Color(0xFF7C4DFF)),
+    AppShortcut("YAiPlayer", YAIPLAYER_TV_PACKAGE, Color(0xFF7C4DFF)),
     AppShortcut("YouTube", "https://www.youtube.com", Color(0xFFE53935)),
     AppShortcut("Netflix", "https://www.netflix.com/title", Color(0xFFB71C1C)),
     AppShortcut("Prime Video", "https://app.primevideo.com", Color(0xFF1E88E5)),
@@ -562,6 +562,7 @@ private fun AppsRow(onLaunch: (String) -> Unit) {
     val palette = LocalStagePalette.current
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         APP_SHORTCUTS.forEach { app ->
+            if (tv.own.owntv.mobile.BuildConfig.MIP && app.target == YAIPLAYER_TV_PACKAGE) return@forEach // miptv: no YAiPlayer shortcut
             Column(
                 Modifier.width(64.dp).clip(RoundedCornerShape(12.dp)).clickable { onLaunch(app.target) }.padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
