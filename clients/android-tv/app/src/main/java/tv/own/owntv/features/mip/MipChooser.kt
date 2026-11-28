@@ -115,9 +115,16 @@ fun MipChooser(onEnter: (profileId: Long, section: MainSection?) -> Unit, modifi
                 }
                 // Owner 28.11: «Сообщение оператору» right here, next to «Выход» — what does not work, what to add, or just a message.
                 Tile(stringResource(CoreR.string.mip_fb_title), OwnTVIcon.INFO, focus()) { scope.launch { runCatching { mip.feedbackFlow(ctx) } } }
-                Tile(stringResource(CoreR.string.mip_logout), OwnTVIcon.POWER, focus()) { scope.launch { mip.logoutFlow(ctx) } }
             }
         }
+        // Owner 29.11: «Выход» is a small button in the bottom-right corner, like «Проверить обновления» at the top.
+        tv.own.owntv.ui.stage.StageButton(
+            text = stringResource(CoreR.string.mip_logout),
+            onClick = { scope.launch { mip.logoutFlow(ctx) } },
+            height = 46.dp,
+            textSize = 17,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 40.dp, end = 48.dp),
+        )
         tv.own.owntv.features.profiles.GateVersionCorner(Modifier.align(Alignment.TopEnd).padding(top = 36.dp, end = 48.dp))
         if (tv.own.owntv.BuildConfig.BETA) MipBetaBadge(Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp))
     }

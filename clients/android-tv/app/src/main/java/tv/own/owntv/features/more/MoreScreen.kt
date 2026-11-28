@@ -62,6 +62,7 @@ import tv.own.owntv.features.profiles.PinPrompt
 import tv.own.owntv.features.settings.BackupScreen
 import tv.own.owntv.features.settings.DeveloperScreen
 import tv.own.owntv.features.settings.LocalSyncScreen
+import tv.own.owntv.core.mip.feedbackFlow
 import tv.own.owntv.features.settings.SettingsViewModel
 import tv.own.owntv.features.settings.lock.SettingsPinViewModel
 import tv.own.owntv.core.settings.guardsPage
@@ -212,12 +213,25 @@ fun MoreScreen(
             GroupLabel(stringResource(R.string.more_group_your_things))
             item(MoreItem.FAVORITES, OwnTVIcon.FAVORITE, stringResource(R.string.content_category_favorites), favorites.total.toString(), false)
             item(MoreItem.HISTORY, OwnTVIcon.HISTORY, stringResource(R.string.content_category_history), history.total.toString(), false)
+            if (tv.own.owntv.BuildConfig.MIP) {
+                // miptv (owner 29.11): no backup and no local sync here — «Сообщение оператору» takes their place.
+                val mipSvc: tv.own.owntv.core.mip.MipService = org.koin.compose.koinInject()
+                val mipCtx = androidx.compose.ui.platform.LocalContext.current
+                GroupLabel(stringResource(tv.own.owntv.core.R.string.mip_fb_title))
+                StageGroupItem(
+                    text = stringResource(tv.own.owntv.core.R.string.mip_fb_title),
+                    icon = OwnTVIcon.INFO,
+                    selected = false,
+                    onClick = { scope.launch { runCatching { mipSvc.feedbackFlow(mipCtx) } } },
+                )
+            } else {
             GroupLabel(stringResource(R.string.more_group_keep_safe))
             item(
                 MoreItem.BACKUP, OwnTVIcon.DOWNLOADS, stringResource(R.string.settings_backup_restore),
                 lastBackup?.let { relativeShort(it.at) } ?: stringResource(R.string.common_never), lastBackup == null,
             )
             item(MoreItem.LOCAL_SYNC, OwnTVIcon.PHONE, stringResource(R.string.local_sync_title), stringResource(if (sync.listening) R.string.common_on else R.string.common_off), false)
+            }
             GroupLabel(stringResource(R.string.more_group_quick_actions))
             StageGroupItem(
                 text = stringResource(R.string.quick_start_title),
