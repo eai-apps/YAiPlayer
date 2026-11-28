@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -125,6 +127,8 @@ fun MipChooser(onEnter: (profileId: Long, section: MainSection?) -> Unit, modifi
             textSize = 17,
             modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 40.dp, end = 48.dp),
         )
+        // Owner 29.11: a QR code to download the phone app (beta build -> beta APK, main build -> main APK).
+        MipPhoneQr(Modifier.align(Alignment.BottomStart).padding(bottom = 36.dp, start = 48.dp))
         tv.own.owntv.features.profiles.GateVersionCorner(Modifier.align(Alignment.TopEnd).padding(top = 36.dp, end = 48.dp))
         if (tv.own.owntv.BuildConfig.BETA) MipBetaBadge(Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp))
     }
@@ -150,5 +154,20 @@ private fun Tile(label: String, icon: OwnTVIcon, modifier: Modifier = Modifier, 
         }
         Spacer(Modifier.height(12.dp))
         Text(label, style = stageText(28, 600), color = StageColors.Muted)
+    }
+}
+
+@Composable
+private fun MipPhoneQr(modifier: Modifier = Modifier) {
+    val url = if (tv.own.owntv.BuildConfig.BETA) "https://github.com/mlist-bid/miptv/releases/download/mip-beta/miptv-Mobile-beta.apk"
+        else "https://github.com/mlist-bid/miptv/releases/download/mip-release/miptv-Mobile.apk"
+    val qr = remember(url) { tv.own.owntv.core.companion.CompanionLink.renderQr(url, 360) }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (qr != null) androidx.compose.foundation.Image(
+            bitmap = qr.asImageBitmap(),
+            contentDescription = null,
+            modifier = Modifier.size(132.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)),
+        )
+        Text(stringResource(CoreR.string.mip_phone_qr), style = stageText(20, 600), color = StageColors.Muted, modifier = Modifier.widthIn(max = 220.dp))
     }
 }

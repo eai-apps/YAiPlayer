@@ -71,4 +71,5 @@
     <string name="mip_fb_channel_sound">Tell the operator: bad sound</string>
     <string name="mip_fb_movie_dead">Tell the operator: does not work</string>
     <string name="mip_fb_movie_wish">Ask the operator to add a movie</string>
+    <string name="mip_phone_qr">Phone app: point the camera at the code to download</string>
 </resources>

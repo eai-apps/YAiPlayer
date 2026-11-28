@@ -70,4 +70,5 @@
     <string name="mip_fb_channel_sound">Сообщить оператору: плохой звук</string>
     <string name="mip_fb_movie_dead">Сообщить оператору: не работает</string>
     <string name="mip_fb_movie_wish">Попросить оператора добавить фильм</string>
+    <string name="mip_phone_qr">Приложение для телефона: наведите камеру и скачайте</string>
 </resources>

@@ -62,4 +62,5 @@
     <string name="mip_fb_channel_sound">Nahlásit operátorovi: špatný zvuk</string>
     <string name="mip_fb_movie_dead">Nahlásit operátorovi: nefunguje</string>
     <string name="mip_fb_movie_wish">Požádat operátora o přidání filmu</string>
+    <string name="mip_phone_qr">Aplikace pro telefon: namiřte kameru a stáhněte</string>
 </resources>
