@@ -439,9 +439,14 @@ fun HomeScreen(
                             // all the time and the animated scroll was cut short — the rows stayed half-way and overlapped the
                             // title. An immediate jump (twice, the second after the layout settles) always reaches the top.
                             if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) {
-                                listState.scrollToItem(0)
-                                kotlinx.coroutines.delay(180)
-                                listState.scrollToItem(0)
+                                // Late layout passes (the guide arriving, rows re-measured) used to push it back half-way:
+                                // keep pinning to the top for the first seconds after focus landed here.
+                                for (wait in longArrayOf(0, 180, 450, 900, 1600)) {
+                                    kotlinx.coroutines.delay(wait)
+                                    if (listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0) {
+                                        listState.scrollToItem(0)
+                                    }
+                                }
                             } else listState.animateScrollToItem(0)
                         }
                     }
