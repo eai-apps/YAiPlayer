@@ -254,9 +254,18 @@ class MipService(
         if (urls.isEmpty()) return
         // The playlist's own guide goes FIRST (it covers the TV channels); the panel's cinema-hall guide stays after it.
         val merged = (urls + have.filter { it !in urls }).joinToString(",")
-        if (merged == source.epgUrl) return
-        sourceDao.update(source.copy(epgUrl = merged))
-        runCatching { org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.sync.work.EpgSyncScheduler>().enqueueSync(source.id, reason = "mip-guide") }
+        if (merged != source.epgUrl) sourceDao.update(source.copy(epgUrl = merged))
+        // Every feed must also be on the EPG list and loaded: before, the address only sat in the playlist's field and
+        // nothing downloaded it (the list showed just the panel's cinema-hall guide, 43 channels).
+        runCatching {
+            val koin = org.koin.core.context.GlobalContext.get()
+            val epgStore = koin.get<tv.own.owntv.core.epg.EpgSourceStore>()
+            val scheduler = koin.get<tv.own.owntv.core.sync.work.EpgSyncScheduler>()
+            for (url in merged.split(',')) {
+                val g = epgStore.ensure(source.name, url, source.userAgent)
+                if (g.lastSyncAt == null) scheduler.enqueueSync(g.id, "playlist", policy = androidx.work.ExistingWorkPolicy.KEEP)
+            }
+        }
     }
 
     /** The profile was entered from the chooser: its source loads now if it has not been loaded yet. */

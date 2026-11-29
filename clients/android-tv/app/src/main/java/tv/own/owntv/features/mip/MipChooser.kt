@@ -130,7 +130,7 @@ fun MipChooser(onEnter: (profileId: Long, section: MainSection?) -> Unit, modifi
             modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 40.dp, end = 48.dp),
         )
         // Owner 29.11: a QR code to download the phone app (beta build -> beta APK, main build -> main APK).
-        MipPhoneQr(Modifier.align(Alignment.TopStart).padding(top = 32.dp, start = 48.dp))
+        MipPhoneQr(Modifier.align(Alignment.TopStart).padding(top = 28.dp, start = 40.dp))
         tv.own.owntv.features.profiles.GateVersionCorner(Modifier.align(Alignment.TopEnd).padding(top = 36.dp, end = 48.dp))
         if (tv.own.owntv.BuildConfig.BETA) MipBetaBadge(Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp))
     }
@@ -167,22 +167,22 @@ private fun MipPhoneQr(modifier: Modifier = Modifier) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
     Row(
         modifier
-            .widthIn(max = 430.dp)
+            .widthIn(max = 340.dp)
             .clip(shape)
             .background(Color(0x1FFFFFFF))
             .border(1.dp, Color(0x33FFFFFF), shape)
-            .padding(14.dp),
+            .padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (qr != null) androidx.compose.foundation.Image(
             bitmap = qr.asImageBitmap(),
             contentDescription = null,
-            modifier = Modifier.size(112.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(Color.White).padding(6.dp),
+            modifier = Modifier.size(96.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)),
         )
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(CoreR.string.mip_phone_qr), style = stageText(24, 800), color = StageColors.Text)
-            Text(stringResource(CoreR.string.mip_phone_qr_sub), style = stageText(17, 500), color = StageColors.Muted)
+            Text(stringResource(CoreR.string.mip_phone_qr), style = stageText(20, 800), color = StageColors.Text)
+            Text(stringResource(CoreR.string.mip_phone_qr_sub), style = stageText(14, 500), color = StageColors.Muted)
         }
     }
 }
