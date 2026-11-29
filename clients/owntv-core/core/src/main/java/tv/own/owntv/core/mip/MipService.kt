@@ -230,25 +230,32 @@ class MipService(
      * channels showed no programme. Read just the first line of the playlist for its own guide address (url-tvg), add it,
      * and load the guide once — no full re-sync of the channels.
      */
-    private suspend fun adoptPlaylistGuide() {
+    suspend fun adoptPlaylistGuide() {
         val source = store.playlistSourceId.takeIf { it >= 0 }?.let { sourceDao.getById(it) } ?: return
         val have = source.epgUrl.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
-        if (have.any { !it.startsWith(MipConfig.BASE) }) return
         val head = withContext(Dispatchers.IO) {
             runCatching {
-                http.newCall(Request.Builder().url(source.url).build()).execute().use { r ->
+                val rq = Request.Builder().url(source.url)
+                    .header("User-Agent", source.userAgent?.takeIf { it.isNotBlank() } ?: "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 miptv")
+                    .build()
+                http.newCall(rq).execute().use { r ->
                     if (!r.isSuccessful) return@use null
                     val stream = r.body.byteStream()
-                    val buf = ByteArray(8192); var n = 0
-                    while (n < buf.size) { val k = stream.read(buf, n, buf.size - n); if (k <= 0) break; n += k; if (buf.take(n).contains('\n'.code.toByte())) break }
-                    String(buf, 0, n, Charsets.UTF_8).lineSequence().firstOrNull()
+                    val buf = ByteArray(16384); var n = 0
+                    while (n < buf.size) { val k = stream.read(buf, n, buf.size - n); if (k <= 0) break; n += k }
+                    String(buf, 0, n, Charsets.UTF_8).removePrefix("\uFEFF")
+                        .lineSequence().firstOrNull { it.contains("#EXTM3U") }
                 }
             }.getOrNull()
         } ?: return
-        val urls = Regex("(?:url-tvg|x-tvg-url)=\"([^\"]+)\"").findAll(head).flatMap { it.groupValues[1].split(',') }
+        val urls = Regex("(?:url-tvg|x-tvg-url|tvg-url)\\s*=\\s*[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE).findAll(head)
+            .flatMap { it.groupValues[1].split(',') }
             .map { it.trim() }.filter { it.startsWith("http") }.distinct().toList()
         if (urls.isEmpty()) return
-        sourceDao.update(source.copy(epgUrl = (urls + have).distinct().joinToString(",")))
+        // The playlist's own guide goes FIRST (it covers the TV channels); the panel's cinema-hall guide stays after it.
+        val merged = (urls + have.filter { it !in urls }).joinToString(",")
+        if (merged == source.epgUrl) return
+        sourceDao.update(source.copy(epgUrl = merged))
         runCatching { org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.sync.work.EpgSyncScheduler>().enqueueSync(source.id, reason = "mip-guide") }
     }
 
@@ -259,6 +266,7 @@ class MipService(
             store.portalProfileId -> store.portalSourceId
             else -> -1L
         }
+        if (sid >= 0 && sid == store.playlistSourceId) runCatching { adoptPlaylistGuide() }
         if (sid >= 0 && store.pendingSync(sid)) {
             store.setPendingSync(sid, false)
             runCatching { catalog.enqueueSync(sid, reason = "mip") }

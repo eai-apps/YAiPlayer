@@ -62,5 +62,6 @@
     <string name="mip_fb_channel_sound">Dem Betreiber melden: schlechter Ton</string>
     <string name="mip_fb_movie_dead">Dem Betreiber melden: funktioniert nicht</string>
     <string name="mip_fb_movie_wish">Betreiber bitten, einen Film hinzuzufügen</string>
-    <string name="mip_phone_qr">Handy-App: Kamera auf den Code richten und laden</string>
+    <string name="mip_phone_qr">Handy-App</string>
+    <string name="mip_phone_qr_sub">Auch IPTV schauen und als Fernbedienung nutzen</string>
 </resources>

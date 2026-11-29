@@ -2,6 +2,8 @@
 package tv.own.owntv.features.mip
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -128,7 +130,7 @@ fun MipChooser(onEnter: (profileId: Long, section: MainSection?) -> Unit, modifi
             modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 40.dp, end = 48.dp),
         )
         // Owner 29.11: a QR code to download the phone app (beta build -> beta APK, main build -> main APK).
-        MipPhoneQr(Modifier.align(Alignment.BottomStart).padding(bottom = 36.dp, start = 48.dp))
+        MipPhoneQr(Modifier.align(Alignment.TopStart).padding(top = 32.dp, start = 48.dp))
         tv.own.owntv.features.profiles.GateVersionCorner(Modifier.align(Alignment.TopEnd).padding(top = 36.dp, end = 48.dp))
         if (tv.own.owntv.BuildConfig.BETA) MipBetaBadge(Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp))
     }
@@ -162,12 +164,25 @@ private fun MipPhoneQr(modifier: Modifier = Modifier) {
     val url = if (tv.own.owntv.BuildConfig.BETA) "https://github.com/mlist-bid/miptv/releases/download/mip-beta/miptv-Mobile-beta.apk"
         else "https://github.com/mlist-bid/miptv/releases/download/mip-release/miptv-Mobile.apk"
     val qr = remember(url) { tv.own.owntv.core.companion.CompanionLink.renderQr(url, 360) }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+    Row(
+        modifier
+            .widthIn(max = 430.dp)
+            .clip(shape)
+            .background(Color(0x1FFFFFFF))
+            .border(1.dp, Color(0x33FFFFFF), shape)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
         if (qr != null) androidx.compose.foundation.Image(
             bitmap = qr.asImageBitmap(),
             contentDescription = null,
-            modifier = Modifier.size(132.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)),
+            modifier = Modifier.size(112.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).background(Color.White).padding(6.dp),
         )
-        Text(stringResource(CoreR.string.mip_phone_qr), style = stageText(20, 600), color = StageColors.Muted, modifier = Modifier.widthIn(max = 220.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(stringResource(CoreR.string.mip_phone_qr), style = stageText(24, 800), color = StageColors.Text)
+            Text(stringResource(CoreR.string.mip_phone_qr_sub), style = stageText(17, 500), color = StageColors.Muted)
+        }
     }
 }

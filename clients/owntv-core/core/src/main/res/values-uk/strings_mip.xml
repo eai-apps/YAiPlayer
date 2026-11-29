@@ -62,5 +62,6 @@
     <string name="mip_fb_channel_sound">Повідомити оператору: поганий звук</string>
     <string name="mip_fb_movie_dead">Повідомити оператору: не працює</string>
     <string name="mip_fb_movie_wish">Попросити оператора додати фільм</string>
-    <string name="mip_phone_qr">Застосунок для телефона: наведіть камеру і завантажте</string>
+    <string name="mip_phone_qr">Застосунок для телефона</string>
+    <string name="mip_phone_qr_sub">Ви також можете дивитися IPTV і керувати пультом</string>
 </resources>
