@@ -10,7 +10,7 @@ class EpgSourceBuiltinJsonTest {
     fun builtinFlagRoundTripsAndDefaultsToFalse() {
         val list = listOf(
             EpgSource(-1, "mine", "https://a/x.xml"),
-            EpgSource(-2, "Built-in guide", "https://iptvx.one/EPG_LITE", builtin = true),
+            EpgSource(-2, "Built-in guide", "https://epgx.net/epg.xml.gz", builtin = true),
         )
         val back = EpgSourceJson.parse(EpgSourceJson.write(list))
         assertEquals(list, back)

@@ -826,7 +826,7 @@
     <string name="settings_epg_sources_title">Джерела EPG</string>
     <string name="settings_epg_sources_empty">Джерел EPG ще немає. Додайте посилання XMLTV.</string>
     <string name="settings_epg_builtin">Резервне EPG</string>
-    <string name="settings_epg_builtin_description">Резервне EPG для плейлистів. Резерв 1 (iptvx.one, полегшений) підключається сам, якщо власне EPG плейлиста (url-tvg) відсутнє або не завантажилося; резерви 2 і 3 вмикаються окремо. Портал бере лише резерв 1 і лише за ввімкненого «Додаткове EPG для порталу».</string>
+    <string name="settings_epg_builtin_description">Резервне EPG для плейлистів. Резерв 1 (epgx.net) підключається сам, якщо власне EPG плейлиста (url-tvg) відсутнє або не завантажилося; резерви 2 і 3 вмикаються окремо. Портал бере лише резерв 1 і лише за ввімкненого «Додаткове EPG для порталу».</string>
     <string name="settings_epg_builtin_refresh">Оновити вбудовану програму зараз</string>
     <string name="about_telegram_channel">Telegram-канал</string>
     <string name="about_telegram_support">Підтримка (Telegram)</string>
