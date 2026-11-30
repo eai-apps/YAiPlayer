@@ -349,6 +349,26 @@ class EpgRepository(
     fun hasGuide(source: SourceEntity): Boolean = guideUrl(source) != null
 
     /**
+     * Owner 30.11: a portal's guide is registered as an EPG source `stalker://<playlist id>`. When that
+     * playlist is deleted the entry and its programmes stayed behind, and the next refresh kept loading a
+     * guide nobody can see. Removes every such guide whose playlist is gone; returns how many.
+     */
+    suspend fun purgeOrphanPortalGuides(): Int {
+        val store = epgSourceStore ?: return 0
+        val alive = sourceDao.getAllOnce().map { it.id }.toSet()
+        var purged = 0
+        for (guide in store.getAll()) {
+            val portalId = stalkerSourceIdOf(guide.url) ?: continue
+            if (portalId in alive) continue
+            epgDao.clearSource(guide.id)
+            epgDao.clearChannelsForSource(guide.id)
+            store.remove(guide.id)
+            purged++
+        }
+        return purged
+    }
+
+    /**
      * Refresh one playlist source's guide (used by the one-time migration). Returns programmes written.
      * Only the first feed of a comma-separated header is synced *here*: everything stored under one id
      * is one feed's worth of guide, and a second download would prune the first one's programmes as
@@ -491,7 +511,8 @@ class EpgRepository(
                 ftsOnly = false,
             ) {
                 tmpFile.outputStream().use { out ->
-                    http.get(url, userAgent, maxAttempts = EPG_DOWNLOAD_ATTEMPTS) { input ->
+                    // Owner 30.11: a refresh must fetch a fresh guide, never a copy an intermediate cache kept.
+                    http.get(url, userAgent, maxAttempts = EPG_DOWNLOAD_ATTEMPTS, headers = EPG_FRESH_HEADERS) { input ->
                         XmltvParser.parse(
                             TeeInputStream(input, out),
                             onChannel = { id, name, icon ->
@@ -1216,6 +1237,8 @@ class EpgRepository(
         // Keep up to ~14 days of just-aired programmes so the Guide can browse a long catch-up archive
         // (still bounded, and ultimately limited by how much past data the EPG feed actually provides —
         // many xmltv.php feeds only return 1–2 days of past programmes, so storage rarely reaches 7 days).
+        private val EPG_FRESH_HEADERS = mapOf("Cache-Control" to "no-cache", "Pragma" to "no-cache")
+
         private const val WINDOW_BACK_MS = 14L * 24 * 60 * 60 * 1000
 
         /**
