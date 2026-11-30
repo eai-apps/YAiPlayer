@@ -320,7 +320,6 @@ class HomeFeedReader(
                 else {
                     val rails = ArrayList<ChannelRail>()
                     for (cat in categoryDao.observe(liveIds.toList(), MediaType.LIVE).first()) {
-                        if (rails.size >= CATEGORY_RAIL_LIMIT) break
                         if (cat.id in hidden.liveCats) continue
                         val channels = channelDao.channelsAfterCategory(cat.id, Int.MIN_VALUE, Long.MIN_VALUE, CATEGORY_RAIL_CHANNELS)
                             .filterNot { isChannelHidden(it, hidden) }
@@ -706,7 +705,6 @@ private const val ALL_CHANNELS_ROW_LIMIT = 30
 
 /** How many channels the "now on air" feed looks at before it picks the ones with a programme running. */
 private const val ON_AIR_CHANNEL_LIMIT = 3000
-private const val CATEGORY_RAIL_LIMIT = 8
 private const val CATEGORY_RAIL_CHANNELS = 20
 private const val RECENT_MOVIES_ROW_LIMIT = 30
 private const val FAVORITE_VOD_ROW_LIMIT = 50

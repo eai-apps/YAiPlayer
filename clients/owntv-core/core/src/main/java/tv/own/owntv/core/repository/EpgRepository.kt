@@ -881,7 +881,7 @@ class EpgRepository(
 
     private suspend fun pruneRemovedProgrammes(sourceId: Long, tracker: ProgrammeHashTracker): Int {
         val startedAt = SystemClock.elapsedRealtime()
-        val staleIds = tracker.staleTrackedIds()
+        val staleIds = tracker.staleTrackedIds() + tracker.staleUntrackedIds()
         staleIds.chunked(QUERY_CHUNK).forEach { epgDao.deleteProgrammesByIds(it) }
         Log.d("EpgRepository", "EPG programme prune sourceId=$sourceId stale=${staleIds.size} overflowed=${tracker.overflowed} ms=${SystemClock.elapsedRealtime() - startedAt}")
         return staleIds.size
@@ -1286,6 +1286,12 @@ private class ProgrammeHashTracker(
 
     private val byChannel = HashMap<String, ChannelState>()
     private val untrackedChannels = HashSet<String>()
+    /**
+     * Start times the feed delivered for channels past the cap (≈8 bytes a programme): a feed that moved a
+     * channel's schedule left its old rows behind there, so the stale ones are dropped by start time after
+     * the parse. Owner 30.11: «Американский пирог» stayed on air-time that «Полицейская история» now held.
+     */
+    private val untrackedStarts = HashMap<String, HashSet<Long>>()
     private var entries = 0
     var overflowed = false
         private set
@@ -1337,7 +1343,10 @@ private class ProgrammeHashTracker(
     }
 
     suspend fun observe(channel: String, startMs: Long, hash: Int): ProgrammeDecision {
-        if (channel in untrackedChannels) return ProgrammeDecision.WriteThrough
+        if (channel in untrackedChannels) {
+            untrackedStarts.getOrPut(channel) { HashSet() }.add(startMs)
+            return ProgrammeDecision.WriteThrough
+        }
         val state = byChannel[channel] ?: run {
             if (entries >= maxEntries) {
                 untrackedChannels.add(channel)
@@ -1345,6 +1354,7 @@ private class ProgrammeHashTracker(
                     overflowed = true
                     Log.w("EpgRepository", "EPG hash tracker cap ($maxEntries) reached for sourceId=$sourceId — further channels sync write-through")
                 }
+                untrackedStarts.getOrPut(channel) { HashSet() }.add(startMs)
                 return ProgrammeDecision.WriteThrough
             }
             val rows = if (freshSource) emptyList() else dao.epgHashesForChannel(sourceId, channel).sortedBy { it.startMs }
@@ -1377,6 +1387,15 @@ private class ProgrammeHashTracker(
      * channels the feed reached: a preloaded channel it sent nothing for keeps its guide, as it did when
      * channels were only loaded on arrival.
      */
+    suspend fun staleUntrackedIds(): List<Long> {
+        if (freshSource) return emptyList()
+        val stale = ArrayList<Long>()
+        for ((channel, seen) in untrackedStarts) {
+            for (row in dao.epgHashesForChannel(sourceId, channel)) if (row.startMs !in seen) stale.add(row.id)
+        }
+        return stale
+    }
+
     fun staleTrackedIds(): List<Long> {
         if (freshSource) return emptyList()
         val stale = ArrayList<Long>()

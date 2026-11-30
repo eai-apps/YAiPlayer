@@ -1392,7 +1392,7 @@ private fun ChannelContextMenu(
                     title = listOfNotNull(channel.number?.toString(), ProviderTags.parse(channel.name).name).joinToString(" · "),
                     subtitle = subtitle,
                     leading = {
-                        LivePlate(channel.displayLogoUrl, 70.mpx, 50.mpx)
+                        LivePlate(channel.displayLogoUrl, 70.mpx, 50.mpx, name = channel.name)
                     },
                 )
                 var previousGroup: Int? = null

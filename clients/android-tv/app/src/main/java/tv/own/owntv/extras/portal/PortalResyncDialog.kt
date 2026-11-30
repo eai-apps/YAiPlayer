@@ -37,6 +37,15 @@ fun PortalResyncDialog(
     // «Только телепрограмму» opens a second list: which guide (owner 13.11).
     var guideMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     var confirmClear by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(startOnClear) }
+    // Owner 30.11 (п.144): when this playlist's channels and guide were last refreshed, under its name.
+    val dialogContext = androidx.compose.ui.platform.LocalContext.current
+    val stampsRefresh: tv.own.owntv.core.sync.AutoRefresh = org.koin.compose.koinInject()
+    var stampLines by androidx.compose.runtime.remember(source?.id, running) { androidx.compose.runtime.mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(source?.id, running) {
+        stampLines = source?.let { src ->
+            runCatching { tv.own.owntv.core.sync.SyncStamps.lines(dialogContext, stampsRefresh.stampsOf(src), src.type == tv.own.owntv.core.model.SourceType.STALKER) }.getOrNull()
+        } ?: emptyList()
+    }
     // Owner 27.11: «Ежедневное обновление» — quietly every morning (default) or offered once a day.
     val settingsRepo: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
     val dailyOffer by settingsRepo.dailyRefreshOffer.collectAsStateWithLifecycle(initialValue = false)
@@ -127,8 +136,9 @@ fun PortalResyncDialog(
         onDismiss = onDismiss,
         title = stringResource(R.string.portal_resync_submenu_title),
         // Owner 12.11: say at once when an update is already running, and which step it is on.
-        body = running?.let { stringResource(R.string.sync_already_running, it.step, it.total, tv.own.owntv.core.sync.BuiltinGuide.displayName(androidx.compose.ui.platform.LocalContext.current, it.name)) }
-            ?: source?.name ?: stringResource(R.string.content_all_playlists),
+        body = (running?.let { stringResource(R.string.sync_already_running, it.step, it.total, tv.own.owntv.core.sync.BuiltinGuide.displayName(androidx.compose.ui.platform.LocalContext.current, it.name)) }
+            ?: source?.name ?: stringResource(R.string.content_all_playlists)) +
+            stampLines.joinToString(separator = "") { "\n" + it },
         buttons = {
             StageButton(stringResource(R.string.common_cancel), onClick = onDismiss, height = 56.mpx, textSize = 19)
         },

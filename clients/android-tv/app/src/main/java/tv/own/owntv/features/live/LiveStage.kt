@@ -164,7 +164,7 @@ internal fun LiveStageRow(
                 modifier = Modifier.width(50.mpx),
             )
         }
-        LivePlate(channel.displayLogoUrl, 76.mpx, 54.mpx)
+        LivePlate(channel.displayLogoUrl, 76.mpx, 54.mpx, name = channel.name)
         Column(Modifier.weight(1f)) {
             Text(name.name, style = stageText(22, 700), color = if (focused) StageColors.FxText else StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val title = now?.title ?: nowTitle
@@ -206,10 +206,12 @@ internal fun LivePlate(
     width: androidx.compose.ui.unit.Dp,
     height: androidx.compose.ui.unit.Dp,
     radius: androidx.compose.ui.unit.Dp = StageRadii.Plate,
+    name: String = "",
 ) {
     Box(Modifier.size(width, height).clip(RoundedCornerShape(radius))) {
         ChannelLogoTile(logoUrl = logoUrl, modifier = Modifier.fillMaxSize(), fill = StageColors.ControlFill) {
-            OwnTVIcon(OwnTVIcon.LIVE_TV, tint = StageColors.Dim, modifier = Modifier.align(Alignment.Center).size(height * 0.5f))
+            if (name.isBlank()) OwnTVIcon(OwnTVIcon.LIVE_TV, tint = StageColors.Dim, modifier = Modifier.align(Alignment.Center).size(height * 0.5f))
+            else tv.own.owntv.ui.components.ChannelInitials(name, size = (height.value * 0.42f).toInt().coerceAtLeast(12))
         }
     }
 }
@@ -279,7 +281,7 @@ internal fun LiveStagePane(
                     logoUrl = videoChannel.displayLogoUrl,
                     modifier = Modifier.size(288.mpx),
                     fill = Color.Transparent,
-                ) { OwnTVIcon(OwnTVIcon.LIVE_TV, tint = StageColors.Dim, modifier = Modifier.size(56.mpx)) }
+                ) { tv.own.owntv.ui.components.ChannelInitials(videoChannel.name, size = 64) }
             }
             if (playing && !tv.own.owntv.features.shell.LocalBrowseHidden.current) tv.own.owntv.player.ExoPreviewSurface(
             engine = previewEngine, modifier = Modifier.fillMaxSize(),
@@ -307,7 +309,7 @@ internal fun LiveStagePane(
                     horizontalArrangement = Arrangement.spacedBy(14.mpx),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    LivePlate(videoChannel.displayLogoUrl, 64.mpx, 46.mpx)
+                    LivePlate(videoChannel.displayLogoUrl, 64.mpx, 46.mpx, name = videoChannel.name)
                     Column {
                         videoChannel.number?.let { Text(it.toString(), style = stageText(15, 600), color = Color(0xFFCFD8D4), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                         Text(if (videoChannel.id == channel?.id) channelName.orEmpty() else tv.own.owntv.core.live.ProviderTags.parse(videoChannel.name).name, style = stageText(22, 700), color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)

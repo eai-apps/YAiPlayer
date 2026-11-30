@@ -7,6 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -247,6 +252,7 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
             }
         }
         GateVersionCorner(Modifier.align(Alignment.TopEnd).padding(top = 36.mpx, end = 48.mpx))
+        GatePhoneQr(Modifier.align(Alignment.BottomStart).padding(start = 48.mpx, bottom = 36.mpx))
         // Beta build (owner 23.11): the «BETA VERSION» seal in the middle-bottom of the profile screen.
         if (tv.own.owntv.BuildConfig.BETA) {
             androidx.compose.foundation.Image(
@@ -425,7 +431,12 @@ private fun GateVersionCorner(modifier: Modifier = Modifier) {
     val manager = runCatching { org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.update.UpdateManager>() }.getOrNull()
     val current = tv.own.owntv.BuildConfig.VERSION_NAME
     val state = manager?.state?.collectAsStateWithLifecycle()?.value
-    LaunchedEffect(manager) { if (manager?.state?.value == tv.own.owntv.core.update.UpdateManager.State.Idle) manager.check() }
+    // One automatic check per visit; a re-entry into composition must not flip the line back to «Проверка…».
+    var checkedOnce by remember { mutableStateOf(false) }
+    LaunchedEffect(manager) {
+        if (!checkedOnce && manager?.state?.value == tv.own.owntv.core.update.UpdateManager.State.Idle) { checkedOnce = true; manager.check() }
+    }
+    var showWhatsNew by remember { mutableStateOf(false) }
     Column(modifier, horizontalAlignment = Alignment.End) {
         Text(if (tv.own.owntv.BuildConfig.BETA) tv.own.owntv.core.CoreBuildInfo.displayVersion else "v$current", style = tv.own.owntv.ui.theme.stageText(22, 700), color = StageColors.Text)
         val line = when (state) {
@@ -439,6 +450,21 @@ private fun GateVersionCorner(modifier: Modifier = Modifier) {
             Spacer(Modifier.height(6.mpx))
             Text(it, style = tv.own.owntv.ui.theme.stageText(17, 500), color = StageColors.Text.copy(alpha = 0.7f), textAlign = TextAlign.End)
         }
+        Spacer(Modifier.height(10.mpx))
+        tv.own.owntv.ui.stage.StageButton(
+            text = stringResource(tv.own.owntv.core.R.string.update_check_now),
+            onClick = { manager?.check() },
+            height = 48.mpx,
+            textSize = 18,
+        )
+        Spacer(Modifier.height(8.mpx))
+        tv.own.owntv.ui.stage.StageButton(
+            text = stringResource(tv.own.owntv.core.R.string.update_whats_new),
+            onClick = { showWhatsNew = true },
+            height = 48.mpx,
+            textSize = 18,
+        )
+        if (showWhatsNew) tv.own.owntv.features.update.UpdateDialog(onDismiss = { showWhatsNew = false }, checkOnOpen = true)
         if (state is tv.own.owntv.core.update.UpdateManager.State.Available) {
             Spacer(Modifier.height(10.mpx))
             // Owner 26.11: «Обновить сейчас» here used to install at once, without the notes. Now one button opens the
@@ -455,3 +481,27 @@ private fun GateVersionCorner(modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** Owner 30.11: a QR code on «Кто смотрит?» — scan it with the phone to download the phone app (beta → beta build). */
+@Composable
+private fun GatePhoneQr(modifier: Modifier = Modifier) {
+    val url = if (tv.own.owntv.BuildConfig.BETA) PHONE_APK_BETA else PHONE_APK_RELEASE
+    val qr = remember(url) { tv.own.owntv.core.companion.CompanionLink.renderQr(url, 360)?.asImageBitmap() } ?: return
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.Image(
+            bitmap = qr,
+            contentDescription = null,
+            modifier = Modifier.size(120.mpx).clip(RoundedCornerShape(8.mpx)),
+        )
+        Spacer(Modifier.width(14.mpx))
+        Text(
+            stringResource(tv.own.owntv.core.R.string.gate_phone_qr),
+            style = tv.own.owntv.ui.theme.stageText(17, 500),
+            color = StageColors.Text.copy(alpha = 0.7f),
+            modifier = Modifier.widthIn(max = 220.mpx),
+        )
+    }
+}
+
+private const val PHONE_APK_RELEASE = "https://github.com/eai-apps/YAiPlayer/releases/latest/download/YAiPlayer-Mobile.apk"
+private const val PHONE_APK_BETA = "https://github.com/eai-apps/YAiPlayer/releases/download/beta/YAiPlayer-Mobile-beta.apk"

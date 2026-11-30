@@ -563,4 +563,10 @@
     <string name="daily_refresh_title">Tägliche Aktualisierung</string>
     <string name="daily_refresh_auto">Automatisch jeden Morgen (ab 6:00, im Hintergrund)</string>
     <string name="daily_refresh_offer">Einmal täglich anbieten («Jetzt aktualisieren?»)</string>
+    <string name="sync_stamp_channels">Kanäle: %1$s</string>
+    <string name="sync_stamp_guide">TV-Programm: %1$s</string>
+    <string name="sync_stamp_portal">Kanäle und Mediathek: %1$s</string>
+    <string name="sync_stamp_never">noch nicht</string>
+    <string name="update_check_now">Nach Updates suchen</string>
+    <string name="gate_phone_qr">Scannen und die Handy-App laden</string>
 </resources>

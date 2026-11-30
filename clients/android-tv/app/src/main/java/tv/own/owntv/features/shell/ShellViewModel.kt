@@ -125,14 +125,16 @@ class ShellViewModel(
     private val _staleOffer = MutableStateFlow<List<tv.own.owntv.core.database.entity.SourceEntity>>(emptyList())
     val staleOffer: StateFlow<List<tv.own.owntv.core.database.entity.SourceEntity>> = _staleOffer.asStateFlow()
     /** Profile id → the local day it was last offered (once a day per profile, owner 27.11). */
-    private val staleOffered = HashMap<Long, Long>()
     private fun today(): Long = java.time.LocalDate.now().toEpochDay()
     private suspend fun offerIfDue(pid: Long) {
-        if (pid <= 0 || staleOffered[pid] == today()) return
+        if (pid <= 0 || settings.staleOfferedDay(pid) == today()) return
         if (!settings.dailyRefreshOffer.first()) return // «Автоматически каждое утро»: nothing to offer
-        staleOffered[pid] = today()
-        _staleOffer.value = runCatching { autoRefresh.notRefreshedToday() }.getOrDefault(emptyList())
+        val due = runCatching { autoRefresh.notRefreshedToday() }.getOrDefault(emptyList())
+        if (due.isEmpty()) return // already refreshed today (e.g. at night): no window, and no later check today
+        settings.setStaleOfferedDay(pid, today())
+        _staleOffer.value = due
     }
+
     init {
         settings.activeProfileId.distinctUntilChanged().onEach { pid ->
             kotlinx.coroutines.delay(STALE_OFFER_DELAY_MS)

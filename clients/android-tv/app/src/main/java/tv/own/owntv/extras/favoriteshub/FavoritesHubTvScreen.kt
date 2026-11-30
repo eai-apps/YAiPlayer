@@ -58,6 +58,7 @@ import tv.own.owntv.ui.theme.StageColors
 import tv.own.owntv.ui.theme.StageRadii
 import tv.own.owntv.ui.theme.mpx
 import tv.own.owntv.ui.theme.stageAccent
+import androidx.compose.ui.unit.sp
 import tv.own.owntv.ui.theme.stageText
 
 @Composable
@@ -582,7 +583,8 @@ private fun FavoritesHubTileTv(
             Spacer(Modifier.height(12.mpx))
             Text(
                 item.channel.name,
-                style = stageText(19, 700),
+                // п.146: a wider, heavier title for the tile — the channel name is what the eye lands on.
+                style = stageText(22, 800, letterSpacing = 0.6.sp),
                 color = StageColors.Text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

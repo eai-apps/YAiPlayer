@@ -152,7 +152,6 @@ class HomeFeedRowsTest {
             if (HomeRow.LIVE_CATEGORIES !in config.visibleOrder || liveIds.isEmpty()) return emptyList()
             val rails = ArrayList<ChannelRail>()
             for (cat in categoryDao.observe(liveIds.toList(), MediaType.LIVE).first()) {
-                if (rails.size >= 8) break // CATEGORY_RAIL_LIMIT
                 val channels = channelDao.channelsAfterCategory(cat.id, Int.MIN_VALUE, Long.MIN_VALUE, 20) // CATEGORY_RAIL_CHANNELS
                 if (channels.isNotEmpty()) {
                     rails += ChannelRail(cat.id, cat.name, channels)

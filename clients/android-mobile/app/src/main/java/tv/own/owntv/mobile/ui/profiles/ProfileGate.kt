@@ -432,9 +432,11 @@ private fun GateVersionLine(modifier: Modifier = Modifier) {
     val manager = runCatching { org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.update.UpdateManager>() }.getOrNull()
     val current = tv.own.owntv.mobile.BuildConfig.VERSION_NAME
     val state = manager?.state?.collectAsStateWithLifecycle()?.value
+    var checkedOnce by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(manager) {
-        if (manager?.state?.value == tv.own.owntv.core.update.UpdateManager.State.Idle) manager.check()
+        if (!checkedOnce && manager?.state?.value == tv.own.owntv.core.update.UpdateManager.State.Idle) { checkedOnce = true; manager.check() }
     }
+    var showWhatsNew by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val palette = tv.own.owntv.mobile.ui.stage.LocalStagePalette.current
     Column(modifier, horizontalAlignment = Alignment.End) {
         Text("v$current", style = stageText(13f, 700), color = palette.text)
@@ -446,6 +448,17 @@ private fun GateVersionLine(modifier: Modifier = Modifier) {
             else -> null
         }
         line?.let { Text(it, style = stageText(11f, 500), color = palette.muted, textAlign = TextAlign.End) }
+        tv.own.owntv.mobile.ui.stage.StageButton(
+            text = stringResource(tv.own.owntv.core.R.string.update_check_now),
+            onClick = { manager?.check() },
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        tv.own.owntv.mobile.ui.stage.StageButton(
+            text = stringResource(tv.own.owntv.core.R.string.update_whats_new),
+            onClick = { showWhatsNew = true },
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        if (showWhatsNew) tv.own.owntv.mobile.ui.screens.settings.UpdateSheet(onDismiss = { showWhatsNew = false }, checkOnOpen = true)
         if (state is tv.own.owntv.core.update.UpdateManager.State.Available) {
             tv.own.owntv.mobile.ui.stage.StageButton(
                 text = stringResource(tv.own.owntv.core.R.string.update_now),
