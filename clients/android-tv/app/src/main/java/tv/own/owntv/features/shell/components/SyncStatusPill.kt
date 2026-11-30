@@ -433,3 +433,41 @@ private fun recordingSizeMb(bytes: Long): String =
         minimumFractionDigits = 1
         maximumFractionDigits = 1
     }.format(bytes / 1_048_576.0)
+
+
+/**
+ * Owner 30.11 (as in MIP TV): while a playlist/portal or its guide is refreshing, a banner tells the viewer
+ * it takes a few minutes and that pressing buttons now may feel slow. Shown for the first
+ * [SHOWN_FOR_MS] of each run, never over fullscreen video (the caller decides).
+ */
+@Composable
+fun SyncHeavyNotice(modifier: Modifier = Modifier) {
+    val catalogTracker: SyncActivityTracker = koinInject()
+    val epgTracker: EpgActivityTracker = koinInject()
+    val activeCatalog by catalogTracker.active.collectAsStateWithLifecycle()
+    val activeEpg by epgTracker.active.collectAsStateWithLifecycle()
+    val running = activeCatalog.isNotEmpty() || activeEpg.isNotEmpty()
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(running) {
+        visible = running
+        if (running) {
+            delay(SHOWN_FOR_MS)
+            visible = false
+        }
+    }
+    if (!visible) return
+    Text(
+        stringResource(R.string.sync_heavy_notice),
+        style = stageText(20, 700),
+        color = StageColors.Text,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier
+            .padding(top = 72.mpx)
+            .widthIn(max = 900.mpx)
+            .stageGlass(radius = 28.mpx, overContent = true)
+            .padding(horizontal = 28.mpx, vertical = 14.mpx),
+    )
+}
+
+private const val SHOWN_FOR_MS = 20_000L

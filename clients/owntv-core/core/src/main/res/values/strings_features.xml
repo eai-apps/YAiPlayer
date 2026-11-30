@@ -1034,4 +1034,5 @@
     <string name="sync_stamp_never">not yet</string>
     <string name="update_check_now">Check for updates</string>
     <string name="gate_phone_qr">Scan to get the phone app</string>
+    <string name="sync_heavy_notice">Updating the guide and library (about 5 minutes). Better not to press buttons.</string>
 </resources>

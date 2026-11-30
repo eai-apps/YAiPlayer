@@ -617,4 +617,5 @@
     <string name="sync_stamp_never">ещё не было</string>
     <string name="update_check_now">Проверить обновление</string>
     <string name="gate_phone_qr">Наведите камеру — приложение для телефона</string>
+    <string name="sync_heavy_notice">Идёт обновление телепрограммы и видеотеки (около 5 минут). Лучше не нажимать кнопки.</string>
 </resources>
