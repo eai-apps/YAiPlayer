@@ -867,6 +867,17 @@ class LiveViewModel(
 
     init {
         viewModelScope.launch { _liveView.value = settings.liveView.first() }
+        // Owner 2.12: leave a channel on for hours and the overlay keeps the guide from when it was opened.
+        // Look every few seconds (in memory only); when the shown programme is over, ask the guide again.
+        viewModelScope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(GUIDE_TURNOVER_CHECK_MS)
+                val shown = nowNext.value ?: continue
+                val at = System.currentTimeMillis()
+                val over = (shown.now?.stopMs ?: Long.MAX_VALUE) <= at || (shown.next?.startMs ?: Long.MAX_VALUE) <= at
+                if (over) { _previewChannel.value?.let { epgReader.invalidate(it.id) }; epgRefresh.value++ }
+            }
+        }
     }
 
     fun setLiveView(view: SettingsRepository.LiveView) {
@@ -2447,3 +2458,5 @@ class LiveViewModel(
 }
 
 private const val RESTORE_SETTLE_MS = 600L
+
+private const val GUIDE_TURNOVER_CHECK_MS = 15_000L

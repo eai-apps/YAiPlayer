@@ -173,8 +173,14 @@ class LiveEpgReader(
     suspend fun nowNext(ch: ChannelEntity, cust: SectionCustomizations, globalShiftMinutes: Int): EpgNowNext? =
         withContext(Dispatchers.IO) {
             val now = System.currentTimeMillis()
-            cache[ch.id]?.takeIf { now - it.at < (if (it.data.isEmptyAnswer()) EMPTY_CACHE_TTL_MS else CACHE_TTL_MS) }
-                ?.let { return@withContext it.data }
+            // Owner 2.12: a programme that has ended must not be served from the cache — after a film the
+            // overlay kept showing the guide as it was when the channel was opened. An answer is also
+            // dropped once its «now» is over or its «next» has begun.
+            cache[ch.id]?.takeIf {
+                now - it.at < (if (it.data.isEmptyAnswer()) EMPTY_CACHE_TTL_MS else CACHE_TTL_MS) &&
+                    (it.data.now?.stopMs ?: Long.MAX_VALUE) > now &&
+                    (it.data.next?.startMs ?: Long.MAX_VALUE) > now
+            }?.let { return@withContext it.data }
 
             // 1) Bulk guide via the effective EPG id (manual match overrides the channel's own id).
             val epgKey = (cust.epgMatchResolver.epgIdFor(ch) ?: ch.epgChannelId)?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
