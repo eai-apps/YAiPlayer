@@ -24,4 +24,6 @@
     <string name="home_keep_provider">TV-Programm wird gespeichert: wie beim Anbieter</string>
     <string name="home_keep_7">TV-Programm wird gespeichert: 7 Tage</string>
     <string name="home_keep_14">TV-Programm wird gespeichert: 14 Tage</string>
+    <string name="guide_server_on">Ersatz-Programm von unserem Server: an</string>
+    <string name="guide_server_off">Ersatz-Programm von unserem Server: aus</string>
 </resources>

@@ -50,6 +50,7 @@ fun PortalResyncSheet(
         7 to tv.own.owntv.core.R.string.guide_past_7,
         14 to tv.own.owntv.core.R.string.guide_past_14,
     )
+    val serverGuide by settingsRepo.serverGuideEnabled.collectAsState(initial = false)
     var pastMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (pastMenu) {
         val pTitle = stringResource(tv.own.owntv.core.R.string.guide_past_title)
@@ -97,6 +98,11 @@ fun PortalResyncSheet(
                 label = stringResource(tv.own.owntv.core.R.string.guide_past_row, stringResource(pastChoices.first { it.first == pastDays }.second)),
                 onClick = { guideMenu = false; pastMenu = true },
                 icon = MobileIcons.Guide,
+            )
+            StageMenuItem(
+                label = stringResource(if (serverGuide) tv.own.owntv.core.R.string.guide_server_on else tv.own.owntv.core.R.string.guide_server_off),
+                onClick = { pastScope.launch { settingsRepo.setServerGuideEnabled(!serverGuide) } },
+                icon = if (serverGuide) MobileIcons.Check else MobileIcons.Guide,
             )
             StageMenuItem(
                 label = stringResource(tv.own.owntv.core.R.string.guide_clear_all),

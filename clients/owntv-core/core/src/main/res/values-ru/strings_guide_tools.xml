@@ -24,4 +24,6 @@
     <string name="home_keep_provider">Телепрограмма хранится: как у провайдера</string>
     <string name="home_keep_7">Телепрограмма хранится: 7 дней</string>
     <string name="home_keep_14">Телепрограмма хранится: 14 дней</string>
+    <string name="guide_server_on">Запасная телепрограмма с нашего сервера: вкл</string>
+    <string name="guide_server_off">Запасная телепрограмма с нашего сервера: выкл</string>
 </resources>

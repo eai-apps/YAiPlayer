@@ -7,6 +7,9 @@ import androidx.room.immediateTransaction
 import androidx.room.useReaderConnection
 import androidx.room.useWriterConnection
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -1144,6 +1147,85 @@ class EpgRepository(
         repaired
     }
 
+    /**
+     * Owner 3.12 («сделать, чтобы телепрограмма грузилась молниеносно»): the backup guide from our own
+     * server. For the playlist's channels that no guide has a programme for — and those it filled before,
+     * so their days stay fresh — fetch each one's small file from the server ([ServerGuidePlan]) and store
+     * it under a store of its own, which ranks below every guide the provider or the user subscribed to.
+     * Nothing is downloaded when the switch is off or no channel lacks a guide. Returns channels filled.
+     */
+    suspend fun fillGuideFromServer(sourceId: Long): Int = withContext(Dispatchers.IO) {
+        if (!settings.serverGuideEnabled.first()) return@withContext 0
+        val store = tv.own.owntv.core.epg.ServerGuidePlan.storeId(sourceId)
+        val missing = channelDao.channelsWithoutProgrammes(sourceId)
+        val refill = epgDao.programmeChannelIdsForStore(store)
+        if (missing.isEmpty() && refill.isEmpty()) return@withContext 0
+        val startedAt = SystemClock.elapsedRealtime()
+        try {
+            val normalize = tv.own.owntv.core.epg.EpgMatcher::normalizeForEpg
+            val index = tv.own.owntv.core.epg.ServerGuidePlan.buildIndex(
+                tv.own.owntv.core.epg.ServerGuidePlan.parseChannels(
+                    http.get(tv.own.owntv.core.epg.ServerGuidePlan.channelsUrl(), maxAttempts = 2) { it.readBytes().toString(Charsets.UTF_8) },
+                ),
+                normalize,
+            )
+            // server id → the guide keys of this playlist's channels that read it.
+            val wanted = LinkedHashMap<String, MutableSet<String>>()
+            for (m in missing) index.match(m.epgId, m.name, normalize)?.let { wanted.getOrPut(it) { LinkedHashSet() }.add(m.epgId) }
+            for (key in refill) index.match(key, null, normalize)?.let { wanted.getOrPut(it) { LinkedHashSet() }.add(key) }
+            if (wanted.isEmpty()) {
+                Log.i("EpgRepository", "server guide sourceId=$sourceId missing=${missing.size} matched=0")
+                return@withContext 0
+            }
+            val from = System.currentTimeMillis() - pastWindowMs()
+            val gate = kotlinx.coroutines.sync.Semaphore(SERVER_GUIDE_PARALLEL)
+            var filled = 0
+            var bytes = 0L
+            kotlinx.coroutines.coroutineScope {
+                wanted.entries.chunked(SERVER_GUIDE_BATCH).forEach { batch ->
+                    val loaded = batch.map { (serverId, keys) ->
+                        async {
+                            gate.withPermit {
+                                val text = runCatching {
+                                    http.get(tv.own.owntv.core.epg.ServerGuidePlan.channelUrl(serverId), maxAttempts = 2) { it.readBytes().toString(Charsets.UTF_8) }
+                                }.getOrNull()
+                                Triple(keys, text?.let { tv.own.owntv.core.epg.ServerGuidePlan.parseProgrammes(it) }, text?.length ?: 0)
+                            }
+                        }
+                    }.awaitAll()
+                    val rows = ArrayList<EpgProgrammeEntity>()
+                    val replaced = ArrayList<String>()
+                    for ((keys, programmes, size) in loaded) {
+                        bytes += size
+                        if (programmes == null) continue // not fetched: what is stored stays
+                        replaced += keys
+                        val inWindow = programmes.filter { it.stopMs > from }
+                        if (inWindow.isNotEmpty()) filled += keys.size
+                        for (key in keys) for (p in inWindow) {
+                            rows += EpgProgrammeEntity(
+                                sourceId = store, epgChannelId = key, startMs = p.startMs, stopMs = p.stopMs,
+                                title = p.title, description = p.description.takeIf { it.isNotBlank() },
+                            ).let { e -> e.copy(contentHash = e.computeContentHash()) }
+                        }
+                    }
+                    replaced.chunked(QUERY_CHUNK).forEach { epgDao.deleteProgrammesForChannels(store, it) }
+                    writeProgrammes(rows)
+                }
+            }
+            Log.i(
+                "EpgRepository",
+                "server guide sourceId=$sourceId missing=${missing.size} refill=${refill.size} matched=${wanted.size} " +
+                    "filled=$filled kb=${bytes / 1024} sec=${(SystemClock.elapsedRealtime() - startedAt) / 1000}",
+            )
+            filled
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            Log.w("EpgRepository", "server guide failed sourceId=$sourceId: ${e.javaClass.simpleName}")
+            0
+        }
+    }
+
     /** Per-source fingerprint of the last gap fill that found nothing — see [fillGuideGapsForSource]. */
     private val futileGapFills = java.util.concurrent.ConcurrentHashMap<Long, String>()
 
@@ -1351,6 +1433,8 @@ class EpgRepository(
         // because two days was throwing away most of what providers actually send: the grid could only
         // scroll two days, and two days after a sync the guide was empty. See [guideAheadMs].
         private const val QUERY_CHUNK = 500
+        private const val SERVER_GUIDE_PARALLEL = 4
+        private const val SERVER_GUIDE_BATCH = 40
         private const val GUIDE_STORAGE_PER_SOURCE_SQL =
             "SELECT sourceId, COUNT(*), SUM(stopMs < ?), COUNT(DISTINCT epgChannelId) FROM epg_programmes GROUP BY sourceId"
         private const val GUIDE_STORAGE_SLOTS_SQL =

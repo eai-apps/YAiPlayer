@@ -67,6 +67,10 @@ interface EpgDao {
     @Query("DELETE FROM epg_programmes WHERE id IN (:ids)")
     suspend fun deleteProgrammesByIds(ids: List<Long>)
 
+    /** Channels that have programmes stored under [sourceId] — what the guide from our server filled before. */
+    @Query("SELECT DISTINCT epgChannelId FROM epg_programmes WHERE sourceId = :sourceId")
+    suspend fun programmeChannelIdsForStore(sourceId: Long): List<String>
+
     @Query("DELETE FROM epg_programmes WHERE sourceId = :sourceId AND epgChannelId IN (:epgChannelIds)")
     suspend fun deleteProgrammesForChannels(sourceId: Long, epgChannelIds: List<String>)
 

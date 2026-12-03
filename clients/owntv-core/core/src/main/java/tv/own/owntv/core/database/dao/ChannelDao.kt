@@ -105,6 +105,15 @@ interface ChannelDao {
     )
     suspend fun epgChannelIdsWithoutProgrammes(sourceId: Long): List<String>
 
+    /** The same channels as [epgChannelIdsWithoutProgrammes], with their names — the guide from our server finds them by either. */
+    @Query(
+        "SELECT LOWER(TRIM(epgChannelId)) AS epgId, MIN(name) AS name FROM channels " +
+            "WHERE sourceId = :sourceId AND epgChannelId IS NOT NULL AND TRIM(epgChannelId) != '' " +
+            "AND LOWER(TRIM(epgChannelId)) NOT IN (SELECT DISTINCT epgChannelId FROM epg_programmes) " +
+            "GROUP BY LOWER(TRIM(epgChannelId))",
+    )
+    suspend fun channelsWithoutProgrammes(sourceId: Long): List<GuideGapChannel>
+
     /** Every catch-up channel, across every source — the ones whose past programmes can still be
      *  replayed, and therefore the only ones whose history is worth keeping. */
     @Query("SELECT * FROM channels WHERE catchup = 1")
@@ -530,3 +539,6 @@ interface ChannelDao {
         limit: Int,
     ): Flow<List<ChannelWithWatchedAt>>
 }
+
+/** A channel with no programme in any guide: its guide key and its name. */
+data class GuideGapChannel(val epgId: String, val name: String)

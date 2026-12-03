@@ -498,6 +498,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         val GUIDE_DAYS_TO_KEEP = intPreferencesKey("guide_days_to_keep")
         val GUIDE_PAST_DAYS = intPreferencesKey("guide_past_days")
         val GUIDE_PAST_ASKED = booleanPreferencesKey("guide_past_asked")
+        val SERVER_GUIDE_ENABLED = booleanPreferencesKey("server_guide_enabled")
         val ANIMATION_LEVEL = stringPreferencesKey("animation_level")
         val AMBIENT_GLOW_ENABLED = booleanPreferencesKey("ambient_glow_enabled")
         val AMBIENT_GLOW_PULSE = booleanPreferencesKey("ambient_glow_pulse")
@@ -1194,6 +1195,16 @@ class SettingsRepository(private val context: Context, private val localeStore: 
 
     /** Owner 3.12: the one-time «сколько дней хранить телепрограмму?» question after the first playlist/portal was added. */
     val guidePastAsked: Flow<Boolean> = prefsFlow { it[Keys.GUIDE_PAST_ASKED] ?: false }
+
+    /**
+     * Owner 3.12: a backup guide from our own server for channels the playlist's guide has nothing for.
+     * Off by default — it sends the channels' guide ids and names to the server; the provider's guide always wins.
+     */
+    val serverGuideEnabled: Flow<Boolean> = prefsFlow { it[Keys.SERVER_GUIDE_ENABLED] ?: false }
+
+    suspend fun setServerGuideEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SERVER_GUIDE_ENABLED] = enabled }
+    }
 
     suspend fun setGuidePastAsked() {
         context.dataStore.edit { it[Keys.GUIDE_PAST_ASKED] = true }
