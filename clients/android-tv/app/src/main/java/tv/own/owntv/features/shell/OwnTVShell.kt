@@ -870,6 +870,21 @@ fun OwnTVShell(
             tv.own.owntv.core.sync.SyncStamps.lines(stampsContext, stampsRefresh.stampsOf(src), src.type == tv.own.owntv.core.model.SourceType.STALKER)
         }.getOrDefault(emptyList())
     }
+    // Owner 3.12: two small lines under the playlist — when channels refresh by themselves, and how long the guide is kept.
+    val homeSettings: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
+    val dailyAuto by homeSettings.backgroundResyncEnabled.collectAsStateWithLifecycle(false)
+    val dailyOfferOnly by homeSettings.dailyRefreshOffer.collectAsStateWithLifecycle(false)
+    val pastDays by homeSettings.guidePastDays.collectAsStateWithLifecycle(tv.own.owntv.core.settings.GuideRetention.PAST_DEFAULT_DAYS)
+    val keepLine = androidx.compose.ui.res.stringResource(when (pastDays) {
+        7 -> R.string.home_keep_7
+        14 -> R.string.home_keep_14
+        tv.own.owntv.core.settings.GuideRetention.PAST_AS_PROVIDER -> R.string.home_keep_provider
+        else -> R.string.home_keep_3
+    })
+    val dailyLine = androidx.compose.ui.res.stringResource(R.string.home_auto_daily)
+    val homeLines = if (activeSource != null) {
+        stampLines + listOfNotNull(dailyLine.takeIf { dailyAuto && !dailyOfferOnly }, keepLine)
+    } else stampLines
     val subscriptionExpiryChecker: tv.own.owntv.core.subscription.SubscriptionExpiryChecker = org.koin.compose.koinInject()
     val subscriptionUpdates by subscriptionExpiryChecker.updates.collectAsStateWithLifecycle()
     val subscriptionBadge = remember(activeSource, subscriptionUpdates) {
@@ -1594,7 +1609,7 @@ fun OwnTVShell(
             }
           }
             tv.own.owntv.features.shell.components.StageStatusCluster(
-                stampLines = stampLines,
+                stampLines = homeLines,
                 continuePill = continueTarget?.let { target ->
                     val live = target.kind == tv.own.owntv.features.home.ContinueKind.LIVE
                     tv.own.owntv.features.shell.components.ContinuePill(

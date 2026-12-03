@@ -39,7 +39,11 @@ class NavVisibility(
         .flatMapLatest { mode ->
             combine(dynamicCaps(), settings.navMenuHidden) { contentBased, hidden ->
                 when (mode) {
-                    SettingsRepository.NavMenuMode.STATIC -> MainSection.staticVisible(hidden)
+                    // Owner 3.12: a playlist (M3U) without films or series showed empty «Фильмы»/«Сериалы» in the fixed
+                    // menu — those two (and Downloads, which hangs on them) follow the content in either mode.
+                    SettingsRepository.NavMenuMode.STATIC -> MainSection.staticVisible(hidden).filterTo(LinkedHashSet()) {
+                        it !in VOD_SECTIONS || it in contentBased
+                    }
                     SettingsRepository.NavMenuMode.DYNAMIC -> contentBased
                 }
             }
@@ -75,5 +79,9 @@ class NavVisibility(
                 hasSeries = seriesIds.isNotEmpty() && series > 0,
             )
         }
+    }
+
+    private companion object {
+        val VOD_SECTIONS = setOf(MainSection.MOVIES, MainSection.SERIES, MainSection.DOWNLOADS)
     }
 }

@@ -451,7 +451,8 @@ fun SyncHeavyNotice(modifier: Modifier = Modifier) {
     val epgTracker: EpgActivityTracker = koinInject()
     val activeCatalog by catalogTracker.active.collectAsStateWithLifecycle()
     val activeEpg by epgTracker.active.collectAsStateWithLifecycle()
-    val running = activeCatalog.isNotEmpty() || activeEpg.isNotEmpty()
+    // Owner 3.12: deleting the guide has its own line with a percent — not the long download this notice warns about.
+    val running = activeCatalog.isNotEmpty() || activeEpg.values.any { !it.clearing }
     var visible by remember { mutableStateOf(false) }
     LaunchedEffect(running) {
         visible = running

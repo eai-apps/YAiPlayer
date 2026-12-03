@@ -61,8 +61,13 @@ class EpgActivityTracker {
 
     fun finished(sourceId: Long) {
         _active.value = _active.value - sourceId
+        // Owner 3.12: after «delete the whole guide» the lists kept showing the old programme titles —
+        // the screens must forget everything they remembered, not only what had no programme.
+        if (sourceId == CLEARING_ID) _guideCleared.value = _guideCleared.value + 1
         _guideChanged.value = _guideChanged.value + 1
     }
+
+    private val _guideCleared = MutableStateFlow(0L)
 
     private val _guideChanged = MutableStateFlow(0L)
 
@@ -76,4 +81,7 @@ class EpgActivityTracker {
      * stayed hidden (and came and went) until their own caches ran out.
      */
     val guideChanged: StateFlow<Long> = _guideChanged.asStateFlow()
+
+    /** Bumped when the whole guide was deleted: live screens drop every remembered programme title. */
+    val guideCleared: StateFlow<Long> = _guideCleared.asStateFlow()
 }

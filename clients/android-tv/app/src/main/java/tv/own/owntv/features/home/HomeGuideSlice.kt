@@ -179,12 +179,8 @@ fun ChannelPlate(channel: ChannelEntity, modifier: Modifier = Modifier) {
         modifier = modifier.clip(RoundedCornerShape(StageRadii.Plate)),
         fill = StageColors.ControlFill,
     ) {
-        Text(
-            // A logo that failed to load: the channel's initials, never its number (owner 12.11).
-            channel.name.split(' ', '-', '|').filter { w -> w.isNotBlank() && w.first().isLetterOrDigit() }
-                .take(2).map { w -> w.take(1).uppercase() }.reduceOrNull(String::plus) ?: channel.name.take(1),
-            style = stageText(18, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        // A logo that failed to load: the app's TV glyph (owner 3.12; before — initials, never the number).
+        tv.own.owntv.ui.components.ChannelInitials(channel.name, size = 18)
     }
 }
 

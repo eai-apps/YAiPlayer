@@ -2291,6 +2291,13 @@ class LiveViewModel(
 
     init {
         viewModelScope.launch {
+            epgTracker.guideCleared.drop(1).collect {
+                epgReader.clearCache()
+                clearNowPlaying()
+                epgRefresh.value++
+            }
+        }
+        viewModelScope.launch {
             epgTracker.guideChanged.drop(1).collect {
                 epgReader.onGuideChanged()
                 synchronized(nowPlayingCache) {

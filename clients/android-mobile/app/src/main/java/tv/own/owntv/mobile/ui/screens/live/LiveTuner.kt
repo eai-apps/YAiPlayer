@@ -424,6 +424,12 @@ class LiveTuner(
         // Owner 20.11: a guide download ended — read the channel's programme again (it was blank until re-opened).
         val tracker: tv.own.owntv.core.sync.EpgActivityTracker = org.koin.core.context.GlobalContext.get().get()
         scope.launch {
+            tracker.guideCleared.drop(1).collect {
+                epgReader.clearCache()
+                _nowNext.value = null
+            }
+        }
+        scope.launch {
             tracker.guideChanged.drop(1).collect {
                 epgReader.onGuideChanged()
                 val ch = _channel.value ?: return@collect

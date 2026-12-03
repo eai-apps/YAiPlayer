@@ -148,8 +148,8 @@ internal class SyncSupport(
      *
      * Returns true when the prune may proceed.
      */
-    private fun pruneAllowed(label: String, sourceId: Long, stored: Int, stale: Int, stats: SyncStatsCollector): Boolean {
-        if (shouldPrune(stored, stale, stats.forcePrune)) return true
+    private fun pruneAllowed(label: String, sourceId: Long, stored: Int, stale: Int, stats: SyncStatsCollector, seen: Int = -1): Boolean {
+        if (shouldPrune(stored, stale, stats.forcePrune, seen)) return true
         val percent = (stale * 100) / stored
         Log.w(TAG, "$label prune skipped sourceId=$sourceId reason=catalog_shrink stored=$stored stale=$stale")
         stats.addWarning(
@@ -182,7 +182,7 @@ internal class SyncSupport(
         val start = SystemClock.elapsedRealtime()
         val existing = loadExisting(sourceId)
         val stale = existing.filterNot(seenRemoteIds::contains)
-        if (!pruneAllowed(label, sourceId, existing.size, stale.size, stats)) return
+        if (!pruneAllowed(label, sourceId, existing.size, stale.size, stats, seen = seenRemoteIds.size)) return
         stale.chunked(QUERY_CHUNK).forEach { deleteRemoteIds(sourceId, it) }
         Log.i(TAG, "$label content prune sourceId=$sourceId stale=${stale.size} ms=${SystemClock.elapsedRealtime() - start}")
     }
@@ -467,6 +467,7 @@ internal class SyncSupport(
 
         /** A prune may remove at most this fraction of the stored rows before the guard trips. */
         private const val PRUNE_MAX_SHRINK = 0.5
+        private const val PRUNE_REPLACE_RATIO = 1.2
 
         /**
          * The catalog-shrink decision on its own, free of DAOs and logging so it can be unit tested:
@@ -620,8 +621,16 @@ internal class SyncSupport(
             return ranges to singles
         }
 
-        fun shouldPrune(stored: Int, stale: Int, force: Boolean): Boolean =
-            force || stored <= PRUNE_MIN_ROWS || stale <= stored * PRUNE_MAX_SHRINK
+        /**
+         * [seen] is how many rows this pass saw (-1 = unknown). Owner 3.12: the provider renamed its
+         * groups, so every row got a new key — the new rows were inserted first and the old ones
+         * (just over half of the table by then) were never pruned: 7387 channels instead of 3690.
+         * A replaced catalog is not a shrunk one: when the pass saw at least [PRUNE_MIN_ROWS] rows and
+         * about as many as are going away, the list was complete and the old rows are stale.
+         */
+        fun shouldPrune(stored: Int, stale: Int, force: Boolean, seen: Int = -1): Boolean =
+            force || stored <= PRUNE_MIN_ROWS || stale <= stored * PRUNE_MAX_SHRINK ||
+                (seen >= PRUNE_MIN_ROWS && stale <= seen * PRUNE_REPLACE_RATIO)
         const val CATEGORY_REQUEST_DELAY_MS = 150L // pace per-category fallback requests (avoid HTTP 429)
         private const val SLOW_INSERT_LOG_MS = 250L
         val IgnoreByteProgress: (Long, Long?) -> Unit = { _, _ -> }
