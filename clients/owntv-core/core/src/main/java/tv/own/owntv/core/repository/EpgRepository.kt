@@ -168,8 +168,10 @@ class EpgRepository(
 
     /** The user changed «сколько дней хранить»: drop what is now beyond it and give the space back at once. */
     suspend fun applyPastDays() = withContext(Dispatchers.IO) {
+        checkup("past-days-before")
         runCatching { pruneFinishedProgrammes(System.currentTimeMillis()) }
         runCatching { compactIfBloated() }
+        checkup("past-days-after")
         runCatching { org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.live.LiveEpgReader>().clearCache() }
     }
 
@@ -328,14 +330,47 @@ class EpgRepository(
                 val slots = connection.usePrepared(GUIDE_STORAGE_SLOTS_SQL) { st -> if (st.step()) st.getLong(0) else -1L }
                 val oldest = connection.usePrepared(GUIDE_STORAGE_OLDEST_SQL) { st -> if (st.step()) st.getLong(0) else now }
                 CorePerf.log { "epg_storage slots=$slots oldestH=${(now - oldest) / 3_600_000}$perSource" }
-                // Owner 3.12 (п.164): where the 1–1.5 GB goes — database files (with the WAL), the image cache, the rest.
-                fun mb(f: java.io.File?): Long = (f?.takeIf { it.exists() }?.walkTopDown()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L) / (1024 * 1024)
-                CorePerf.log {
-                    "app_storage dbMb=${mb(context.getDatabasePath("x").parentFile)} " +
-                        "imagesMb=${mb(java.io.File(context.cacheDir, "image_cache"))} cacheMb=${mb(context.cacheDir)} filesMb=${mb(context.filesDir)}"
-                }
             }
         }.onFailure { Log.w("EpgRepository", "guide storage stats failed", it) }
+        checkup("guide-sync")
+    }
+
+    /**
+     * Owner 3.12: «полный чекап приставки» in the exported log — free space on the box, what the app takes
+     * (database, WAL, image cache, other cache, files), what the database holds (rows per table, free pages)
+     * and memory. Written at the points where it matters: start, after each sync, around deleting the guide,
+     * after changing «сколько дней хранить». One line per group, so a log can be read without guessing.
+     */
+    suspend fun checkup(reason: String) = withContext(Dispatchers.IO) {
+        runCatching {
+            fun mb(f: java.io.File?): Long = (f?.takeIf { it.exists() }?.walkTopDown()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L) / (1024 * 1024)
+            val dbFile = context.getDatabasePath(tv.own.owntv.core.database.OwnTVDatabase.NAME)
+            fun fileMb(f: java.io.File): Long = if (f.exists()) f.length() / (1024 * 1024) else 0L
+            val stat = android.os.StatFs(context.filesDir.absolutePath)
+            val freeMb = stat.availableBytes / (1024 * 1024)
+            val totalMb = stat.totalBytes / (1024 * 1024)
+            CorePerf.log {
+                "checkup[$reason] box freeMb=$freeMb totalMb=$totalMb | app dataMb=${mb(context.filesDir.parentFile)} " +
+                    "dbMb=${fileMb(dbFile)} walMb=${fileMb(java.io.File(dbFile.path + "-wal"))} " +
+                    "imagesMb=${mb(java.io.File(context.cacheDir, IMAGE_CACHE_DIR))} cacheMb=${mb(context.cacheDir)} filesMb=${mb(context.filesDir)}"
+            }
+            val rows = StringBuilder()
+            val pages = StringBuilder()
+            db.useWriterConnection { connection ->
+                for (table in CHECKUP_TABLES) {
+                    val n = runCatching { connection.usePrepared("SELECT COUNT(*) FROM $table") { st -> if (st.step()) st.getLong(0) else -1L } }.getOrDefault(-1L)
+                    rows.append(' ').append(table).append('=').append(n)
+                }
+                suspend fun pragma(name: String): Long =
+                    runCatching { connection.usePrepared("PRAGMA $name") { st -> if (st.step()) st.getLong(0) else 0L } }.getOrDefault(-1L)
+                val page = pragma("page_size")
+                pages.append(" pageKb=").append(page / 1024).append(" totalMb=").append(pragma("page_count") * page / (1024 * 1024))
+                    .append(" freeMb=").append(pragma("freelist_count") * page / (1024 * 1024))
+            }
+            CorePerf.log { "checkup[$reason] rows$rows | pages$pages" }
+            val rt = Runtime.getRuntime()
+            CorePerf.log { "checkup[$reason] heapUsedMb=${(rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)} heapMaxMb=${rt.maxMemory() / (1024 * 1024)}" }
+        }.onFailure { Log.w("EpgRepository", "checkup failed", it) }
     }
 
     /**
@@ -721,7 +756,7 @@ class EpgRepository(
                 "removedProgrammes=$removedProgrammes removedChannels=$removedChannels " +
                 "windowBackH=${WINDOW_BACK_MS / 3_600_000} windowAheadH=${aheadMs / 3_600_000} " +
                 "parseMs=${parsedAt - startedAt - writeMs} writeMs=$writeMs pruneMs=$pruneMs " +
-                "analyzeMs=${totalMs - (parsedAt - startedAt) - pruneMs} totalMs=$totalMs"
+                "analyzeMs=${totalMs - (parsedAt - startedAt) - pruneMs} totalMs=$totalMs min=${"%.1f".format(totalMs / 60_000.0)}"
         }
         writtenCount
     }
@@ -1224,6 +1259,8 @@ class EpgRepository(
         // Owner 3.12: deleting took 2–3 minutes with nothing on screen. Slice by slice, with a percent in the pill.
         val tracker = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.sync.EpgActivityTracker>()
         tracker.clearingStarted()
+        val clearStartedAt = SystemClock.elapsedRealtime()
+        checkup("clear-before")
         try {
             val total = epgDao.countAllProgrammes().coerceAtLeast(1L)
             var removed = 0L
@@ -1241,6 +1278,8 @@ class EpgRepository(
             runCatching { org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.live.LiveEpgReader>().clearCache() }
         }
         runCatching { compactIfBloated() } // the freed pages go back to the box at once
+        CorePerf.log { "clear_all_guides ms=${SystemClock.elapsedRealtime() - clearStartedAt}" }
+        checkup("clear-after")
         val store = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.epg.EpgSourceStore>()
         // Own guides count as never loaded (they load again on entry). The reserve keeps its date, so it is
         // not fetched by itself — it is offered again, as for any channels without a programme.
@@ -1282,6 +1321,8 @@ class EpgRepository(
         /** Most channels the background pass reads whole days for (see usedChannelIdsForSource). */
         private const val DAY_TABLE_CHANNELS = 40
         private const val CLEAR_SLICE = 20_000
+        private const val IMAGE_CACHE_DIR = "image_cache"
+        private val CHECKUP_TABLES = listOf("epg_programmes", "epg_channels", "channels", "movies", "series", "episodes", "categories")
         private const val DAY_MS = 24L * 60 * 60 * 1000
         private const val COMPACT_FREE_BYTES = 64L * 1024 * 1024
         private const val COMPACT_HEADROOM_BYTES = 200L * 1024 * 1024

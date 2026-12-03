@@ -53,6 +53,11 @@ class AutoRefresh(
     private var lastResumeCheckAtElapsed = 0L
 
     suspend fun check(includeStartup: Boolean) {
+        if (includeStartup) {
+            runCatching {
+                org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.repository.EpgRepository>().checkup("app-start")
+            }
+        }
         epgSourceStore.updateCatchupSchedule()
         synchronized(this) {
             if (includeStartup) {
