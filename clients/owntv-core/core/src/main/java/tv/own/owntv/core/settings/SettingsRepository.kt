@@ -497,6 +497,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         val EPG_OFFSET_MIN = intPreferencesKey("epg_offset_minutes")
         val GUIDE_DAYS_TO_KEEP = intPreferencesKey("guide_days_to_keep")
         val GUIDE_PAST_DAYS = intPreferencesKey("guide_past_days")
+        val GUIDE_PAST_ASKED = booleanPreferencesKey("guide_past_asked")
         val ANIMATION_LEVEL = stringPreferencesKey("animation_level")
         val AMBIENT_GLOW_ENABLED = booleanPreferencesKey("ambient_glow_enabled")
         val AMBIENT_GLOW_PULSE = booleanPreferencesKey("ambient_glow_pulse")
@@ -1189,6 +1190,13 @@ class SettingsRepository(private val context: Context, private val localeStore: 
     /** Owner 3.12: past days of the guide kept on the box — 3 (default), 0 = as the provider's archive, 7 or 14. */
     val guidePastDays: Flow<Int> = prefsFlow {
         (it[Keys.GUIDE_PAST_DAYS] ?: GuideRetention.PAST_DEFAULT_DAYS).takeIf { d -> d in GuideRetention.PAST_CHOICES } ?: GuideRetention.PAST_DEFAULT_DAYS
+    }
+
+    /** Owner 3.12: the one-time «сколько дней хранить телепрограмму?» question after the first playlist/portal was added. */
+    val guidePastAsked: Flow<Boolean> = prefsFlow { it[Keys.GUIDE_PAST_ASKED] ?: false }
+
+    suspend fun setGuidePastAsked() {
+        context.dataStore.edit { it[Keys.GUIDE_PAST_ASKED] = true }
     }
 
     suspend fun setGuidePastDays(days: Int) {

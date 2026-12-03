@@ -12,6 +12,8 @@
     <string name="guide_past_7">7 днів</string>
     <string name="guide_past_14">14 днів</string>
     <string name="guide_past_row">Зберігати телепрограму: %1$s</string>
+    <string name="guide_past_ask_title">Скільки днів зберігати телепрограму?</string>
+    <string name="guide_past_ask_body">Оберіть, скільки днів телепрограми зберігати на приставці. Потім можна змінити: Налаштування → Оновити плейлист → Лише телепрограма.</string>
     <string name="guide_cleared">Телепрограму видалено. Вона завантажиться знову за розкладом або за кнопкою «Оновити телепрограму».</string>
     <string name="last_update_at">Останнє оновлення: %1$s</string>
     <string name="last_update_never">ніколи</string>

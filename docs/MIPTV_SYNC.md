@@ -38,3 +38,7 @@
 | 162 | Срок хранения гида (3 / как у провайдера / 7 / 14, по умолчанию 3): `GuideRetention.PAST_*`, `SettingsRepository.guidePastDays`, `EpgRepository.pastWindowMs()/applyPastDays()` вместо константы 14 дней; меню в `PortalResyncDialog` (ТВ) и `PortalResyncSheet` (телефон). В miptv — тот же размер базы (1–1,5 ГБ) | бета 6.31 | ждёт | |
 | 163 | Удаление всей телепрограммы кусками по 20 тыс. строк с процентом (`EpgDao.deleteProgrammeSlice`, `EpgActivityTracker.clearingStarted/CLEARING_ID`, строка `guide_clearing` в плашке) + сброс кэша `LiveEpgReader` и VACUUM после | бета 6.31 | ждёт | |
 | 164 | Лог `app_storage` (база/кэш картинок/файлы, МБ) после синхронизации гида — для замера, куда уходит место | бета 6.31 | ждёт | |
+| 165 | Один раз после первого плейлиста/портала — вопрос «сколько дней хранить телепрограмму» (`SettingsRepository.guidePastAsked`, диалог в `OwnTVShell`; на телефоне только пункт меню) | бета 6.32 | ждёт | |
+| 166 | Окно предложения раз в день с выбором «что обновить»: плейлист+гид / только гид / всё (через `QuickActionsSync`) вместо одной кнопки | бета 6.32 | ждёт | |
+| 167 | Метка «вручную/авто» у даты обновления каналов (`SyncTrigger`, `SyncStamps.manual`) | бета 6.32 | ждёт | |
+| 168 | Плашка «Идёт обновление… около 5 минут» на телефоне (`SyncHeavyNotice` в `mobile/ui/shell/SyncStatusPill.kt`) | бета 6.32 | ждёт | |
