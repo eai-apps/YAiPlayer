@@ -7,19 +7,19 @@
   "news": [],
   "releases": [],
   "askIndex": 0,
-  "featIndex": 13,
+  "featIndex": 14,
   "featRecent": [
-    "country",
     "lucky",
     "genres",
     "history",
     "sleep",
     "search",
     "groups",
-    "lite"
+    "lite",
+    "free"
   ],
-  "featStyle": 5,
-  "featCta": 13,
+  "featStyle": 6,
+  "featCta": 14,
   "cams": [
     "1793876473",
     "1793909005"
