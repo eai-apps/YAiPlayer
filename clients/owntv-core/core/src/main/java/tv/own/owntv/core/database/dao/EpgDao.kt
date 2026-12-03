@@ -57,6 +57,13 @@ interface EpgDao {
     @Query("DELETE FROM epg_programmes")
     suspend fun clearAllProgrammes()
 
+    @Query("SELECT COUNT(*) FROM epg_programmes")
+    suspend fun countAllProgrammes(): Long
+
+    /** Owner 3.12: the whole guide goes in slices so the pill can show a percent (one DELETE took 2–3 minutes in silence). */
+    @Query("DELETE FROM epg_programmes WHERE id IN (SELECT id FROM epg_programmes LIMIT :limit)")
+    suspend fun deleteProgrammeSlice(limit: Int): Int
+
     @Query("DELETE FROM epg_programmes WHERE id IN (:ids)")
     suspend fun deleteProgrammesByIds(ids: List<Long>)
 

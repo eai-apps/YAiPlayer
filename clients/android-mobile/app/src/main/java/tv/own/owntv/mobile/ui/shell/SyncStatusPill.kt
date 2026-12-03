@@ -198,7 +198,7 @@ fun SyncStatusPill(
                     )
                     Box(Modifier.weight(1f, fill = false)) { PillText(line.text(res)) }
                     // A refresh can be stopped from here (rows already stored stay).
-                    if (line is SyncLine.Catalog || line is SyncLine.Epg || line is SyncLine.Queue) {
+                    if (line is SyncLine.Catalog || (line is SyncLine.Epg && !line.sync.clearing) || line is SyncLine.Queue) {
                         Text(
                             text = res.getString(R.string.sync_stop),
                             style = stageText(12.5f, 800),
@@ -280,7 +280,12 @@ private fun SyncLine.text(res: android.content.res.Resources): String = when (th
         if (text.isBlank()) res.getString(R.string.sync_status_catalog, sync.sourceName)
         else res.getString(R.string.sync_status_catalog_with_counts, sync.sourceName, text)
     }
-    is SyncLine.Epg -> {
+    is SyncLine.Epg -> if (sync.clearing) {
+        listOfNotNull(
+            res.getString(tv.own.owntv.core.R.string.guide_clearing),
+            sync.percent?.let { res.getString(R.string.sync_percent, it) },
+        ).joinToString(res.getString(R.string.sync_counts_separator))
+    } else {
         val parts = buildList {
             if (sync.matchTotal > 0) add(res.getString(tv.own.owntv.core.R.string.sync_epg_matched, sync.matched, sync.matchTotal))
             if (sync.channels > 0) {

@@ -35,3 +35,6 @@
 | 159 | Дата телепрограммы у плашки профиля читалась устаревшей (теперь слушает список EPG-источников) | бета 6.28 | ждёт | |
 | 160 | Резервный EPG №1: iptvx.one/EPG_LITE → https://epgx.net/epg.xml.gz (BuiltinGuide.FEEDS; fixUrls переносит у установленных; строки-описания в настройках). В miptv заменить так же | бета 6.28 | ждёт | |
 | 161 | Оверлей плеера показывал старую программу после многих часов на одном канале: кэш LiveEpgReader.nowNext жил 5 мин без учёта конца передачи + ТВ LiveViewModel/телефон LiveTuner не пересчитывали (теперь кэш истекает с концом передачи, тикер 15 с) | бета 6.30 | ждёт | |
+| 162 | Срок хранения гида (3 / как у провайдера / 7 / 14, по умолчанию 3): `GuideRetention.PAST_*`, `SettingsRepository.guidePastDays`, `EpgRepository.pastWindowMs()/applyPastDays()` вместо константы 14 дней; меню в `PortalResyncDialog` (ТВ) и `PortalResyncSheet` (телефон). В miptv — тот же размер базы (1–1,5 ГБ) | бета 6.31 | ждёт | |
+| 163 | Удаление всей телепрограммы кусками по 20 тыс. строк с процентом (`EpgDao.deleteProgrammeSlice`, `EpgActivityTracker.clearingStarted/CLEARING_ID`, строка `guide_clearing` в плашке) + сброс кэша `LiveEpgReader` и VACUUM после | бета 6.31 | ждёт | |
+| 164 | Лог `app_storage` (база/кэш картинок/файлы, МБ) после синхронизации гида — для замера, куда уходит место | бета 6.31 | ждёт | |
