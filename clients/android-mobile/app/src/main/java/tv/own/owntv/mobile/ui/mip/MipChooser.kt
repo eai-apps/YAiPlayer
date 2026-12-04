@@ -64,6 +64,12 @@ fun MipChooser(onEnter: (profileId: Long, pick: MipPick) -> Unit, modifier: Modi
         tv.own.owntv.extras.radio.RadioFeature.Screen(onBack = { showRadio = false })
         return
     }
+    // Remote for the TV box (found in miptv, YAiPlayer item 178): a tile after the radio, as on YAiPlayer's profile screen.
+    var showRemote by remember { mutableStateOf(false) }
+    if (showRemote) {
+        tv.own.owntv.extras.remote.RemoteHubScreen(onBack = { showRemote = false })
+        return
+    }
     val settings: tv.own.owntv.core.settings.SettingsRepository = koinInject()
     val lastId by settings.activeProfileId.collectAsStateWithLifecycle(initialValue = -1L)
     val session by mip.session.collectAsStateWithLifecycle()
@@ -110,6 +116,7 @@ fun MipChooser(onEnter: (profileId: Long, pick: MipPick) -> Unit, modifier: Modi
                 }
             }
             if (tv.own.owntv.extras.radio.RadioFeature.AVAILABLE) PickRow(tv.own.owntv.extras.radio.RadioFeature.label(), MobileIcons.MusicNote) { showRadio = true }
+            PickRow(stringResource(tv.own.owntv.core.R.string.remote_tile), MobileIcons.Tv) { showRemote = true }
             Spacer(Modifier.height(8.dp))
             PickRow(stringResource(CoreR.string.mip_fb_title), MobileIcons.Info) { scope.launch { runCatching { mip.feedbackFlow(ctx) } } }
             PickRow(stringResource(CoreR.string.mip_logout), MobileIcons.Close) { scope.launch { mip.logoutFlow(ctx) } }

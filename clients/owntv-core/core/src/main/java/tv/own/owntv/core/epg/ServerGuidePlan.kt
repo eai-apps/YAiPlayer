@@ -12,8 +12,9 @@ import org.json.JSONObject
  * ([tv.own.owntv.core.repository.EpgRepository.fillGuideFromServer] does the fetching and writing).
  */
 internal object ServerGuidePlan {
-    const val BASE_URL = "https://panel.mlist.bid/epgx"
-    const val SOURCE = "iptvx"
+    // miptv: the operator's own panel and its own guide source; the other builds keep the shared server.
+    val BASE_URL: String get() = if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) tv.own.owntv.core.mip.MipConfig.BASE + "/epgx" else "https://panel.mlist.bid/epgx"
+    val SOURCE: String get() = if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) "mlist" else "iptvx"
 
     private const val STORE_BASE = 2_000_000_000L
 

@@ -2427,6 +2427,7 @@
 1	technical	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	%20
 1	technical	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	+
 1	technical	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	.json
+1	uri	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	/epgx
 1	technical	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	UTF-8
 1	json	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	channels
 1	json	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	descr
@@ -2434,6 +2435,7 @@
 1	url	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	https://panel.mlist.bid/epgx
 1	json	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	id
 1	technical	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	iptvx
+1	uri	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	mlist
 1	json	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	name
 1	json	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	names
 1	json	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	time
@@ -3803,8 +3805,8 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill sourceId=$sourceId channelsWithoutProgrammes=${missing.size}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill sourceId=$sourceId skipped — same gap and same cache as the last empty attempt
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide storage stats failed
-1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide: removed $removed guide(s) of deleted portals
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide-sync
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide: removed $removed guide(s) of deleted portals
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	http://
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	https://
 1	file-path	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	image_cache
