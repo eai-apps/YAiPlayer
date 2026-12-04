@@ -5541,7 +5541,7 @@
 1	technical	core/src/main/java/tv/own/owntv/core/sync/BuiltinGuide.kt	builtin_playlist
 1	uri	core/src/main/java/tv/own/owntv/core/sync/BuiltinGuide.kt	http://miptv.in.ua/xmlt/mlist_epg.xml.gz
 1	uri	core/src/main/java/tv/own/owntv/core/sync/BuiltinGuide.kt	http://ru.epg.one/epg.xml.gz
-1	technical	core/src/main/java/tv/own/owntv/core/sync/BuiltinGuide.kt	https://iptvx.one/EPG_LITE
+1	url	core/src/main/java/tv/own/owntv/core/sync/BuiltinGuide.kt	https://epgx.net/epg.xml.gz
 1	technical	core/src/main/java/tv/own/owntv/core/sync/BuiltinGuide.kt	manual_builtin
 1	technical	core/src/main/java/tv/own/owntv/core/sync/BuiltinGuide.kt	manual_feed
 1	log	core/src/main/java/tv/own/owntv/core/sync/BuiltinGuide.kt	reserve: source $number requested
