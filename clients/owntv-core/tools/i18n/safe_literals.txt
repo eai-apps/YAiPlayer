@@ -3696,6 +3696,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	/past=
 1	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	AND `epgChannelId` NOT IN (SELECT `epgChannelId` FROM `epg_keep_history`)
 1	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	CREATE TEMP TABLE IF NOT EXISTS `epg_keep_history` (`epgChannelId` TEXT PRIMARY KEY NOT NULL)
+1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Cache-Control
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Cached EPG channel filter ids=${keys.size} files=${files.size}
 1	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	DELETE FROM `epg_keep_history`
 1	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	DELETE FROM `epg_programmes` WHERE `stopMs` < ?
@@ -3721,6 +3722,7 @@
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	PRAGMA $name
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	PRAGMA wal_checkpoint(TRUNCATE)
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Portal guide source $portalSourceId no longer exists
+1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Pragma
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT COUNT(*) FROM (SELECT 1 FROM epg_programmes GROUP BY epgChannelId, startMs)
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT MIN(startMs) FROM epg_programmes
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT epgChannelId, startMs, id, contentHash FROM epg_programmes WHERE sourceId = ? ORDER BY epgChannelId, startMs
@@ -3767,6 +3769,7 @@
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	https://
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	inserted=$inserted updated=$updated skipped=$skipped
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	ms=${SystemClock.elapsedRealtime() - startedAt}
+2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	no-cache
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	owntv-stalker://
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	page_count
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	page_size

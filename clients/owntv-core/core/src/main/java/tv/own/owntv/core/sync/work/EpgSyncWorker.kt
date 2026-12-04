@@ -42,12 +42,15 @@ class EpgSyncWorker(
         )
 
     // Owner 17.11: one load at a time for the whole app (see SyncGate).
+    // Owner 30.11: a portal's guide has its own line, so it does not wait behind a playlist's XML.
+    // miptv: a playlist's own guide must never queue behind a portal's ten-minute guide write either
+    // (the manual «refresh» then looked dead): it runs beside it, outside the shared gate.
     override suspend fun doWork(): Result {
-        // miptv: a playlist's own guide must never queue behind a portal's ten-minute guide write
-        // (the manual «refresh» then looked dead): it runs beside it, outside the shared gate.
-        val sid = inputData.getLong(KEY_SOURCE_ID, Long.MIN_VALUE)
-        val isPortal = store.getAll().firstOrNull { it.id == sid }?.url?.let { tv.own.owntv.core.repository.EpgRepository.stalkerSourceIdOf(it) } != null
-        if (tv.own.owntv.core.CoreBuildInfo.operatorEdition && !isPortal) return doWorkGated()
+        val portal = tv.own.owntv.core.repository.EpgRepository.stalkerSourceIdOf(
+            store.getAll().firstOrNull { it.id == inputData.getLong(KEY_SOURCE_ID, Long.MIN_VALUE) }?.url.orEmpty(),
+        ) != null
+        if (portal) return tv.own.owntv.core.sync.SyncGate.portalGuide { doWorkGated() }
+        if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) return doWorkGated()
         return tv.own.owntv.core.sync.SyncGate.heavy { doWorkGated() }
     }
 
@@ -56,6 +59,7 @@ class EpgSyncWorker(
         val reason = inputData.getString(KEY_REASON) ?: "unknown"
         if (sourceId == Long.MIN_VALUE) return Result.failure()
 
+        runCatching { epgRepository.purgeOrphanPortalGuides() }
         val source = store.getAll().firstOrNull { it.id == sourceId } ?: run {
             Log.i(TAG, "Skipping stale EPG sync sourceId=$sourceId reason=$reason")
             return Result.success()

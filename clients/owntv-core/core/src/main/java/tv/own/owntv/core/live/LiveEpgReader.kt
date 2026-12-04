@@ -220,7 +220,7 @@ class LiveEpgReader(
             // current null — picking the next entry that simply hasn't ended yet would mislabel an upcoming
             // programme as live. "Next"/"Later" are computed independently below, so a genuine
             // gap correctly shows no "Now" while the upcoming programme still appears as "Next".
-            val current = entries.firstOrNull { it.startMs <= now && it.stopMs > now }
+            val current = entries.lastOrNull { it.startMs <= now && it.stopMs > now }
             val future = entries.filter { it.startMs > (current?.startMs ?: now) && it.startMs < now + UPCOMING_HORIZON_MS }.sortedBy { it.startMs }
             // Short-EPG responses sometimes include the just-finished programme — surface it as "Before".
             val previous = entries.filter { it.stopMs <= (current?.startMs ?: now) }.maxByOrNull { it.stopMs }
@@ -432,7 +432,7 @@ class LiveEpgReader(
             ?.takeIf { it.title.isNotBlank() }?.let { return it.copy(description = null) }
         return providerRows[channelId]
             ?.takeIf { now - it.at < CACHE_TTL_MS }
-            ?.rows?.firstOrNull { it.startMs <= now && it.stopMs > now }
+            ?.rows?.lastOrNull { it.startMs <= now && it.stopMs > now }
             ?.takeIf { it.title.isNotBlank() }
             ?.let { XtEpgEntry(it.title, null, it.startMs, it.stopMs) }
     }
