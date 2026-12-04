@@ -762,7 +762,8 @@ fun MobileShell(
                             recordingsOnly = true,
                         )
                     } else {
-                        SyncHeavyNotice(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp))
+                        // miptv shows its own banner (MipUpdateBanner), so the shared one stays off there.
+                        if (!tv.own.owntv.core.CoreBuildInfo.operatorEdition) SyncHeavyNotice(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp))
                         SyncStatusPill(
                             Modifier
                                 .align(Alignment.BottomCenter)
