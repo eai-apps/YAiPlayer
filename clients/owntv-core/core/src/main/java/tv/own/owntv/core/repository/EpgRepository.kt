@@ -1385,28 +1385,6 @@ class EpgRepository(
         epgDao.clearChannelsForSource(storeId)
     }
 
-    /**
-     * A portal's own guide whose playlist no longer exists (the playlist was deleted, or miptv rebuilt its
-     * profiles) kept its hundreds of thousands of programmes AND kept being refreshed — owner 28.11: four
-     * copies of one portal guide made every screen lag. Drops those guides with their programmes.
-     * Returns how many were removed.
-     */
-    suspend fun purgeOrphanPortalGuides(): Int = withContext(Dispatchers.IO) {
-        val store = epgSourceStore ?: return@withContext 0
-        var removed = 0
-        for (guide in store.getAll()) {
-            val portalId = stalkerSourceIdOf(guide.url) ?: continue
-            if (sourceDao.getById(portalId) != null) continue
-            runCatching {
-                clear(guide.id)
-                store.remove(guide.id)
-                removed++
-            }
-        }
-        if (removed > 0) tv.own.owntv.core.util.GuideTrace.add("guide: removed $removed guide(s) of deleted portals")
-        removed
-    }
-
     companion object {
         /** Programmes per database commit (owner 20.11: was 250). */
         private const val WRITE_CHUNK = 1_000

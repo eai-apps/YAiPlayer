@@ -3806,7 +3806,6 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill sourceId=$sourceId skipped — same gap and same cache as the last empty attempt
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide storage stats failed
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide-sync
-1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide: removed $removed guide(s) of deleted portals
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	http://
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	https://
 1	file-path	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	image_cache
