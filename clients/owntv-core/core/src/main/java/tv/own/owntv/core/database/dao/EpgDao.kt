@@ -45,6 +45,10 @@ interface EpgDao {
     @Query("DELETE FROM epg_programmes WHERE sourceId = :sourceId")
     suspend fun clearSource(sourceId: Long)
 
+    /** Every store id that holds programmes — used to find guides nobody refreshes any more. */
+    @Query("SELECT DISTINCT sourceId FROM epg_programmes")
+    suspend fun programmeSourceIds(): List<Long>
+
     /** Hash snapshot for one channel — an indexed prefix query on the natural key, loaded lazily per channel. */
     @Query("SELECT id, epgChannelId, startMs, contentHash FROM epg_programmes WHERE sourceId = :sourceId AND epgChannelId = :epgChannelId")
     suspend fun epgHashesForChannel(sourceId: Long, epgChannelId: String): List<EpgHashProjection>

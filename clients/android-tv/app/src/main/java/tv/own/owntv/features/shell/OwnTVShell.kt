@@ -861,7 +861,10 @@ fun OwnTVShell(
     val stampsContext = androidx.compose.ui.platform.LocalContext.current
     val stampsRefresh: tv.own.owntv.core.sync.AutoRefresh = org.koin.compose.koinInject()
     var stampLines by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(emptyList<String>()) }
-    androidx.compose.runtime.LaunchedEffect(activeSource?.id, activeSource?.lastSyncAt) {
+    // The guide's own time lives in the EPG-source list, not on the playlist: re-read when a feed is stamped too.
+    val epgStampStore: tv.own.owntv.core.epg.EpgSourceStore = org.koin.compose.koinInject()
+    val epgStamps by epgStampStore.sources.collectAsStateWithLifecycle(emptyList())
+    androidx.compose.runtime.LaunchedEffect(activeSource?.id, activeSource?.lastSyncAt, epgStamps) {
         val src = activeSource
         stampLines = if (src == null) emptyList() else runCatching {
             tv.own.owntv.core.sync.SyncStamps.lines(stampsContext, stampsRefresh.stampsOf(src), src.type == tv.own.owntv.core.model.SourceType.STALKER)

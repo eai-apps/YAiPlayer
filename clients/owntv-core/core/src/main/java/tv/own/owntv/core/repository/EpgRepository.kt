@@ -365,6 +365,17 @@ class EpgRepository(
             store.remove(guide.id)
             purged++
         }
+        // Owner 30.11: «Американский пирог» stayed on a channel whose current feed has no such programme. A guide
+        // that is no longer on the EPG list is never refreshed, yet its rows are still read next to the live
+        // ones. Negative ids belong to the EPG-source list; a positive id is a playlist (on-demand rows).
+        val listed = store.getAll().map { it.id }.toSet()
+        for (id in epgDao.programmeSourceIds()) {
+            val orphan = if (id < 0) id !in listed else id !in alive
+            if (!orphan) continue
+            epgDao.clearSource(id)
+            epgDao.clearChannelsForSource(id)
+            purged++
+        }
         return purged
     }
 
