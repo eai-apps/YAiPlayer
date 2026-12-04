@@ -433,3 +433,36 @@ private fun sizeMb(bytes: Long): String =
         minimumFractionDigits = 1
         maximumFractionDigits = 1
     }.format(bytes / 1_048_576.0)
+
+/**
+ * Owner 30.11: «Идёт обновление телепрограммы и видеотеки (около 5 минут). Лучше не нажимать кнопки.» — the TV
+ * has it, the phone too. Shown for the first [HEAVY_NOTICE_MS] of each run, never over fullscreen video.
+ */
+@Composable
+fun SyncHeavyNotice(modifier: Modifier = Modifier) {
+    val catalogTracker: SyncActivityTracker = koinInject()
+    val epgTracker: EpgActivityTracker = koinInject()
+    val activeCatalog by catalogTracker.active.collectAsStateWithLifecycle()
+    val activeEpg by epgTracker.active.collectAsStateWithLifecycle()
+    // Deleting the guide has its own line with a percent; it is not the long download this notice warns about.
+    val running = activeCatalog.isNotEmpty() || activeEpg.values.any { !it.clearing }
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(running) {
+        visible = running
+        if (running) {
+            delay(HEAVY_NOTICE_MS)
+            visible = false
+        }
+    }
+    if (!visible) return
+    val palette = LocalStagePalette.current
+    Text(
+        text = LocalContext.current.getString(tv.own.owntv.core.R.string.sync_heavy_notice),
+        style = stageText(12.5f, 700),
+        color = palette.text,
+        maxLines = 3,
+        modifier = modifier.stageGlass(PillShape).padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+}
+
+private const val HEAVY_NOTICE_MS = 20_000L

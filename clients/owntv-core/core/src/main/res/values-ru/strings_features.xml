@@ -606,6 +606,9 @@
     <string name="sports_move_instructions">▲/▼ выбор · OK взять или положить · В конце «Сохранить»</string>
     <string name="home_row_new_channels">Последние добавленные</string>
     <string name="home_row_new_channels_description">Каналы, которые провайдер добавил за неделю</string>
+    <string name="stale_opt_epg">Обновить только телепрограмму</string>
+    <string name="stale_opt_channels_epg">Обновить плейлист и телепрограмму</string>
+    <string name="stale_opt_all">Обновить всё (каналы, фильмы, сериалы, телепрограмма)</string>
     <string name="stale_refresh_title">Сегодня новый день</string>
     <string name="stale_refresh_body">Сегодня список каналов и телепрограмма ещё не обновлялись: %1$s. Обновить сейчас? Возможно, появились новые каналы.</string>
     <string name="daily_refresh_title">Ежедневное обновление</string>
@@ -614,6 +617,8 @@
     <string name="sync_stamp_channels">Каналы: %1$s</string>
     <string name="sync_stamp_guide">Телепрограмма: %1$s</string>
     <string name="sync_stamp_portal">Каналы и медиатека: %1$s</string>
+    <string name="sync_stamp_manual">вручную</string>
+    <string name="sync_stamp_auto">авто</string>
     <string name="sync_stamp_never">ещё не было</string>
     <string name="update_check_now">Проверить обновление</string>
     <string name="gate_phone_qr">Наведите камеру — приложение для телефона</string>

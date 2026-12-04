@@ -1023,6 +1023,9 @@
     <string name="sports_move_instructions">▲/▼ to choose · OK to pick up or put down · Save when done</string>
     <string name="home_row_new_channels">Recently added</string>
     <string name="home_row_new_channels_description">Channels your provider added this week</string>
+    <string name="stale_opt_epg">Update the TV guide only</string>
+    <string name="stale_opt_channels_epg">Update the playlist and the TV guide</string>
+    <string name="stale_opt_all">Update everything (channels, movies, series, guide)</string>
     <string name="stale_refresh_title">A new day — refresh?</string>
     <string name="stale_refresh_body">Today the channel list and TV guide have not been refreshed yet: %1$s. Refresh them now? New channels may have been added.</string>
     <string name="daily_refresh_title">Daily refresh</string>
@@ -1031,6 +1034,8 @@
     <string name="sync_stamp_channels">Channels: %1$s</string>
     <string name="sync_stamp_guide">TV guide: %1$s</string>
     <string name="sync_stamp_portal">Channels and library: %1$s</string>
+    <string name="sync_stamp_manual">by hand</string>
+    <string name="sync_stamp_auto">automatic</string>
     <string name="sync_stamp_never">not yet</string>
     <string name="update_check_now">Check for updates</string>
     <string name="gate_phone_qr">Scan to get the phone app</string>

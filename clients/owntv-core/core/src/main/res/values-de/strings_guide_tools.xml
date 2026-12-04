@@ -12,6 +12,8 @@
     <string name="guide_past_7">7 Tage</string>
     <string name="guide_past_14">14 Tage</string>
     <string name="guide_past_row">Programm speichern: %1$s</string>
+    <string name="guide_past_ask_title">Wie lange das TV-Programm speichern?</string>
+    <string name="guide_past_ask_body">Wählen Sie, wie viele Tage des Programms auf dem Gerät gespeichert werden. Später änderbar: Einstellungen → Playlist aktualisieren → Nur TV-Programm.</string>
     <string name="guide_cleared">TV-Programm gelöscht. Neu laden: «TV-Programm aktualisieren».</string>
     <string name="last_update_at">Letzte Aktualisierung: %1$s</string>
     <string name="last_update_never">nie</string>

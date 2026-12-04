@@ -45,6 +45,7 @@ class QuickActionsSync(
                 android.widget.Toast.makeText(context, tv.own.owntv.core.R.string.sync_started, android.widget.Toast.LENGTH_SHORT).show()
             }
         }
+        runCatching { SyncTrigger.mark(org.koin.core.context.GlobalContext.get().get<android.content.Context>(), listOf(source.id), manual = true) }
         scope.launch {
             try {
                 refresh(source, action)

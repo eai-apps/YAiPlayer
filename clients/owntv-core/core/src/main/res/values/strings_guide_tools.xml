@@ -13,6 +13,8 @@
     <string name="guide_past_7">7 days</string>
     <string name="guide_past_14">14 days</string>
     <string name="guide_past_row">Keep the guide for: %1$s</string>
+    <string name="guide_past_ask_title">Keep the TV guide for how long?</string>
+    <string name="guide_past_ask_body">Choose how many days of the guide to keep on this box. You can change it later: Settings → Update playlist → Guide only.</string>
     <string name="guide_cleared">TV guide deleted. Load it again: Update guide.</string>
     <string name="last_update_at">Last update: %1$s</string>
     <string name="last_update_never">never</string>

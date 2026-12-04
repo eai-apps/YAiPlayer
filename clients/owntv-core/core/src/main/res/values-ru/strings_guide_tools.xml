@@ -12,6 +12,8 @@
     <string name="guide_past_7">7 дней</string>
     <string name="guide_past_14">14 дней</string>
     <string name="guide_past_row">Хранить телепрограмму: %1$s</string>
+    <string name="guide_past_ask_title">Сколько дней хранить телепрограмму?</string>
+    <string name="guide_past_ask_body">Выберите, сколько дней телепрограммы хранить на приставке. Потом можно изменить: Настройки → Обновить плейлист → Только телепрограмму.</string>
     <string name="guide_cleared">Телепрограмма удалена. Загрузите её заново: «Обновить телепрограмму».</string>
     <string name="last_update_at">Последнее обновление: %1$s</string>
     <string name="last_update_never">ни разу</string>

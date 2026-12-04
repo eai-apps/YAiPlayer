@@ -117,6 +117,7 @@ class AutoRefresh(
         val jobs = RefreshQueuePlanner.plan(playlists, feeds)
         if (jobs.isNotEmpty()) {
             Log.d(TAG, "checkAutoRefresh queue=${jobs.size}")
+            runCatching { markTrigger(jobs, manual = false) }
             startQueue(jobs)
         }
         if (includeStartup) {
@@ -153,7 +154,8 @@ class AutoRefresh(
         val epgRepository = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.repository.EpgRepository>()
         val urls = epgRepository.guideUrls(source).map { it.trim().lowercase() }.toSet()
         val guideAt = epgSourceStore.getAll().filter { it.url.trim().lowercase() in urls }.mapNotNull { it.lastSyncAt }.maxOrNull()
-        return SyncStamps(source.lastSyncAt, guideAt)
+        val context = org.koin.core.context.GlobalContext.get().get<android.content.Context>()
+        return SyncStamps(source.lastSyncAt, guideAt, SyncTrigger.manualOf(context, source.id))
     }
 
     /** "Refresh now" from that offer: each playlist/portal (its channels), then its own guide feeds. */
@@ -170,7 +172,15 @@ class AutoRefresh(
         }
         val jobs = RefreshQueuePlanner.plan(playlists, feeds)
         Log.i(TAG, "stale offer accepted: sources=${sources.size} jobs=${jobs.size}")
-        if (jobs.isNotEmpty()) startQueue(jobs)
+        if (jobs.isNotEmpty()) {
+            runCatching { markTrigger(jobs, manual = true) }
+            startQueue(jobs)
+        }
+    }
+
+    private fun markTrigger(jobs: List<RefreshJob>, manual: Boolean) {
+        val context = org.koin.core.context.GlobalContext.get().get<android.content.Context>()
+        SyncTrigger.mark(context, jobs.filterIsInstance<RefreshJob.Catalog>().map { it.id }, manual)
     }
 
     /**
@@ -265,7 +275,7 @@ class AutoRefresh(
 }
 
 /** [channelsAt]: the playlist/portal's list (and media library); [guideAt]: its TV guide. Epoch millis, null = never. */
-data class SyncStamps(val channelsAt: Long?, val guideAt: Long?) {
+data class SyncStamps(val channelsAt: Long?, val guideAt: Long?, val manual: Boolean? = null) {
     companion object {
         /** «29.11.26, 06:02» in the device's own format; [never] when there was no refresh. */
         fun format(ms: Long?, never: String): String =
@@ -275,8 +285,14 @@ data class SyncStamps(val channelsAt: Long?, val guideAt: Long?) {
         /** The two small lines: channels (portal: channels and library) and the TV guide. */
         fun lines(context: android.content.Context, stamps: SyncStamps, portal: Boolean): List<String> {
             val never = context.getString(tv.own.owntv.core.R.string.sync_stamp_never)
+            // Owner 30.11 (п.156): say who started it — «вручную» / «авто» — once known.
+            val how = when (stamps.manual) {
+                true -> " (" + context.getString(tv.own.owntv.core.R.string.sync_stamp_manual) + ")"
+                false -> " (" + context.getString(tv.own.owntv.core.R.string.sync_stamp_auto) + ")"
+                null -> ""
+            }
             return listOf(
-                context.getString(if (portal) tv.own.owntv.core.R.string.sync_stamp_portal else tv.own.owntv.core.R.string.sync_stamp_channels, format(stamps.channelsAt, never)),
+                context.getString(if (portal) tv.own.owntv.core.R.string.sync_stamp_portal else tv.own.owntv.core.R.string.sync_stamp_channels, format(stamps.channelsAt, never)) + if (stamps.channelsAt != null) how else "",
                 context.getString(tv.own.owntv.core.R.string.sync_stamp_guide, format(stamps.guideAt, never)),
             )
         }

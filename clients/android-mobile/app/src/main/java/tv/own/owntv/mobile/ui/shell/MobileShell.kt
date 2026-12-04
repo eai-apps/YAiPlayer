@@ -762,6 +762,7 @@ fun MobileShell(
                             recordingsOnly = true,
                         )
                     } else {
+                        SyncHeavyNotice(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 8.dp))
                         SyncStatusPill(
                             Modifier
                                 .align(Alignment.BottomCenter)
