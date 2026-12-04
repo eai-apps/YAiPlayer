@@ -430,6 +430,20 @@ class LiveTuner(
                 _nowNext.value = epgReader.nowNext(ch, custom.value, settings.epgOffsetMinutes.first())
             }
         }
+        // Owner 2.12: a channel left on for hours kept showing the programme from when it was opened.
+        // Every few seconds (in memory) check whether the shown programme is over and read the guide again.
+        scope.launch {
+            while (true) {
+                kotlinx.coroutines.delay(15_000L)
+                val shown = _nowNext.value ?: continue
+                val ch = _channel.value ?: continue
+                val at = System.currentTimeMillis()
+                if ((shown.now?.stopMs ?: Long.MAX_VALUE) <= at || (shown.next?.startMs ?: Long.MAX_VALUE) <= at) {
+                    epgReader.invalidate(ch.id)
+                    _nowNext.value = epgReader.nowNext(ch, custom.value, settings.epgOffsetMinutes.first())
+                }
+            }
+        }
     }
 
     private val _replaying = MutableStateFlow(false)
