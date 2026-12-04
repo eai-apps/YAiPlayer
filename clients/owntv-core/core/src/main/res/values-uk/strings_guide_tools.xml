@@ -4,6 +4,14 @@
     <string name="sync_loaded_at">Завантажено: %1$s</string>
     <string name="guide_clear_all">Видалити всю завантажену телепрограму</string>
     <string name="guide_clear_all_body">Кожна завантажена телепрограма видаляється з пам\'яті приставки. Під час наступного запуску вона завантажиться знову, якщо не вимкнено в налаштуваннях джерел.</string>
+    <string name="guide_clearing">Триває видалення телепрограми, зачекайте</string>
+    <string name="guide_past_title">Скільки днів зберігати телепрограму</string>
+    <string name="guide_past_body">Чим більше днів, тим більше місця вона займає на приставці.</string>
+    <string name="guide_past_3">3 дні (за замовчуванням)</string>
+    <string name="guide_past_provider">Як у провайдера (його архів)</string>
+    <string name="guide_past_7">7 днів</string>
+    <string name="guide_past_14">14 днів</string>
+    <string name="guide_past_row">Зберігати телепрограму: %1$s</string>
     <string name="guide_cleared">Телепрограму видалено. Вона завантажиться знову за розкладом або за кнопкою «Оновити телепрограму».</string>
     <string name="last_update_at">Останнє оновлення: %1$s</string>
     <string name="last_update_never">ніколи</string>

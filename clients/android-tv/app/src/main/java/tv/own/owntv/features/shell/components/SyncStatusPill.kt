@@ -275,7 +275,12 @@ private fun SyncLine.text(): String = when (this) {
         if (countsText.isBlank()) stringResource(R.string.sync_status_catalog, sync.sourceName)
         else stringResource(R.string.sync_status_catalog_with_counts, sync.sourceName, countsText)
     }
-    is SyncLine.Epg -> {
+    is SyncLine.Epg -> if (sync.clearing) {
+        listOfNotNull(
+            stringResource(tv.own.owntv.core.R.string.guide_clearing),
+            sync.percent?.let { stringResource(R.string.sync_percent, it) },
+        ).joinToString(stringResource(R.string.sync_counts_separator))
+    } else {
         val context = LocalContext.current
         val countParts = buildList {
             if (sync.matchTotal > 0) add(stringResource(tv.own.owntv.core.R.string.sync_epg_matched, sync.matched, sync.matchTotal))

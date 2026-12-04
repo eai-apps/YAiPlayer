@@ -5,6 +5,14 @@
     <string name="sync_loaded_at">Loaded: %1$s</string>
     <string name="guide_clear_all">Delete all loaded TV guides</string>
     <string name="guide_clear_all_body">Every programme of every playlist, portal and additional source is removed; the next load fills the guide from scratch. Channels, favourites and settings stay.</string>
+    <string name="guide_clearing">Deleting the TV guide, please wait</string>
+    <string name="guide_past_title">How many days of the guide to keep</string>
+    <string name="guide_past_body">The more days, the more space it takes on your box.</string>
+    <string name="guide_past_3">3 days (default)</string>
+    <string name="guide_past_provider">As the provider's archive</string>
+    <string name="guide_past_7">7 days</string>
+    <string name="guide_past_14">14 days</string>
+    <string name="guide_past_row">Keep the guide for: %1$s</string>
     <string name="guide_cleared">TV guide deleted. Load it again: Update guide.</string>
     <string name="last_update_at">Last update: %1$s</string>
     <string name="last_update_never">never</string>

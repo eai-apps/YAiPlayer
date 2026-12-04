@@ -4,6 +4,14 @@
     <string name="sync_loaded_at">Geladen: %1$s</string>
     <string name="guide_clear_all">Alle geladenen TV-Programme löschen</string>
     <string name="guide_clear_all_body">Das gesamte Programm aller Playlists, Portale und zusätzlichen Quellen wird gelöscht; das nächste Laden füllt den Guide neu. Sender, Favoriten und Einstellungen bleiben.</string>
+    <string name="guide_clearing">TV-Programm wird gelöscht, bitte warten</string>
+    <string name="guide_past_title">Wie viele Tage das Programm gespeichert wird</string>
+    <string name="guide_past_body">Je mehr Tage, desto mehr Speicher belegt es auf dem Gerät.</string>
+    <string name="guide_past_3">3 Tage (Standard)</string>
+    <string name="guide_past_provider">Wie das Archiv des Anbieters</string>
+    <string name="guide_past_7">7 Tage</string>
+    <string name="guide_past_14">14 Tage</string>
+    <string name="guide_past_row">Programm speichern: %1$s</string>
     <string name="guide_cleared">TV-Programm gelöscht. Neu laden: «TV-Programm aktualisieren».</string>
     <string name="last_update_at">Letzte Aktualisierung: %1$s</string>
     <string name="last_update_never">nie</string>

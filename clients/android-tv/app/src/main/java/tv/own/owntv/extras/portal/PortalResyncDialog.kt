@@ -51,6 +51,34 @@ fun PortalResyncDialog(
     val dailyOffer by settingsRepo.dailyRefreshOffer.collectAsStateWithLifecycle(initialValue = false)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var dailyMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    // Owner 3.12: how many PAST days of the guide the box keeps — 3 (default), the provider's archive, 7 or 14.
+    val pastDays by settingsRepo.guidePastDays.collectAsStateWithLifecycle(initialValue = tv.own.owntv.core.settings.GuideRetention.PAST_DEFAULT_DAYS)
+    var pastMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val pastEpgRepo: tv.own.owntv.core.repository.EpgRepository = org.koin.compose.koinInject()
+    if (pastMenu) {
+        val pFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { pFocus.requestFocus() } }
+        StagePopup(
+            onDismiss = { pastMenu = false },
+            title = stringResource(tv.own.owntv.core.R.string.guide_past_title),
+            body = stringResource(tv.own.owntv.core.R.string.guide_past_body),
+            buttons = { StageButton(stringResource(R.string.common_cancel), onClick = { pastMenu = false }, height = 56.mpx, textSize = 19) },
+        ) {
+            pastChoices().forEach { (days, label) ->
+                StagePopupOption(
+                    title = stringResource(label),
+                    chosen = pastDays == days,
+                    onClick = {
+                        scope.launch { settingsRepo.setGuidePastDays(days); pastEpgRepo.applyPastDays() }
+                        pastMenu = false
+                    },
+                    modifier = if (pastDays == days) Modifier.focusRequester(pFocus) else Modifier,
+                    leading = { StagePopupIcon(OwnTVIcon.EPG) },
+                )
+            }
+        }
+        return
+    }
     if (dailyMenu) {
         val dFocus = remember { FocusRequester() }
         LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { dFocus.requestFocus() } }
@@ -122,6 +150,12 @@ fun PortalResyncDialog(
                     leading = { StagePopupIcon(OwnTVIcon.EPG) },
                 )
             }
+            // Owner 3.12: how many days of the guide the box keeps (default 3).
+            StagePopupOption(
+                title = stringResource(tv.own.owntv.core.R.string.guide_past_row, stringResource(pastChoices().first { it.first == pastDays }.second)),
+                onClick = { guideMenu = false; pastMenu = true },
+                leading = { StagePopupIcon(OwnTVIcon.EPG) },
+            )
             // Owner 16.11: «удалить всю загруженную программу» belongs here, under the guide choices.
             StagePopupOption(
                 title = stringResource(tv.own.owntv.core.R.string.guide_clear_all),
@@ -190,3 +224,10 @@ private fun mipStampsLine(): String {
     val series = tv.own.owntv.features.mip.rememberMipVodStamp(true)
     return listOfNotNull(guide, movies, series).joinToString(separator = "\n", prefix = "\n")
 }
+/** The choices for «сколько дней хранить телепрограмму» (owner 3.12): days → label; 0 = as the provider's archive. */
+private fun pastChoices(): List<Pair<Int, Int>> = listOf(
+    3 to tv.own.owntv.core.R.string.guide_past_3,
+    tv.own.owntv.core.settings.GuideRetention.PAST_AS_PROVIDER to tv.own.owntv.core.R.string.guide_past_provider,
+    7 to tv.own.owntv.core.R.string.guide_past_7,
+    14 to tv.own.owntv.core.R.string.guide_past_14,
+)
