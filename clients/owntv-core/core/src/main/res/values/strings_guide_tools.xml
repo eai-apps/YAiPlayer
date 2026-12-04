@@ -9,7 +9,7 @@
     <string name="guide_past_title">How many days of the guide to keep</string>
     <string name="guide_past_body">The more days, the more space it takes on your box.</string>
     <string name="guide_past_3">3 days (default)</string>
-    <string name="guide_past_provider">As the provider's archive</string>
+    <string name="guide_past_provider">As the provider\'s archive</string>
     <string name="guide_past_7">7 days</string>
     <string name="guide_past_14">14 days</string>
     <string name="guide_past_row">Keep the guide for: %1$s</string>
