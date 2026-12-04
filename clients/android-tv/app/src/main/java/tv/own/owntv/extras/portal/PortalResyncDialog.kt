@@ -53,6 +53,7 @@ fun PortalResyncDialog(
     var dailyMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     // Owner 3.12: how many PAST days of the guide the box keeps — 3 (default), the provider's archive, 7 or 14.
     val pastDays by settingsRepo.guidePastDays.collectAsStateWithLifecycle(initialValue = tv.own.owntv.core.settings.GuideRetention.PAST_DEFAULT_DAYS)
+    val serverGuide by settingsRepo.serverGuideEnabled.collectAsStateWithLifecycle(initialValue = false)
     var pastMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     val pastEpgRepo: tv.own.owntv.core.repository.EpgRepository = org.koin.compose.koinInject()
     if (pastMenu) {
@@ -154,6 +155,12 @@ fun PortalResyncDialog(
             StagePopupOption(
                 title = stringResource(tv.own.owntv.core.R.string.guide_past_row, stringResource(pastChoices().first { it.first == pastDays }.second)),
                 onClick = { guideMenu = false; pastMenu = true },
+                leading = { StagePopupIcon(OwnTVIcon.EPG) },
+            )
+            // Owner 3.12: a backup guide from our own server for channels the playlist has no programme for.
+            StagePopupOption(
+                title = stringResource(if (serverGuide) tv.own.owntv.core.R.string.guide_server_on else tv.own.owntv.core.R.string.guide_server_off),
+                onClick = { scope.launch { settingsRepo.setServerGuideEnabled(!serverGuide) } },
                 leading = { StagePopupIcon(OwnTVIcon.EPG) },
             )
             // Owner 16.11: «удалить всю загруженную программу» belongs here, under the guide choices.

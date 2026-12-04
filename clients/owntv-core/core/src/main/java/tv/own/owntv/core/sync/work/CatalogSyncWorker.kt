@@ -119,6 +119,10 @@ class CatalogSyncWorker(
                 runCatching { if (includeGuide && effective.live) epgRepository.fillGuideGapsForSource(source.id) else 0 }
                     .onSuccess { if (it > 0) Log.i(TAG, "Guide gap fill sourceId=${source.id} channels=$it ms=${SystemClock.elapsedRealtime() - gapFillStartedAt}") }
                     .onFailure { Log.w(TAG, "Guide gap fill failed sourceId=${source.id}", it) }
+                // The backup guide from our server (owner 3.12): channels still without a programme. Off unless switched on.
+                runCatching { if (includeGuide && effective.live) epgRepository.fillGuideFromServer(source.id) else 0 }
+                    .onSuccess { if (it > 0) Log.i(TAG, "Server guide sourceId=${source.id} channels=$it") }
+                    .onFailure { Log.w(TAG, "Server guide failed sourceId=${source.id}", it) }
                 sourceDao.profileIdsForSource(source.id).forEach { profileId ->
                     val launcherStartedAt = SystemClock.elapsedRealtime()
                     runCatching { launcherIntegrationRepository.refreshProfile(profileId) }

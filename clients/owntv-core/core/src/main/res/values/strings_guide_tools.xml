@@ -25,4 +25,6 @@
     <string name="home_keep_provider">TV guide kept: as the provider\'s archive</string>
     <string name="home_keep_7">TV guide kept: 7 days</string>
     <string name="home_keep_14">TV guide kept: 14 days</string>
+    <string name="guide_server_on">Backup guide from our server: on</string>
+    <string name="guide_server_off">Backup guide from our server: off</string>
 </resources>
