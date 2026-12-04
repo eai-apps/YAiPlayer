@@ -1028,4 +1028,10 @@
     <string name="daily_refresh_title">Daily refresh</string>
     <string name="daily_refresh_auto">Automatically every morning (from 06:00, in the background)</string>
     <string name="daily_refresh_offer">Offer once a day («Refresh now?»)</string>
+    <string name="sync_stamp_channels">Channels: %1$s</string>
+    <string name="sync_stamp_guide">TV guide: %1$s</string>
+    <string name="sync_stamp_portal">Channels and library: %1$s</string>
+    <string name="sync_stamp_never">not yet</string>
+    <string name="update_check_now">Check for updates</string>
+    <string name="gate_phone_qr">Scan to get the phone app</string>
 </resources>

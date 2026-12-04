@@ -144,6 +144,18 @@ class AutoRefresh(
         return sourceRepository.observeSources(pid).first().filter { !syncedToday(it.lastSyncAt, nowMs) }
     }
 
+    /**
+     * When [source] last refreshed (owner 30.11, п.144): its channel list / catalogue, and — separately —
+     * its guide, the latest of the feeds it names (its own `url-tvg`, or the portal's own guide).
+     * Shown in the «Синхронизация» window and under the profile name on the home screen.
+     */
+    suspend fun stampsOf(source: tv.own.owntv.core.database.entity.SourceEntity): SyncStamps {
+        val epgRepository = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.repository.EpgRepository>()
+        val urls = epgRepository.guideUrls(source).map { it.trim().lowercase() }.toSet()
+        val guideAt = epgSourceStore.getAll().filter { it.url.trim().lowercase() in urls }.mapNotNull { it.lastSyncAt }.maxOrNull()
+        return SyncStamps(source.lastSyncAt, guideAt)
+    }
+
     /** "Refresh now" from that offer: each playlist/portal (its channels), then its own guide feeds. */
     suspend fun refreshNow(sources: List<tv.own.owntv.core.database.entity.SourceEntity>) {
         if (sources.isEmpty()) return
@@ -249,5 +261,24 @@ class AutoRefresh(
         const val REASON = "auto_refresh"
         /** Minimum gap between resume-triggered checks (rotation, rapid background/foreground). */
         private const val RESUME_THROTTLE_MS = 60_000L
+    }
+}
+
+/** [channelsAt]: the playlist/portal's list (and media library); [guideAt]: its TV guide. Epoch millis, null = never. */
+data class SyncStamps(val channelsAt: Long?, val guideAt: Long?) {
+    companion object {
+        /** «29.11.26, 06:02» in the device's own format; [never] when there was no refresh. */
+        fun format(ms: Long?, never: String): String =
+            if (ms == null || ms <= 0L) never
+            else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(ms))
+
+        /** The two small lines: channels (portal: channels and library) and the TV guide. */
+        fun lines(context: android.content.Context, stamps: SyncStamps, portal: Boolean): List<String> {
+            val never = context.getString(tv.own.owntv.core.R.string.sync_stamp_never)
+            return listOf(
+                context.getString(if (portal) tv.own.owntv.core.R.string.sync_stamp_portal else tv.own.owntv.core.R.string.sync_stamp_channels, format(stamps.channelsAt, never)),
+                context.getString(tv.own.owntv.core.R.string.sync_stamp_guide, format(stamps.guideAt, never)),
+            )
+        }
     }
 }

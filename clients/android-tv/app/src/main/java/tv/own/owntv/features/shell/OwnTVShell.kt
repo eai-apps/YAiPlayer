@@ -856,6 +856,17 @@ fun OwnTVShell(
         else -> playlists.firstOrNull { it.id == activePlaylistId }?.name ?: (sourceSummary ?: noSourceLabel)
     }
     val activeSource = playlists.firstOrNull { it.id == activePlaylistId } ?: playlists.firstOrNull()
+    // Owner 30.11 (п.144): when the active playlist/portal's channels and TV guide last refreshed — small lines
+    // under the playlist pill. Re-read when the source changes or finishes a sync (its lastSyncAt moves).
+    val stampsContext = androidx.compose.ui.platform.LocalContext.current
+    val stampsRefresh: tv.own.owntv.core.sync.AutoRefresh = org.koin.compose.koinInject()
+    var stampLines by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(emptyList<String>()) }
+    androidx.compose.runtime.LaunchedEffect(activeSource?.id, activeSource?.lastSyncAt) {
+        val src = activeSource
+        stampLines = if (src == null) emptyList() else runCatching {
+            tv.own.owntv.core.sync.SyncStamps.lines(stampsContext, stampsRefresh.stampsOf(src), src.type == tv.own.owntv.core.model.SourceType.STALKER)
+        }.getOrDefault(emptyList())
+    }
     val subscriptionExpiryChecker: tv.own.owntv.core.subscription.SubscriptionExpiryChecker = org.koin.compose.koinInject()
     val subscriptionUpdates by subscriptionExpiryChecker.updates.collectAsStateWithLifecycle()
     val subscriptionBadge = remember(activeSource, subscriptionUpdates) {
@@ -1582,6 +1593,7 @@ fun OwnTVShell(
             }
           }
             tv.own.owntv.features.shell.components.StageStatusCluster(
+                stampLines = stampLines,
                 continuePill = continueTarget?.let { target ->
                     val live = target.kind == tv.own.owntv.features.home.ContinueKind.LIVE
                     tv.own.owntv.features.shell.components.ContinuePill(

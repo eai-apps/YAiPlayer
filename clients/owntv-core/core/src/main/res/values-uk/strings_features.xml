@@ -611,4 +611,10 @@
     <string name="daily_refresh_title">Щоденне оновлення</string>
     <string name="daily_refresh_auto">Автоматично щоранку (з 6:00, у фоні)</string>
     <string name="daily_refresh_offer">Пропонувати раз на день («Оновити зараз?»)</string>
+    <string name="sync_stamp_channels">Канали: %1$s</string>
+    <string name="sync_stamp_guide">Телепрограма: %1$s</string>
+    <string name="sync_stamp_portal">Канали й медіатека: %1$s</string>
+    <string name="sync_stamp_never">ще не було</string>
+    <string name="update_check_now">Перевірити оновлення</string>
+    <string name="gate_phone_qr">Наведіть камеру — застосунок для телефона</string>
 </resources>

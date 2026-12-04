@@ -358,6 +358,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         val BACKGROUND_RESYNC_ENABLED = booleanPreferencesKey("background_resync_enabled")
         /** Owner 27.11: false = catalogues refresh quietly every morning from 06:00; true = offered once a day. */
         val DAILY_REFRESH_OFFER = booleanPreferencesKey("daily_refresh_offer")
+        val STALE_OFFERED_DAYS = stringPreferencesKey("stale_offered_days")
         val SYNC_HIDDEN_CATEGORIES = booleanPreferencesKey("sync_hidden_categories")
         val BACKGROUND_RESYNC_HOURS = intPreferencesKey("background_resync_hours")
         // Per-EPG-source: use that feed's own <icon src> channel logos instead of the playlist's.
@@ -2358,6 +2359,21 @@ class SettingsRepository(private val context: Context, private val localeStore: 
 
     suspend fun setDailyRefreshOffer(offer: Boolean) {
         context.dataStore.edit { it[Keys.DAILY_REFRESH_OFFER] = offer }
+    }
+
+    /**
+     * The local day (epoch day) the «обновить?» offer was last shown for [profileId]. Kept on disk, so a
+     * restart of the app the same day does not ask again (owner 30.11: the window kept coming back).
+     */
+    suspend fun staleOfferedDay(profileId: Long): Long? =
+        context.dataStore.data.first()[Keys.STALE_OFFERED_DAYS].orEmpty().split(';')
+            .firstNotNullOfOrNull { entry -> entry.split(':').takeIf { it.size == 2 && it[0] == profileId.toString() }?.get(1)?.toLongOrNull() }
+
+    suspend fun setStaleOfferedDay(profileId: Long, epochDay: Long) {
+        context.dataStore.edit { prefs ->
+            val others = prefs[Keys.STALE_OFFERED_DAYS].orEmpty().split(';').filter { it.isNotBlank() && !it.startsWith("$profileId:") }
+            prefs[Keys.STALE_OFFERED_DAYS] = (others + "$profileId:$epochDay").joinToString(";")
+        }
     }
 
     val backgroundResyncEnabled: Flow<Boolean> =

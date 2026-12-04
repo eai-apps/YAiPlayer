@@ -5,6 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.tv.material3.Text
+import tv.own.owntv.ui.theme.StageColors
+import tv.own.owntv.ui.theme.stageText
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -175,4 +179,19 @@ private fun contrastRatio(a: Float, b: Float): Float {
     val lighter = max(a, b)
     val darker = if (lighter == a) b else a
     return (lighter + 0.05f) / (darker + 0.05f)
+}
+
+/** Up to two capital letters from a channel's name — «Первый канал» → «ПК», «Star TV» → «ST». */
+fun channelInitials(name: String): String =
+    name.split(' ', '-', '|', '.').filter { w -> w.isNotBlank() && w.first().isLetterOrDigit() }
+        .take(2).joinToString(separator = "") { w -> w.take(1).uppercase() }
+        .ifEmpty { name.trim().take(1).uppercase() }
+
+/** What a channel without a logo shows instead: its initials, set big and heavy on the tile. */
+@Composable
+fun ChannelInitials(name: String, size: Int = 18) {
+    Text(
+        channelInitials(name),
+        style = stageText(size, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Clip,
+    )
 }

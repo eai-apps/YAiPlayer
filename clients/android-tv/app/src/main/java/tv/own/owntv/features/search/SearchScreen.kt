@@ -396,7 +396,7 @@ fun SearchScreen(
                             SearchRow(
                                 title = name.name, line = AnnotatedString(line), tags = name.tags, mark = marks[ch.sourceId],
                                 onClick = { goTo(e) },
-                                leading = { LivePlate(ch.displayLogoUrl, 76.mpx, 54.mpx) },
+                                leading = { LivePlate(ch.displayLogoUrl, 76.mpx, 54.mpx, name = ch.name) },
                                 modifier = rowModifier.onPreviewKeyEvent { k ->
                                     // ▶ reaches the schedule under the preview, as on Live TV.
                                     if (k.type == KeyEventType.KeyDown && k.key == Key.DirectionRight && nowNext?.next != null) {
@@ -427,7 +427,7 @@ fun SearchScreen(
                                 tags = listOf(badgeText),
                                 mark = marks[ch.sourceId],
                                 onClick = { programmeMenuFor = e.found },
-                                leading = { LivePlate(ch.displayLogoUrl, 76.mpx, 54.mpx) },
+                                leading = { LivePlate(ch.displayLogoUrl, 76.mpx, 54.mpx, name = ch.name) },
                                 modifier = rowModifier,
                             )
                         }
