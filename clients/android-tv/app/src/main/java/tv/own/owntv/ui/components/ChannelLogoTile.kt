@@ -195,7 +195,6 @@ fun channelInitials(name: String): String =
  * [name] is kept so call sites need no change.
  */
 @Composable
-@Suppress("UNUSED_PARAMETER")
 fun ChannelInitials(name: String, size: Int = 18) {
     OwnTVIcon(
         OwnTVIcon.LIVE_TV,
