@@ -320,6 +320,17 @@ class OwnTVPlayer(
         const val LIVE_STALL_POLL_LOW_SPEC_MS = 4_000L
         const val LIVE_STALL_LIMIT_LOW_SPEC = 3
         const val MAX_LIVE_RECONNECTS = 6        // consecutive stall-reconnects before the error UI takes over
+        /** Owner 4.12: the panel restarts and a channel is gone for 30-40 s. Six attempts 3.5 s apart used to
+         *  give up after ~21 s when the connection was refused at once, so «Повторить» had to be pressed by hand.
+         *  A live channel now keeps reconnecting this long (as ExoPlayer's ladder already did) before the error. */
+        const val LIVE_OUTAGE_GIVE_UP_MS = 2 * 60_000L
+        /** A runaway guard, not the limit: attempts that fail at once, 3.5 s apart, fill two minutes in ~35. */
+        const val MAX_LIVE_RECONNECTS_HARD = 60
+        /** Whether a live channel that keeps dropping has used up its reconnects: the attempt count alone
+         *  assumed they fail slowly; [LIVE_OUTAGE_GIVE_UP_MS] since the first failure is the honest bound. */
+        internal fun liveOutageSpent(attempts: Int, failingSinceMs: Long, nowMs: Long): Boolean =
+            attempts >= MAX_LIVE_RECONNECTS_HARD ||
+                (attempts >= MAX_LIVE_RECONNECTS && failingSinceMs > 0L && nowMs - failingSinceMs >= LIVE_OUTAGE_GIVE_UP_MS)
         // Identical reconnects that must fail before a live stall is treated as a damaged mux rather than a
         // flaky network. Halfway through the budget: late enough that a transient blip has had its chances,
         // early enough that the tolerant reopen still gets several attempts before the error UI.
@@ -3467,8 +3478,10 @@ class OwnTVPlayer(
                             stalls = 0
                             continue
                         }
-                        if (item.liveStallReconnects < MAX_LIVE_RECONNECTS) {
+                        val stallNow = android.os.SystemClock.elapsedRealtime()
+                        if (!liveOutageSpent(item.liveStallReconnects, item.liveFailingSinceMs, stallNow)) {
                             item.liveStallReconnects++
+                            if (item.liveFailingSinceMs == 0L) item.liveFailingSinceMs = stallNow
                             android.util.Log.w(TAG, "live stall (mpv, Live) — no progress for ~${frozenMs}ms, reconnect attempt ${item.liveStallReconnects}/$MAX_LIVE_RECONNECTS")
                             _buffering.value = true // spinner while we re-fetch the live edge
                             // Re-fetch in place, preserving the decoder retry budget; reloadLive bumps the
@@ -3498,6 +3511,7 @@ class OwnTVPlayer(
                         if (item.liveStallReconnects > 0 && health.onProgress(android.os.SystemClock.elapsedRealtime())) {
                             android.util.Log.i(TAG, "live playback healthy (mpv, Live) after reconnect — budget reset")
                             item.liveStallReconnects = 0
+                            item.liveFailingSinceMs = 0L
                         }
                         lastPos = pos
                         // Audio is advancing, but a video track was selected and still hasn't produced a
@@ -5560,7 +5574,7 @@ class OwnTVPlayer(
                     if (!connectivity.isOnlineNow()) {
                         _buffering.value = false
                         _error.value = PlaybackFailure.NoInternet
-                    } else if (item.liveStallReconnects >= MAX_LIVE_RECONNECTS) {
+                    } else if (liveOutageSpent(item.liveStallReconnects, item.liveFailingSinceMs, android.os.SystemClock.elapsedRealtime())) {
                         // Bounded, like every other live recovery path. The reconnect below keeps the
                         // item's state (resetRetries = false) — retry() would hand the channel a fresh
                         // budget on every attempt and loop forever behind a spinner. The stall watchdog
@@ -5574,6 +5588,7 @@ class OwnTVPlayer(
                         _error.value = PlaybackFailure.LostConnection
                     } else {
                         item.liveStallReconnects++
+                        if (item.liveFailingSinceMs == 0L) item.liveFailingSinceMs = android.os.SystemClock.elapsedRealtime()
                         android.util.Log.w(TAG, "live died mid-play — reconnect attempt ${item.liveStallReconnects}/$MAX_LIVE_RECONNECTS")
                         _buffering.value = true
                         val gen = loadGeneration
@@ -5710,6 +5725,8 @@ internal data class ItemState(
      *  end-of-file advance for the CURRENT item only. */
     var autoNextCancelled: Boolean = false,
     var liveStallReconnects: Int = 0,
+    /** When the current run of live reconnects began (0 = none); see [OwnTVPlayer.liveOutageSpent]. */
+    var liveFailingSinceMs: Long = 0L,
     /** A stream that will not start on the extension it was asked for is retried once on the other one -
      *  `.ts` or `.m3u8` - before erroring. For live that covers the panel which only serves HLS; for a
      *  catch-up archive the opposite, a panel whose live edge remuxes to HLS while its timeshift server
