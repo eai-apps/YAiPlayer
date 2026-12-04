@@ -67,6 +67,17 @@ class EpgGapFill(
                         else -> onlyFeed != null || ownGuideMissing(src)
                     }
                 }
+            // Our own server comes first (owner 3.12): by then the provider's guide is stored, so it is asked
+            // only for channels still without a programme; sources 1-3 below then see what is left, one at a time.
+            if (onlyFeed == null) {
+                db.sourceDao().getAllOnce()
+                    .filter { it.id in own && it.type != SourceType.STALKER || it.id in portalExtra && it.id in own }
+                    .filter { !stalkerOnly || it.type == SourceType.STALKER }
+                    .forEach { src ->
+                        val n = runCatching { repository.fillGuideFromServer(src.id) }.getOrDefault(0)
+                        if (n > 0) tv.own.owntv.core.util.GuideTrace.add("reserve: our server gave a programme to $n channels")
+                    }
+            }
             if (playlists.isEmpty()) {
                 tv.own.owntv.core.util.GuideTrace.add("reserve: nothing to fill (no playlist without a guide, no portal with the reserve on)")
                 return@withContext 0

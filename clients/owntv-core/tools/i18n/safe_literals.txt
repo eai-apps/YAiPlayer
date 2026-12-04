@@ -2200,6 +2200,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/epg/EpgGapFill.kt	reserve: every channel already has a programme
 1	log	core/src/main/java/tv/own/owntv/core/epg/EpgGapFill.kt	reserve: matched ${picked.size} of ${gaps.size}, programme written for ${added.size}
 1	log	core/src/main/java/tv/own/owntv/core/epg/EpgGapFill.kt	reserve: nothing to fill (no playlist without a guide, no portal with the reserve on)
+1	log	core/src/main/java/tv/own/owntv/core/epg/EpgGapFill.kt	reserve: our server gave a programme to $n channels
 1	preference-key	core/src/main/java/tv/own/owntv/core/epg/EpgGapFill.kt	reserve_purged_shared_ids_v2
 1	log	core/src/main/java/tv/own/owntv/core/epg/EpgGapFill.kt	sourceId=${source.id} failed: ${e.javaClass.simpleName}
 1	technical	core/src/main/java/tv/own/owntv/core/epg/EpgLogoStore.kt	4k
