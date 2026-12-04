@@ -583,6 +583,12 @@ class LiveViewModel(
         // Owner 20.11: a guide download ended — the visible rows read the new guide at once.
         val tracker: tv.own.owntv.core.sync.EpgActivityTracker = org.koin.core.context.GlobalContext.get().get()
         viewModelScope.launch {
+            tracker.guideCleared.drop(1).collect {
+                epgReader.clearCache()
+                _nowPlaying.value = emptyMap()
+            }
+        }
+        viewModelScope.launch {
             tracker.guideChanged.drop(1).collect {
                 epgReader.onGuideChanged()
                 val window = lastVisibleWindow

@@ -38,4 +38,16 @@ class SyncPruneGuardTest {
     fun `nothing stale is trivially allowed`() {
         assertTrue(SyncSupport.shouldPrune(stored = 170_000, stale = 0, force = false))
     }
+
+    @Test
+    fun `replaced catalog is pruned when the new list is as big as the old one`() {
+        // Owner 3.12: 3697 old + 3690 new rows stored, the 3697 old ones are stale.
+        assertTrue(SyncSupport.shouldPrune(stored = 7_387, stale = 3_697, force = false, seen = 3_690))
+    }
+
+    @Test
+    fun `truncated list is still blocked even when seen is known`() {
+        assertFalse(SyncSupport.shouldPrune(stored = 170_000, stale = 169_900, force = false, seen = 100))
+        assertFalse(SyncSupport.shouldPrune(stored = 1_000, stale = 600, force = false, seen = 400))
+    }
 }

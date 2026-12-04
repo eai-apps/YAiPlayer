@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.tv.material3.Text
@@ -187,11 +189,17 @@ fun channelInitials(name: String): String =
         .take(2).joinToString(separator = "") { w -> w.take(1).uppercase() }
         .ifEmpty { name.trim().take(1).uppercase() }
 
-/** What a channel without a logo shows instead: its initials, set big and heavy on the tile. */
+/**
+ * What a channel without a logo shows instead. Owner 3.12: two tiny letters («2М», «KS») looked like a
+ * mistake — the app's own TV glyph, drawn in the tile's text colour, fits the design and reads at any size.
+ * [name] is kept so call sites need no change.
+ */
 @Composable
+@Suppress("UNUSED_PARAMETER")
 fun ChannelInitials(name: String, size: Int = 18) {
-    Text(
-        channelInitials(name),
-        style = stageText(size, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Clip,
+    OwnTVIcon(
+        OwnTVIcon.LIVE_TV,
+        StageColors.Text.copy(alpha = 0.72f),
+        Modifier.size((size * 1.25f).coerceAtLeast(16f).dp),
     )
 }

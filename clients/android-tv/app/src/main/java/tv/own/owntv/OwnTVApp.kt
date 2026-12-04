@@ -195,6 +195,18 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
                 runCatching { koin.get<tv.own.owntv.core.sync.NewChannels>().startAutoEnsure(appScope) }
             }
         }
+        // Owner 3.12 (п.170): the «how many days to keep the guide» plaque is for people who already had playlists
+        // when this build arrived — once. A fresh install (no playlist yet) never sees it: 3 days by default,
+        // changed in the add-playlist form or in Settings.
+        appScope.launch {
+            runCatching {
+                val koin = GlobalContext.get()
+                val settings = koin.get<tv.own.owntv.core.settings.SettingsRepository>()
+                if (!settings.guidePastAsked.first() && koin.get<tv.own.owntv.core.database.dao.SourceDao>().allSourceIds().isEmpty()) {
+                    settings.setGuidePastAsked()
+                }
+            }
+        }
         // Background resync for stale profiles: register periodic worker once at start if enabled.
         appScope.launch {
             runCatching {

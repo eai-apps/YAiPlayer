@@ -69,14 +69,16 @@ class AutoRefresh(
                 lastResumeCheckAtElapsed = now
             }
         }
-        val resuming = pausedForBackground && !includeStartup
         pausedForBackground = false
-        if (includeStartup && !settings.autoRefreshOnStartup.first()) return
+        // Owner 3.12: «в 6 утра не обновило каналы с 26.11». The daily catch-up must not depend on the
+        // «refresh on startup» switch, nor on the app having been restarted: a box in standby keeps the
+        // process, and its morning return is a resume, not a cold start.
+        val startupRefresh = includeStartup && settings.autoRefreshOnStartup.first()
         val nowMs = System.currentTimeMillis()
         val pid = profileDao.resolveExistingProfileId(settings.activeProfileId.first()) ?: return
         // The startup catch-up is part of background resync: switched off there, off here too.
         // Back after a pause: the same catch-up again; what finished before the pause counts as done today.
-        val staleCatchUp = (includeStartup || resuming) && settings.backgroundResyncEnabled.first()
+        val staleCatchUp = settings.backgroundResyncEnabled.first()
         // Everything due goes into ONE queue, run one after another (RefreshQueuePlanner): first this profile's
         // playlists, then their guides, then unclaimed feeds, then the built-in guide. Other profiles wait until
         // they are opened or until the background refresh.
@@ -90,7 +92,7 @@ class AutoRefresh(
         val others = runCatching { sourceDaoAll() }.getOrDefault(emptyList()).filter { it.id !in activeIds }
         val playlists = active.map { source ->
             val mode = playlistModes[source.id] ?: PlaylistRefresh.OFF
-            val due = shouldRefresh(mode, source.lastSyncAt, nowMs, includeStartup) ||
+            val due = shouldRefresh(mode, source.lastSyncAt, nowMs, startupRefresh) ||
                 // Owner 27.11: «Ежедневное обновление» — quietly every morning (default) or offered once a day.
                 (staleCatchUp && !dailyOffer && WeeklySchedule.isCatalogDue(source.lastSyncAt, nowMs))
             val counts = if (due) importFinalizer.contentCounts(source.id) else null
@@ -114,7 +116,7 @@ class AutoRefresh(
             .filter { ownGuideUrls == null || it.url.trim().lowercase() in ownGuideUrls }
             .map { src ->
             val mode = epgModes[src.id] ?: EpgRefresh.OFF
-            val due = shouldRefreshEpg(mode, src.lastSyncAt, nowMs, includeStartup) ||
+            val due = shouldRefreshEpg(mode, src.lastSyncAt, nowMs, startupRefresh) ||
                 (staleCatchUp && WeeklySchedule.isGuideDue(src.lastSyncAt, nowMs)) ||
                 (!src.builtin && src.url.trim().lowercase() in dueGuideUrls)
             GuideFeedInfo(src.id, src.url, src.builtin, due, if (due) epgDao.countForSources(listOf(src.id)) else 0)
