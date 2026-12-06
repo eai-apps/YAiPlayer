@@ -49,7 +49,7 @@ fun PortalResyncDialog(
     // Owner 27.11: «Ежедневное обновление» — quietly every morning (default) or offered once a day.
     val settingsRepo: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
     val dailyOffer by settingsRepo.dailyRefreshOffer.collectAsStateWithLifecycle(initialValue = false)
-    val dailyGuide by settingsRepo.dailyRefreshGuide.collectAsStateWithLifecycle(initialValue = false)
+    val dailyGuide by settingsRepo.dailyRefreshGuide.collectAsStateWithLifecycle(initialValue = true)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var dailyMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     // Owner 3.12: how many PAST days of the guide the box keeps — 3 (default), the provider's archive, 7 or 14.
@@ -92,8 +92,8 @@ fun PortalResyncDialog(
         ) {
             // Owner 6.12: three ways — channels only (default), channels and guide, or offered once a day.
             listOf(
-                Triple(false, false, tv.own.owntv.core.R.string.daily_refresh_auto),
                 Triple(false, true, tv.own.owntv.core.R.string.daily_refresh_auto_guide),
+                Triple(false, false, tv.own.owntv.core.R.string.daily_refresh_auto),
                 Triple(true, false, tv.own.owntv.core.R.string.daily_refresh_offer),
             ).forEach { (offer, withGuide, label) ->
                 val chosen = dailyOffer == offer && (offer || dailyGuide == withGuide)
