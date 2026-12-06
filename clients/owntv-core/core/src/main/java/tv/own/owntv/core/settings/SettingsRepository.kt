@@ -358,6 +358,8 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         val BACKGROUND_RESYNC_ENABLED = booleanPreferencesKey("background_resync_enabled")
         /** Owner 27.11: false = catalogues refresh quietly every morning from 06:00; true = offered once a day. */
         val DAILY_REFRESH_OFFER = booleanPreferencesKey("daily_refresh_offer")
+        /** Owner 6.12: true = the morning refresh takes the guide of the playlists too (default false: channels only). */
+        val DAILY_REFRESH_GUIDE = booleanPreferencesKey("daily_refresh_guide")
         val STALE_OFFERED_DAYS = stringPreferencesKey("stale_offered_days")
         val SYNC_HIDDEN_CATEGORIES = booleanPreferencesKey("sync_hidden_categories")
         val BACKGROUND_RESYNC_HOURS = intPreferencesKey("background_resync_hours")
@@ -2388,6 +2390,13 @@ class SettingsRepository(private val context: Context, private val localeStore: 
 
     suspend fun setDailyRefreshOffer(offer: Boolean) {
         context.dataStore.edit { it[Keys.DAILY_REFRESH_OFFER] = offer }
+    }
+
+    /** Owner 6.12: the quiet morning refresh also loads the playlists' own guide (default off: channels only). */
+    val dailyRefreshGuide: Flow<Boolean> = prefsFlow { it[Keys.DAILY_REFRESH_GUIDE] ?: false }
+
+    suspend fun setDailyRefreshGuide(withGuide: Boolean) {
+        context.dataStore.edit { it[Keys.DAILY_REFRESH_GUIDE] = withGuide }
     }
 
     /**

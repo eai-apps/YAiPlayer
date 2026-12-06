@@ -37,4 +37,10 @@ class WeeklyScheduleTest {
     @Test fun catalogOnceADay() = assertFalse(catalog(t(10, 6, 5), t(10, 18)))
     @Test fun catalogNotBeforeSix() = assertFalse(catalog(t(9, 20), t(10, 5)))
     @Test fun neverSyncedIsDue() = assertTrue(catalog(null, t(12, 8)) && guide(null, t(12, 8)))
+
+    // «Каналы и телепрограмма» every morning (owner 6.12): the guide on the catalogue's 06:00 slot.
+    private fun guideDaily(last: Long?, now: Long) = WeeklySchedule.isGuideDailyDue(last, now, zone)
+    @Test fun guideDailyEveryMorning() = assertTrue(guideDaily(t(9, 20), t(10, 6, 5)))
+    @Test fun guideDailyOnceADay() = assertFalse(guideDaily(t(10, 6, 5), t(10, 18)))
+    @Test fun guideDailyNotBeforeSix() = assertFalse(guideDaily(t(9, 20), t(10, 5)))
 }

@@ -84,6 +84,7 @@ class AutoRefresh(
         // they are opened or until the background refresh.
         val playlistModes = settings.playlistAutoRefresh.first()
         val dailyOffer = settings.dailyRefreshOffer.first()
+        val dailyGuide = settings.dailyRefreshGuide.first()
         val epgRepository = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.repository.EpgRepository>()
         val active = sourceRepository.observeSources(pid).first()
         // A profile with no playlist or portal has nothing to refresh — and must not pull the built-in guide (owner, 12.11).
@@ -109,6 +110,8 @@ class AutoRefresh(
             val mode = epgModes[src.id] ?: EpgRefresh.OFF
             val due = shouldRefreshEpg(mode, src.lastSyncAt, nowMs, startupRefresh) ||
                 (staleCatchUp && WeeklySchedule.isGuideDue(src.lastSyncAt, nowMs)) ||
+                // Owner 6.12: «каналы и телепрограмма» — the playlists' own guides every morning too (not the reserve chain).
+                (staleCatchUp && !dailyOffer && dailyGuide && !src.builtin && WeeklySchedule.isGuideDailyDue(src.lastSyncAt, nowMs)) ||
                 (!src.builtin && src.url.trim().lowercase() in dueGuideUrls)
             GuideFeedInfo(src.id, src.url, src.builtin, due, if (due) epgDao.countForSources(listOf(src.id)) else 0)
         }

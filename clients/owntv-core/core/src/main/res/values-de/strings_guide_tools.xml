@@ -20,6 +20,7 @@
     <string name="guide_portal_done">«%1$s»: TV-Programm für %2$d von %3$d Sendern.</string>
     <string name="guide_reserve_started">TV-Programm aus zusätzlicher Quelle %1$d wird geladen…</string>
     <string name="home_auto_daily">Sender werden täglich um 6:00 Uhr aktualisiert — in den Einstellungen änderbar</string>
+    <string name="home_auto_daily_guide">Sender und Programm werden täglich um 6:00 Uhr aktualisiert — in den Einstellungen änderbar</string>
     <string name="home_keep_3">TV-Programm wird gespeichert: 3 Tage</string>
     <string name="home_keep_provider">TV-Programm wird gespeichert: wie beim Anbieter</string>
     <string name="home_keep_7">TV-Programm wird gespeichert: 7 Tage</string>

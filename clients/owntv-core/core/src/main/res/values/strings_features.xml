@@ -1029,7 +1029,8 @@
     <string name="stale_refresh_title">A new day — refresh?</string>
     <string name="stale_refresh_body">Today the channel list and TV guide have not been refreshed yet: %1$s. Refresh them now? New channels may have been added.</string>
     <string name="daily_refresh_title">Daily refresh</string>
-    <string name="daily_refresh_auto">Automatically every morning (from 06:00, in the background)</string>
+    <string name="daily_refresh_auto">Automatically every morning: channels only (from 06:00, in the background)</string>
+    <string name="daily_refresh_auto_guide">Automatically every morning: channels and guide (from 06:00, in the background)</string>
     <string name="daily_refresh_offer">Offer once a day («Refresh now?»)</string>
     <string name="sync_stamp_channels">Channels: %1$s</string>
     <string name="sync_stamp_guide">TV guide: %1$s</string>

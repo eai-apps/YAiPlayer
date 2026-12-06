@@ -49,6 +49,7 @@ fun PortalResyncDialog(
     // Owner 27.11: «Ежедневное обновление» — quietly every morning (default) or offered once a day.
     val settingsRepo: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
     val dailyOffer by settingsRepo.dailyRefreshOffer.collectAsStateWithLifecycle(initialValue = false)
+    val dailyGuide by settingsRepo.dailyRefreshGuide.collectAsStateWithLifecycle(initialValue = false)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var dailyMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     // Owner 3.12: how many PAST days of the guide the box keeps — 3 (default), the provider's archive, 7 or 14.
@@ -89,13 +90,19 @@ fun PortalResyncDialog(
             body = null,
             buttons = { StageButton(stringResource(R.string.common_cancel), onClick = { dailyMenu = false }, height = 56.mpx, textSize = 19) },
         ) {
-            listOf(false to tv.own.owntv.core.R.string.daily_refresh_auto, true to tv.own.owntv.core.R.string.daily_refresh_offer).forEach { (offer, label) ->
+            // Owner 6.12: three ways — channels only (default), channels and guide, or offered once a day.
+            listOf(
+                Triple(false, false, tv.own.owntv.core.R.string.daily_refresh_auto),
+                Triple(false, true, tv.own.owntv.core.R.string.daily_refresh_auto_guide),
+                Triple(true, false, tv.own.owntv.core.R.string.daily_refresh_offer),
+            ).forEach { (offer, withGuide, label) ->
+                val chosen = dailyOffer == offer && (offer || dailyGuide == withGuide)
                 StagePopupOption(
                     title = stringResource(label),
-                    chosen = dailyOffer == offer,
-                    onClick = { scope.launch { settingsRepo.setDailyRefreshOffer(offer) }; dailyMenu = false },
-                    modifier = if (dailyOffer == offer) Modifier.focusRequester(dFocus) else Modifier,
-                    leading = { StagePopupIcon(if (offer) OwnTVIcon.INFO else OwnTVIcon.REFRESH) },
+                    chosen = chosen,
+                    onClick = { scope.launch { settingsRepo.setDailyRefreshOffer(offer); if (!offer) settingsRepo.setDailyRefreshGuide(withGuide) }; dailyMenu = false },
+                    modifier = if (chosen) Modifier.focusRequester(dFocus) else Modifier,
+                    leading = { StagePopupIcon(if (offer) OwnTVIcon.INFO else if (withGuide) OwnTVIcon.EPG else OwnTVIcon.REFRESH) },
                 )
             }
         }
@@ -215,7 +222,7 @@ fun PortalResyncDialog(
         }
         StagePopupOption(
             title = stringResource(tv.own.owntv.core.R.string.daily_refresh_title),
-            subtitle = stringResource(if (dailyOffer) tv.own.owntv.core.R.string.daily_refresh_offer else tv.own.owntv.core.R.string.daily_refresh_auto),
+            subtitle = stringResource(if (dailyOffer) tv.own.owntv.core.R.string.daily_refresh_offer else if (dailyGuide) tv.own.owntv.core.R.string.daily_refresh_auto_guide else tv.own.owntv.core.R.string.daily_refresh_auto),
             onClick = { dailyMenu = true },
             leading = { StagePopupIcon(OwnTVIcon.CALENDAR) },
         )

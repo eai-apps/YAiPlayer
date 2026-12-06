@@ -21,6 +21,7 @@
     <string name="guide_portal_done">«%1$s»: TV guide for %2$d of %3$d channels.</string>
     <string name="guide_reserve_started">Loading the TV guide from additional source %1$d…</string>
     <string name="home_auto_daily">Channels update every day at 6:00 — change in Settings</string>
+    <string name="home_auto_daily_guide">Channels and guide update every day at 6:00 — change in Settings</string>
     <string name="home_keep_3">TV guide kept: 3 days</string>
     <string name="home_keep_provider">TV guide kept: as the provider\'s archive</string>
     <string name="home_keep_7">TV guide kept: 7 days</string>

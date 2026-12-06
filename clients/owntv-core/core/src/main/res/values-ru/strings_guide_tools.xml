@@ -20,6 +20,7 @@
     <string name="guide_portal_done">«%1$s»: телепрограмма есть у %2$d из %3$d каналов.</string>
     <string name="guide_reserve_started">Загрузка телепрограммы из дополнительного источника %1$d…</string>
     <string name="home_auto_daily">Каналы обновляются каждый день в 6:00 — изменить в Настройках</string>
+    <string name="home_auto_daily_guide">Каналы и телепрограмма обновляются каждый день в 6:00 — изменить в Настройках</string>
     <string name="home_keep_3">Телепрограмма хранится: 3 дня</string>
     <string name="home_keep_provider">Телепрограмма хранится: как у провайдера</string>
     <string name="home_keep_7">Телепрограмма хранится: 7 дней</string>

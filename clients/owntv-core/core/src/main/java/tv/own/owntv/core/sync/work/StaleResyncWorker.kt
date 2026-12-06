@@ -61,6 +61,7 @@ class StaleResyncWorker(
         val seenSourceIds = mutableSetOf<Long>()
         // Owner 27.11: «Ежедневное обновление» set to «offer» — no quiet morning catalogue refresh.
         val dailyOffer = settings.dailyRefreshOffer.first()
+        val dailyGuide = settings.dailyRefreshGuide.first()
         val playlists = ArrayList<tv.own.owntv.core.sync.PlaylistInfo>()
         for (profile in profiles) {
             for (source in sourceRepository.observeSources(profile.id).first()) {
@@ -76,11 +77,16 @@ class StaleResyncWorker(
         val allEpg = epgSourceStore.getAll()
         val firstBuiltinId = allEpg.firstOrNull { it.builtin }?.id
         val feeds = allEpg.filter { !it.builtin || it.id == firstBuiltinId }.map { src ->
-            val due = tv.own.owntv.core.sync.WeeklySchedule.isGuideDue(src.lastSyncAt, nowMs)
+            val due = tv.own.owntv.core.sync.WeeklySchedule.isGuideDue(src.lastSyncAt, nowMs) ||
+                (!dailyOffer && dailyGuide && !src.builtin && tv.own.owntv.core.sync.WeeklySchedule.isGuideDailyDue(src.lastSyncAt, nowMs))
             tv.own.owntv.core.sync.GuideFeedInfo(src.id, src.url, src.builtin, due, if (due) epgDao.countForSources(listOf(src.id)) else 0)
         }
         val jobs = tv.own.owntv.core.sync.RefreshQueuePlanner.plan(playlists, feeds, includeOtherProfiles = false)
         Log.i(TAG, "stale resync queue=${jobs.size}")
+        // Owner 6.12: the window said «(вручную)» after a background refresh — this one is the app's own.
+        runCatching {
+            tv.own.owntv.core.sync.SyncTrigger.mark(applicationContext, jobs.filterIsInstance<tv.own.owntv.core.sync.RefreshJob.Catalog>().map { it.id }, manual = false)
+        }
         RefreshQueueScheduler.start(applicationContext, jobs)
 
         return Result.success()

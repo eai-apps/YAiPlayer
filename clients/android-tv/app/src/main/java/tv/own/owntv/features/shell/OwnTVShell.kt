@@ -874,6 +874,7 @@ fun OwnTVShell(
     val homeSettings: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
     val dailyAuto by homeSettings.backgroundResyncEnabled.collectAsStateWithLifecycle(false)
     val dailyOfferOnly by homeSettings.dailyRefreshOffer.collectAsStateWithLifecycle(false)
+    val dailyWithGuide by homeSettings.dailyRefreshGuide.collectAsStateWithLifecycle(false)
     val pastDays by homeSettings.guidePastDays.collectAsStateWithLifecycle(tv.own.owntv.core.settings.GuideRetention.PAST_DEFAULT_DAYS)
     val keepLine = androidx.compose.ui.res.stringResource(when (pastDays) {
         7 -> R.string.home_keep_7
@@ -881,7 +882,7 @@ fun OwnTVShell(
         tv.own.owntv.core.settings.GuideRetention.PAST_AS_PROVIDER -> R.string.home_keep_provider
         else -> R.string.home_keep_3
     })
-    val dailyLine = androidx.compose.ui.res.stringResource(R.string.home_auto_daily)
+    val dailyLine = androidx.compose.ui.res.stringResource(if (dailyWithGuide) R.string.home_auto_daily_guide else R.string.home_auto_daily)
     val homeLines = if (activeSource != null) {
         stampLines + listOfNotNull(dailyLine.takeIf { dailyAuto && !dailyOfferOnly }, keepLine)
     } else stampLines
