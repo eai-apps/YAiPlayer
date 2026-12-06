@@ -122,6 +122,12 @@ class LiveLadder {
     /** False once a newer tune owns the ladder, so a late failure from the old one cannot advance it. */
     fun owns(streamUrl: String): Boolean = url == streamUrl
 
+    /** Keep the SAME deadline when the ladder is run again after an outage: [arm] gives every tune a fresh
+     *  budget, which would let a dead server be retried for ever. */
+    fun carryDeadline(atMs: Long?) {
+        deadlineAtMs = atMs
+    }
+
     /** True once this tune has spent its whole budget; [advance] then refuses to climb any further. */
     fun expired(nowMs: Long): Boolean = deadlineAtMs?.let { nowMs >= it } == true
 
@@ -211,6 +217,6 @@ class LiveLadder {
         const val DEFAULT_BUDGET_SECS = tv.own.owntv.core.player.PlaybackDefaults.LIVE_TUNE_BUDGET_SECS
 
         /** The values offered in Settings; 0 is "Never", the unbounded behaviour that shipped before. */
-        val BUDGET_CHOICES_SECS = listOf(15, 30, 60, 0)
+        val BUDGET_CHOICES_SECS = listOf(15, 30, 60, 120, 0)
     }
 }
