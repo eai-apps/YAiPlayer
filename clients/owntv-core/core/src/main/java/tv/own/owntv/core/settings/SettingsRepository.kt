@@ -2392,7 +2392,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         context.dataStore.edit { it[Keys.DAILY_REFRESH_OFFER] = offer }
     }
 
-    /** Owner 6.12: the quiet morning refresh also loads the playlists' own guide (default off: channels only). */
+    /** Owner 6.12: the quiet morning refresh also loads the playlists' own guide (default on since 6.38: channels and guide). */
     val dailyRefreshGuide: Flow<Boolean> = prefsFlow { it[Keys.DAILY_REFRESH_GUIDE] ?: true }
 
     suspend fun setDailyRefreshGuide(withGuide: Boolean) {
