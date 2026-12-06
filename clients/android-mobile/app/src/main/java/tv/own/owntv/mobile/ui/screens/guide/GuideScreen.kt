@@ -250,7 +250,7 @@ fun GuideScreen(
     val fallback by produceState<Pair<ChannelEntity, EpgProgrammeEntity>?>(null, first?.id, day, nowMs / NOW_STEP_MS) {
         val ch = first ?: return@produceState run { value = null }
         val rows = vm.row(ch)
-        val p = rows.firstOrNull { it.startMs <= nowMs && nowMs < it.stopMs } ?: rows.firstOrNull { it.stopMs > nowMs }
+        val p = rows.lastOrNull { it.startMs <= nowMs && nowMs < it.stopMs } ?: rows.firstOrNull { it.stopMs > nowMs }
         value = p?.let { ch to it }
     }
     val top = picked ?: fallback
@@ -266,7 +266,7 @@ fun GuideScreen(
             snapshotFlow { channels.itemSnapshotList.items.indexOfFirst { it.id == channel.id } }.first { it >= 0 }
         }?.let { listState.scrollToItem(it) }
         val now = System.currentTimeMillis()
-        val onNow = vm.row(channel).firstOrNull { it.startMs <= now && now < it.stopMs } ?: return@LaunchedEffect
+        val onNow = vm.row(channel).lastOrNull { it.startMs <= now && now < it.stopMs } ?: return@LaunchedEffect
         picked = channel to onNow
         val grid = (settings.guideView.first() ?: SettingsRepository.GuideView.GRID) == SettingsRepository.GuideView.GRID
         if (grid && settings.guidePreview.first()) preview(channel)
@@ -408,7 +408,7 @@ fun GuideScreen(
                         },
                         onHold = { ch, p -> sheetFor = ch to p },
                         onChannel = { ch ->
-                            vm.cachedRow(ch.id)?.firstOrNull { it.startMs <= nowMs && nowMs < it.stopMs }?.let { picked = ch to it }
+                            vm.cachedRow(ch.id)?.lastOrNull { it.startMs <= nowMs && nowMs < it.stopMs }?.let { picked = ch to it }
                             if (showPreview) preview(ch) else watch(ch)
                         },
                         onChannelHold = { channelMenuFor = it },

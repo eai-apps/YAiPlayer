@@ -16,4 +16,12 @@ object GuideRetention {
 
     /** The day counts the picker offers directly; any other value is still valid and is shown. */
     val PRESET_DAYS = listOf(1, 2, 3, 5, 7, 10, 14)
+
+    /**
+     * How many PAST days of the guide the box keeps (owner 3.12: it took 1–1,5 GB). 3 by default;
+     * [PAST_AS_PROVIDER] keeps what the provider's archive replays (up to 14 days), the rest 3 days.
+     */
+    const val PAST_AS_PROVIDER = 0
+    const val PAST_DEFAULT_DAYS = 3
+    val PAST_CHOICES = listOf(3, PAST_AS_PROVIDER, 7, 14)
 }

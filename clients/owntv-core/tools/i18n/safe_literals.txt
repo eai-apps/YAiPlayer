@@ -1268,7 +1268,7 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	AND (categoryId IS NULL OR categoryId NOT IN (:excluded))
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	AND (categoryId IS NULL OR categoryId NOT IN (:excludedCategoryIds))
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	AND LOWER(TRIM(epgChannelId)) IN (
-1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	AND LOWER(TRIM(epgChannelId)) NOT IN (SELECT DISTINCT epgChannelId FROM epg_programmes)
+2	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	AND LOWER(TRIM(epgChannelId)) NOT IN (SELECT DISTINCT epgChannelId FROM epg_programmes)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	AND c.id IN (SELECT rowid FROM channels_fts WHERE channels_fts MATCH :ftsQuery)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	AND f.mediaType = 'LIVE' AND c.sourceId IN (:sourceIds) AND (c.categoryId IS NULL OR c.categoryId NOT IN (:excluded))
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	AND h.mediaType = 'LIVE' AND c.sourceId IN (:sourceIds) AND (c.categoryId IS NULL OR c.categoryId NOT IN (:excluded))
@@ -1278,6 +1278,7 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	DELETE FROM channels WHERE sourceId = :sourceId AND remoteId IN (:remoteIds)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	DELETE FROM channels WHERE sourceId = :sourceId AND remoteId IS NULL
 2	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	FROM channels c
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	GROUP BY LOWER(TRIM(epgChannelId))
 4	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	INNER JOIN favorites f ON f.itemId = c.id AND f.mediaType = 'LIVE'
 4	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	INNER JOIN watch_history h ON h.itemId = c.id AND h.mediaType = 'LIVE'
 2	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	LEFT JOIN categories cat ON c.categoryId = cat.id
@@ -1324,6 +1325,7 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT DISTINCT LOWER(TRIM(epgChannelId)) FROM channels
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT DISTINCT LOWER(TRIM(epgChannelId)) FROM channels WHERE epgChannelId IS NOT NULL AND epgChannelId != ''
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT DISTINCT epgChannelId FROM epg_programmes WHERE sourceId IN (:sourceIds)
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT LOWER(TRIM(epgChannelId)) AS epgId, MIN(name) AS name FROM channels
 6	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT c.* FROM channels c
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT c.* FROM channels c INNER JOIN favorites f ON f.itemId = c.id AND f.mediaType = 'LIVE'
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	SELECT c.* FROM channels c INNER JOIN slots sl ON sl.id = c.id ORDER BY sl.slot, sl.grp, sl.tie
@@ -1355,7 +1357,7 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	WHERE h.profileId = :profileId AND c.sourceId IN (:sourceIds) ORDER BY h.watchedAt DESC
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	WHERE h.profileId = :profileId AND h.mediaType = 'LIVE' AND c.sourceId IN (:sourceIds)
 2	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	WHERE h.profileId = :profileId ORDER BY h.watchedAt DESC LIMIT :limit
-1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	WHERE sourceId = :sourceId AND epgChannelId IS NOT NULL AND TRIM(epgChannelId) != ''
+2	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	WHERE sourceId = :sourceId AND epgChannelId IS NOT NULL AND TRIM(epgChannelId) != ''
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	WHERE sourceId IN (:sourceIds) AND categoryId IS NOT NULL GROUP BY categoryId
 2	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	WITH base AS (SELECT c.id AS id, c.sortOrder AS so, c.name AS nm, 0 AS mp, o.position AS pos
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/ChannelDao.kt	c.id IN (SELECT f.itemId FROM favorites f WHERE f.mediaType = 'LIVE') OR
@@ -1455,6 +1457,7 @@
 1	technical	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	DELETE FROM epg_programmes
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	DELETE FROM epg_programmes WHERE epgChannelId = :epgChannelId AND sourceId IN (:sourceIds)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	DELETE FROM epg_programmes WHERE id IN (:ids)
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	DELETE FROM epg_programmes WHERE id IN (SELECT id FROM epg_programmes LIMIT :limit)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	DELETE FROM epg_programmes WHERE sourceId = :sourceId
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	DELETE FROM epg_programmes WHERE sourceId = :sourceId AND (stopMs <= :from OR startMs >= :to)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	DELETE FROM epg_programmes WHERE sourceId = :sourceId AND epgChannelId IN (:epgChannelIds)
@@ -1471,6 +1474,7 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT * FROM epg_programmes WHERE epgChannelId = :epgChannelId AND stopMs > :now ORDER BY startMs ASC LIMIT :limit
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT * FROM epg_programmes WHERE epgChannelId = :epgKey
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT * FROM epg_programmes WHERE id = :programmeId LIMIT 1
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT COUNT(*) FROM epg_programmes
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT COUNT(*) FROM epg_programmes WHERE epgChannelId = :epgChannelId AND stopMs > :now
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT COUNT(*) FROM epg_programmes WHERE sourceId = :sourceId
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT COUNT(*) FROM epg_programmes WHERE sourceId IN (:sourceIds)
@@ -1478,7 +1482,9 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT COUNT(DISTINCT epgChannelId) FROM epg_programmes WHERE sourceId IN (:sourceIds)
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT DISTINCT epgChannelId FROM epg_programmes LIMIT :limit
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT DISTINCT epgChannelId FROM epg_programmes WHERE epgChannelId IN (:keys) AND startMs < :to AND stopMs > :from
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT DISTINCT epgChannelId FROM epg_programmes WHERE sourceId = :sourceId
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT DISTINCT sourceId FROM epg_channels WHERE epgChannelId IN (:epgChannelIds) AND iconUrl IS NOT NULL AND iconUrl != ''
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT DISTINCT sourceId FROM epg_programmes
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT EXISTS(SELECT 1 FROM epg_programmes WHERE sourceId = :sourceId AND stopMs > :after LIMIT 1)
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT MAX(id) FROM epg_programmes
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT MAX(stopMs) FROM epg_programmes WHERE epgChannelId = :epgChannelId
@@ -2191,6 +2197,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/epg/EpgGapFill.kt	reserve: every channel already has a programme
 1	log	core/src/main/java/tv/own/owntv/core/epg/EpgGapFill.kt	reserve: matched ${picked.size} of ${gaps.size}, programme written for ${added.size}
 1	log	core/src/main/java/tv/own/owntv/core/epg/EpgGapFill.kt	reserve: nothing to fill (no playlist without a guide, no portal with the reserve on)
+1	log	core/src/main/java/tv/own/owntv/core/epg/EpgGapFill.kt	reserve: our server gave a programme to $n channels
 1	preference-key	core/src/main/java/tv/own/owntv/core/epg/EpgGapFill.kt	reserve_purged_shared_ids_v2
 1	log	core/src/main/java/tv/own/owntv/core/epg/EpgGapFill.kt	sourceId=${source.id} failed: ${e.javaClass.simpleName}
 1	technical	core/src/main/java/tv/own/owntv/core/epg/EpgLogoStore.kt	4k
@@ -2412,6 +2419,22 @@
 1	preference-key	core/src/main/java/tv/own/owntv/core/epg/GuideOffer.kt	missing_floor_total
 1	preference-key	core/src/main/java/tv/own/owntv/core/epg/GuideOffer.kt	weekly_declined_day
 3	technical	core/src/main/java/tv/own/owntv/core/epg/GuideOffer.kt	yyyyMMdd
+1	url	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	$BASE_URL/$SOURCE/channels.json
+1	url	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	$BASE_URL/$SOURCE/epg/${fileName(id)}
+1	technical	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	%20
+1	technical	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	+
+1	technical	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	.json
+1	technical	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	UTF-8
+1	json	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	channels
+1	json	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	descr
+1	json	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	epg_data
+1	url	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	https://panel.mlist.bid/epgx
+1	json	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	id
+1	technical	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	iptvx
+1	json	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	name
+1	json	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	names
+1	json	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	time
+1	json	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	time_to
 1	technical	core/src/main/java/tv/own/owntv/core/gate/VersionGate.kt	UTC
 1	technical	core/src/main/java/tv/own/owntv/core/gate/VersionGate.kt	block_at
 1	technical	core/src/main/java/tv/own/owntv/core/gate/VersionGate.kt	enforce
@@ -3599,11 +3622,14 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	$STALKER_GUIDE_SCHEME$sourceId
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	${it.name}:${it.length()}:${it.lastModified()}
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	${missing.size}|${missing.hashCode()}|${cacheFingerprint()}
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	%.1f
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	,
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	-wal
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	/ch=
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	/past=
 1	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	AND `epgChannelId` NOT IN (SELECT `epgChannelId` FROM `epg_keep_history`)
 1	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	CREATE TEMP TABLE IF NOT EXISTS `epg_keep_history` (`epgChannelId` TEXT PRIMARY KEY NOT NULL)
+1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Cache-Control
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Cached EPG channel filter ids=${keys.size} files=${files.size}
 1	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	DELETE FROM `epg_keep_history`
 1	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	DELETE FROM `epg_programmes` WHERE `stopMs` < ?
@@ -3621,14 +3647,16 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG programme prune sourceId=$sourceId stale=${staleIds.size} overflowed=${tracker.overflowed} ms=${SystemClock.elapsedRealtime() - startedAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG prune sourceId=$storeId ms=${SystemClock.elapsedRealtime() - pruneStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG sync incomplete — keeping partial (written=$writtenCount accepted=$processedCount inserted=$inserted updated=$updated skipped=$skipped)
-34	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EpgRepository
+38	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EpgRepository
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Guide channels match no playlist channel
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Guide has no programmes in the guide window
 1	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	INSERT OR IGNORE INTO `epg_keep_history` VALUES (?)
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	INSERT OR REPLACE INTO `epg_programmes` (`id`,`sourceId`,`epgChannelId`,`startMs`,`stopMs`,`title`,`description`,
-1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	PRAGMA $name
+2	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	PRAGMA $name
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	PRAGMA wal_checkpoint(TRUNCATE)
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Portal guide source $portalSourceId no longer exists
+1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Pragma
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT COUNT(*) FROM $table
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT COUNT(*) FROM (SELECT 1 FROM epg_programmes GROUP BY epgChannelId, startMs)
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT MIN(startMs) FROM epg_programmes
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT epgChannelId, startMs, id, contentHash FROM epg_programmes WHERE sourceId = ? ORDER BY epgChannelId, startMs
@@ -3646,42 +3674,68 @@
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	]
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	`contentHash`,`categories`,`year`,`rating`,`lengthMin`,`episode`) VALUES (nullif(?, 0),?,?,?,?,?,?,?,?,?,?,?,?)
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	accepted=$processedCount written=$writtenCount ms=${SystemClock.elapsedRealtime() - startedAt}
-1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	analyzeMs=${totalMs - (parsedAt - startedAt) - pruneMs} totalMs=$totalMs
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	analyzeMs=${totalMs - (parsedAt - startedAt) - pruneMs} totalMs=$totalMs min=${"%.1f".format(totalMs / 60_000.0)}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	archive guide channelId=${channel.id} listed=${listings.size} kept=${keep.size} changed=$changed
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	archive guide failed channelId=${channel.id}: ${e.javaClass.simpleName}
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	bulkMs=${bulkDoneAt - startedAt} dayTablesAndWriteMs=${SystemClock.elapsedRealtime() - bulkDoneAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	cacheFill parse failed storeId=$storeId (other sources unaffected)
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	categories
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	channels
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	channelsIn=${channels.size} accepted=$processedCount written=$writtenCount
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	checkup failed
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	checkup[$reason] box freeMb=$freeMb totalMb=$totalMb | app dataMb=${mb(context.filesDir.parentFile)}
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	checkup[$reason] heapUsedMb=${(rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)} heapMaxMb=${rt.maxMemory() / (1024 * 1024)}
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	checkup[$reason] rows$rows | pages$pages
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	clear-after
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	clear-before
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	clear_all_guides ms=${SystemClock.elapsedRealtime() - clearStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	compact freeMb=$freedMb ms=${SystemClock.elapsedRealtime() - startedAt}
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	dbMb=${fileMb(dbFile)} walMb=${fileMb(java.io.File(dbFile.path + "-wal"))}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	ensureEpgIndexes ms=${SystemClock.elapsedRealtime() - startedAt}
 1	file-path	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_$storeId$EPG_CACHE_SUFFIX
 1	file-path	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_$storeId$EPG_CACHE_TEMP_SUFFIX
-2	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_channels
+3	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_channels
 1	performance	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_commit atMs=${SystemClock.elapsedRealtime()} rows=${part.size} ms=${SystemClock.elapsedRealtime() - started}
-5	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_programmes
+6	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_programmes
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_retention catchupIds=${keep.size} recentPastH=${RECENT_PAST_MS / 3_600_000} archiveH=${WINDOW_BACK_MS / 3_600_000}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_retention catchupIds=0 recentPastH=${RECENT_PAST_MS / 3_600_000}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_retention skipped=unknown-catchup archiveH=${WINDOW_BACK_MS / 3_600_000}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_storage slots=$slots oldestH=${(now - oldest) / 3_600_000}$perSource
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_sync sourceId=$storeId fresh=$freshSource filteredIds=${needed?.size ?: -1}
-1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	freelist_count
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	episodes
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	filled=$filled kb=${bytes / 1024} sec=${(SystemClock.elapsedRealtime() - startedAt) / 1000}
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	freeMb=
+2	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	freelist_count
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill done sourceId=$sourceId repaired=$repaired stillMissing=$remaining
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill failed sourceId=$sourceId
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill sourceId=$sourceId channelsWithoutProgrammes=${missing.size}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill sourceId=$sourceId skipped — same gap and same cache as the last empty attempt
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide storage stats failed
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide-sync
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	http://
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	https://
+1	file-path	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	image_cache
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	imagesMb=${mb(java.io.File(context.cacheDir, IMAGE_CACHE_DIR))} cacheMb=${mb(context.cacheDir)} filesMb=${mb(context.filesDir)}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	inserted=$inserted updated=$updated skipped=$skipped
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	movies
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	ms=${SystemClock.elapsedRealtime() - startedAt}
+2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	no-cache
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	owntv-stalker://
-1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	page_count
-1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	page_size
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	pageKb=
+2	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	page_count
+2	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	page_size
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	parseMs=${parsedAt - startedAt - writeMs} writeMs=$writeMs pruneMs=$pruneMs
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	past-days-after
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	past-days-before
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	period=${outcome.periodDays} channels=${channels.size} written=$written dayTables=${missingPast.size}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	removedProgrammes=$removedProgrammes removedChannels=$removedChannels
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	s
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	series
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	server guide failed sourceId=$sourceId: ${e.javaClass.simpleName}
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	server guide sourceId=$sourceId missing=${missing.size} matched=0
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	server guide sourceId=$sourceId missing=${missing.size} refill=${refill.size} matched=${wanted.size}
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	stalker://
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	totalMb=
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	windowBackH=${WINDOW_BACK_MS / 3_600_000} windowAheadH=${aheadMs / 3_600_000}
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpisodeMerge.kt	s${seasonNumber}e$episodeNumber
 1	json	core/src/main/java/tv/own/owntv/core/repository/ProviderDetailsRepository.kt	description
@@ -3752,9 +3806,12 @@
 36	empty	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	\0
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	$DOWNLOADS_ALLOWED_PREFIX$profileId
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	$SPORTS_CONFIG_PREFIX$profileId
+1	technical	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	$profileId:
+1	technical	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	$profileId:$epochDay
 1	technical	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	$sourceId:$profileId
 2	log	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	${mode.name}$SEPARATOR$manualDays
 4	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	,
+1	technical	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	;
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	ALL
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	CUSTOM:
 1	protocol	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	DAYS_7
@@ -3816,6 +3873,7 @@
 1	technical	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	clock_date_color
 1	technical	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	clock_time_color
 1	technical	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	clock_weather_color
+1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	daily_refresh_guide
 1	technical	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	daily_refresh_offer
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	data_saver
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	default_source_id
@@ -3847,6 +3905,8 @@
 1	log	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	guide_days_to_keep
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	guide_density_pct
 1	technical	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	guide_logo_sources
+1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	guide_past_asked
+1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	guide_past_days
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	guide_preview
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	guide_show_empty
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	guide_view
@@ -3990,6 +4050,7 @@
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	resume_mode
 3	json	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	s
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	seek_step_sec
+1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	server_guide_enabled
 1	log	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	settings import: skipped ${k.name}
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	settings_menu_hidden_${menu.name.lowercase()}
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	settings_menu_order_${menu.name.lowercase()}
@@ -4003,6 +4064,7 @@
 2	json	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	sourceId
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	sports_config_
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	stage_defaults_applied
+1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	stale_offered_days
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	startup_channel_
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	startup_channel_$pid
 4	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	startup_channel_$profileId
@@ -5426,7 +5488,11 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/subtitles/SubtitleTrackLabel.kt	·
 1	protocol	core/src/main/java/tv/own/owntv/core/subtitles/SubtitleTrackLabel.kt	…
 1	technical	core/src/main/java/tv/own/owntv/core/sync/AdultProtection.kt	$request:$key
+2	empty	core/src/main/java/tv/own/owntv/core/sync/AutoRefresh.kt	\0
+2	technical	core/src/main/java/tv/own/owntv/core/sync/AutoRefresh.kt	(
+2	technical	core/src/main/java/tv/own/owntv/core/sync/AutoRefresh.kt	)
 1	log	core/src/main/java/tv/own/owntv/core/sync/AutoRefresh.kt	OwnTVHome
+1	log	core/src/main/java/tv/own/owntv/core/sync/AutoRefresh.kt	app-start
 1	technical	core/src/main/java/tv/own/owntv/core/sync/AutoRefresh.kt	auto_refresh
 1	technical	core/src/main/java/tv/own/owntv/core/sync/AutoRefresh.kt	checkAutoRefresh queue=${jobs.size}
 1	log	core/src/main/java/tv/own/owntv/core/sync/AutoRefresh.kt	epgRefill check failed
@@ -5440,7 +5506,7 @@
 1	technical	core/src/main/java/tv/own/owntv/core/sync/BuiltinGuide.kt	builtin_playlist
 1	uri	core/src/main/java/tv/own/owntv/core/sync/BuiltinGuide.kt	http://miptv.in.ua/xmlt/mlist_epg.xml.gz
 1	uri	core/src/main/java/tv/own/owntv/core/sync/BuiltinGuide.kt	http://ru.epg.one/epg.xml.gz
-1	technical	core/src/main/java/tv/own/owntv/core/sync/BuiltinGuide.kt	https://iptvx.one/EPG_LITE
+1	url	core/src/main/java/tv/own/owntv/core/sync/BuiltinGuide.kt	https://epgx.net/epg.xml.gz
 1	technical	core/src/main/java/tv/own/owntv/core/sync/BuiltinGuide.kt	manual_builtin
 1	technical	core/src/main/java/tv/own/owntv/core/sync/BuiltinGuide.kt	manual_feed
 1	log	core/src/main/java/tv/own/owntv/core/sync/BuiltinGuide.kt	reserve: source $number requested
@@ -5450,6 +5516,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/sync/ChannelGuideCheck.kt	ChannelGuideCheck
 1	json	core/src/main/java/tv/own/owntv/core/sync/ChannelGuideCheck.kt	channel_check
 1	log	core/src/main/java/tv/own/owntv/core/sync/ChannelGuideCheck.kt	guide check failed for ${channel.id}
+1	empty	core/src/main/java/tv/own/owntv/core/sync/EpgActivityTracker.kt	\0
 1	technical	core/src/main/java/tv/own/owntv/core/sync/HiddenCategorySync.kt	$sourceId:
 1	log	core/src/main/java/tv/own/owntv/core/sync/ImportFinalizer.kt	ImportFinalizer
 1	log	core/src/main/java/tv/own/owntv/core/sync/ImportFinalizer.kt	Metadata eviction: cache=$cache matches=$matches
@@ -5616,6 +5683,7 @@
 1	technical	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	xmltv_url
 2	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	${it.key}=${it.value}
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	${it.key}=${it.value}ms
+1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	%.1f
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Cancelled
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Counts: ${stats.processedCounts.entries.joinToString { "${it.key}=${it.value}" }}
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Failed: ${stats.result.message}
@@ -5625,12 +5693,15 @@
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Success
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Success with ${stats.result.warnings.size} warning(s)
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	SyncManager
+1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	catalog-sync
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	markSynced sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - markStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	pre-phase done sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - prePhaseStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	requestedContentTypes=$contentTypes effective=$effective target=$target forcePrune=$forcePrune
+1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	sec=${syncMs / 1000} min=${"%.1f".format(syncMs / 60_000.0)}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	sync end sourceId=${source.id} totalElapsedMs=${SystemClock.elapsedRealtime() - syncStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	sync no-op empty effective sourceId=${source.id}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	sync start sourceId=${source.id} name=${source.name} type=${source.type}
+1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	sync_done catalog source=${source.name} type=${source.type} result=${result::class.simpleName}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	── Sync stats for source ${stats.sourceId} ──
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncStatus.kt	\0
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncStatus.kt	0
@@ -5667,6 +5738,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncSupport.kt	refreshCategories upsert sourceId=${s.id} type=$type rows=${entities.size}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncSupport.kt	skippedDuplicates=$skippedDuplicates elapsedMs=${SystemClock.elapsedRealtime() - chunkRunStart}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncSupport.kt	totalSkipped=$skippedDuplicates totalUnique=${total[0]} filterMs=$filterMs elapsedMs=${SystemClock.elapsedRealtime() - chunkRunStart}
+1	file-path	core/src/main/java/tv/own/owntv/core/sync/SyncTrigger.kt	sync_trigger
 1	log	core/src/main/java/tv/own/owntv/core/sync/XtreamSyncer.kt	$label backfill incomplete succeeded=${backfill.succeededCategoryRemoteIds.size}/${backfill.attempted} — prune skipped
 1	log	core/src/main/java/tv/own/owntv/core/sync/XtreamSyncer.kt	$label bulk end sourceId=${s.id} complete=$done unique=${total[0]} ms=${SystemClock.elapsedRealtime() - bulkStart}
 1	log	core/src/main/java/tv/own/owntv/core/sync/XtreamSyncer.kt	$label bulk fetch failed (${e.message}) — falling back to per-category requests
@@ -5800,6 +5872,8 @@
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	Launcher refresh failed profileId=$profileId sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - launcherStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	Launcher refresh profileId=$profileId sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - launcherStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	Progress emit total=${stage.totalProcessed} live=${stage.liveProcessed}
+1	log	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	Server guide failed sourceId=${source.id}
+1	log	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	Server guide sourceId=${source.id} channels=$it
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	Source $sourceId not found — skipping ($reason)
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	SourceRepository.sync finished sourceId=${source.id} result=${result.name()} ms=${SystemClock.elapsedRealtime() - syncStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	Staged initial sync complete — markSynced sourceId=${source.id}
@@ -7155,11 +7229,13 @@
 1	log	player-core/src/main/java/tv/own/owntv/player/LiveTuneController.kt	'${channel.name}' — its saved copy lost the connection ($why); opening it again
 1	log	player-core/src/main/java/tv/own/owntv/player/LiveTuneController.kt	'${channel.name}' — no fallback left ($detail)
 1	log	player-core/src/main/java/tv/own/owntv/player/LiveTuneController.kt	'${channel.name}' — no fallback left ($detail); leaving ExoPlayer's own reconnects running
+1	log	player-core/src/main/java/tv/own/owntv/player/LiveTuneController.kt	'${channel.name}' — the server is not answering ($reason); trying again in ${OUTAGE_RETRY_MS / 1000}s
 3	log	player-core/src/main/java/tv/own/owntv/player/LiveTuneController.kt	'${channel.name}': $detail
 1	log	player-core/src/main/java/tv/own/owntv/player/LiveTuneController.kt	'${channel.name}': $label — $reason
 1	log	player-core/src/main/java/tv/own/owntv/player/LiveTuneController.kt	'${pane.first.name}' — the pane's saved copy lost the connection ($why); previewing it directly
 1	technical	player-core/src/main/java/tv/own/owntv/player/LiveTuneController.kt	ExoPlayer
 1	technical	player-core/src/main/java/tv/own/owntv/player/LiveTuneController.kt	LiveEngine
+1	regex	player-core/src/main/java/tv/own/owntv/player/LiveTuneController.kt	connect|refused|time[ds]? ?out|unknown ?host|unreachable|connection reset|no route
 1	log	player-core/src/main/java/tv/own/owntv/player/LiveTuneController.kt	engine toggle '${channel.name}' -> ${if (goToMpv) "mpv" else "exoplayer"}
 1	log	player-core/src/main/java/tv/own/owntv/player/LiveTuneController.kt	engine: $message
 1	technical	player-core/src/main/java/tv/own/owntv/player/LiveTuneController.kt	exoplayer

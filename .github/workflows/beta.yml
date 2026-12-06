@@ -105,7 +105,15 @@ jobs:
         run: |
           export KEYSTORE_FILE="$RUNNER_TEMP/yaiplayer-release.jks"
           chmod +x gradlew
-          ./gradlew :app:assembleStandardRelease -Powntv.beta=true -Powntv.corePath=${GITHUB_WORKSPACE}/clients/owntv-core --no-daemon --stacktrace
+          # Maven Central sometimes answers 429 «Too Many Requests» for a few minutes (seen 3.12: the TV build died
+          # on a library download, the code was fine). One pause and a second go is enough; a real compile error
+          # fails both times, so nothing is hidden.
+          for attempt in 1 2; do
+            ./gradlew :app:assembleStandardRelease -Powntv.beta=true -Powntv.corePath=${GITHUB_WORKSPACE}/clients/owntv-core --no-daemon --stacktrace && exit 0
+            echo "::warning::Gradle attempt $attempt failed"
+            [ "$attempt" = 1 ] && sleep 90
+          done
+          exit 1
       - name: Collect APK
         run: |
           mkdir -p out

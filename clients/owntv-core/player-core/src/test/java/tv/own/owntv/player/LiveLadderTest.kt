@@ -388,4 +388,17 @@ class LiveLadderTest {
         assertTrue(Rung.MPV_HLS.isHls && Rung.MPV_HLS.onMpv)
         assertTrue(!Rung.MPV_TS.isHls && Rung.MPV_TS.onMpv)
     }
+
+    @Test
+    fun `a ladder run again after an outage keeps the deadline of the tune it continues`() = runBlocking {
+        val ladder = LiveLadder()
+        ladder.arm("http://panel.example/outage-1", EnginePreference.firstOn(false), budgetMs = 120_000L, nowMs = 1_000L) { true }
+        val deadline = ladder.deadlineAt()
+        // The retry arms a fresh ladder (a fresh budget) and hands the old deadline back.
+        ladder.arm("http://panel.example/outage-1", EnginePreference.firstOn(false), budgetMs = 120_000L, nowMs = 61_000L) { true }
+        ladder.carryDeadline(deadline)
+        assertEquals(deadline, ladder.deadlineAt())
+        assertFalse(ladder.expired(100_000L))
+        assertTrue(ladder.expired(121_000L))
+    }
 }

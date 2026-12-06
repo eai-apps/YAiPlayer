@@ -42,13 +42,21 @@ class EpgSyncWorker(
         )
 
     // Owner 17.11: one load at a time for the whole app (see SyncGate).
-    override suspend fun doWork(): Result = tv.own.owntv.core.sync.SyncGate.heavy { doWorkGated() }
+    // Owner 30.11: a portal's guide has its own line, so it does not wait behind a playlist's XML.
+    override suspend fun doWork(): Result {
+        val portal = tv.own.owntv.core.repository.EpgRepository.stalkerSourceIdOf(
+            store.getAll().firstOrNull { it.id == inputData.getLong(KEY_SOURCE_ID, Long.MIN_VALUE) }?.url.orEmpty(),
+        ) != null
+        return if (portal) tv.own.owntv.core.sync.SyncGate.portalGuide { doWorkGated() }
+        else tv.own.owntv.core.sync.SyncGate.heavy { doWorkGated() }
+    }
 
     private suspend fun doWorkGated(): Result {
         val sourceId = inputData.getLong(KEY_SOURCE_ID, Long.MIN_VALUE)
         val reason = inputData.getString(KEY_REASON) ?: "unknown"
         if (sourceId == Long.MIN_VALUE) return Result.failure()
 
+        runCatching { epgRepository.purgeOrphanPortalGuides() }
         val source = store.getAll().firstOrNull { it.id == sourceId } ?: run {
             Log.i(TAG, "Skipping stale EPG sync sourceId=$sourceId reason=$reason")
             return Result.success()

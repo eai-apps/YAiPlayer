@@ -173,7 +173,7 @@ class BuiltinGuide(
 
         /** In fallback order: a channel missing from one feed is looked up in the next. */
         val FEEDS = listOf(
-            "https://iptvx.one/EPG_LITE",
+            "https://epgx.net/epg.xml.gz",
             "http://ru.epg.one/epg.xml.gz",
             "http://miptv.in.ua/xmlt/mlist_epg.xml.gz",
         )

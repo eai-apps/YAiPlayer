@@ -23,6 +23,10 @@ object WeeklySchedule {
     fun isCatalogDue(lastSyncAt: Long?, nowMs: Long, zone: TimeZone = TimeZone.getDefault()): Boolean =
         dueAt(CATALOG_SLOTS, lastSyncAt, nowMs, zone)
 
+    /** Owner 6.12: «каналы и телепрограмма» every morning — a guide refresh on the catalogue's slots (06:00). */
+    fun isGuideDailyDue(lastSyncAt: Long?, nowMs: Long, zone: TimeZone = TimeZone.getDefault()): Boolean =
+        dueAt(CATALOG_SLOTS, lastSyncAt, nowMs, zone)
+
     /** A guide refresh is due now. */
     fun isGuideDue(lastSyncAt: Long?, nowMs: Long, zone: TimeZone = TimeZone.getDefault()): Boolean =
         dueAt(GUIDE_SLOTS, lastSyncAt, nowMs, zone)

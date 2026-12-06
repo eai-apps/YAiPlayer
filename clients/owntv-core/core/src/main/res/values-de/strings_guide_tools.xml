@@ -4,9 +4,27 @@
     <string name="sync_loaded_at">Geladen: %1$s</string>
     <string name="guide_clear_all">Alle geladenen TV-Programme löschen</string>
     <string name="guide_clear_all_body">Das gesamte Programm aller Playlists, Portale und zusätzlichen Quellen wird gelöscht; das nächste Laden füllt den Guide neu. Sender, Favoriten und Einstellungen bleiben.</string>
+    <string name="guide_clearing">TV-Programm wird gelöscht, bitte warten</string>
+    <string name="guide_past_title">Wie viele Tage das Programm gespeichert wird</string>
+    <string name="guide_past_body">Je mehr Tage, desto mehr Speicher belegt es auf dem Gerät.</string>
+    <string name="guide_past_3">3 Tage (Standard)</string>
+    <string name="guide_past_provider">Wie das Archiv des Anbieters</string>
+    <string name="guide_past_7">7 Tage</string>
+    <string name="guide_past_14">14 Tage</string>
+    <string name="guide_past_row">Programm speichern: %1$s</string>
+    <string name="guide_past_ask_title">Wie lange das TV-Programm speichern?</string>
+    <string name="guide_past_ask_body">Wählen Sie, wie viele Tage des Programms auf dem Gerät gespeichert werden. Später änderbar: Einstellungen → Playlist aktualisieren → Nur TV-Programm.</string>
     <string name="guide_cleared">TV-Programm gelöscht. Neu laden: «TV-Programm aktualisieren».</string>
     <string name="last_update_at">Letzte Aktualisierung: %1$s</string>
     <string name="last_update_never">nie</string>
     <string name="guide_portal_done">«%1$s»: TV-Programm für %2$d von %3$d Sendern.</string>
     <string name="guide_reserve_started">TV-Programm aus zusätzlicher Quelle %1$d wird geladen…</string>
+    <string name="home_auto_daily">Sender werden täglich um 6:00 Uhr aktualisiert — in den Einstellungen änderbar</string>
+    <string name="home_auto_daily_guide">Sender und Programm werden täglich um 6:00 Uhr aktualisiert — in den Einstellungen änderbar</string>
+    <string name="home_keep_3">TV-Programm wird gespeichert: 3 Tage</string>
+    <string name="home_keep_provider">TV-Programm wird gespeichert: wie beim Anbieter</string>
+    <string name="home_keep_7">TV-Programm wird gespeichert: 7 Tage</string>
+    <string name="home_keep_14">TV-Programm wird gespeichert: 14 Tage</string>
+    <string name="guide_server_on">Ersatz-Programm von unserem Server: an</string>
+    <string name="guide_server_off">Ersatz-Programm von unserem Server: aus</string>
 </resources>

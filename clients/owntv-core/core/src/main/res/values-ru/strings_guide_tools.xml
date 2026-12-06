@@ -4,9 +4,27 @@
     <string name="sync_loaded_at">Загружено: %1$s</string>
     <string name="guide_clear_all">Удалить всю загруженную телепрограмму</string>
     <string name="guide_clear_all_body">Удаляется вся программа передач всех плейлистов, порталов и дополнительных источников; следующая загрузка заполнит гид заново. Каналы, избранное и настройки остаются.</string>
+    <string name="guide_clearing">Идёт удаление телепрограммы, подождите</string>
+    <string name="guide_past_title">Сколько дней хранить телепрограмму</string>
+    <string name="guide_past_body">Чем больше дней, тем больше места занимает на приставке.</string>
+    <string name="guide_past_3">3 дня (по умолчанию)</string>
+    <string name="guide_past_provider">Как у провайдера (его архив)</string>
+    <string name="guide_past_7">7 дней</string>
+    <string name="guide_past_14">14 дней</string>
+    <string name="guide_past_row">Хранить телепрограмму: %1$s</string>
+    <string name="guide_past_ask_title">Сколько дней хранить телепрограмму?</string>
+    <string name="guide_past_ask_body">Выберите, сколько дней телепрограммы хранить на приставке. Потом можно изменить: Настройки → Обновить плейлист → Только телепрограмму.</string>
     <string name="guide_cleared">Телепрограмма удалена. Загрузите её заново: «Обновить телепрограмму».</string>
     <string name="last_update_at">Последнее обновление: %1$s</string>
     <string name="last_update_never">ни разу</string>
     <string name="guide_portal_done">«%1$s»: телепрограмма есть у %2$d из %3$d каналов.</string>
     <string name="guide_reserve_started">Загрузка телепрограммы из дополнительного источника %1$d…</string>
+    <string name="home_auto_daily">Каналы обновляются каждый день в 6:00 — изменить в Настройках</string>
+    <string name="home_auto_daily_guide">Каналы и телепрограмма обновляются каждый день в 6:00 — изменить в Настройках</string>
+    <string name="home_keep_3">Телепрограмма хранится: 3 дня</string>
+    <string name="home_keep_provider">Телепрограмма хранится: как у провайдера</string>
+    <string name="home_keep_7">Телепрограмма хранится: 7 дней</string>
+    <string name="home_keep_14">Телепрограмма хранится: 14 дней</string>
+    <string name="guide_server_on">Запасная телепрограмма с нашего сервера: вкл</string>
+    <string name="guide_server_off">Запасная телепрограмма с нашего сервера: выкл</string>
 </resources>

@@ -81,6 +81,8 @@ fun StageStatusCluster(
     playlistDownFocusRequester: FocusRequester? = null,
     onPlaylistPillBounds: (Rect) -> Unit = {},
     subscriptionBadge: SubscriptionBadgeState? = null,
+    /** Owner 30.11: small lines under the playlist pill — when its channels and its TV guide last refreshed. */
+    stampLines: List<String> = emptyList(),
 ) {
     Row(
         modifier.padding(end = 64.mpx, top = 34.mpx),
@@ -103,20 +105,24 @@ fun StageStatusCluster(
                     modifier = Modifier.weight(1f, fill = false).focusProperties { canFocus = pillsFocusable },
                 )
             }
-            StagePill(
-                text = playlistLabel,
-                icon = OwnTVIcon.LAYERS,
-                trailingIcon = if (playlistInteractive) OwnTVIcon.CHEVRON_DOWN else null,
-                onClick = onPlaylistClick,
-                enabled = playlistInteractive,
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .onGloballyPositioned { onPlaylistPillBounds(it.boundsInWindow()) }
-                    .focusProperties {
-                        canFocus = pillsFocusable
-                        if (playlistDownFocusRequester != null) down = playlistDownFocusRequester
-                    },
-            )
+            androidx.compose.foundation.layout.Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.End) {
+                StagePill(
+                    text = playlistLabel,
+                    icon = OwnTVIcon.LAYERS,
+                    trailingIcon = if (playlistInteractive) OwnTVIcon.CHEVRON_DOWN else null,
+                    onClick = onPlaylistClick,
+                    enabled = playlistInteractive,
+                    modifier = Modifier
+                        .onGloballyPositioned { onPlaylistPillBounds(it.boundsInWindow()) }
+                        .focusProperties {
+                            canFocus = pillsFocusable
+                            if (playlistDownFocusRequester != null) down = playlistDownFocusRequester
+                        },
+                )
+                stampLines.forEach {
+                    Text(it, style = stageText(13, 400), color = StageColors.Muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+            }
             if (subscriptionBadge != null && subscriptionBadge !is SubscriptionBadgeState.Unknown) {
                 StageSubscriptionBadge(subscriptionBadge)
             }

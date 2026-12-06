@@ -856,6 +856,36 @@ fun OwnTVShell(
         else -> playlists.firstOrNull { it.id == activePlaylistId }?.name ?: (sourceSummary ?: noSourceLabel)
     }
     val activeSource = playlists.firstOrNull { it.id == activePlaylistId } ?: playlists.firstOrNull()
+    // Owner 30.11 (п.144): when the active playlist/portal's channels and TV guide last refreshed — small lines
+    // under the playlist pill. Re-read when the source changes or finishes a sync (its lastSyncAt moves).
+    val stampsContext = androidx.compose.ui.platform.LocalContext.current
+    val stampsRefresh: tv.own.owntv.core.sync.AutoRefresh = org.koin.compose.koinInject()
+    var stampLines by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(emptyList<String>()) }
+    // The guide's own time lives in the EPG-source list, not on the playlist: re-read when a feed is stamped too.
+    val epgStampStore: tv.own.owntv.core.epg.EpgSourceStore = org.koin.compose.koinInject()
+    val epgStamps by epgStampStore.sources.collectAsStateWithLifecycle(emptyList())
+    androidx.compose.runtime.LaunchedEffect(activeSource?.id, activeSource?.lastSyncAt, epgStamps) {
+        val src = activeSource
+        stampLines = if (src == null) emptyList() else runCatching {
+            tv.own.owntv.core.sync.SyncStamps.lines(stampsContext, stampsRefresh.stampsOf(src), src.type == tv.own.owntv.core.model.SourceType.STALKER)
+        }.getOrDefault(emptyList())
+    }
+    // Owner 3.12: two small lines under the playlist — when channels refresh by themselves, and how long the guide is kept.
+    val homeSettings: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
+    val dailyAuto by homeSettings.backgroundResyncEnabled.collectAsStateWithLifecycle(false)
+    val dailyOfferOnly by homeSettings.dailyRefreshOffer.collectAsStateWithLifecycle(false)
+    val dailyWithGuide by homeSettings.dailyRefreshGuide.collectAsStateWithLifecycle(true)
+    val pastDays by homeSettings.guidePastDays.collectAsStateWithLifecycle(tv.own.owntv.core.settings.GuideRetention.PAST_DEFAULT_DAYS)
+    val keepLine = androidx.compose.ui.res.stringResource(when (pastDays) {
+        7 -> R.string.home_keep_7
+        14 -> R.string.home_keep_14
+        tv.own.owntv.core.settings.GuideRetention.PAST_AS_PROVIDER -> R.string.home_keep_provider
+        else -> R.string.home_keep_3
+    })
+    val dailyLine = androidx.compose.ui.res.stringResource(if (dailyWithGuide) R.string.home_auto_daily_guide else R.string.home_auto_daily)
+    val homeLines = if (activeSource != null) {
+        stampLines + listOfNotNull(dailyLine.takeIf { dailyAuto && !dailyOfferOnly }, keepLine)
+    } else stampLines
     val subscriptionExpiryChecker: tv.own.owntv.core.subscription.SubscriptionExpiryChecker = org.koin.compose.koinInject()
     val subscriptionUpdates by subscriptionExpiryChecker.updates.collectAsStateWithLifecycle()
     val subscriptionBadge = remember(activeSource, subscriptionUpdates) {
@@ -1580,6 +1610,7 @@ fun OwnTVShell(
             }
           }
             tv.own.owntv.features.shell.components.StageStatusCluster(
+                stampLines = homeLines,
                 continuePill = continueTarget?.let { target ->
                     val live = target.kind == tv.own.owntv.features.home.ContinueKind.LIVE
                     tv.own.owntv.features.shell.components.ContinuePill(
@@ -1664,6 +1695,7 @@ fun OwnTVShell(
       // backgrounded first import, remainder worker, auto refresh — but never over fullscreen video.
       if (playerMode != PlayerMode.FULLSCREEN) {
           tv.own.owntv.features.shell.components.SyncStatusPill(modifier = Modifier.align(Alignment.TopCenter))
+          tv.own.owntv.features.shell.components.SyncHeavyNotice(modifier = Modifier.align(Alignment.TopCenter))
       }
 
       // Player surface — hoisted so it persists across fullscreen <-> mini (same call site = the
@@ -2220,9 +2252,61 @@ fun OwnTVShell(
             scroll = false,
             buttons = {
                 tv.own.owntv.ui.stage.StageButton(stringResource(R.string.update_later), onClick = shellVm::dismissStaleOffer, height = 56.mpx, textSize = 19)
-                tv.own.owntv.ui.stage.StageButton(stringResource(R.string.update_now), onClick = shellVm::acceptStaleOffer, modifier = Modifier.focusRequester(refreshFocus), tinted = true, height = 56.mpx, textSize = 19)
             },
-        ) {}
+        ) {
+            // Owner 3.12: say WHAT to refresh — the guide only, the playlist and the guide, or everything (a portal's films too).
+            val quick: tv.own.owntv.core.sync.QuickActionsSync = org.koin.compose.koinInject()
+            val offered = staleOffer
+            tv.own.owntv.ui.stage.StagePopupOption(
+                title = stringResource(tv.own.owntv.core.R.string.stale_opt_channels_epg),
+                onClick = { shellVm.dismissStaleOffer(); offered.forEach { quick.refreshChannelsAndEpg(it) } },
+                modifier = Modifier.focusRequester(refreshFocus),
+                leading = { tv.own.owntv.ui.stage.StagePopupIcon(tv.own.owntv.ui.components.OwnTVIcon.REFRESH) },
+            )
+            tv.own.owntv.ui.stage.StagePopupOption(
+                title = stringResource(tv.own.owntv.core.R.string.stale_opt_epg),
+                onClick = { shellVm.dismissStaleOffer(); offered.forEach { quick.refreshEpg(it) } },
+                leading = { tv.own.owntv.ui.stage.StagePopupIcon(tv.own.owntv.ui.components.OwnTVIcon.EPG) },
+            )
+            tv.own.owntv.ui.stage.StagePopupOption(
+                title = stringResource(tv.own.owntv.core.R.string.stale_opt_all),
+                onClick = { shellVm.dismissStaleOffer(); offered.forEach { quick.refreshAll(it) } },
+                leading = { tv.own.owntv.ui.stage.StagePopupIcon(tv.own.owntv.ui.components.OwnTVIcon.REFRESH) },
+            )
+        }
+    }
+    // Owner 3.12: once, after the first playlist/portal exists — how many days of the guide to keep (default 3).
+    run {
+        val pastSettings: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
+        val pastAsked by pastSettings.guidePastAsked.collectAsStateWithLifecycle(initialValue = true)
+        val pastScope = rememberCoroutineScope()
+        if (!pastAsked && playlists.isNotEmpty() && playerMode != PlayerMode.FULLSCREEN && !showExit && staleOffer.isEmpty()) {
+            val askFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+            LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { askFocus.requestFocus() } }
+            val pastEpgRepo: tv.own.owntv.core.repository.EpgRepository = org.koin.compose.koinInject()
+            tv.own.owntv.ui.stage.StagePopup(
+                onDismiss = { pastScope.launch { pastSettings.setGuidePastAsked() } },
+                title = stringResource(tv.own.owntv.core.R.string.guide_past_ask_title),
+                body = stringResource(tv.own.owntv.core.R.string.guide_past_ask_body),
+                eyebrow = null,
+                scroll = false,
+                buttons = {},
+            ) {
+                listOf(
+                    3 to tv.own.owntv.core.R.string.guide_past_3,
+                    tv.own.owntv.core.settings.GuideRetention.PAST_AS_PROVIDER to tv.own.owntv.core.R.string.guide_past_provider,
+                    7 to tv.own.owntv.core.R.string.guide_past_7,
+                    14 to tv.own.owntv.core.R.string.guide_past_14,
+                ).forEachIndexed { i, (days, label) ->
+                    tv.own.owntv.ui.stage.StagePopupOption(
+                        title = stringResource(label),
+                        onClick = { pastScope.launch { pastSettings.setGuidePastDays(days); pastSettings.setGuidePastAsked(); pastEpgRepo.applyPastDays() } },
+                        modifier = if (i == 0) Modifier.focusRequester(askFocus) else Modifier,
+                        leading = { tv.own.owntv.ui.stage.StagePopupIcon(OwnTVIcon.EPG) },
+                    )
+                }
+            }
+        }
     }
     if (showExit) {
         ExitDialog(onConfirm = onExitApp, onDismiss = { showExit = false })

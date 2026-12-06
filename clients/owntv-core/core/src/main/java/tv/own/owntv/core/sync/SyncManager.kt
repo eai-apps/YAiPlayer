@@ -175,6 +175,14 @@ class SyncManager(
             lastSyncStats[source.id] = runStats
             Log.i(TAG, "sync end sourceId=${source.id} totalElapsedMs=${SystemClock.elapsedRealtime() - syncStartedAt}")
             logStats(runStats)
+            val syncMs = SystemClock.elapsedRealtime() - syncStartedAt
+            tv.own.owntv.core.CorePerf.log {
+                "sync_done catalog source=${source.name} type=${source.type} result=${result::class.simpleName} " +
+                    "sec=${syncMs / 1000} min=${"%.1f".format(syncMs / 60_000.0)}"
+            }
+            runCatching {
+                org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.repository.EpgRepository>().checkup("catalog-sync")
+            }
             result to runStats
         }
 

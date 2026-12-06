@@ -128,7 +128,7 @@ internal fun GuideVideo(
     ) {
         if (channel != null) {
             ChannelLogoTile(logoUrl = channel.displayLogoUrl, modifier = Modifier.size(200.mpx), fill = Color.Transparent) {
-                OwnTVIcon(OwnTVIcon.LIVE_TV, tint = StageColors.Dim, modifier = Modifier.size(48.mpx))
+                tv.own.owntv.ui.components.ChannelInitials(channel.name, size = 48)
             }
         }
         if (playing && !tv.own.owntv.features.shell.LocalBrowseHidden.current) tv.own.owntv.player.ExoPreviewSurface(
@@ -282,7 +282,7 @@ internal fun GuideChannelLabel(channel: ChannelEntity, name: String, dot: Color?
             // Always whole: the column fits the longest number in the list; only the name is cut.
             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(numberWidth),
         )
-        LivePlate(channel.displayLogoUrl, 58.mpx, 40.mpx, radius = 10.mpx)
+        LivePlate(channel.displayLogoUrl, 58.mpx, 40.mpx, radius = 10.mpx, name = channel.name)
         Text(name, style = stageText(17, 700), color = if (selected) a.accent else StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (channel.catchup) OwnTVIcon(OwnTVIcon.REWIND, if (selected) a.accent else StageColors.Dim, Modifier.padding(end = 8.mpx).size(20.mpx))
     }
@@ -803,7 +803,7 @@ private fun GuideReviewRow(
         horizontalArrangement = Arrangement.spacedBy(16.mpx),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LivePlate(s.channel.displayLogoUrl, 70.mpx, 50.mpx)
+        LivePlate(s.channel.displayLogoUrl, 70.mpx, 50.mpx, name = s.channel.name)
         Text(s.channel.name, style = stageText(20, 700), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(300.mpx))
         Text("→", style = stageText(22, 400), color = StageColors.Dim)
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.mpx), verticalAlignment = Alignment.CenterVertically) {

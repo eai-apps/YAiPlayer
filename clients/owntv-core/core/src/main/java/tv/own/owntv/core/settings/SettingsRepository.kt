@@ -358,6 +358,9 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         val BACKGROUND_RESYNC_ENABLED = booleanPreferencesKey("background_resync_enabled")
         /** Owner 27.11: false = catalogues refresh quietly every morning from 06:00; true = offered once a day. */
         val DAILY_REFRESH_OFFER = booleanPreferencesKey("daily_refresh_offer")
+        /** Owner 6.12: true = the morning refresh takes the guide of the playlists too (default true since 6.37: channels and guide). */
+        val DAILY_REFRESH_GUIDE = booleanPreferencesKey("daily_refresh_guide")
+        val STALE_OFFERED_DAYS = stringPreferencesKey("stale_offered_days")
         val SYNC_HIDDEN_CATEGORIES = booleanPreferencesKey("sync_hidden_categories")
         val BACKGROUND_RESYNC_HOURS = intPreferencesKey("background_resync_hours")
         // Per-EPG-source: use that feed's own <icon src> channel logos instead of the playlist's.
@@ -495,6 +498,9 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         val CATCHUP_OFFSET_MIN = intPreferencesKey("catchup_offset_minutes")
         val EPG_OFFSET_MIN = intPreferencesKey("epg_offset_minutes")
         val GUIDE_DAYS_TO_KEEP = intPreferencesKey("guide_days_to_keep")
+        val GUIDE_PAST_DAYS = intPreferencesKey("guide_past_days")
+        val GUIDE_PAST_ASKED = booleanPreferencesKey("guide_past_asked")
+        val SERVER_GUIDE_ENABLED = booleanPreferencesKey("server_guide_enabled")
         val ANIMATION_LEVEL = stringPreferencesKey("animation_level")
         val AMBIENT_GLOW_ENABLED = booleanPreferencesKey("ambient_glow_enabled")
         val AMBIENT_GLOW_PULSE = booleanPreferencesKey("ambient_glow_pulse")
@@ -1182,6 +1188,32 @@ class SettingsRepository(private val context: Context, private val localeStore: 
     val guideDaysToKeep: Flow<Int> = prefsFlow {
         (it[Keys.GUIDE_DAYS_TO_KEEP] ?: GuideRetention.DEFAULT_DAYS)
             .coerceIn(GuideRetention.MIN_DAYS, GuideRetention.MAX_DAYS)
+    }
+
+    /** Owner 3.12: past days of the guide kept on the box — 3 (default), 0 = as the provider's archive, 7 or 14. */
+    val guidePastDays: Flow<Int> = prefsFlow {
+        (it[Keys.GUIDE_PAST_DAYS] ?: GuideRetention.PAST_DEFAULT_DAYS).takeIf { d -> d in GuideRetention.PAST_CHOICES } ?: GuideRetention.PAST_DEFAULT_DAYS
+    }
+
+    /** Owner 3.12: the one-time «сколько дней хранить телепрограмму?» question after the first playlist/portal was added. */
+    val guidePastAsked: Flow<Boolean> = prefsFlow { it[Keys.GUIDE_PAST_ASKED] ?: false }
+
+    /**
+     * Owner 3.12: a backup guide from our own server for channels the playlist's guide has nothing for.
+     * Off by default — it sends the channels' guide ids and names to the server; the provider's guide always wins.
+     */
+    val serverGuideEnabled: Flow<Boolean> = prefsFlow { it[Keys.SERVER_GUIDE_ENABLED] ?: false }
+
+    suspend fun setServerGuideEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SERVER_GUIDE_ENABLED] = enabled }
+    }
+
+    suspend fun setGuidePastAsked() {
+        context.dataStore.edit { it[Keys.GUIDE_PAST_ASKED] = true }
+    }
+
+    suspend fun setGuidePastDays(days: Int) {
+        context.dataStore.edit { it[Keys.GUIDE_PAST_DAYS] = if (days in GuideRetention.PAST_CHOICES) days else GuideRetention.PAST_DEFAULT_DAYS }
     }
 
     suspend fun setGuideDaysToKeep(days: Int) {
@@ -2360,6 +2392,28 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         context.dataStore.edit { it[Keys.DAILY_REFRESH_OFFER] = offer }
     }
 
+    /** Owner 6.12: the quiet morning refresh also loads the playlists' own guide (default on since 6.38: channels and guide). */
+    val dailyRefreshGuide: Flow<Boolean> = prefsFlow { it[Keys.DAILY_REFRESH_GUIDE] ?: true }
+
+    suspend fun setDailyRefreshGuide(withGuide: Boolean) {
+        context.dataStore.edit { it[Keys.DAILY_REFRESH_GUIDE] = withGuide }
+    }
+
+    /**
+     * The local day (epoch day) the «обновить?» offer was last shown for [profileId]. Kept on disk, so a
+     * restart of the app the same day does not ask again (owner 30.11: the window kept coming back).
+     */
+    suspend fun staleOfferedDay(profileId: Long): Long? =
+        context.dataStore.data.first()[Keys.STALE_OFFERED_DAYS].orEmpty().split(';')
+            .firstNotNullOfOrNull { entry -> entry.split(':').takeIf { it.size == 2 && it[0] == profileId.toString() }?.get(1)?.toLongOrNull() }
+
+    suspend fun setStaleOfferedDay(profileId: Long, epochDay: Long) {
+        context.dataStore.edit { prefs ->
+            val others = prefs[Keys.STALE_OFFERED_DAYS].orEmpty().split(';').filter { it.isNotBlank() && !it.startsWith("$profileId:") }
+            prefs[Keys.STALE_OFFERED_DAYS] = (others + "$profileId:$epochDay").joinToString(";")
+        }
+    }
+
     val backgroundResyncEnabled: Flow<Boolean> =
         prefsFlow { it[Keys.BACKGROUND_RESYNC_ENABLED] ?: DEFAULT_BACKGROUND_RESYNC_ENABLED }
 
@@ -3427,7 +3481,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
             Keys.NAV_MENU_HIDDEN,
             Keys.REMOTE_SHORTCUT_BINDINGS,
         )
-        val ints = listOf(Keys.GUIDE_DAYS_TO_KEEP, Keys.FOCUS_HIGHLIGHT_WIDTH, Keys.DEFAULT_VOLUME, Keys.SEEK_STEP_SEC, Keys.LIVE_REWIND_STEP_SEC, Keys.UI_ZOOM_PCT, Keys.FONT_SIZE_PCT, Keys.AUDIO_DELAY_MS, Keys.CATCHUP_OFFSET_MIN, Keys.EPG_OFFSET_MIN, Keys.PROXY_PORT, Keys.DNS_PORT, Keys.CH_NAV_UP_SKIP, Keys.CH_NAV_DOWN_SKIP, Keys.MINI_PLAYER_SIZE_PCT, Keys.LIVE_LATENCY_CUSTOM_SECS, Keys.LIVE_PREROLL_SECS, Keys.LIVE_TUNE_TIMEOUT_SECS, Keys.GLASS_SCOPE, Keys.GLASS_ALPHA, Keys.BG_DIM, Keys.BG_BLUR, Keys.SUB_BG_OPACITY,
+        val ints = listOf(Keys.GUIDE_DAYS_TO_KEEP, Keys.GUIDE_PAST_DAYS, Keys.FOCUS_HIGHLIGHT_WIDTH, Keys.DEFAULT_VOLUME, Keys.SEEK_STEP_SEC, Keys.LIVE_REWIND_STEP_SEC, Keys.UI_ZOOM_PCT, Keys.FONT_SIZE_PCT, Keys.AUDIO_DELAY_MS, Keys.CATCHUP_OFFSET_MIN, Keys.EPG_OFFSET_MIN, Keys.PROXY_PORT, Keys.DNS_PORT, Keys.CH_NAV_UP_SKIP, Keys.CH_NAV_DOWN_SKIP, Keys.MINI_PLAYER_SIZE_PCT, Keys.LIVE_LATENCY_CUSTOM_SECS, Keys.LIVE_PREROLL_SECS, Keys.LIVE_TUNE_TIMEOUT_SECS, Keys.GLASS_SCOPE, Keys.GLASS_ALPHA, Keys.BG_DIM, Keys.BG_BLUR, Keys.SUB_BG_OPACITY,
             Keys.PANEL_W_LIVE_CAT, Keys.PANEL_W_LIVE_LIST, Keys.PANEL_W_LIVE_PREVIEW,
             Keys.LIVE_STAGE_SHEET, Keys.LIVE_STAGE_LIST, Keys.LIVE_STAGE_PREVIEW,
             Keys.PANEL_W_MOVIES_CAT, Keys.PANEL_W_MOVIES_LIST, Keys.PANEL_W_MOVIES_PREVIEW,

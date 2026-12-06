@@ -37,11 +37,50 @@ fun PortalResyncDialog(
     // «Только телепрограмму» opens a second list: which guide (owner 13.11).
     var guideMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     var confirmClear by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(startOnClear) }
+    // Owner 30.11 (п.144): when this playlist's channels and guide were last refreshed, under its name.
+    val dialogContext = androidx.compose.ui.platform.LocalContext.current
+    val stampsRefresh: tv.own.owntv.core.sync.AutoRefresh = org.koin.compose.koinInject()
+    var stampLines by androidx.compose.runtime.remember(source?.id, running) { androidx.compose.runtime.mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(source?.id, running) {
+        stampLines = source?.let { src ->
+            runCatching { tv.own.owntv.core.sync.SyncStamps.lines(dialogContext, stampsRefresh.stampsOf(src), src.type == tv.own.owntv.core.model.SourceType.STALKER) }.getOrNull()
+        } ?: emptyList()
+    }
     // Owner 27.11: «Ежедневное обновление» — quietly every morning (default) or offered once a day.
     val settingsRepo: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
     val dailyOffer by settingsRepo.dailyRefreshOffer.collectAsStateWithLifecycle(initialValue = false)
+    val dailyGuide by settingsRepo.dailyRefreshGuide.collectAsStateWithLifecycle(initialValue = true)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var dailyMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    // Owner 3.12: how many PAST days of the guide the box keeps — 3 (default), the provider's archive, 7 or 14.
+    val pastDays by settingsRepo.guidePastDays.collectAsStateWithLifecycle(initialValue = tv.own.owntv.core.settings.GuideRetention.PAST_DEFAULT_DAYS)
+    val serverGuide by settingsRepo.serverGuideEnabled.collectAsStateWithLifecycle(initialValue = false)
+    var pastMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val pastEpgRepo: tv.own.owntv.core.repository.EpgRepository = org.koin.compose.koinInject()
+    if (pastMenu) {
+        val pFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { pFocus.requestFocus() } }
+        StagePopup(
+            onDismiss = { pastMenu = false },
+            title = stringResource(tv.own.owntv.core.R.string.guide_past_title),
+            body = stringResource(tv.own.owntv.core.R.string.guide_past_body),
+            buttons = { StageButton(stringResource(R.string.common_cancel), onClick = { pastMenu = false }, height = 56.mpx, textSize = 19) },
+        ) {
+            pastChoices().forEach { (days, label) ->
+                StagePopupOption(
+                    title = stringResource(label),
+                    chosen = pastDays == days,
+                    onClick = {
+                        scope.launch { settingsRepo.setGuidePastDays(days); pastEpgRepo.applyPastDays() }
+                        pastMenu = false
+                    },
+                    modifier = if (pastDays == days) Modifier.focusRequester(pFocus) else Modifier,
+                    leading = { StagePopupIcon(OwnTVIcon.EPG) },
+                )
+            }
+        }
+        return
+    }
     if (dailyMenu) {
         val dFocus = remember { FocusRequester() }
         LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { dFocus.requestFocus() } }
@@ -51,13 +90,19 @@ fun PortalResyncDialog(
             body = null,
             buttons = { StageButton(stringResource(R.string.common_cancel), onClick = { dailyMenu = false }, height = 56.mpx, textSize = 19) },
         ) {
-            listOf(false to tv.own.owntv.core.R.string.daily_refresh_auto, true to tv.own.owntv.core.R.string.daily_refresh_offer).forEach { (offer, label) ->
+            // Owner 6.12: three ways — channels only (default), channels and guide, or offered once a day.
+            listOf(
+                Triple(false, true, tv.own.owntv.core.R.string.daily_refresh_auto_guide),
+                Triple(false, false, tv.own.owntv.core.R.string.daily_refresh_auto),
+                Triple(true, false, tv.own.owntv.core.R.string.daily_refresh_offer),
+            ).forEach { (offer, withGuide, label) ->
+                val chosen = dailyOffer == offer && (offer || dailyGuide == withGuide)
                 StagePopupOption(
                     title = stringResource(label),
-                    chosen = dailyOffer == offer,
-                    onClick = { scope.launch { settingsRepo.setDailyRefreshOffer(offer) }; dailyMenu = false },
-                    modifier = if (dailyOffer == offer) Modifier.focusRequester(dFocus) else Modifier,
-                    leading = { StagePopupIcon(if (offer) OwnTVIcon.INFO else OwnTVIcon.REFRESH) },
+                    chosen = chosen,
+                    onClick = { scope.launch { settingsRepo.setDailyRefreshOffer(offer); if (!offer) settingsRepo.setDailyRefreshGuide(withGuide) }; dailyMenu = false },
+                    modifier = if (chosen) Modifier.focusRequester(dFocus) else Modifier,
+                    leading = { StagePopupIcon(if (offer) OwnTVIcon.INFO else if (withGuide) OwnTVIcon.EPG else OwnTVIcon.REFRESH) },
                 )
             }
         }
@@ -113,6 +158,18 @@ fun PortalResyncDialog(
                     leading = { StagePopupIcon(OwnTVIcon.EPG) },
                 )
             }
+            // Owner 3.12: how many days of the guide the box keeps (default 3).
+            StagePopupOption(
+                title = stringResource(tv.own.owntv.core.R.string.guide_past_row, stringResource(pastChoices().first { it.first == pastDays }.second)),
+                onClick = { guideMenu = false; pastMenu = true },
+                leading = { StagePopupIcon(OwnTVIcon.EPG) },
+            )
+            // Owner 3.12: a backup guide from our own server for channels the playlist has no programme for.
+            StagePopupOption(
+                title = stringResource(if (serverGuide) tv.own.owntv.core.R.string.guide_server_on else tv.own.owntv.core.R.string.guide_server_off),
+                onClick = { scope.launch { settingsRepo.setServerGuideEnabled(!serverGuide) } },
+                leading = { StagePopupIcon(OwnTVIcon.EPG) },
+            )
             // Owner 16.11: «удалить всю загруженную программу» belongs here, under the guide choices.
             StagePopupOption(
                 title = stringResource(tv.own.owntv.core.R.string.guide_clear_all),
@@ -127,8 +184,9 @@ fun PortalResyncDialog(
         onDismiss = onDismiss,
         title = stringResource(R.string.portal_resync_submenu_title),
         // Owner 12.11: say at once when an update is already running, and which step it is on.
-        body = running?.let { stringResource(R.string.sync_already_running, it.step, it.total, tv.own.owntv.core.sync.BuiltinGuide.displayName(androidx.compose.ui.platform.LocalContext.current, it.name)) }
-            ?: source?.name ?: stringResource(R.string.content_all_playlists),
+        body = (running?.let { stringResource(R.string.sync_already_running, it.step, it.total, tv.own.owntv.core.sync.BuiltinGuide.displayName(androidx.compose.ui.platform.LocalContext.current, it.name)) }
+            ?: source?.name ?: stringResource(R.string.content_all_playlists)) +
+            stampLines.joinToString(separator = "") { "\n" + it },
         buttons = {
             StageButton(stringResource(R.string.common_cancel), onClick = onDismiss, height = 56.mpx, textSize = 19)
         },
@@ -164,9 +222,17 @@ fun PortalResyncDialog(
         }
         StagePopupOption(
             title = stringResource(tv.own.owntv.core.R.string.daily_refresh_title),
-            subtitle = stringResource(if (dailyOffer) tv.own.owntv.core.R.string.daily_refresh_offer else tv.own.owntv.core.R.string.daily_refresh_auto),
+            subtitle = stringResource(if (dailyOffer) tv.own.owntv.core.R.string.daily_refresh_offer else if (dailyGuide) tv.own.owntv.core.R.string.daily_refresh_auto_guide else tv.own.owntv.core.R.string.daily_refresh_auto),
             onClick = { dailyMenu = true },
             leading = { StagePopupIcon(OwnTVIcon.CALENDAR) },
         )
     }
 }
+
+/** The choices for «сколько дней хранить телепрограмму» (owner 3.12): days → label; 0 = as the provider's archive. */
+private fun pastChoices(): List<Pair<Int, Int>> = listOf(
+    3 to tv.own.owntv.core.R.string.guide_past_3,
+    tv.own.owntv.core.settings.GuideRetention.PAST_AS_PROVIDER to tv.own.owntv.core.R.string.guide_past_provider,
+    7 to tv.own.owntv.core.R.string.guide_past_7,
+    14 to tv.own.owntv.core.R.string.guide_past_14,
+)

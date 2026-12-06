@@ -173,8 +173,14 @@ class LiveEpgReader(
     suspend fun nowNext(ch: ChannelEntity, cust: SectionCustomizations, globalShiftMinutes: Int): EpgNowNext? =
         withContext(Dispatchers.IO) {
             val now = System.currentTimeMillis()
-            cache[ch.id]?.takeIf { now - it.at < (if (it.data.isEmptyAnswer()) EMPTY_CACHE_TTL_MS else CACHE_TTL_MS) }
-                ?.let { return@withContext it.data }
+            // Owner 2.12: a programme that has ended must not be served from the cache — after a film the
+            // overlay kept showing the guide as it was when the channel was opened. An answer is also
+            // dropped once its «now» is over or its «next» has begun.
+            cache[ch.id]?.takeIf {
+                now - it.at < (if (it.data.isEmptyAnswer()) EMPTY_CACHE_TTL_MS else CACHE_TTL_MS) &&
+                    (it.data.now?.stopMs ?: Long.MAX_VALUE) > now &&
+                    (it.data.next?.startMs ?: Long.MAX_VALUE) > now
+            }?.let { return@withContext it.data }
 
             // 1) Bulk guide via the effective EPG id (manual match overrides the channel's own id).
             val epgKey = (cust.epgMatchResolver.epgIdFor(ch) ?: ch.epgChannelId)?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
@@ -220,7 +226,7 @@ class LiveEpgReader(
             // current null — picking the next entry that simply hasn't ended yet would mislabel an upcoming
             // programme as live. "Next"/"Later" are computed independently below, so a genuine
             // gap correctly shows no "Now" while the upcoming programme still appears as "Next".
-            val current = entries.firstOrNull { it.startMs <= now && it.stopMs > now }
+            val current = entries.lastOrNull { it.startMs <= now && it.stopMs > now }
             val future = entries.filter { it.startMs > (current?.startMs ?: now) && it.startMs < now + UPCOMING_HORIZON_MS }.sortedBy { it.startMs }
             // Short-EPG responses sometimes include the just-finished programme — surface it as "Before".
             val previous = entries.filter { it.stopMs <= (current?.startMs ?: now) }.maxByOrNull { it.stopMs }
@@ -432,7 +438,7 @@ class LiveEpgReader(
             ?.takeIf { it.title.isNotBlank() }?.let { return it.copy(description = null) }
         return providerRows[channelId]
             ?.takeIf { now - it.at < CACHE_TTL_MS }
-            ?.rows?.firstOrNull { it.startMs <= now && it.stopMs > now }
+            ?.rows?.lastOrNull { it.startMs <= now && it.stopMs > now }
             ?.takeIf { it.title.isNotBlank() }
             ?.let { XtEpgEntry(it.title, null, it.startMs, it.stopMs) }
     }

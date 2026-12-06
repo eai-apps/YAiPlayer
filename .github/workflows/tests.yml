@@ -29,7 +29,13 @@ jobs:
         working-directory: clients/android-mobile
         run: |
           chmod +x gradlew
-          ./gradlew :app:testStandardDebugUnitTest --tests 'tv.own.owntv.extras.tvoptimizer.TvOptimizerTest' --tests 'tv.own.owntv.radio.RadioParserTest' --tests 'tv.own.owntv.radio.RadioSyncTest' --tests 'tv.own.owntv.radio.RadioLookTest' --tests 'tv.own.owntv.radio.RadioPlaybackTest' -Powntv.corePath=${GITHUB_WORKSPACE}/clients/owntv-core --no-daemon --stacktrace
+          # Maven Central sometimes answers 429 for a few minutes: one pause and a second go (a real failure fails both).
+          for attempt in 1 2; do
+            ./gradlew :app:testStandardDebugUnitTest --tests 'tv.own.owntv.extras.tvoptimizer.TvOptimizerTest' --tests 'tv.own.owntv.radio.RadioParserTest' --tests 'tv.own.owntv.radio.RadioSyncTest' --tests 'tv.own.owntv.radio.RadioLookTest' --tests 'tv.own.owntv.radio.RadioPlaybackTest' -Powntv.corePath=${GITHUB_WORKSPACE}/clients/owntv-core --no-daemon --stacktrace && exit 0
+            echo "::warning::Gradle attempt $attempt failed"
+            [ "$attempt" = 1 ] && sleep 90
+          done
+          exit 1
   core-unit:
     name: Core unit tests
     runs-on: ubuntu-latest
@@ -49,7 +55,13 @@ jobs:
         working-directory: clients/owntv-core
         run: |
           chmod +x gradlew
-          ./gradlew :core:testDebugUnitTest --tests 'tv.own.owntv.core.stalker.*' --tests 'tv.own.owntv.core.subscription.*' --tests 'tv.own.owntv.extras.remote.*' --tests 'tv.own.owntv.extras.atvremote.*' --tests 'tv.own.owntv.core.player.TrackTitleTest' --tests 'tv.own.owntv.core.content.SeasonRecordTitleTest' --tests 'tv.own.owntv.core.sync.RefreshQueueTest' --tests 'tv.own.owntv.core.sync.WeeklyScheduleTest' --tests 'tv.own.owntv.core.content.SeasonListTest' --tests 'tv.own.owntv.core.sync.RefreshControlTest' --tests 'tv.own.owntv.core.sync.HiddenCategorySyncTest' --tests 'tv.own.owntv.extras.lightmode.LightModePolicyTest' --no-daemon --stacktrace
+          # Maven Central sometimes answers 429 for a few minutes: one pause and a second go (a real failure fails both).
+          for attempt in 1 2; do
+            ./gradlew :core:testDebugUnitTest --tests 'tv.own.owntv.core.stalker.*' --tests 'tv.own.owntv.core.subscription.*' --tests 'tv.own.owntv.extras.remote.*' --tests 'tv.own.owntv.extras.atvremote.*' --tests 'tv.own.owntv.core.player.TrackTitleTest' --tests 'tv.own.owntv.core.content.SeasonRecordTitleTest' --tests 'tv.own.owntv.core.sync.RefreshQueueTest' --tests 'tv.own.owntv.core.sync.WeeklyScheduleTest' --tests 'tv.own.owntv.core.content.SeasonListTest' --tests 'tv.own.owntv.core.sync.RefreshControlTest' --tests 'tv.own.owntv.core.sync.HiddenCategorySyncTest' --tests 'tv.own.owntv.extras.lightmode.LightModePolicyTest' --no-daemon --stacktrace && exit 0
+            echo "::warning::Gradle attempt $attempt failed"
+            [ "$attempt" = 1 ] && sleep 90
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
