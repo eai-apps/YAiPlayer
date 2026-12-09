@@ -15,4 +15,5 @@
     <string name="portal_details_cast">В ролях</string>
     <string name="content_search_vod_hint">название, жанр, год, страна, режиссёр, актёр</string>
     <string name="content_detail_label_value">%1$s: %2$s</string>
+    <string name="portal_resync_delete">Удалить плейлист</string>
 </resources>

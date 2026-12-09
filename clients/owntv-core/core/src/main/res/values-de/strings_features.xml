@@ -576,4 +576,5 @@
     <string name="update_check_now">Nach Updates suchen</string>
     <string name="gate_phone_qr">Scannen und die Handy-App laden</string>
     <string name="sync_heavy_notice">Programm und Mediathek werden aktualisiert (etwa 5 Minuten). Besser keine Tasten drücken.</string>
+    <string name="profiles_gate_menu_hint">Profil wählen — im Menü: öffnen, ausblenden oder löschen</string>
 </resources>

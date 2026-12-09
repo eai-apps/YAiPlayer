@@ -24,6 +24,22 @@ fun PortalResyncSheet(
     val title = stringResource(R.string.portal_resync_submenu_title)
     val subtitle = source?.name ?: stringResource(R.string.content_all_playlists)
 
+    // Owner 9.12 (п.181): «Удалить плейлист» right in this menu — people did not find it in Settings.
+    var confirmDelete by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val deleteScope = androidx.compose.runtime.rememberCoroutineScope()
+    val sourceDeleter: tv.own.owntv.core.repository.SourceDeleter = org.koin.compose.koinInject()
+    if (confirmDelete && source != null) {
+        tv.own.owntv.mobile.ui.screens.settings.StageConfirmSheet(
+            title = stringResource(tv.own.owntv.core.R.string.settings_sources_delete_title, source.name),
+            text = stringResource(tv.own.owntv.core.R.string.settings_sources_delete_message),
+            confirm = stringResource(R.string.common_delete),
+            confirmIcon = MobileIcons.Delete,
+            danger = true,
+            onConfirm = { deleteScope.launch { sourceDeleter.delete(source) }; confirmDelete = false; onDismiss() },
+            onDismiss = { confirmDelete = false },
+        )
+        return
+    }
     var confirmClear by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (confirmClear) {
         val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -133,6 +149,13 @@ fun PortalResyncSheet(
                     onDismiss()
                 },
                 icon = icon,
+            )
+        }
+        if (source != null) {
+            StageMenuItem(
+                label = stringResource(tv.own.owntv.core.R.string.portal_resync_delete),
+                onClick = { confirmDelete = true },
+                icon = MobileIcons.Delete,
             )
         }
     }

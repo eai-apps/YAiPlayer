@@ -164,7 +164,13 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                 if (guestGroupOpen) guestName else stringResource(R.string.profiles_gate_title),
                 style = tv.own.owntv.ui.theme.stageText(54, 700), color = StageColors.Text,
             )
-            Spacer(Modifier.height(36.dp))
+            // Owner 9.12 (п.182): nobody knew a profile can be deleted — say where the menu is.
+            Spacer(Modifier.height(10.dp))
+            Text(
+                stringResource(tv.own.owntv.core.R.string.profiles_gate_menu_hint),
+                style = tv.own.owntv.ui.theme.stageText(22, 500), color = StageColors.Muted,
+            )
+            Spacer(Modifier.height(26.dp))
             if (guestGroupOpen) {
                 // Guest's own tile first, then the profiles made on this device; Back returns to «Кто смотрит?».
                 LazyRow(

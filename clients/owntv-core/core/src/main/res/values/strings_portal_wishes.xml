@@ -15,4 +15,5 @@
     <string name="portal_details_cast">Cast</string>
     <string name="content_search_vod_hint">title, genre, year, country, director, actor</string>
     <string name="content_detail_label_value">%1$s: %2$s</string>
+    <string name="portal_resync_delete">Delete playlist</string>
 </resources>

@@ -624,4 +624,5 @@
     <string name="update_check_now">Перевірити оновлення</string>
     <string name="gate_phone_qr">Наведіть камеру — застосунок для телефона</string>
     <string name="sync_heavy_notice">Триває оновлення телепрограми та відеотеки (близько 5 хвилин). Краще не натискати кнопки.</string>
+    <string name="profiles_gate_menu_hint">Виберіть профіль — у меню можна увійти, приховати або видалити</string>
 </resources>

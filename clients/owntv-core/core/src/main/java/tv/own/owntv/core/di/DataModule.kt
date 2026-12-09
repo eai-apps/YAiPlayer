@@ -421,6 +421,7 @@ val dataModule = module {
     // context, okHttpClient — in-app updates from GitHub Releases
     single { UpdateManager(androidContext(), get(), get()) }
     single { CatalogSyncScheduler(androidContext()) }
+    single { tv.own.owntv.core.repository.SourceDeleter(get(), get(), get(), get()) }
     // Main account (owner 13.11): login + profiles inside, synced with the account server (yai-cloud).
     single { tv.own.owntv.core.account.AccountStore(androidContext()) }
     single { tv.own.owntv.core.account.AccountApi(get<OkHttpClient>()) }

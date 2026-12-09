@@ -52,6 +52,9 @@ fun PortalResyncDialog(
     val dailyGuide by settingsRepo.dailyRefreshGuide.collectAsStateWithLifecycle(initialValue = true)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var dailyMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    // Owner 9.12 (п.181): «Удалить плейлист» right in this menu — people did not find it in Settings → Sources.
+    var confirmDelete by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val sourceDeleter: tv.own.owntv.core.repository.SourceDeleter = org.koin.compose.koinInject()
     // Owner 3.12: how many PAST days of the guide the box keeps — 3 (default), the provider's archive, 7 or 14.
     val pastDays by settingsRepo.guidePastDays.collectAsStateWithLifecycle(initialValue = tv.own.owntv.core.settings.GuideRetention.PAST_DEFAULT_DAYS)
     val serverGuide by settingsRepo.serverGuideEnabled.collectAsStateWithLifecycle(initialValue = false)
@@ -123,6 +126,25 @@ fun PortalResyncDialog(
                 title = stringResource(tv.own.owntv.core.R.string.guide_clear_all),
                 onClick = { epgRepo.clearAllGuidesInBackground(ctx); confirmClear = false; onDismiss() },
                 modifier = Modifier.focusRequester(cFocus),
+                leading = { StagePopupIcon(OwnTVIcon.TRASH) },
+            )
+        }
+        return
+    }
+    if (confirmDelete && source != null) {
+        val xFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { xFocus.requestFocus() } }
+        StagePopup(
+            onDismiss = { confirmDelete = false },
+            title = stringResource(tv.own.owntv.core.R.string.settings_sources_delete_title, source.name),
+            body = stringResource(tv.own.owntv.core.R.string.settings_sources_delete_message),
+            buttons = { StageButton(stringResource(R.string.common_cancel), onClick = { confirmDelete = false }, height = 56.mpx, textSize = 19) },
+        ) {
+            StagePopupOption(
+                title = stringResource(tv.own.owntv.core.R.string.portal_resync_delete),
+                danger = true,
+                onClick = { scope.launch { sourceDeleter.delete(source) }; confirmDelete = false; onDismiss() },
+                modifier = Modifier.focusRequester(xFocus),
                 leading = { StagePopupIcon(OwnTVIcon.TRASH) },
             )
         }
@@ -226,6 +248,14 @@ fun PortalResyncDialog(
             onClick = { dailyMenu = true },
             leading = { StagePopupIcon(OwnTVIcon.CALENDAR) },
         )
+        if (source != null) {
+            StagePopupOption(
+                title = stringResource(tv.own.owntv.core.R.string.portal_resync_delete),
+                danger = true,
+                onClick = { confirmDelete = true },
+                leading = { StagePopupIcon(OwnTVIcon.TRASH) },
+            )
+        }
     }
 }
 
