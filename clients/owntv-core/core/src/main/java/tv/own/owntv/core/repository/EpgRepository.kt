@@ -371,9 +371,69 @@ class EpgRepository(
                     .append(" freeMb=").append(pragma("freelist_count") * page / (1024 * 1024))
             }
             CorePerf.log { "checkup[$reason] rows$rows | pages$pages" }
+            // Owner 9.12 (п.188): the real size of the guide, of the app, of pictures, what could be saved, and when the guide
+            // was last cleared completely — so the log shows the whole picture.
+            if (reason in REPORT_REASONS) runCatching { storageReport(reason, dbFile) }
             val rt = Runtime.getRuntime()
             CorePerf.log { "checkup[$reason] heapUsedMb=${(rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)} heapMaxMb=${rt.maxMemory() / (1024 * 1024)}" }
         }.onFailure { Log.w("EpgRepository", "checkup failed", it) }
+    }
+
+    /**
+     * Owner 9.12 (п.188): sizes by bytes of text actually stored (SQLite keeps no per-table size without a special build),
+     * plus the estimates of what each way to shrink the guide would give. The ways overlap, so they are NOT additive.
+     */
+    private suspend fun storageReport(reason: String, dbFile: java.io.File) {
+        fun mbOf(bytes: Long) = bytes / (1024 * 1024)
+        fun dirBytes(f: java.io.File?): Long = f?.takeIf { it.exists() }?.walkTopDown()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
+        val now = System.currentTimeMillis()
+        val farBefore = now - DAY_MS
+        val farAfter = now + 2 * DAY_MS
+        var rows = 0L; var titleB = 0L; var descB = 0L; var chanB = 0L; var catB = 0L; var farDescB = 0L; var distinctDescB = 0L; var channels = 0L
+        db.useWriterConnection { connection ->
+            suspend fun longs(sql: String, n: Int): LongArray =
+                runCatching { connection.usePrepared(sql) { st -> if (st.step()) LongArray(n) { st.getLong(it) } else LongArray(n) } }.getOrDefault(LongArray(n))
+            fun len(col: String) = "SUM(LENGTH(CAST(IFNULL($col,'') AS BLOB)))"
+            val a = longs("SELECT COUNT(*), ${len("title")}, ${len("description")}, ${len("epgChannelId")}, ${len("categories")}, COUNT(DISTINCT epgChannelId) FROM epg_programmes", 6)
+            rows = a[0]; titleB = a[1]; descB = a[2]; chanB = a[3]; catB = a[4]; channels = a[5]
+            farDescB = longs("SELECT ${len("description")} FROM epg_programmes WHERE stopMs < $farBefore OR startMs > $farAfter", 1)[0]
+            distinctDescB = longs("SELECT ${len("d")} FROM (SELECT DISTINCT description AS d FROM epg_programmes WHERE description IS NOT NULL)", 1)[0]
+        }
+        // Row = ~40 bytes of numbers + the texts; four indexes carry the times, two of them also the channel id.
+        val tableB = rows * 40 + titleB + descB + chanB + catB
+        val indexB = rows * 80 + 2 * chanB
+        val guideB = tableB + indexB
+        val dbB = dbFile.length() + java.io.File(dbFile.path + "-wal").let { if (it.exists()) it.length() else 0L }
+        val imagesB = dirBytes(java.io.File(context.cacheDir, IMAGE_CACHE_DIR))
+        val appB = dirBytes(context.filesDir.parentFile) + dirBytes(context.externalCacheDir)
+        CorePerf.log {
+            "storage[$reason] appMb=${mbOf(appB)} dbMb=${mbOf(dbB)} guideEstMb=${mbOf(guideB)} (table=${mbOf(tableB)} indexes=${mbOf(indexB)}) " +
+                "imagesMb=${mbOf(imagesB)} otherInDbMb=${mbOf((dbB - guideB).coerceAtLeast(0L))} | guide rows=$rows channels=$channels " +
+                "titleMb=${mbOf(titleB)} descMb=${mbOf(descB)} chanIdMb=${mbOf(chanB)} categoriesMb=${mbOf(catB)}"
+        }
+        val farSave = farDescB
+        val dedupeSave = (descB - distinctDescB).coerceAtLeast(0L)
+        val chanIntSave = (3 * chanB - 3 * rows * 4).coerceAtLeast(0L)
+        val deflateSave = (descB - farDescB) / 2
+        val dropIndexSave = chanB + rows * 16
+        CorePerf.log {
+            "storage[$reason] couldSaveMb (estimates, they overlap): descriptionsOnlyNear(±1d..+2d)=${mbOf(farSave)} " +
+                "sameDescriptionStoredOnce=${mbOf(dedupeSave)} channelIdAsNumber=${mbOf(chanIntSave)} " +
+                "deflateDescriptions≈${mbOf(deflateSave)} dropRedundantIndex≈${mbOf(dropIndexSave)}"
+        }
+        val prefs = context.getSharedPreferences(STORAGE_PREFS, android.content.Context.MODE_PRIVATE)
+        val lastAt = prefs.getLong(KEY_LAST_CLEAR_AT, 0L)
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
+        CorePerf.log {
+            if (lastAt == 0L) "storage[$reason] lastFullGuideClear=never since this log exists"
+            else "storage[$reason] lastFullGuideClear=${fmt.format(java.util.Date(lastAt))} (${(now - lastAt) / 3_600_000} h ago) " +
+                "removedRows=${prefs.getLong(KEY_LAST_CLEAR_ROWS, -1L)} tookMs=${prefs.getLong(KEY_LAST_CLEAR_MS, -1L)}"
+        }
+    }
+
+    private fun rememberFullClear(rows: Long, tookMs: Long) {
+        context.getSharedPreferences(STORAGE_PREFS, android.content.Context.MODE_PRIVATE).edit()
+            .putLong(KEY_LAST_CLEAR_AT, System.currentTimeMillis()).putLong(KEY_LAST_CLEAR_ROWS, rows).putLong(KEY_LAST_CLEAR_MS, tookMs).apply()
     }
 
     /**
@@ -1342,9 +1402,11 @@ class EpgRepository(
         val tracker = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.sync.EpgActivityTracker>()
         tracker.clearingStarted()
         val clearStartedAt = SystemClock.elapsedRealtime()
+        var clearedRows = 0L
         checkup("clear-before")
         try {
             val total = epgDao.countAllProgrammes().coerceAtLeast(1L)
+            clearedRows = total
             var removed = 0L
             while (true) {
                 val n = epgDao.deleteProgrammeSlice(CLEAR_SLICE)
@@ -1361,6 +1423,7 @@ class EpgRepository(
         }
         runCatching { compactIfBloated() } // the freed pages go back to the box at once
         CorePerf.log { "clear_all_guides ms=${SystemClock.elapsedRealtime() - clearStartedAt}" }
+        rememberFullClear(clearedRows, SystemClock.elapsedRealtime() - clearStartedAt)
         checkup("clear-after")
         val store = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.epg.EpgSourceStore>()
         // Own guides count as never loaded (they load again on entry). The reserve keeps its date, so it is
@@ -1406,6 +1469,12 @@ class EpgRepository(
         private const val IMAGE_CACHE_DIR = "image_cache"
         private val CHECKUP_TABLES = listOf("epg_programmes", "epg_channels", "channels", "movies", "series", "episodes", "categories")
         private const val DAY_MS = 24L * 60 * 60 * 1000
+        // Owner 9.12 (п.188): which checkups also print the storage report, and where the last full clear is remembered.
+        private val REPORT_REASONS = setOf("app-start", "guide-sync", "clear-before", "clear-after")
+        private const val STORAGE_PREFS = "yai_storage_report"
+        private const val KEY_LAST_CLEAR_AT = "last_clear_at"
+        private const val KEY_LAST_CLEAR_ROWS = "last_clear_rows"
+        private const val KEY_LAST_CLEAR_MS = "last_clear_ms"
         private const val COMPACT_FREE_BYTES = 64L * 1024 * 1024
         private const val COMPACT_HEADROOM_BYTES = 200L * 1024 * 1024
 
