@@ -3624,7 +3624,7 @@
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	${missing.size}|${missing.hashCode()}|${cacheFingerprint()}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	%.1f
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	,
-1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	-wal
+2	file-path	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	-wal
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	/ch=
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	/past=
 1	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	AND `epgChannelId` NOT IN (SELECT `epgChannelId` FROM `epg_keep_history`)
@@ -3656,11 +3656,15 @@
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	PRAGMA wal_checkpoint(TRUNCATE)
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Portal guide source $portalSourceId no longer exists
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Pragma
+1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT ${len("d")} FROM (SELECT DISTINCT description AS d FROM epg_programmes WHERE description IS NOT NULL)
+1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT ${len("description")} FROM epg_programmes WHERE stopMs < $farBefore OR startMs > $farAfter
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT COUNT(*) FROM $table
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT COUNT(*) FROM (SELECT 1 FROM epg_programmes GROUP BY epgChannelId, startMs)
+1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT COUNT(*), ${len("title")}, ${len("description")}, ${len("epgChannelId")}, ${len("categories")}, COUNT(DISTINCT epgChannelId) FROM epg_programmes
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT MIN(startMs) FROM epg_programmes
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT epgChannelId, startMs, id, contentHash FROM epg_programmes WHERE sourceId = ? ORDER BY epgChannelId, startMs
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT sourceId, COUNT(*), SUM(stopMs < ?), COUNT(DISTINCT epgChannelId) FROM epg_programmes GROUP BY sourceId
+1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SUM(LENGTH(CAST(IFNULL($col,'') AS BLOB)))
 2	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to analyze EPG tables
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to compact database
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to create EPG guide index
@@ -3675,23 +3679,28 @@
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	`contentHash`,`categories`,`year`,`rating`,`lengthMin`,`episode`) VALUES (nullif(?, 0),?,?,?,?,?,?,?,?,?,?,?,?)
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	accepted=$processedCount written=$writtenCount ms=${SystemClock.elapsedRealtime() - startedAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	analyzeMs=${totalMs - (parsedAt - startedAt) - pruneMs} totalMs=$totalMs min=${"%.1f".format(totalMs / 60_000.0)}
+1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	app-start
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	archive guide channelId=${channel.id} listed=${listings.size} kept=${keep.size} changed=$changed
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	archive guide failed channelId=${channel.id}: ${e.javaClass.simpleName}
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	bulkMs=${bulkDoneAt - startedAt} dayTablesAndWriteMs=${SystemClock.elapsedRealtime() - bulkDoneAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	cacheFill parse failed storeId=$storeId (other sources unaffected)
-1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	categories
+2	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	categories
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	channels
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	channelsIn=${channels.size} accepted=$processedCount written=$writtenCount
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	checkup failed
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	checkup[$reason] box freeMb=$freeMb totalMb=$totalMb | app dataMb=${mb(context.filesDir.parentFile)}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	checkup[$reason] heapUsedMb=${(rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)} heapMaxMb=${rt.maxMemory() / (1024 * 1024)}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	checkup[$reason] rows$rows | pages$pages
-1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	clear-after
-1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	clear-before
+2	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	clear-after
+2	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	clear-before
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	clear_all_guides ms=${SystemClock.elapsedRealtime() - clearStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	compact freeMb=$freedMb ms=${SystemClock.elapsedRealtime() - startedAt}
+1	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	d
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	dbMb=${fileMb(dbFile)} walMb=${fileMb(java.io.File(dbFile.path + "-wal"))}
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	deflateDescriptions≈${mbOf(deflateSave)} dropRedundantIndex≈${mbOf(dropIndexSave)}
+2	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	description
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	ensureEpgIndexes ms=${SystemClock.elapsedRealtime() - startedAt}
+1	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epgChannelId
 1	file-path	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_$storeId$EPG_CACHE_SUFFIX
 1	file-path	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_$storeId$EPG_CACHE_TEMP_SUFFIX
 3	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_channels
@@ -3711,12 +3720,16 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill sourceId=$sourceId channelsWithoutProgrammes=${missing.size}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill sourceId=$sourceId skipped — same gap and same cache as the last empty attempt
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide storage stats failed
-1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide-sync
+2	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide-sync
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	http://
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	https://
 1	file-path	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	image_cache
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	imagesMb=${mb(java.io.File(context.cacheDir, IMAGE_CACHE_DIR))} cacheMb=${mb(context.cacheDir)} filesMb=${mb(context.filesDir)}
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	imagesMb=${mbOf(imagesB)} otherInDbMb=${mbOf((dbB - guideB).coerceAtLeast(0L))} | guide rows=$rows channels=$channels
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	inserted=$inserted updated=$updated skipped=$skipped
+1	preference-key	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	last_clear_at
+1	preference-key	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	last_clear_ms
+1	preference-key	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	last_clear_rows
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	movies
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	ms=${SystemClock.elapsedRealtime() - startedAt}
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	no-cache
@@ -3729,14 +3742,24 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	past-days-before
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	period=${outcome.periodDays} channels=${channels.size} written=$written dayTables=${missingPast.size}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	removedProgrammes=$removedProgrammes removedChannels=$removedChannels
+1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	removedRows=${prefs.getLong(KEY_LAST_CLEAR_ROWS, -1L)} tookMs=${prefs.getLong(KEY_LAST_CLEAR_MS, -1L)}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	s
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	sameDescriptionStoredOnce=${mbOf(dedupeSave)} channelIdAsNumber=${mbOf(chanIntSave)}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	series
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	server guide failed sourceId=$sourceId: ${e.javaClass.simpleName}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	server guide sourceId=$sourceId missing=${missing.size} matched=0
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	server guide sourceId=$sourceId missing=${missing.size} refill=${refill.size} matched=${wanted.size}
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	stalker://
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	storage[$reason] appMb=${mbOf(appB)} dbMb=${mbOf(dbB)} guideEstMb=${mbOf(guideB)} (table=${mbOf(tableB)} indexes=${mbOf(indexB)})
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	storage[$reason] couldSaveMb (estimates, they overlap): descriptionsOnlyNear(±1d..+2d)=${mbOf(farSave)}
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	storage[$reason] lastFullGuideClear=${fmt.format(java.util.Date(lastAt))} (${(now - lastAt) / 3_600_000} h ago)
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	storage[$reason] lastFullGuideClear=never since this log exists
+1	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	title
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	titleMb=${mbOf(titleB)} descMb=${mbOf(descB)} chanIdMb=${mbOf(chanB)} categoriesMb=${mbOf(catB)}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	totalMb=
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	windowBackH=${WINDOW_BACK_MS / 3_600_000} windowAheadH=${aheadMs / 3_600_000}
+1	preference-key	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	yai_storage_report
+1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	yyyy-MM-dd HH:mm
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpisodeMerge.kt	s${seasonNumber}e$episodeNumber
 1	json	core/src/main/java/tv/own/owntv/core/repository/ProviderDetailsRepository.kt	description
 1	json	core/src/main/java/tv/own/owntv/core/repository/ProviderDetailsRepository.kt	plot
