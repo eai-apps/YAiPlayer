@@ -109,6 +109,7 @@ fun AddSourceScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     initial: SourceEntity? = null,
+    initialType: SourceType? = null,
     initialAutoRefresh: PlaylistRefresh = PlaylistRefresh.NEW_SOURCE_DEFAULT,
     initialIsDefault: Boolean = false,
     showDefaultToggle: Boolean = true,
@@ -142,7 +143,7 @@ fun AddSourceScreen(
     val editing = initial != null
     var kind by remember {
         mutableStateOf(
-            when (initial?.type) {
+            when (initial?.type ?: initialType) {
                 SourceType.M3U -> SourceKind.M3U
                 SourceType.STALKER -> SourceKind.STALKER
                 else -> SourceKind.XTREAM

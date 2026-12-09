@@ -1,0 +1,20 @@
+<resources>
+    <string name="mate_live">Channels</string>
+    <string name="mate_downloads">Recordings &amp; downloads</string>
+    <string name="mate_movies">Movies</string>
+    <string name="mate_series">Series</string>
+    <string name="mate_player">Playback</string>
+    <string name="mate_controls">Remote shortcuts</string>
+    <string name="mate_parental">Parental controls</string>
+    <string name="mate_brand" translatable="false">YAiPlayer Mate</string>
+    <string name="mate_library">Library</string>
+    <string name="mate_recording_settings">Watching and recording</string>
+    <string name="mate_settings_title">Player settings</string>
+    <string name="mate_close">Close</string>
+    <string name="mate_playback">Playback</string>
+    <string name="mate_screen">Screen</string>
+    <string name="mate_statistics">Statistics</string>
+    <string name="mate_advanced">Advanced</string>
+    <string name="mate_video_quality">Video quality</string>
+    <string name="mate_audio">Audio</string>
+</resources>

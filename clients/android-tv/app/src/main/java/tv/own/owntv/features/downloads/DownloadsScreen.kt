@@ -113,6 +113,7 @@ fun DownloadsScreen(
     onFullscreen: () -> Unit,
     onChildFocused: () -> Unit,
     onOpenGuide: () -> Unit,
+    openRecordingsFirst: Boolean = false,
     restoreFocus: Boolean = false,
     onRestored: () -> Unit = {},
     onEntryHook: (((() -> Boolean)?) -> Unit)? = null,
@@ -136,7 +137,9 @@ fun DownloadsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var tab by rememberSaveable { mutableStateOf(DownloadsTab.MOVIES) }
+    var tab by rememberSaveable(openRecordingsFirst) {
+        mutableStateOf(if (openRecordingsFirst) DownloadsTab.RECORDINGS else DownloadsTab.MOVIES)
+    }
     // Which tab holds which kind is core's rule: an episode download is EPISODE, which files under Series.
     val movies = remember(downloads) { downloads.filter { MediaFolders.folderFor(it.mediaType) == MediaFolders.MOVIES } }
     val series = remember(downloads) { downloads.filter { MediaFolders.folderFor(it.mediaType) == MediaFolders.SERIES } }

@@ -1,0 +1,76 @@
+package tv.own.owntv.features.shell
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.yai.shells.vizo.R as VizoR
+import app.yai.shells.vizo.VizoAction
+import app.yai.shells.vizo.VizoCategory
+import app.yai.shells.vizo.VizoHome
+import app.yai.shells.vizo.VizoPalette
+import app.yai.shells.vizo.VizoSource
+import tv.own.owntv.core.live.LiveKey
+import tv.own.owntv.core.live.serialize
+import tv.own.owntv.core.model.SourceType
+import tv.own.owntv.features.live.LiveViewModel
+import tv.own.owntv.ui.theme.LocalStagePalette
+import tv.own.owntv.ui.theme.stageAccent
+
+@Composable
+internal fun tvVizoPalette(): VizoPalette {
+    val stage = LocalStagePalette.current
+    val accent = stageAccent
+    return VizoPalette(
+        stage.page, stage.ink.copy(alpha = 0.085f).compositeOver(stage.page),
+        stage.text, stage.muted, accent.accent, accent.focus,
+    )
+}
+
+@Composable
+internal fun TvVizoHome(
+    live: LiveViewModel,
+    hasSources: Boolean,
+    canContinue: Boolean,
+    firstFocus: FocusRequester,
+    onAppearance: () -> Unit,
+    onCategory: (LiveKey) -> Unit,
+    onAction: (VizoAction) -> Unit,
+    onAddSource: (SourceType) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val groups by live.railItems.collectAsStateWithLifecycle()
+    val counts by live.railCounts.collectAsStateWithLifecycle()
+    val categories = groups.filterNot { it.sealed }.mapNotNull { group ->
+        val title = when (group.key) {
+            LiveKey.All -> stringResource(VizoR.string.vizo_all)
+            LiveKey.History -> stringResource(VizoR.string.vizo_history)
+            LiveKey.Favorites -> stringResource(VizoR.string.vizo_favorites)
+            LiveKey.Catchup -> stringResource(VizoR.string.vizo_archive)
+            else -> group.title
+        } ?: return@mapNotNull null
+        VizoCategory(group.key.serialize(), title, counts[group.key])
+    }
+    VizoHome(
+        palette = tvVizoPalette(),
+        television = true,
+        categories = categories,
+        hasSources = hasSources,
+        canContinue = canContinue,
+        onAppearance = onAppearance,
+        onCategory = { id -> groups.firstOrNull { !it.sealed && it.key.serialize() == id }?.let { onCategory(it.key) } },
+        onAction = onAction,
+        onAddSource = {
+            onAddSource(when (it) {
+                VizoSource.M3U -> SourceType.M3U
+                VizoSource.XTREAM -> SourceType.XTREAM
+                VizoSource.STALKER -> SourceType.STALKER
+            })
+        },
+        modifier = modifier,
+        firstFocus = firstFocus,
+    )
+}

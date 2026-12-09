@@ -357,6 +357,7 @@ internal fun BottomBar(
     onMultiview: (() -> Unit)? = null, onRecordThis: (() -> Unit)? = null, recordingThis: Boolean = false,
     /** Given to whichever timeline is drawn, so Left/Right with the controls hidden can land on it. */
     seekFocus: FocusRequester? = null,
+    onOpenMateSettings: (() -> Unit)? = null,
     onBack: () -> Unit, modifier: Modifier = Modifier,
 ) {
     // Changes only while rewound into the archive. The film position is read lower still, by
@@ -555,6 +556,11 @@ internal fun BottomBar(
                         PlayerControl.FAVOURITE, PlayerControl.CATCH_UP, PlayerControl.PREVIOUS_CHANNEL,
                         PlayerControl.OTHER_CHANNELS, PlayerControl.MATCH, PlayerControl.SOURCES, PlayerControl.CHANNEL_LIST,
                         -> Unit
+                    }
+                }
+                if (onOpenMateSettings != null) {
+                    CtrlButton(OwnTVIcon.SETTINGS, label = stringResource(app.yai.shells.vizo.R.string.vizo_settings)) {
+                        onOpenMateSettings()
                     }
                 }
             }

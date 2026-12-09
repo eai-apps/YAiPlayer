@@ -40,6 +40,11 @@ import androidx.compose.foundation.layout.widthIn
 import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.mobile.ui.stage.StagePill
 import androidx.compose.foundation.layout.Column
+import app.yai.shells.vizo.LocalShellModes
+import app.yai.shells.vizo.ShellMode
+import app.yai.shells.vizo.VizoButton
+import app.yai.shells.vizo.R as ShellR
+import tv.own.owntv.mobile.ui.nav.mobileVizoPalette
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -230,9 +235,10 @@ fun MobileShell(
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    val vizoMode = LocalShellModes.current.selected == ShellMode.VIZO
 
     // 600dp is Material's compact/medium boundary: below it a rail would eat the content.
-    val useRail = windowWidthDp >= 600
+    val useRail = !vizoMode && windowWidthDp >= 600
     // A phone held sideways (409 dp tall) gets the compact rail and the one-line header.
     val compactRail = LocalConfiguration.current.screenHeightDp < 600
     val destinations =
@@ -417,7 +423,7 @@ fun MobileShell(
     // Radio (RadioFeature.AVAILABLE is false only in a Play-store build, -Powntv.playStore=true).
     var radioOpen by remember { mutableStateOf(false) }
     LaunchedEffect(updateCheckOnStart) {
-        if (updateCheckOnStart && !updateChecked) {
+        if (tv.own.owntv.mobile.BuildConfig.SELF_UPDATE && updateCheckOnStart && !updateChecked) {
             updateChecked = true
             delay(5_000)
             updateManager.check()
@@ -434,7 +440,6 @@ fun MobileShell(
         }
     }
     tv.own.owntv.mobile.ui.screens.settings.SubscriptionExpiryHost(enabled = !fullscreen && !updateSheetOpen)
-    if (tv.own.owntv.mobile.BuildConfig.SELF_UPDATE) tv.own.owntv.mobile.ui.screens.settings.VersionGateHost()
     tv.own.owntv.mobile.ui.screens.settings.GuideOfferHost(onShowNewChannels = { navController.navigateToTab(MobileDestination.LIVE) })
 
     val lightScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -593,7 +598,16 @@ fun MobileShell(
             fullscreen = fullscreen,
             startInset = railRoom,
             header = {
-                StagePageHeader(
+                if (vizoMode) {
+                    if (currentRoute != MobileDestination.HOME.route) {
+                        VizoButton(
+                            stringResource(ShellR.string.vizo_back),
+                            mobileVizoPalette(),
+                            { navController.popBackStack() },
+                            Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                    }
+                } else StagePageHeader(
                     title = titleRes?.let { stringResource(it) },
                     backLabel = backLabel,
                     onBack = { navController.popBackStack() },
@@ -653,7 +667,7 @@ fun MobileShell(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 14.dp, end = 14.dp, bottom = maxOf(18.dp, navBottom)),
+                        .padding(start = 14.dp, end = 14.dp, bottom = if (vizoMode && !dockedMini) navBottom else maxOf(18.dp, navBottom)),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (dockedMini) {
@@ -674,7 +688,7 @@ fun MobileShell(
                             programmeStopMs = if (live != null) nowNext?.now?.stopMs else null,
                         )
                     }
-                    if (!useRail) {
+                    if (!vizoMode && !useRail) {
                         StageNavBar(
                             destinations = destinations,
                             current = current,

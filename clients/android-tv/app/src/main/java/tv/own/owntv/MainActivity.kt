@@ -446,6 +446,14 @@ open class MainActivity : ComponentActivity() {
                     // trigger the single documented Activity.recreate() across a script-family switch.
                     // Same-script switches apply instantly here. See docs/internationalization.md 0b.
                     tv.own.owntv.core.i18n.LocalizedContent(localeStore) {
+                    app.yai.shells.vizo.ShellModeHost(
+                        television = true,
+                        palette = tv.own.owntv.features.shell.tvVizoPalette(),
+                        animate = animationLevel != tv.own.owntv.core.theme.AnimationLevel.OFF,
+                        updateContent = if (BuildConfig.SELF_UPDATE) @androidx.compose.runtime.Composable { dismiss ->
+                            tv.own.owntv.features.update.UpdateDialog(onDismiss = dismiss, checkOnOpen = true)
+                        } else null,
+                    ) {
                     Box(
                         modifier = Modifier.fillMaxSize()
                             // Solid base color first (fallback if no image / image fails to load).
@@ -558,6 +566,7 @@ open class MainActivity : ComponentActivity() {
                         tv.own.owntv.extras.screensaver.ScreensaverOverlay()
                         tv.own.owntv.ui.BrandIntro(enabled = tv.own.owntv.BuildConfig.BETA || animationLevel != tv.own.owntv.core.theme.AnimationLevel.OFF)
                     }
+                    } // end ShellModeHost
                     } // end LocalizedContent
                 }
             }

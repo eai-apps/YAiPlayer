@@ -2,7 +2,11 @@ package tv.own.owntv.player
 
 import tv.own.owntv.ui.theme.hudShade
 import tv.own.owntv.ui.theme.hudInk
+import tv.own.owntv.ui.theme.mpx
 import androidx.activity.compose.BackHandler
+import app.yai.shells.mate.R as MateR
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -93,7 +98,7 @@ private const val TRACK_POLL_TRIES = 20
  *  Counted from the stall, which itself only starts once the buffer (~10s) has run dry. */
 private const val RECONNECT_NOTICE_AFTER_MS = 10_000L
 
-internal enum class HudDialog { NONE, AUDIO, SUBS, SPEED, ZOOM, QUALITY, VOLUME, JUMP_BACK, SLEEP_TIMER, SOURCES, EPISODES }
+internal enum class HudDialog { NONE, AUDIO, SUBS, SPEED, ZOOM, QUALITY, VOLUME, JUMP_BACK, SLEEP_TIMER, SOURCES, EPISODES, MATE_SETTINGS }
 
 /**
  * "Sources": the other versions of the live channel playing ([tv.own.owntv.core.live.ChannelVersions]).
@@ -148,6 +153,8 @@ fun PlayerHud(
     // Live: open the watch-history list (Right while the controls are hidden) — jump straight back to a
     // recent channel without leaving full-screen. Null = not a live channel.
     onOpenHistoryList: (() -> Unit)? = null,
+    onOpenChannelGuide: (() -> Unit)? = null,
+    mateLayout: Boolean = false,
     // Live rewind / timeshift (catch-up channels). onRewindLive non-null = this live channel can rewind;
     // timeshiftOffsetSec non-null = currently watching that many seconds behind the live edge.
     onRewindLive: (() -> Unit)? = null,
@@ -571,7 +578,7 @@ fun PlayerHud(
                 if (ok is PlayerOkResult.Fire) when (ok.outcome) {
                     PlayerOkOutcome.SHOW_CONTROLS -> controlsVisible = true
                     PlayerOkOutcome.CHANNEL_LIST -> onOpenChannelList?.invoke()
-                    PlayerOkOutcome.GUIDE -> dispatchPlayerShortcut(RemoteShortcutAction.OPEN_GUIDE)
+                    PlayerOkOutcome.GUIDE -> if (onOpenChannelGuide != null) onOpenChannelGuide() else dispatchPlayerShortcut(RemoteShortcutAction.OPEN_GUIDE)
                     PlayerOkOutcome.PROGRAMME_INFO -> channelFlash++
                 }
                 if (ok != PlayerOkResult.Pass) return@onPreviewKeyEvent true
@@ -596,6 +603,10 @@ fun PlayerHud(
                 !isLive && nav.hasPrev && e.key == Key.MediaPrevious -> { player.previous(); true }
                 canZap && isLive && !controlsVisible && e.key == Key.DirectionUp -> { zap(zapDirection(up = true, remoteOptions)); true }
                 canZap && isLive && !controlsVisible && e.key == Key.DirectionDown -> { zap(zapDirection(up = false, remoteOptions)); true }
+                onOpenChannelGuide != null && !controlsVisible &&
+                    e.key.horizontalDirection(layoutDirection) == HorizontalDirection.END -> {
+                    onOpenChannelGuide(); true
+                }
                 // Left/Right with the controls hidden: reveal them on the timeline and take the first
                 // step, so the jump is seen and holding the key goes on scrubbing the bar itself. Physical
                 // keys, like the bars: left is back in time in every locale. A film always does this; a
@@ -772,6 +783,7 @@ fun PlayerHud(
                     favorite = favorite, onToggleFavorite = onToggleFavorite,
                     onOpenDialog = { dialog = it }, onPip = onPip, onAudioMode = onAudioMode,
                     onMultiview = onMultiview, onRecordThis = onRecordThis, recordingThis = recordingThis, onBack = onBack,
+                    onOpenMateSettings = if (mateLayout) ({ dialog = HudDialog.MATE_SETTINGS }) else null,
                     modifier = Modifier.align(Alignment.BottomStart),
                 )
             }
@@ -1041,6 +1053,76 @@ fun PlayerHud(
                 )
             }
         }
+        HudDialog.MATE_SETTINGS -> {
+            val heights by player.videoQualities.collectAsStateWithLifecycle()
+            var advanced by remember { mutableStateOf(false) }
+            val rows = if (advanced) buildList {
+                add(R.string.player_tool_volume to HudDialog.VOLUME)
+                if (sources != null) add(R.string.player_tool_sources to HudDialog.SOURCES)
+            } else buildList {
+                if (heights.isNotEmpty()) add(MateR.string.mate_video_quality to HudDialog.QUALITY)
+                add(MateR.string.mate_audio to HudDialog.AUDIO)
+                add(R.string.player_tool_subtitles to HudDialog.SUBS)
+                add(MateR.string.mate_playback to HudDialog.SPEED)
+                add(MateR.string.mate_screen to HudDialog.ZOOM)
+                add(R.string.player_sleep_timer to HudDialog.SLEEP_TIMER)
+            }
+            val palette = tv.own.owntv.features.shell.tvVizoPalette()
+            val first = remember { FocusRequester() }
+            val close = { dialog = HudDialog.NONE }
+            androidx.compose.ui.window.Dialog(
+                onDismissRequest = { if (advanced) advanced = false else close() },
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+            ) {
+                Box(Modifier.fillMaxSize().padding(30.mpx), contentAlignment = Alignment.CenterEnd) {
+                    Column(
+                        Modifier.fillMaxWidth(0.30f).clip(RoundedCornerShape(38.mpx))
+                            .background(palette.surface).padding(24.mpx)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(16.mpx),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val title = if (advanced) MateR.string.mate_advanced else MateR.string.mate_settings_title
+                            Text(stringResource(title), Modifier.weight(1f), color = palette.text, style = tv.own.owntv.ui.theme.stageText(26, 700))
+                            MatePlayerSetting(stringResource(MateR.string.mate_close), close)
+                        }
+                        rows.forEachIndexed { index, (label, destination) ->
+                            val button = Modifier.fillMaxWidth()
+                            MatePlayerSetting(stringResource(label), { dialog = destination },
+                                if (index == 0) button.focusRequester(first) else button)
+                        }
+                        if (!advanced) {
+                            MatePlayerSetting(stringResource(MateR.string.mate_statistics), {
+                                showInfo = !showInfo
+                                close()
+                            }, Modifier.fillMaxWidth())
+                            MatePlayerSetting(stringResource(MateR.string.mate_advanced), { advanced = true },
+                                Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+                LaunchedEffect(advanced) {
+                    androidx.compose.runtime.withFrameNanos { }
+                    first.requestFocus()
+                }
+            }
+        }
         HudDialog.NONE -> Unit
+    }
+}
+
+@Composable
+private fun MatePlayerSetting(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val palette = tv.own.owntv.features.shell.tvVizoPalette()
+    val accent = tv.own.owntv.ui.theme.stageAccent
+    tv.own.owntv.ui.stage.StageSurface(
+        onClick = onClick,
+        radius = 20.mpx,
+        modifier = modifier.heightIn(min = 78.mpx),
+    ) { focused ->
+        Box(Modifier.heightIn(min = 78.mpx).padding(horizontal = 24.mpx), contentAlignment = Alignment.CenterStart) {
+            Text(label, color = if (focused) accent.onAccent else palette.text,
+                style = tv.own.owntv.ui.theme.stageText(26, 650))
+        }
     }
 }

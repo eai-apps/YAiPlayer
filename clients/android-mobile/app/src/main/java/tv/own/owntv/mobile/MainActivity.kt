@@ -170,7 +170,15 @@ open class MainActivity : FragmentActivity() {
                             // Width, not device type: a phone in landscape and a tablet in split-screen
                             // are the same problem, and the configuration re-reads itself on every
                             // rotation and resize.
-                            MobileShell(windowWidthDp = LocalConfiguration.current.screenWidthDp)
+                            app.yai.shells.vizo.ShellModeHost(
+                                television = false,
+                                palette = tv.own.owntv.mobile.ui.nav.mobileVizoPalette(),
+                                updateContent = if (BuildConfig.SELF_UPDATE) @androidx.compose.runtime.Composable { dismiss ->
+                                    tv.own.owntv.mobile.ui.screens.settings.UpdateSheet(onDismiss = dismiss, checkOnOpen = true)
+                                } else null,
+                            ) {
+                                MobileShell(windowWidthDp = LocalConfiguration.current.screenWidthDp)
+                            }
                         }
                         // The launch animation, over the app while it loads (once per cold start).
                         tv.own.owntv.mobile.ui.BrandIntro(enabled = true)

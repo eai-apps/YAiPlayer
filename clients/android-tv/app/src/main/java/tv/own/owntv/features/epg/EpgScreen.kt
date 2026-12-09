@@ -447,8 +447,10 @@ fun EpgScreen(
 
     DisposableEffect(onEntryHook) {
         onEntryHook?.invoke {
-            state.channels.isNotEmpty() &&
-                runCatching { rowFocus(focusedRow.coerceIn(0, state.channels.size - 1)).requestFocus() }.getOrDefault(false)
+            if (state.channels.isEmpty()) false else {
+                focusGrid()
+                true
+            }
         }
         onDispose { onEntryHook?.invoke(null) }
     }

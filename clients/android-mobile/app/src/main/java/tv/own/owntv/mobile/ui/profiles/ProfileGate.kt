@@ -76,6 +76,7 @@ fun ProfileGate(
     onOpenTvOptimizer: (() -> Unit)? = null,
     onOpenRemote: (() -> Unit)? = null,
 ) {
+    val appearance = app.yai.shells.vizo.LocalShellModes.current
     var pinFor by remember { mutableStateOf<ProfileEntity?>(null) }
     var menuFor by remember { mutableStateOf<ProfileEntity?>(null) }
     var confirmDelete by remember { mutableStateOf<ProfileEntity?>(null) }
@@ -185,7 +186,7 @@ fun ProfileGate(
         } else {
             (if (resumeProfile != null) listOf("continue") else emptyList()) +
                 (if (accountService != null) listOf("account") else emptyList()) + mainProfiles + (if (accountService == null) listOf("add") else emptyList()) + (if (guestMissing) listOf("guest") else emptyList()) + (if (TV_OPTIMIZER_READY) listOf("tv_optimizer") else emptyList()) +
-                (if (tv.own.owntv.extras.radio.RadioFeature.AVAILABLE) listOf("radio") else emptyList()) + listOf("remote")
+                (if (tv.own.owntv.extras.radio.RadioFeature.AVAILABLE) listOf("radio") else emptyList()) + listOf("remote", ShellSettingsTile)
         }
         tiles.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth().padding(bottom = 26.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -230,6 +231,12 @@ fun ProfileGate(
                                 onClick = { onOpenRemote?.invoke() ?: run { showRemote = true } },
                                 label = stringResource(tv.own.owntv.core.R.string.remote_tile),
                                 icon = MobileIcons.Tv,
+                            )
+                        } else if (tile == ShellSettingsTile) {
+                            AddProfileTile(
+                                onClick = appearance::openAppearance,
+                                label = stringResource(app.yai.shells.vizo.R.string.shell_appearance),
+                                icon = MobileIcons.Settings,
                             )
                         } else if (profile == null) {
                             AddProfileTile(onClick = { addProfile = true })
@@ -469,3 +476,5 @@ private fun GateVersionLine(modifier: Modifier = Modifier) {
         }
     }
 }
+
+private data object ShellSettingsTile

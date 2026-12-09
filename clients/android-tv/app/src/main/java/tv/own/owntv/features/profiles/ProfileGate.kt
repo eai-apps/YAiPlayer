@@ -54,6 +54,7 @@ import tv.own.owntv.ui.theme.mpx
  */
 @Composable
 fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Modifier = Modifier) {
+    val appearance = app.yai.shells.vizo.LocalShellModes.current
     val vm: ProfilesViewModel = koinViewModel()
     val profiles by vm.profiles.collectAsStateWithLifecycle()
     val hiddenProfileIds by vm.hiddenProfileIds.collectAsStateWithLifecycle()
@@ -240,6 +241,13 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                 }
                 if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) {
                     item { AddTile(onClick = { showRadio = true }, label = tv.own.owntv.features.radio.RadioFeature.label(), icon = OwnTVIcon.EQ) }
+                }
+                item {
+                    AddTile(
+                        onClick = appearance::openAppearance,
+                        label = stringResource(app.yai.shells.vizo.R.string.shell_appearance),
+                        icon = OwnTVIcon.SETTINGS,
+                    )
                 }
                 // «Продолжить» (owner 15.11): the last profile, straight back into its last channel.
                 resumeProfile?.let { p ->

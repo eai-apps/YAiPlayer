@@ -1,0 +1,19 @@
+<resources>
+    <string name="mate_live">Каналы</string>
+    <string name="mate_downloads">Записи и загрузки</string>
+    <string name="mate_movies">Фильмы</string>
+    <string name="mate_series">Сериалы</string>
+    <string name="mate_player">Воспроизведение</string>
+    <string name="mate_controls">Кнопки пульта</string>
+    <string name="mate_parental">Родительский контроль</string>
+    <string name="mate_library">Библиотека</string>
+    <string name="mate_recording_settings">Просмотр и запись</string>
+    <string name="mate_settings_title">Настройки плеера</string>
+    <string name="mate_close">Закрыть</string>
+    <string name="mate_playback">Воспроизведение</string>
+    <string name="mate_screen">Экран</string>
+    <string name="mate_statistics">Статистика</string>
+    <string name="mate_advanced">Дополнительно</string>
+    <string name="mate_video_quality">Качество видео</string>
+    <string name="mate_audio">Аудио</string>
+</resources>

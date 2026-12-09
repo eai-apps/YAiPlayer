@@ -106,6 +106,8 @@ import tv.own.owntv.ui.theme.primary
 
 internal enum class TileTone { PRIMARY, SECONDARY, TERTIARY }
 
+enum class ShellSettingsPage { SOURCES, GUIDE, SHORTCUTS, REMOTE }
+
 private enum class SettingsTab { ROOT, LANGUAGE, SOURCES, EPG, BACKUP, LOCAL_SYNC, CUSTOMIZE, HOME, NETWORK, DNS, METADATA, OPEN_SUBTITLES, WEATHER, CH_NAV, PANEL_WIDTH, GUIDE_WIDTH, GLASS_EFFECT, CONTENT_MENUS, FONTS, BROWSING, SUBTITLE_STYLE, SPORTS, SCREENSAVER, REMOTE }
 
 @Composable
@@ -152,6 +154,10 @@ fun SettingsScreen(
     openEpgAdd: Boolean = false,
     onEpgAddConsumed: () -> Unit = {},
     openSourcesAdd: Boolean = false,
+    openSourcesType: tv.own.owntv.core.model.SourceType? = null,
+    shellPage: ShellSettingsPage? = null,
+    returnFromDirectPage: Boolean = false,
+    onShellPageConsumed: () -> Unit = {},
     onSourcesAddConsumed: () -> Unit = {},
     /** More › Settings: open at a root group, or with search open. */
     start: SettingsStart? = null,
@@ -167,6 +173,7 @@ fun SettingsScreen(
     var consumeEpgAdd by remember { mutableStateOf(false) }
     // Deep-link from the Home's "Add source" button: jump straight to Sources in add mode.
     var consumeSourcesAdd by remember { mutableStateOf(false) }
+    var consumeSourcesType by rememberSaveable { mutableStateOf<tv.own.owntv.core.model.SourceType?>(null) }
     var showZoom by remember { mutableStateOf(false) }
     var showAppIcon by remember { mutableStateOf(false) }
     var showPopupSize by remember { mutableStateOf(false) }
@@ -396,23 +403,57 @@ fun SettingsScreen(
     // Opening a sub-screen the ordinary way cancels any pending Quick-shortcut return, or the Back
     // from it would aim at the shortcut instead of the row just used.
     val open: (SettingsTab) -> Unit = { lastTab = it; deepReturnKey = null; videoRowKey = null; tab = it }
-    LaunchedEffect(openEpgAdd) {
-        if (openEpgAdd) { consumeEpgAdd = true; open(SettingsTab.EPG); onEpgAddConsumed() }
+    var directTab by rememberSaveable { mutableStateOf<SettingsTab?>(null) }
+    val leaveTab: () -> Unit = {
+        val leavesSettings = returnFromDirectPage && tab == directTab && onBack != null
+        directTab = null
+        if (leavesSettings) onBack?.invoke() else tab = SettingsTab.ROOT
     }
-    LaunchedEffect(openSourcesAdd) {
-        if (openSourcesAdd) { consumeSourcesAdd = true; open(SettingsTab.SOURCES); onSourcesAddConsumed() }
+    LaunchedEffect(shellPage) {
+        val page = when (shellPage) {
+            ShellSettingsPage.SOURCES -> SettingsTab.SOURCES
+            ShellSettingsPage.GUIDE -> SettingsTab.EPG
+            ShellSettingsPage.SHORTCUTS -> SettingsTab.CH_NAV
+            ShellSettingsPage.REMOTE -> SettingsTab.REMOTE
+            null -> return@LaunchedEffect
+        }
+        directTab = page
+        open(page)
+        onShellPageConsumed()
+    }
+    LaunchedEffect(openEpgAdd) {
+        if (openEpgAdd) {
+            directTab = SettingsTab.EPG
+            consumeEpgAdd = true
+            open(SettingsTab.EPG)
+            onEpgAddConsumed()
+        }
+    }
+    LaunchedEffect(openSourcesAdd, openSourcesType) {
+        if (openSourcesAdd) {
+            directTab = SettingsTab.SOURCES
+            consumeSourcesAdd = true
+            consumeSourcesType = openSourcesType
+            open(SettingsTab.SOURCES)
+            onSourcesAddConsumed()
+        }
     }
 
     // Sub-screens sit below the status cluster (StageContentTop), 6 dp in from the edges.
     val sub = modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp, top = StageContentTop)
     // A full page's search hands over to Settings search, keyboard up.
-    val openSearch: () -> Unit = { lastTab = null; searchQuery = ""; searchMode = true; searchFromMore = false; searchAutoEdit = true; tab = SettingsTab.ROOT }
+    val openSearch: () -> Unit = { directTab = null; lastTab = null; searchQuery = ""; searchMode = true; searchFromMore = false; searchAutoEdit = true; tab = SettingsTab.ROOT }
     if (tab != SettingsTab.ROOT) {
     CompositionLocalProvider(tv.own.owntv.features.settings.LocalSettingsSearch provides openSearch) {
     when (tab) {
         SettingsTab.LANGUAGE -> { LanguageSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
-        SettingsTab.SOURCES -> { ManageSourcesScreen(onBack = { tab = SettingsTab.ROOT; consumeSourcesAdd = false }, modifier = modifier, startOnAdd = consumeSourcesAdd) }
-        SettingsTab.EPG -> { tv.own.owntv.features.settings.EpgSourcesScreen(onBack = { tab = SettingsTab.ROOT; consumeEpgAdd = false }, modifier = modifier, startOnAdd = consumeEpgAdd) }
+        SettingsTab.SOURCES -> ManageSourcesScreen(
+            onBack = { consumeSourcesAdd = false; consumeSourcesType = null; leaveTab() },
+            modifier = modifier,
+            startOnAdd = consumeSourcesAdd || consumeSourcesType != null,
+            startSourceType = consumeSourcesType,
+        )
+        SettingsTab.EPG -> { tv.own.owntv.features.settings.EpgSourcesScreen(onBack = { consumeEpgAdd = false; leaveTab() }, modifier = modifier, startOnAdd = consumeEpgAdd) }
         SettingsTab.BACKUP -> { BackupScreen(onBack = { tab = SettingsTab.ROOT }, modifier = sub) }
         SettingsTab.LOCAL_SYNC -> { LocalSyncScreen(onBack = { tab = SettingsTab.ROOT }, modifier = sub) }
         SettingsTab.CUSTOMIZE -> { CustomizeScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
@@ -423,7 +464,7 @@ fun SettingsScreen(
         SettingsTab.METADATA -> { tv.own.owntv.features.settings.MetadataSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
         SettingsTab.OPEN_SUBTITLES -> { tv.own.owntv.features.settings.OpenSubtitlesAccountScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
         SettingsTab.WEATHER -> { tv.own.owntv.features.settings.WeatherSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
-        SettingsTab.CH_NAV -> { tv.own.owntv.features.settings.ChNavSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
+        SettingsTab.CH_NAV -> { tv.own.owntv.features.settings.ChNavSettingsScreen(onBack = leaveTab, modifier = modifier) }
         SettingsTab.CONTENT_MENUS -> { tv.own.owntv.features.settings.ContentMenuSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
             SettingsTab.PANEL_WIDTH -> { tv.own.owntv.features.settings.PanelWidthSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
             SettingsTab.GUIDE_WIDTH -> { tv.own.owntv.features.settings.GuideWidthSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
@@ -435,7 +476,7 @@ fun SettingsScreen(
                 current = fontCustomization, onSet = onSetFontCustomization, familyLabel = { fontFamilyLabel(it) },
                 onBack = { tab = SettingsTab.ROOT }, modifier = modifier,
             )
-            SettingsTab.REMOTE -> { tv.own.owntv.extras.remote.PhoneRemoteSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
+            SettingsTab.REMOTE -> { tv.own.owntv.extras.remote.PhoneRemoteSettingsScreen(onBack = leaveTab, modifier = modifier) }
             SettingsTab.ROOT -> Unit
     }
     }

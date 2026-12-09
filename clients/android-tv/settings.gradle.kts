@@ -48,7 +48,10 @@ dependencyResolutionManagement {
 providers.gradleProperty("owntv.corePath").orNull?.takeIf { it.isNotBlank() }?.let { includeBuild(it) }
 
 rootProject.name = "OwnTV"
-include(":app")
+include(":app", ":vizo", ":mate")
+// Owner 9.12 (п.189): the Classic / Vizo / Mate screens live in clients/shells (library modules, no Shells-only build settings).
+project(":vizo").projectDir = rootDir.resolve("../shells/vizo")
+project(":mate").projectDir = rootDir.resolve("../shells/mate")
 // Baseline-profile generator. Test-only module: it ships nothing to users, it records
 // the cold-start journey on a device and writes the profile :app packages.
 include(":baselineprofile")

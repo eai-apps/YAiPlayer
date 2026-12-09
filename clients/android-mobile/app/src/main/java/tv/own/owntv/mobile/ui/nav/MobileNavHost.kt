@@ -8,7 +8,16 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.snap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import app.yai.shells.vizo.LocalShellModes
+import app.yai.shells.vizo.ShellMode
+import app.yai.shells.vizo.ShellSettingsButton
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import org.koin.androidx.compose.koinViewModel
+import tv.own.owntv.mobile.ui.screens.live.LiveViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -74,6 +83,8 @@ fun MobileNavHost(
 ) {
     // One layout around the whole graph: it is what lets a poster tile on one screen and the header
     // image on the next be understood as the same picture rather than two pictures crossfading.
+    val modes = LocalShellModes.current
+    val vizoOwner = checkNotNull(LocalViewModelStoreOwner.current)
     val tuner: LiveTuner = koinInject()
     // A channel opened from Home, Favourites or History plays full screen, as on the television.
     val playChannel = { channelId: Long -> tuner.tune(channelId); navController.navigate(PLAYER_ROUTE) }
@@ -91,7 +102,9 @@ fun MobileNavHost(
     val pinSession: tv.own.owntv.mobile.ui.categorylock.SettingsPinSession = koinInject()
     androidx.compose.runtime.LaunchedEffect(navController, pinSession) {
         navController.currentBackStackEntryFlow.collect { entry ->
-            if (!isPinGuardedRoute(entry.destination.route)) pinSession.end()
+            val vizoSourceForm = entry.destination.route == SETUP_ROUTE_PATTERN &&
+                setupEntry(entry.arguments?.getString(ARG_ENTRY)).sourceKind != null
+            if (!isPinGuardedRoute(entry.destination.route) && !vizoSourceForm) pinSession.end()
         }
     }
     // Cancel on the PIN: back where the user came from, or Home when Settings was opened as a tab.
@@ -133,21 +146,30 @@ fun MobileNavHost(
                         onOpenProfiles = { navController.navigate(SettingsGroup.PROFILE.route) { launchSingleTop = true } },
                         onSwitchProfile = onSwitchProfile,
                     )
-                    MobileDestination.HOME -> HomeScreen(
-                        scrollToTop = scrollToTop,
-                        onOpenChannel = playChannel,
-                        onOpenMovie = { id ->
-                            navController.navigate(detailRoute(destination.route, LibraryTab.MOVIES, id))
-                        },
-                        onOpenSeries = { id ->
-                            navController.navigate(detailRoute(destination.route, LibraryTab.SERIES, id))
-                        },
-                        onPlayerOpened = { navController.navigate(PLAYER_ROUTE) },
-                        onOpenSearch = { query -> navController.navigate(searchRoute(query)) },
-                        onOpenMatch = { sportsPlayback.opening = it; navController.navigate(sportsMatchRoute(it.key)) },
-                        onAddSource = { navController.navigate(setupRoute(SetupEntry.FORM)) },
-                        onOpenFavorites = { navController.navigateToTab(MobileDestination.FAVORITES) },
-                    )
+                    MobileDestination.HOME -> if (modes.selected == ShellMode.VIZO) {
+                        MobileVizoHome(
+                            navController, koinViewModel(viewModelStoreOwner = vizoOwner),
+                            onSwitchProfile, modes::openAppearance,
+                        )
+                    } else Column {
+                        ShellSettingsButton(mobileVizoPalette(), modes::openSettings, Modifier.padding(horizontal = 16.dp))
+                        HomeScreen(
+                            scrollToTop = scrollToTop,
+                            onOpenChannel = playChannel,
+                            onOpenMovie = { id ->
+                                navController.navigate(detailRoute(destination.route, LibraryTab.MOVIES, id))
+                            },
+                            onOpenSeries = { id ->
+                                navController.navigate(detailRoute(destination.route, LibraryTab.SERIES, id))
+                            },
+                            onPlayerOpened = { navController.navigate(PLAYER_ROUTE) },
+                            onOpenSearch = { query -> navController.navigate(searchRoute(query)) },
+                            onOpenMatch = { sportsPlayback.opening = it; navController.navigate(sportsMatchRoute(it.key)) },
+                            onAddSource = { navController.navigate(setupRoute(SetupEntry.FORM)) },
+                            onOpenFavorites = { navController.navigateToTab(MobileDestination.FAVORITES) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     MobileDestination.GUIDE -> GuideScreen(
                         scrollToTop = scrollToTop,
                         onOpenPlayer = { navController.navigate(PLAYER_ROUTE) },
@@ -156,6 +178,7 @@ fun MobileNavHost(
                     MobileDestination.LIVE -> LiveScreen(
                         scrollToTop = scrollToTop,
                         onOpenPlayer = { navController.navigate(PLAYER_ROUTE) },
+                        vm = if (modes.selected == ShellMode.VIZO) koinViewModel<LiveViewModel>(viewModelStoreOwner = vizoOwner) else koinViewModel(),
                     )
                     MobileDestination.FAVORITES -> tv.own.owntv.extras.favoriteshub.FavoritesHubMobileScreen(
                         scrollToTop = scrollToTop,
@@ -340,11 +363,14 @@ fun MobileNavHost(
             route = SETUP_ROUTE_PATTERN,
             arguments = listOf(navArgument(ARG_ENTRY) { type = NavType.StringType; defaultValue = SetupEntry.ADD_CONTENT.name }),
         ) { entry ->
-            SetupFlow(
-                onDone = { navController.popBackStack() },
-                onCancel = { navController.popBackStack() },
-                entry = runCatching { SetupEntry.valueOf(entry.arguments?.getString(ARG_ENTRY).orEmpty()) }.getOrDefault(SetupEntry.ADD_CONTENT),
-            )
+            val mode = setupEntry(entry.arguments?.getString(ARG_ENTRY))
+            tv.own.owntv.mobile.ui.categorylock.SettingsPinGate(leaveGuarded, enabled = mode.sourceKind != null) {
+                SetupFlow(
+                    onDone = { navController.popBackStack() },
+                    onCancel = { navController.popBackStack() },
+                    entry = mode,
+                )
+            }
         }
     }
         }
@@ -434,6 +460,9 @@ const val SETUP_ROUTE_PATTERN = "$SETUP_ROUTE?$ARG_ENTRY={$ARG_ENTRY}"
 
 /** The setup flow entered at [entry] (Settings' Add a source). */
 fun setupRoute(entry: SetupEntry): String = "$SETUP_ROUTE?$ARG_ENTRY=${entry.name}"
+
+private fun setupEntry(name: String?): SetupEntry =
+    SetupEntry.entries.firstOrNull { it.name == name } ?: SetupEntry.ADD_CONTENT
 
 /**
  * One field over everything. A route rather than a tab, because search is reached from the top bar of

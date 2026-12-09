@@ -70,7 +70,10 @@ import tv.own.owntv.mobile.ui.stage.stageText
  * Where an "Add a source" from Settings enters the flow (Add a source picks the way there itself): the form ("Type it
  * here", pre-filled when Remote sent one), the backup picker, or another profile's playlists.
  */
-enum class SetupEntry { ADD_CONTENT, FORM, IMPORT, EXISTING }
+enum class SetupEntry(val sourceKind: SourceKind? = null) {
+    ADD_CONTENT, FORM, IMPORT, EXISTING,
+    M3U(SourceKind.M3U), XTREAM(SourceKind.XTREAM), STALKER(SourceKind.STALKER),
+}
 
 /** What the finished wizard leaves for the shell (the TV's `PendingShellRequest`): the last step's Add a TV guide. */
 object SetupHandoff {
@@ -108,7 +111,7 @@ fun SetupFlow(
     val firstRun = onCancel == null
     val entryStep = when {
         firstRun -> Step.WELCOME
-        entry == SetupEntry.FORM -> Step.FORM
+        entry == SetupEntry.FORM || entry.sourceKind != null -> Step.FORM
         entry == SetupEntry.IMPORT -> Step.RESTORE
         entry == SetupEntry.EXISTING -> Step.EXISTING
         else -> Step.ADD_CONTENT
@@ -253,7 +256,7 @@ fun SetupFlow(
                 FormHeader(firstRun = firstRun, onBack = backFromForm)
                 AddSourceForm(
                     // Remote's submission fills the form; the user still presses Start import.
-                    initial = lastFormValues ?: remoteInitial,
+                    initial = lastFormValues ?: entry.sourceKind?.let { SourceFormValues(it) } ?: remoteInitial,
                     onSubmitted = { lastFormValues = it },
                     onStartXtream = { name, server, user, pass, ua, referer, refresh, live, movies, series, hls, epgUrl ->
                         importName = name.ifBlank { defaultIptvName }

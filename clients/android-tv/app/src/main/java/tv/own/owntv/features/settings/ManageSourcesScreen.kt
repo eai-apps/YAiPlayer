@@ -70,6 +70,7 @@ fun ManageSourcesScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     startOnAdd: Boolean = false,
+    startSourceType: SourceType? = null,
 ) {
     val vm: SettingsViewModel = koinViewModel()
     val sources by vm.sources.collectAsStateWithLifecycle()
@@ -91,7 +92,8 @@ fun ManageSourcesScreen(
 
     var showAdd by remember { mutableStateOf(startOnAdd) }
     // Within "Add source": null = the Remote|Manual chooser, else the chosen path.
-    var addMode by remember { mutableStateOf<AddMode?>(null) }
+    var addMode by remember { mutableStateOf(if (startSourceType != null) AddMode.MANUAL else null) }
+    var manualType by remember { mutableStateOf(startSourceType) }
     var editingSource by remember { mutableStateOf<SourceEntity?>(null) }
     // Within "Edit source": the Remote page that edits it from a browser on another device.
     var editRemote by remember { mutableStateOf(false) }
@@ -149,7 +151,7 @@ fun ManageSourcesScreen(
     }
     // Leaving "Add source" always returns to the Remote|Manual chooser next time (and drops any
     // running Remote listener), so a prior choice never skips the chooser.
-    LaunchedEffect(showAdd) { if (!showAdd) { addMode = null; vm.stopRemoteListener() } }
+    LaunchedEffect(showAdd) { if (!showAdd) { manualType = null; addMode = null; vm.stopRemoteListener() } }
     // A failed import/re-sync swaps the form for an error screen — move focus onto its action button.
     LaunchedEffect(importState) {
         if (importState is SettingsViewModel.ImportState.Failed) {
@@ -254,9 +256,10 @@ fun ManageSourcesScreen(
                         onRemotePayloadConsumed = { vm.consumeRemotePayload() },
                         // A newly-added playlist can be made default only when others already exist.
                         showDefaultToggle = sources.isNotEmpty(),
-                        onBack = { addMode = null },
+                        onBack = { manualType = null; addMode = null },
                         modifier = Modifier,
                         initial = vm.lastFailedSource, // pre-fill on retry — no re-typing after a typo
+                        initialType = manualType,
                     )
                 }
                 SettingsViewModel.ImportState.Running -> CenterStatus {

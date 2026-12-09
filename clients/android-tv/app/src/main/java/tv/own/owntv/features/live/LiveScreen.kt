@@ -1,5 +1,6 @@
 package tv.own.owntv.features.live
 
+import tv.own.owntv.core.parser.XtEpgEntry
 import tv.own.owntv.ui.components.onDpadLeft
 import tv.own.owntv.core.epg.displayLogoUrl
 import androidx.activity.compose.BackHandler
@@ -109,6 +110,7 @@ fun LiveScreen(
     lockedKey: LiveKey? = null,
     /** Guide view (Live TV tool row): opens the TV Guide until an in-place guide exists. */
     onOpenGuide: () -> Unit = {},
+    mateLayout: Boolean = false,
 ) {
     val vm: LiveViewModel = koinViewModel()
     val lockVm: tv.own.owntv.features.categorylock.CategoryLockViewModel = koinViewModel()
@@ -580,7 +582,7 @@ fun LiveScreen(
     val nowProgrammes by vm.nowProgrammes.collectAsStateWithLifecycle()
     val playlistMarks by vm.playlistMarks.collectAsStateWithLifecycle()
     // Separate panels keeps the categories on screen; the Stage layout opens them as a sheet on Left.
-    val separate = liveLayout == tv.own.owntv.core.settings.SettingsRepository.LiveLayout.SEPARATE && lockedKey == null
+    val separate = !mateLayout && liveLayout == tv.own.owntv.core.settings.SettingsRepository.LiveLayout.SEPARATE && lockedKey == null
     var categoriesOpen by remember { mutableStateOf(false) }
     var sheetHadFocus by remember { mutableStateOf(false) }
     // The current channel's row. After a long-press that row carries contextFocus instead of selFocus
@@ -675,7 +677,7 @@ fun LiveScreen(
     // The Stage layout has its own set: the sheet on its own scale, list + preview = 100.
     val panelOn by settingsVm.panelWidthEnabled.getValue(PanelSection.LIVE).collectAsStateWithLifecycle()
     val stageSaved by settingsVm.liveStageWidths.collectAsStateWithLifecycle()
-    val stageWidths = stageSaved.takeIf { panelOn && !separate }
+    val stageWidths = stageSaved.takeIf { panelOn && !separate && !mateLayout }
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -684,7 +686,7 @@ fun LiveScreen(
         // Horizontal geometry is a fraction of the 1920 design width, so every zoom reflows.
         val screenW = maxWidth
         fun fx(px: Int) = screenW * (px / 1920f)
-        val margin = fx(64)
+        val margin = fx(if (mateLayout) 45 else 64)
         val row = screenW - margin * 2
         val previewShown = if (separate) panelShares?.preview != 0 else stageWidths?.preview != 0
         val liveHints = listOf(
@@ -694,7 +696,7 @@ fun LiveScreen(
             stringResource(R.string.content_key_hold_ok) to stringResource(R.string.content_key_options),
         )
         val gapCat = fx(26)
-        val gapStage = if (separate) fx(30) else fx(34)
+        val gapStage = fx(when { mateLayout -> 60; separate -> 30; else -> 34 })
         val colW: Dp
         val listW: Dp
         val stageW: Dp
@@ -712,8 +714,8 @@ fun LiveScreen(
         } else {
             // The design's geometry.
             colW = fx(350); sheetW = fx(450)
-            listW = if (separate) fx(620) else fx(846)
-            stageW = if (separate) fx(766) else fx(912)
+            listW = when { mateLayout -> fx(531); separate -> fx(620); else -> fx(846) }
+            stageW = when { mateLayout -> row - gapStage - listW; separate -> fx(766); else -> fx(912) }
         }
         val listX = if (separate) margin + colW + gapCat else margin
         val listWidth = if (previewShown) listW else row - (listX - margin)
@@ -880,7 +882,7 @@ fun LiveScreen(
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides edgeScrollSpec) {
                     LazyColumn(
                         state = effectiveListState,
-                        verticalArrangement = Arrangement.spacedBy(8.mpx),
+                        verticalArrangement = Arrangement.spacedBy(if (mateLayout) 20.mpx else 8.mpx),
                         modifier = Modifier.fillMaxWidth().weight(1f).layout { measurable, constraints ->
                             val extra = glowRoom.roundToPx()
                             val placeable = measurable.measure(
@@ -907,6 +909,7 @@ fun LiveScreen(
                                 }
                                 val parsed = remember(channel.name) { ProviderTags.parse(channel.name) }
                                 LiveStageRow(
+                                    mateLayout = mateLayout,
                                     channel = channel,
                                     name = parsed,
                                     // The channel under the cursor answers from the preview itself, so the row
@@ -967,7 +970,7 @@ fun LiveScreen(
             }
 
             // Under the preview, bottom right, so the list runs down to the bottom edge.
-            if (lockedKey == null && previewShown) {
+            if (lockedKey == null && previewShown && !mateLayout) {
                 tv.own.owntv.ui.stage.StageKeyHints(
                     liveHints,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = margin, bottom = 40.mpx),
@@ -979,8 +982,24 @@ fun LiveScreen(
         // black, and the show keeps playing while the categories are open.
         if (previewShown) {
             StagePaneScope(previewChannelState, previewTargetState, nowNextState) { pc, target, nn ->
+            val archive by androidx.compose.runtime.key(mateLayout, pc?.id) {
+                androidx.compose.runtime.produceState(
+                    emptyList<XtEpgEntry>(), pc?.catchup, nn?.now?.startMs,
+                ) {
+                    value = if (mateLayout && pc?.catchup == true) {
+                        val now = System.currentTimeMillis()
+                        vm.catchupProgrammes(pc).asSequence()
+                            .filter { it.stopMs <= now }
+                            .sortedByDescending { it.startMs }
+                            .take(3)
+                            .map { XtEpgEntry(it.title, it.description, it.startMs, it.stopMs) }
+                            .toList().asReversed()
+                    } else emptyList()
+                }
+            }
             LiveStagePane(
                 channel = pc,
+                archive = archive,
                 videoChannel = target,
                 channelName = remember(pc?.name) { pc?.let { ProviderTags.parse(it.name).name } },
                 nowNext = nn,
@@ -988,14 +1007,15 @@ fun LiveScreen(
                 showVideo = effectivePreview,
                 singleSessionBlocked = previewBlockedSingleSession,
                 scheduleFocus = scheduleFocus,
+                mateLayout = mateLayout,
                 onOpenProgramme = { p -> previewChannel?.let { openProgramme = it to p } },
                 onBackToList = { focusCurrentRow() },
                 modifier = Modifier
-                    .padding(start = screenW - margin - stageW, top = 120.mpx)
+                    .padding(start = screenW - margin - stageW, top = if (mateLayout) 52.mpx else 120.mpx)
                     .width(stageW)
                     // Stops above the key hints (bottom right) so the text never runs under them.
                     .fillMaxHeight()
-                    .padding(bottom = 100.mpx),
+                    .padding(bottom = if (mateLayout) 32.mpx else 100.mpx),
             )
             }
         }
