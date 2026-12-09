@@ -121,6 +121,30 @@ internal fun ProfileSettingsRows() {
         modifier = Modifier.focusRequester(addFocus),
     )
 
+    // Owner 9.12 (п.184): how much the app keeps on the device, and a way to clear the downloaded guide.
+    val storageCtx = androidx.compose.ui.platform.LocalContext.current
+    val storageEpg: tv.own.owntv.core.repository.EpgRepository = org.koin.compose.koinInject()
+    var clearGuideAsk by remember { mutableStateOf(false) }
+    var storageTick by remember { mutableStateOf(0) }
+    var usedBytes by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(storageTick) { usedBytes = tv.own.owntv.core.util.AppStorage.usedBytes(storageCtx) }
+    StageSettingRow(
+        icon = OwnTVIcon.TRASH,
+        title = stringResource(tv.own.owntv.core.R.string.storage_used_title),
+        desc = stringResource(tv.own.owntv.core.R.string.storage_used_desc),
+        value = SettingValue.Opens(usedBytes?.let { tv.own.owntv.core.util.AppStorage.format(storageCtx, it) } ?: "…"),
+        onClick = { clearGuideAsk = true },
+        help = help,
+    )
+    if (clearGuideAsk) {
+        ConfirmDialog(
+            title = stringResource(tv.own.owntv.core.R.string.storage_clear_title),
+            message = stringResource(tv.own.owntv.core.R.string.storage_clear_message),
+            onConfirm = { clearGuideAsk = false; storageEpg.clearAllGuidesInBackground(storageCtx); storageTick++ },
+            onDismiss = { clearGuideAsk = false },
+        )
+    }
+
     if (creating) {
         ProfileEditorDialog(
             initial = null,

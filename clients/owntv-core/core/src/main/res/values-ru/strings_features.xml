@@ -625,4 +625,9 @@
     <string name="gate_phone_qr">Наведите камеру — приложение для телефона</string>
     <string name="sync_heavy_notice">Идёт обновление телепрограммы и видеотеки (около 5 минут). Лучше не нажимать кнопки.</string>
     <string name="profiles_gate_menu_hint">Выберите профиль — в меню можно войти, скрыть или удалить</string>
+    <string name="storage_used_title">Занято на устройстве</string>
+    <string name="storage_used_desc">Вместе с загруженной телепрограммой и картинками. Очистка удаляет только телепрограмму: каналы, избранное и история остаются.</string>
+    <string name="storage_clear_guide">Очистить телепрограмму</string>
+    <string name="storage_clear_title">Очистить загруженную телепрограмму?</string>
+    <string name="storage_clear_message">Телепрограмма удалится и загрузится заново. Каналы, избранное и история останутся. Ход удаления покажется в процентах — подождите.</string>
 </resources>

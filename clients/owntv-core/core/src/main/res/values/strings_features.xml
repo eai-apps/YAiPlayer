@@ -1042,4 +1042,9 @@
     <string name="gate_phone_qr">Scan to get the phone app</string>
     <string name="sync_heavy_notice">Updating the guide and library (about 5 minutes). Better not to press buttons.</string>
     <string name="profiles_gate_menu_hint">Select a profile for its menu: enter, hide or delete</string>
+    <string name="storage_used_title">Stored on this device</string>
+    <string name="storage_used_desc">Includes the downloaded guide and pictures. Clearing removes only the guide: channels, favourites and history stay.</string>
+    <string name="storage_clear_guide">Clear guide</string>
+    <string name="storage_clear_title">Clear the downloaded guide?</string>
+    <string name="storage_clear_message">The programme guide is removed and loaded again from scratch. Channels, favourites and history stay. A percentage shows the progress.</string>
 </resources>

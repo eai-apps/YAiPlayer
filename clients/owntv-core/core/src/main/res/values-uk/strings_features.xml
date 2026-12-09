@@ -625,4 +625,9 @@
     <string name="gate_phone_qr">Наведіть камеру — застосунок для телефона</string>
     <string name="sync_heavy_notice">Триває оновлення телепрограми та відеотеки (близько 5 хвилин). Краще не натискати кнопки.</string>
     <string name="profiles_gate_menu_hint">Виберіть профіль — у меню можна увійти, приховати або видалити</string>
+    <string name="storage_used_title">Зайнято на пристрої</string>
+    <string name="storage_used_desc">Разом із завантаженою телепрограмою та картинками. Очищення видаляє лише телепрограму: канали, обране та історія залишаються.</string>
+    <string name="storage_clear_guide">Очистити телепрограму</string>
+    <string name="storage_clear_title">Очистити завантажену телепрограму?</string>
+    <string name="storage_clear_message">Телепрограма видалиться й завантажиться заново. Канали, обране та історія залишаться. Хід видалення покажеться у відсотках — зачекайте.</string>
 </resources>

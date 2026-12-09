@@ -577,4 +577,9 @@
     <string name="gate_phone_qr">Scannen und die Handy-App laden</string>
     <string name="sync_heavy_notice">Programm und Mediathek werden aktualisiert (etwa 5 Minuten). Besser keine Tasten drücken.</string>
     <string name="profiles_gate_menu_hint">Profil wählen — im Menü: öffnen, ausblenden oder löschen</string>
+    <string name="storage_used_title">Belegt auf dem Gerät</string>
+    <string name="storage_used_desc">Inklusive heruntergeladenem Programm und Bildern. Beim Löschen verschwindet nur das Programm: Sender, Favoriten und Verlauf bleiben.</string>
+    <string name="storage_clear_guide">Programm löschen</string>
+    <string name="storage_clear_title">Heruntergeladenes Programm löschen?</string>
+    <string name="storage_clear_message">Das Programm wird entfernt und neu geladen. Sender, Favoriten und Verlauf bleiben. Der Fortschritt erscheint in Prozent — bitte warten.</string>
 </resources>
