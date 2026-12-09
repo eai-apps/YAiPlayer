@@ -1239,6 +1239,7 @@
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsPlaylistsPage.kt	empty
 1	preference-key	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsProfilePage.kt	profile_${profile.id}
 1	preference-key	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsProfilePage.kt	profile_add
+1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsProfilePage.kt	profile_storage
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsQuick.kt	audio_on_mobile_data
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsQuick.kt	audio_on_screen_off
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsQuick.kt	audio_per_channel
