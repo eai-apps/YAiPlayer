@@ -1061,7 +1061,18 @@ fun LiveScreen(
             }
         }
 
-        if (categoriesOpen) {
+        if (categoriesOpen && vizoTheme && !mateLayout) {
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f))) {
+                VizoCategoryGrid(
+                    entries = categoryEntries,
+                    selectedIndex = selectedIndex,
+                    focusRequester = railFocus,
+                    onSelect = onCategorySelect,
+                    onLongSelect = onCategoryLongSelect,
+                    modifier = Modifier.fillMaxSize().padding(start = fx(64), end = fx(64), top = 72.mpx),
+                )
+            }
+        } else if (categoriesOpen) {
             LiveCategories(
                 entries = categoryEntries,
                 selectedIndex = selectedIndex,

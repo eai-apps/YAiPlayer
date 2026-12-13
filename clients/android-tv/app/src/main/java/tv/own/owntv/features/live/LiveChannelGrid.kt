@@ -172,3 +172,54 @@ internal fun LiveChannelGrid(
     }
     LaunchedEffect(mode) { runCatching { firstItemFocus.requestFocus() } }
 }
+
+/**
+ * From Slyx `VizoCategoryGrid` (13.12, п.200): the Vizo theme's categories as a grid of tiles, 4 per row,
+ * instead of the narrow sheet. The tile holds the name (2 lines) and the channel count in the corner.
+ */
+@Composable
+internal fun VizoCategoryGrid(
+    entries: List<LiveCategoryEntry>,
+    selectedIndex: Int,
+    focusRequester: FocusRequester,
+    onSelect: (Int) -> Unit,
+    onLongSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focusAt = selectedIndex.coerceIn(0, (entries.size - 1).coerceAtLeast(0))
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+        columns = GridCells.Fixed(4),
+        modifier = modifier,
+        contentPadding = PaddingValues(bottom = 24.mpx),
+        horizontalArrangement = Arrangement.spacedBy(14.mpx),
+        verticalArrangement = Arrangement.spacedBy(14.mpx),
+    ) {
+        items(count = entries.size, key = { entries[it].item.key.hashCode() * 31 + it }) { index ->
+            val e = entries[index]
+            val chosen = index == selectedIndex
+            StageSurface(
+                onClick = { onSelect(index) },
+                onLongClick = { onLongSelect(index) },
+                radius = 18.mpx,
+                focusStyle = StageFocus.FX,
+                modifier = Modifier
+                    .fillMaxWidth().height(120.mpx)
+                    .then(if (index == focusAt) Modifier.focusRequester(focusRequester) else Modifier),
+            ) { focused ->
+                Row(Modifier.fillMaxSize().padding(18.mpx), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(
+                        ProviderTags.parse(e.label).name,
+                        style = stageText(18, if (chosen) 700 else 500),
+                        color = if (focused) StageColors.FxText else StageColors.Text,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (e.count != null) Text(
+                        e.count.toString(), style = stageText(18, 500),
+                        color = if (focused) StageColors.FxLine else StageColors.Muted,
+                    )
+                }
+            }
+        }
+    }
+}
