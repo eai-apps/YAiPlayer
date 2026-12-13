@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +36,19 @@ import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageIcon
 import tv.own.owntv.mobile.ui.stage.stageAccent
 import tv.own.owntv.mobile.ui.stage.stageText
+
+/** From Slyx (13.12): the thin 3 dp progress line of the programme on air. */
+@Composable
+internal fun ProgrammeLine(entry: XtEpgEntry?, modifier: Modifier = Modifier) {
+    val now = System.currentTimeMillis()
+    val p = if (entry == null || entry.stopMs <= entry.startMs) 0f
+    else ((now - entry.startMs).toFloat() / (entry.stopMs - entry.startMs)).coerceIn(0f, 1f)
+    val shape = RoundedCornerShape(2.dp)
+    val palette = LocalStagePalette.current
+    Box(modifier.fillMaxWidth().height(3.dp).clip(shape).background(palette.text.copy(alpha = 0.12f))) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(p).clip(shape).background(stageAccent.accent))
+    }
+}
 
 /** Owner 13.12 (п.195/199, phone parity): the channel list as a list, tiles, a grid or posters in the Vizo theme. */
 internal enum class LiveViewMode(val key: String, @StringRes val label: Int, val columns: Int) {
@@ -94,6 +108,7 @@ internal fun LiveChannelCard(
                 Column(Modifier.weight(1f)) {
                     Text(name, style = stageText(14f, 700), color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     now?.let { Text(it.title, style = stageText(12f, 400), color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    if (now != null) ProgrammeLine(now, Modifier.padding(top = 4.dp))
                 }
             }
             LiveViewMode.GRID -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
@@ -110,6 +125,7 @@ internal fun LiveChannelCard(
                 }
                 Text(name, style = stageText(14f, 700), color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(now?.title.orEmpty(), style = stageText(12f, 400), color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (now != null) ProgrammeLine(now)
             }
         }
     }

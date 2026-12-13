@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -65,6 +68,18 @@ internal object LiveViewPrefs {
     fun get(ctx: Context): LiveViewMode = LiveViewMode.of(ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY, null))
     fun set(ctx: Context, mode: LiveViewMode) {
         ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(KEY, mode.key).apply()
+    }
+}
+
+/** From Slyx (13.12): the thin 3 px progress line of the programme on air; 0 when there is no guide for the channel. */
+@Composable
+private fun ProgrammeLine(entry: XtEpgEntry?, focused: Boolean, modifier: Modifier = Modifier) {
+    val now = System.currentTimeMillis()
+    val p = if (entry == null || entry.stopMs <= entry.startMs) 0f
+    else ((now - entry.startMs).toFloat() / (entry.stopMs - entry.startMs)).coerceIn(0f, 1f)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(2.mpx)
+    androidx.compose.foundation.layout.Box(modifier.fillMaxWidth().height(3.mpx).clip(shape).background(androidx.compose.ui.graphics.Color.White.copy(alpha = if (focused) 0.25f else 0.12f))) {
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxHeight().fillMaxWidth(p).clip(shape).background(if (focused) StageColors.FxText else StageColors.Text.copy(alpha = 0.85f)))
     }
 }
 
@@ -125,6 +140,7 @@ internal fun LiveChannelGrid(
                         Column(Modifier.weight(1f)) {
                             Text(name, style = stageText(20, 700), color = if (focused) StageColors.FxText else StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (title != null) Text(title, style = stageText(15, 400), color = if (focused) StageColors.FxLine else StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (title != null) ProgrammeLine(nowProgrammes[channel.id], focused, Modifier.padding(top = 6.mpx))
                         }
                     }
                     LiveViewMode.GRID -> Column(
@@ -148,6 +164,7 @@ internal fun LiveChannelGrid(
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(title.orEmpty(), style = stageText(14, 400), color = if (focused) StageColors.FxLine else StageColors.Muted,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (title != null) ProgrammeLine(nowProgrammes[channel.id], focused)
                     }
                 }
             }
