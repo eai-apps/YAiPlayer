@@ -346,7 +346,11 @@ class EpgRepository(
      */
     suspend fun checkup(reason: String) = withContext(Dispatchers.IO) {
         runCatching {
-            fun mb(f: java.io.File?): Long = (f?.takeIf { it.exists() }?.walkTopDown()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L) / (1024 * 1024)
+            // Owner 14.12: this ran at every start and scanned the whole guide (16 s on the VS KM6) while the home
+            // screen was loading. The light part (free space, database and WAL size) stays; the table scans and the
+            // directory walks run only for a reason that asks for them ([HEAVY_CHECKUP_REASONS]).
+            val heavy = reason in HEAVY_CHECKUP_REASONS
+            fun mb(f: java.io.File?): Long = if (!heavy) -1L else (f?.takeIf { it.exists() }?.walkTopDown()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L) / (1024 * 1024)
             val dbFile = context.getDatabasePath(tv.own.owntv.core.database.OwnTVDatabase.NAME)
             fun fileMb(f: java.io.File): Long = if (f.exists()) f.length() / (1024 * 1024) else 0L
             val stat = android.os.StatFs(context.filesDir.absolutePath)
@@ -356,6 +360,11 @@ class EpgRepository(
                 "checkup[$reason] box freeMb=$freeMb totalMb=$totalMb | app dataMb=${mb(context.filesDir.parentFile)} " +
                     "dbMb=${fileMb(dbFile)} walMb=${fileMb(java.io.File(dbFile.path + "-wal"))} " +
                     "imagesMb=${mb(java.io.File(context.cacheDir, IMAGE_CACHE_DIR))} cacheMb=${mb(context.cacheDir)} filesMb=${mb(context.filesDir)}"
+            }
+            if (!heavy) {
+                val rt = Runtime.getRuntime()
+                CorePerf.log { "checkup[$reason] heapUsedMb=${(rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)} heapMaxMb=${rt.maxMemory() / (1024 * 1024)}" }
+                return@runCatching
             }
             val rows = StringBuilder()
             val pages = StringBuilder()
@@ -1470,7 +1479,9 @@ class EpgRepository(
         private val CHECKUP_TABLES = listOf("epg_programmes", "epg_channels", "channels", "movies", "series", "episodes", "categories")
         private const val DAY_MS = 24L * 60 * 60 * 1000
         // Owner 9.12 (п.188): which checkups also print the storage report, and where the last full clear is remembered.
-        private val REPORT_REASONS = setOf("app-start", "guide-sync", "clear-before", "clear-after")
+        private val REPORT_REASONS = setOf("manual")
+        /** Reasons that scan the tables and walk the folders; never the start or a sync (owner 14.12: it made the start lag). */
+        private val HEAVY_CHECKUP_REASONS = setOf("manual")
         private const val STORAGE_PREFS = "yai_storage_report"
         private const val KEY_LAST_CLEAR_AT = "last_clear_at"
         private const val KEY_LAST_CLEAR_ROWS = "last_clear_rows"

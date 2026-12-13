@@ -3681,7 +3681,6 @@
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	`contentHash`,`categories`,`year`,`rating`,`lengthMin`,`episode`) VALUES (nullif(?, 0),?,?,?,?,?,?,?,?,?,?,?,?)
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	accepted=$processedCount written=$writtenCount ms=${SystemClock.elapsedRealtime() - startedAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	analyzeMs=${totalMs - (parsedAt - startedAt) - pruneMs} totalMs=$totalMs min=${"%.1f".format(totalMs / 60_000.0)}
-1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	app-start
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	archive guide channelId=${channel.id} listed=${listings.size} kept=${keep.size} changed=$changed
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	archive guide failed channelId=${channel.id}: ${e.javaClass.simpleName}
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	bulkMs=${bulkDoneAt - startedAt} dayTablesAndWriteMs=${SystemClock.elapsedRealtime() - bulkDoneAt}
@@ -3691,10 +3690,10 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	channelsIn=${channels.size} accepted=$processedCount written=$writtenCount
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	checkup failed
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	checkup[$reason] box freeMb=$freeMb totalMb=$totalMb | app dataMb=${mb(context.filesDir.parentFile)}
-1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	checkup[$reason] heapUsedMb=${(rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)} heapMaxMb=${rt.maxMemory() / (1024 * 1024)}
+2	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	checkup[$reason] heapUsedMb=${(rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)} heapMaxMb=${rt.maxMemory() / (1024 * 1024)}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	checkup[$reason] rows$rows | pages$pages
-2	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	clear-after
-2	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	clear-before
+1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	clear-after
+1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	clear-before
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	clear_all_guides ms=${SystemClock.elapsedRealtime() - clearStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	compact freeMb=$freedMb ms=${SystemClock.elapsedRealtime() - startedAt}
 1	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	d
@@ -3722,7 +3721,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill sourceId=$sourceId channelsWithoutProgrammes=${missing.size}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill sourceId=$sourceId skipped — same gap and same cache as the last empty attempt
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide storage stats failed
-2	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide-sync
+1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide-sync
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	http://
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	https://
 1	file-path	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	image_cache
@@ -3732,6 +3731,7 @@
 1	preference-key	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	last_clear_at
 1	preference-key	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	last_clear_ms
 1	preference-key	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	last_clear_rows
+2	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	manual
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	movies
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	ms=${SystemClock.elapsedRealtime() - startedAt}
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	no-cache
