@@ -2,7 +2,6 @@
 package tv.own.owntv.mobile.ui.player
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -29,16 +28,16 @@ fun GuideUpdatePlate(modifier: Modifier = Modifier) {
     val catalog by koinInject<SyncActivityTracker>().active.collectAsStateWithLifecycle()
     val guide = epg.values.filter { !it.clearing }.sortedBy { it.sourceId }.firstOrNull()
     if (guide == null && catalog.isEmpty()) return
-    Column(
-        modifier.background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
-    ) {
-        if (catalog.isNotEmpty()) Text(stringResource(R.string.guide_plate_channels), color = Color.White, fontSize = 13.sp)
+    // Owner 13.12 23:31 (п.201): one small line at the top, shown only together with the player's buttons.
+    val line = buildList {
+        if (catalog.isNotEmpty()) add(stringResource(R.string.guide_plate_channels))
         if (guide != null) {
             val pct = guide.percent
-            Text(
-                if (pct != null) stringResource(R.string.guide_plate_guide_pct, pct) else stringResource(R.string.guide_plate_guide),
-                color = Color.White, fontSize = 13.sp,
-            )
+            add(if (pct != null) stringResource(R.string.guide_plate_guide_pct, pct) else stringResource(R.string.guide_plate_guide))
         }
-    }
+    }.joinToString("  ")
+    Text(
+        line, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp, maxLines = 1,
+        modifier = modifier.background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
+    )
 }

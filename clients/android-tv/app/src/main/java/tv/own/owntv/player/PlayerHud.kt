@@ -446,6 +446,10 @@ fun PlayerHud(
     val hudScope = androidx.compose.runtime.rememberCoroutineScope()
 
     LaunchedEffect(forceShow) { if (forceShow) controlsVisible = true }
+    // Owner 13.12 23:31 (п.207): the Vizo split view (video left, programme right) is the picture only — the buttons
+    // (play / pause / archive / bar) appear in full screen, never on the small picture. An error or dialog still shows.
+    val splitView = onSplitFullScreen != null
+    LaunchedEffect(splitView, controlsVisible, forceShow) { if (splitView && controlsVisible && !forceShow) controlsVisible = false }
     LaunchedEffect(controlsVisible, player) { if (controlsVisible) player.refreshStreamChips() }
     DisposableEffect(showInfo, player) {
         if (showInfo) player.refreshStreamChips()
@@ -609,7 +613,7 @@ fun PlayerHud(
                 canZap && isLive && !controlsVisible && e.key == Key.DirectionUp -> { zap(zapDirection(up = true, remoteOptions)); true }
                 canZap && isLive && !controlsVisible && e.key == Key.DirectionDown -> { zap(zapDirection(up = false, remoteOptions)); true }
                 onSplitFullScreen != null && !controlsVisible && e.type == KeyEventType.KeyDown &&
-                    (e.key.horizontalDirection(layoutDirection) == HorizontalDirection.END ||
+                    (e.key == Key.DirectionLeft || e.key == Key.DirectionRight ||
                         e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter) -> {
                     onSplitFullScreen(); true
                 }
@@ -699,9 +703,6 @@ fun PlayerHud(
         // focusable and not interactive: stopping a recording is the Recordings screen's job, and a
         // stop button one stray D-pad press from the middle of a programme is not a kindness.
         RecordingBadge(modifier = Modifier.align(Alignment.TopEnd))
-        // Owner 13.12 (п.194): the guide / channel update with a percent, left of the picture, HUD up or down.
-        GuideUpdatePlate(modifier = Modifier.align(Alignment.CenterStart).padding(start = 32.dp))
-
         if (controlsVisible) {
             // Scrims: a FLAT semi-transparent panel behind the controls, feathered to transparent only at
             // the inner edge. A pure gradient faded out exactly where the chips and the Now/Next text sit,
@@ -737,6 +738,9 @@ fun PlayerHud(
                     { PlayerClock(watchingMs = watchingWallMs?.invoke()) }
                 } else null,
             )
+
+            // Owner 13.12 23:31 (п.201): the guide / channel update, small, top right, only with the buttons up.
+            GuideUpdatePlate(modifier = Modifier.align(Alignment.TopEnd).padding(top = 96.dp, end = 40.dp))
 
             // Hide the transport (play/seek/prev/next) and bottom bar while an error is up — the error
             // overlay owns the screen with its own Retry, so the play/rewind/forward must not show behind it.

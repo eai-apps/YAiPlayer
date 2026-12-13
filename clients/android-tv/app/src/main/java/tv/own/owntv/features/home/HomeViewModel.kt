@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -192,6 +193,18 @@ class HomeViewModel(
             trendingDao.observeAllItems().drop(1).collect {
                 reloadRequests.emit(null)
             }
+        }
+        // Owner 13.12 23:33 (п.210): a playlist or profile switch rebuilds Home at once and drops the previous
+        // playlist's rails right away — before, Home kept showing Edem's rows on kinozal until something else
+        // happened to reload it (the phone already did this). drop(1): the shell asks for the first load.
+        viewModelScope.launch {
+            kotlinx.coroutines.flow.combine(settings.activeProfileId, settings.defaultSourceId) { p, d -> p to d }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect { (pid, _) ->
+                    _uiState.value = HomeUiState(isLoading = true)
+                    reloadRequests.emit(pid.takeIf { it >= 0 })
+                }
         }
         // A lock closing or opening (the relock on leaving the app, a PIN entry) changes which titles
         // the rows may show. drop(1): the shell asks for the first load.

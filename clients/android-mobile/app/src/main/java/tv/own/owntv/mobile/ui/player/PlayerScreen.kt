@@ -716,8 +716,8 @@ fun PlayerScreen(
             }
         }
 
-        // Owner 13.12 (п.194): the guide / channel update with a percent over the picture.
-        if (!inPip) GuideUpdatePlate(modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp))
+        // Owner 13.12 23:31 (п.201): the guide / channel update — small, at the top, only with the controls up.
+        if (!inPip && controlsVisible) GuideUpdatePlate(modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
 
         PlayerControls(
             player = player,

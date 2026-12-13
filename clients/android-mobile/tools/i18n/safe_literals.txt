@@ -607,6 +607,7 @@
 1	uri	app/src/main/java/tv/own/owntv/mobile/ui/nav/MobileNavHost.kt	tab
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/player/AudioOnlyStage.kt	bar$index
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/player/AudioOnlyStage.kt	waveform
+1	technical	app/src/main/java/tv/own/owntv/mobile/ui/player/GuideUpdatePlate.kt	\0
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/player/MediaSpecText.kt	exoplayer
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/player/MediaSpecText.kt	mpv
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/player/MiniPlayer.kt	·

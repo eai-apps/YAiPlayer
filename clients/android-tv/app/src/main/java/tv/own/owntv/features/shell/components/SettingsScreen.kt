@@ -378,6 +378,7 @@ fun SettingsScreen(
     // stale. From the entries there is nothing to keep in step. ROOT gets one it never uses, which
     // is cheaper than a list that can be wrong.
     val rowFocus = remember { SettingsTab.entries.associateWith { FocusRequester() } }
+    val shellModes = app.yai.shells.vizo.LocalShellModes.current
     // Mini player is a popup on the Watching & recording page, not a screen of its own. The settings
     // search still lists it by name, so it needs a way to say "open that popup on arrival".
     var openMiniPlayer by rememberSaveable { mutableStateOf(false) }
@@ -604,6 +605,13 @@ fun SettingsScreen(
             onClick = { saveScroll(); dialogReturn = catchupSourcesRowFocus; showCatchupSources = true },
         ) else null,
         RootGroup("group_appearance", stringResource(R.string.settings_appearance_group), OwnTVIcon.PALETTE, stringResource(R.string.settings_group_summary_appearance)),
+        // Owner 13.12 23:31 (п.205): the shell theme (Classic / Vizo / Mate) is chosen in Settings.
+        RootRow(
+            "shell_theme", TileTone.PRIMARY, OwnTVIcon.THEME,
+            title = stringResource(app.yai.shells.vizo.R.string.shell_appearance),
+            chip = shellModes.selected.name.lowercase().replaceFirstChar { it.uppercase() },
+            onClick = { shellModes.openAppearance() },
+        ),
         RootRow(
             "theme", TileTone.PRIMARY, OwnTVIcon.THEME,
             title = stringResource(R.string.settings_theme), desc = stringResource(R.string.settings_theme_description),
@@ -798,6 +806,19 @@ fun SettingsScreen(
             chipTone = TileTone.PRIMARY,
             focus = rowFocus.getValue(SettingsTab.LANGUAGE),
             onClick = { open(SettingsTab.LANGUAGE) },
+        ),
+        // Owner 13.12 23:31 (п.206): backup and local sync left the short More menu and live here, in big Settings.
+        RootRow(
+            tabRowKey(SettingsTab.BACKUP), TileTone.SECONDARY, OwnTVIcon.DOWNLOADS,
+            title = stringResource(R.string.settings_backup_restore),
+            focus = rowFocus.getValue(SettingsTab.BACKUP),
+            onClick = { open(SettingsTab.BACKUP) },
+        ),
+        RootRow(
+            tabRowKey(SettingsTab.LOCAL_SYNC), TileTone.SECONDARY, OwnTVIcon.PHONE,
+            title = stringResource(R.string.local_sync_title),
+            focus = rowFocus.getValue(SettingsTab.LOCAL_SYNC),
+            onClick = { open(SettingsTab.LOCAL_SYNC) },
         ),
         RootRow(
             "app_icon", TileTone.SECONDARY, OwnTVIcon.PALETTE,

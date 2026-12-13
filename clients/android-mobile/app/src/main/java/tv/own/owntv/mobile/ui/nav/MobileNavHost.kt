@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.yai.shells.vizo.LocalShellModes
 import app.yai.shells.vizo.ShellMode
-import app.yai.shells.vizo.ShellSettingsButton
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import org.koin.androidx.compose.koinViewModel
 import tv.own.owntv.mobile.ui.screens.live.LiveViewModel
@@ -152,7 +151,7 @@ fun MobileNavHost(
                             onSwitchProfile, modes::openAppearance,
                         )
                     } else Column {
-                        ShellSettingsButton(mobileVizoPalette(), modes::openSettings, Modifier.padding(horizontal = 16.dp))
+                        // Owner 13.12 23:31 (п.204, parity): no «Настройки» button above Home.
                         HomeScreen(
                             scrollToTop = scrollToTop,
                             onOpenChannel = playChannel,

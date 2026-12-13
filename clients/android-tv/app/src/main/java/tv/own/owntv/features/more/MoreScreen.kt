@@ -212,13 +212,17 @@ fun MoreScreen(
             GroupLabel(stringResource(R.string.more_group_your_things))
             item(MoreItem.FAVORITES, OwnTVIcon.FAVORITE, stringResource(R.string.content_category_favorites), favorites.total.toString(), false)
             item(MoreItem.HISTORY, OwnTVIcon.HISTORY, stringResource(R.string.content_category_history), history.total.toString(), false)
-            GroupLabel(stringResource(R.string.more_group_keep_safe))
-            item(
-                MoreItem.BACKUP, OwnTVIcon.DOWNLOADS, stringResource(R.string.settings_backup_restore),
-                lastBackup?.let { relativeShort(it.at) } ?: stringResource(R.string.common_never), lastBackup == null,
-            )
-            item(MoreItem.LOCAL_SYNC, OwnTVIcon.PHONE, stringResource(R.string.local_sync_title), stringResource(if (sync.listening) R.string.common_on else R.string.common_off), false)
+            // Owner 13.12 23:31 (п.206): no backup / local sync here — they are in big Settings › App.
             GroupLabel(stringResource(R.string.more_group_quick_actions))
+            // Owner 13.12 23:31 (п.205): the theme (Classic / Vizo / Mate), next to the other quick switches.
+            val shellModes = app.yai.shells.vizo.LocalShellModes.current
+            StageGroupItem(
+                text = stringResource(app.yai.shells.vizo.R.string.shell_appearance),
+                icon = OwnTVIcon.THEME,
+                value = shellModes.selected.name.lowercase().replaceFirstChar { it.uppercase() },
+                selected = false,
+                onClick = { shellModes.openAppearance() },
+            )
             StageGroupItem(
                 text = stringResource(R.string.quick_start_title),
                 icon = OwnTVIcon.PLAY_CIRCLE,

@@ -154,23 +154,11 @@ fun MoreScreen(
                 StageGroupLabel(stringResource(R.string.more_group_your_things))
                 MoreItem(R.string.content_category_favorites, MobileIcons.FavoriteBorder, favorites.total.toString()) { onOpenLeaf(MoreLeaf.FAVORITES) }
                 MoreItem(R.string.content_category_history, MobileIcons.History, history.total.toString()) { onOpenLeaf(MoreLeaf.HISTORY) }
-                StageGroupLabel(stringResource(R.string.more_group_keep_safe))
-                // Never backed up is the one row that warns (`.tag.warn`); a backup says how long ago.
-                val backupValue = lastBackup?.let { relativeShort(it.at) }
-                StageMenuItem(
-                    label = stringResource(R.string.settings_backup_restore),
-                    onClick = { onOpenLeaf(MoreLeaf.BACKUP) },
-                    icon = MobileIcons.Download,
-                    count = backupValue,
-                    tags = if (backupValue == null) {
-                        { StageTag(stringResource(R.string.common_never), tone = StageTagTone.WARN, icon = MobileIcons.Warning) }
-                    } else null,
-                    height = 48.dp,
-                    chevron = true,
-                )
-                MoreItem(R.string.local_sync_title, MobileIcons.Phone, stringResource(if (syncOn) R.string.common_on else R.string.common_off)) { onOpenLeaf(MoreLeaf.LOCAL_SYNC) }
                 StageMenuItem(label = stringResource(tv.own.owntv.core.R.string.remote_title), onClick = { onOpenLeaf(MoreLeaf.REMOTE) }, icon = MobileIcons.Tv, height = 48.dp, chevron = true)
                 StageGroupLabel(stringResource(R.string.more_group_quick_actions))
+                // Owner 13.12 23:31 (п.205, parity with the TV): the theme next to the quick switches.
+                val shellModes = app.yai.shells.vizo.LocalShellModes.current
+                MoreItem(app.yai.shells.vizo.R.string.shell_appearance, MobileIcons.Palette, shellModes.selected.name.lowercase().replaceFirstChar { it.uppercase() }) { shellModes.openAppearance() }
                 if (showQuickStart) {
                     tv.own.owntv.mobile.ui.shell.OnOffSheet(
                         title = stringResource(R.string.quick_start_title),
@@ -262,6 +250,21 @@ fun MoreScreen(
                 }
                 StageGroupLabel(stringResource(R.string.settings_app_group))
                 MoreItem(R.string.settings_playback_error_log, MobileIcons.Warning, logCount.toString()) { onOpenLeaf(MoreLeaf.ERROR_LOG) }
+                // Owner 13.12 23:31 (п.206, parity): backup and local sync moved down to App, out of the short top part.
+                // Never backed up is the one row that warns (`.tag.warn`); a backup says how long ago.
+                val backupValue = lastBackup?.let { relativeShort(it.at) }
+                StageMenuItem(
+                    label = stringResource(R.string.settings_backup_restore),
+                    onClick = { onOpenLeaf(MoreLeaf.BACKUP) },
+                    icon = MobileIcons.Download,
+                    count = backupValue,
+                    tags = if (backupValue == null) {
+                        { StageTag(stringResource(R.string.common_never), tone = StageTagTone.WARN, icon = MobileIcons.Warning) }
+                    } else null,
+                    height = 48.dp,
+                    chevron = true,
+                )
+                MoreItem(R.string.local_sync_title, MobileIcons.Phone, stringResource(if (syncOn) R.string.common_on else R.string.common_off)) { onOpenLeaf(MoreLeaf.LOCAL_SYNC) }
                 MoreItem(R.string.settings_about, MobileIcons.Info, tv.own.owntv.core.CoreBuildInfo.displayVersion) { onOpenLeaf(MoreLeaf.ABOUT) }
 
                 // Dev-only and English-only: R8 removes the row from a published build.

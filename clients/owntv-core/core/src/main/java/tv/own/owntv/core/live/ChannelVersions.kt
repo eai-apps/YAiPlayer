@@ -72,7 +72,7 @@ object ChannelVersionRules {
     /** The words a full-text search for [facets] needs: the name's own words its key kept. */
     fun searchWords(facets: ChannelFacets): List<String> {
         val keyWords = facets.portableKey.split(' ').toSet()
-        return facets.name.split(Regex("[^\\p{L}\\p{N}]+"))
+        return facets.name.split(tv.own.owntv.core.util.Regexes.NON_WORD)
             .map { it.lowercase() }
             .filter { it.length >= 2 && it in keyWords }
             .distinct()

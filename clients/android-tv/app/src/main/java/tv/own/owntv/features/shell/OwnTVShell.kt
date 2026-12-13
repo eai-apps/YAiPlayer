@@ -38,7 +38,6 @@ import androidx.compose.ui.focus.FocusRequester
 import app.yai.shells.vizo.VizoAction
 import app.yai.shells.vizo.LocalShellModes
 import app.yai.shells.vizo.ShellMode
-import app.yai.shells.vizo.ShellSettingsButton
 import app.yai.shells.vizo.VizoSource
 import app.yai.shells.mate.MateAction
 import app.yai.shells.mate.MateHome
@@ -1555,8 +1554,8 @@ fun OwnTVShell(
                             )
                         }
 
+                        // Owner 13.12 23:31 (п.204): no «Настройки» button above Home — the theme lives in Settings.
                         selectedSection == MainSection.HOME -> Column(Modifier.fillMaxSize()) {
-                            ShellSettingsButton(tvVizoPalette(), modes::openSettings, Modifier.padding(start = 24.dp))
                             HomeScreen(
                                 vm = homeVm,
                                 // Skip the fullscreen player when the global external-player toggle is on
