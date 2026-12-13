@@ -74,6 +74,10 @@ interface EpgDao {
     @Query("DELETE FROM epg_programmes WHERE sourceId = :sourceId AND epgChannelId IN (:epgChannelIds)")
     suspend fun deleteProgrammesForChannels(sourceId: Long, epgChannelIds: List<String>)
 
+    /** The start of the oldest programme one guide keeps (owner 14.12, п.215: «с какой даты хранится»). */
+    @Query("SELECT startMs FROM epg_programmes WHERE sourceId = :sourceId ORDER BY startMs LIMIT 1")
+    suspend fun oldestStart(sourceId: Long): Long?
+
     /** Drop programmes that have already finished, to bound storage. */
     @Query("DELETE FROM epg_programmes WHERE stopMs < :before")
     suspend fun prune(before: Long)

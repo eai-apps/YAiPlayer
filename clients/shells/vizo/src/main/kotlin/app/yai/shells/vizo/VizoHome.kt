@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -130,8 +131,16 @@ fun VizoHome(
         VizoPage.HOME -> emptyList()
     }
 
+    // Owner 14.12 (п.216): the settings pages sit on a soft glow instead of a flat colour, for the glass rows.
+    val pageBackground = if (page == VizoPage.HOME) Modifier.background(palette.background)
+    else Modifier.background(palette.background).background(
+        androidx.compose.ui.graphics.Brush.radialGradient(
+            listOf(palette.accent.copy(alpha = 0.20f), Color.Transparent),
+            center = Offset(0f, 0f), radius = 1400f,
+        ),
+    )
     Column(
-        modifier.fillMaxSize().background(palette.background)
+        modifier.fillMaxSize().then(pageBackground)
             .padding(horizontal = if (television) 18.dp else 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -161,12 +170,19 @@ fun VizoHome(
         }
 
         if (page != VizoPage.HOME) {
+            // Owner 14.12 (п.216): «жидкое стекло» — glass rows, two columns on a television.
+            val perRow = if (television) 2 else 1
             Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                menu.forEach { row ->
-                    VizoButton(stringResource(row.title), palette, row.onClick, Modifier.fillMaxWidth())
+                menu.chunked(perRow).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        pair.forEach { row ->
+                            VizoGlassRow(stringResource(row.title), palette, row.onClick, Modifier.weight(1f), television)
+                        }
+                        if (pair.size < perRow) Box(Modifier.weight(1f))
+                    }
                 }
             }
         } else if (!hasSources) {
@@ -236,6 +252,69 @@ fun VizoButton(
             VizoText(label, palette.text, Modifier.weight(1f), size = textSize, strong = focused)
             VizoText(count.toString(), palette.muted, size = 13)
         }
+    }
+}
+
+/**
+ * Owner 14.12 (п.216): a settings row in «liquid glass» — a translucent fill that is lighter at the top, a thin
+ * light edge, a soft accent glow and a slight lift on focus, the name in a clean medium weight and a chevron.
+ */
+@Composable
+fun VizoGlassRow(
+    label: String,
+    palette: VizoPalette,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    television: Boolean = true,
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(22.dp)
+    val fill = if (focused) {
+        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(palette.accent.copy(alpha = 0.34f), palette.accent.copy(alpha = 0.14f)))
+    } else {
+        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.11f), Color.White.copy(alpha = 0.035f)))
+    }
+    val edge = if (focused) {
+        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(palette.focus, palette.accent.copy(alpha = 0.6f)))
+    } else {
+        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.06f)))
+    }
+    Row(
+        modifier
+            .heightIn(min = if (television) 72.dp else 58.dp)
+            .graphicsLayer { val k = if (focused) 1.025f else 1f; scaleX = k; scaleY = k }
+            .onFocusChanged { focused = it.isFocused }
+            .clip(shape)
+            .background(palette.surface.copy(alpha = 0.55f))
+            .background(fill)
+            .border(if (focused) 2.dp else 1.dp, edge, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(
+                androidx.compose.ui.graphics.Brush.linearGradient(listOf(palette.accent, palette.focus)),
+            ),
+        )
+        BasicText(
+            text = label,
+            modifier = Modifier.weight(1f),
+            style = TextStyle(
+                color = palette.text,
+                fontSize = (if (television) 19 else 16).sp,
+                fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
+                letterSpacing = (-0.2).sp,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        BasicText(
+            text = "›",
+            style = TextStyle(color = if (focused) palette.text else palette.muted, fontSize = (if (television) 26 else 22).sp, fontWeight = FontWeight.Light),
+        )
     }
 }
 

@@ -166,6 +166,10 @@ fun MobileNavHost(
                             onOpenMatch = { sportsPlayback.opening = it; navController.navigate(sportsMatchRoute(it.key)) },
                             onAddSource = { navController.navigate(setupRoute(SetupEntry.FORM)) },
                             onOpenFavorites = { navController.navigateToTab(MobileDestination.FAVORITES) },
+                            onOpenLiveCategory = { catId ->
+                                tv.own.owntv.core.live.LiveCategoryRequest.request(catId)
+                                navController.navigateToTab(MobileDestination.LIVE)
+                            },
                             modifier = Modifier.weight(1f),
                         )
                     }

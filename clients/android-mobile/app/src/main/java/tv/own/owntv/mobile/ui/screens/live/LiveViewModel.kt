@@ -585,6 +585,17 @@ class LiveViewModel(
     }
 
     init {
+        // Owner 14.12 (п.214): a category tile on Home opens Live TV on that category (wins over the remembered one).
+        viewModelScope.launch {
+            tv.own.owntv.core.live.LiveCategoryRequest.pending.filterNotNull().collect {
+                val id = tv.own.owntv.core.live.LiveCategoryRequest.take() ?: return@collect
+                startupApplied = true
+                select(LiveKey.Folder(id))
+            }
+        }
+    }
+
+    init {
         // Owner 20.11: a guide download ended — the visible rows read the new guide at once.
         val tracker: tv.own.owntv.core.sync.EpgActivityTracker = org.koin.core.context.GlobalContext.get().get()
         viewModelScope.launch {

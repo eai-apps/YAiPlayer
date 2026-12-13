@@ -427,6 +427,30 @@ private fun EpgRow(
             null
         }
     }
+    // Owner 14.12 (п.215, parity with the TV): which playlist and profile use this guide, and since when it keeps programmes.
+    val usage by produceState<tv.own.owntv.core.repository.EpgRepository.SourceUsage?>(null, source.id, source.lastSyncAt) {
+        value = runCatching {
+            org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.repository.EpgRepository>().sourceUsage(source)
+        }.getOrNull()
+    }
+    val ctx = LocalContext.current
+    val usageLine = usage?.let { u ->
+        val who = if (u.users.isEmpty()) ctx.getString(tv.own.owntv.core.R.string.settings_epg_unused)
+        else ctx.getString(
+            tv.own.owntv.core.R.string.settings_epg_used_by,
+            u.users.joinToString(", ") { (name, profiles) ->
+                if (profiles.isEmpty()) name
+                else ctx.getString(tv.own.owntv.core.R.string.settings_epg_used_by_profile, name, profiles.joinToString(", "))
+            },
+        )
+        val since = u.oldestStartMs?.let { at ->
+            ctx.getString(
+                tv.own.owntv.core.R.string.settings_epg_kept_since,
+                android.text.format.DateUtils.formatDateTime(ctx, at, android.text.format.DateUtils.FORMAT_SHOW_DATE),
+            )
+        }
+        listOfNotNull(who, since).joinToString(sep)
+    }
     val palette = LocalStagePalette.current
     val portal = tv.own.owntv.core.repository.EpgRepository.stalkerSourceIdOf(source.url) != null
     // Never the address: it can carry the account's user name and password. A portal's own guide says so.
@@ -438,7 +462,7 @@ private fun EpgRow(
     StageSettingRow(
         title = source.name,
         icon = MobileIcons.Guide,
-        subtitle = listOf(first, second).filter { it.isNotBlank() }.joinToString("\n"),
+        subtitle = listOf(first, second, usageLine.orEmpty()).filter { it.isNotBlank() }.joinToString("\n"),
         onClick = onClick,
         onLongClick = onClick,
     ) {

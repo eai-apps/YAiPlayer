@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 YAiPlayer authors. Original code, written for YAiPlayer. --><resources>
+    <string name="settings_epg_used_by">Used by: %1$s</string>
+    <string name="settings_epg_used_by_profile">%1$s (profile: %2$s)</string>
+    <string name="settings_epg_unused">Not used by any playlist — can be deleted</string>
+    <string name="settings_epg_kept_since">Kept since %1$s</string>
+</resources>

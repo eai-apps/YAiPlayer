@@ -120,6 +120,8 @@ fun HomeScreen(
     onOpenMatch: (tv.own.owntv.core.sports.model.Match) -> Unit,
     onAddSource: (() -> Unit)? = null,
     onOpenFavorites: (() -> Unit)? = null,
+    /** Owner 14.12 (п.214): a category tile opens Live TV on that category. */
+    onOpenLiveCategory: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
     vm: HomeViewModel = koinViewModel(),
     sportsVm: tv.own.owntv.mobile.ui.screens.sports.SportsViewModel = koinViewModel(),
@@ -323,10 +325,13 @@ fun HomeScreen(
         rows.forEach { row ->
             // Channel categories are one rail per category, each its own list item.
             if (row == HomeRow.LIVE_CATEGORIES) {
-                state.liveCategoryRails.forEach { rail ->
-                    item(rail.categoryId) {
-                        ChannelRail(rail.title, rail.channels, onOpenChannel = onOpenChannel, onMenu = { menuFor = it })
-                    }
+                // Owner 14.12 (п.214, parity with the TV): the categories are tiles; a tap opens Live TV on one.
+                if (state.liveCategoryRails.isNotEmpty()) item(row.name) {
+                    CategoryTiles(
+                        title = stringResource(tv.own.owntv.core.R.string.home_row_live_categories),
+                        categories = state.liveCategoryRails,
+                        onOpen = onOpenLiveCategory,
+                    )
                 }
                 return@forEach
             }
@@ -827,6 +832,49 @@ private fun ChannelRail(
                     onClick = { onOpenChannel(channel.id) },
                     onLongClick = { onMenu(ContentTarget(MediaType.LIVE, channel.id, channel.name, channel.displayLogoUrl)) },
                 )
+            }
+        }
+    }
+}
+
+/** Owner 14.12 (п.214): the channel categories as tiles in two rows that scroll sideways — name and channel count. */
+@Composable
+private fun CategoryTiles(
+    title: String,
+    categories: List<tv.own.owntv.core.home.ChannelRail>,
+    onOpen: (Long) -> Unit,
+) {
+    val palette = LocalStagePalette.current
+    Column {
+        RowHeading(title, count = categories.size)
+        androidx.compose.foundation.lazy.grid.LazyHorizontalGrid(
+            rows = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = 18.dp),
+            modifier = Modifier.height(138.dp),
+        ) {
+            items(count = categories.size, key = { categories[it].categoryId }) { index ->
+                val rail = categories[index]
+                val interaction = remember { MutableInteractionSource() }
+                Row(
+                    Modifier
+                        .width(168.dp).height(64.dp)
+                        .clip(RoundedCornerShape(StageRadii.Row))
+                        .background(palette.ink.copy(alpha = 0.06f))
+                        .stageClickable(interaction, { onOpen(rail.categoryId) }, null)
+                        .padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        tv.own.owntv.core.live.ProviderTags.parse(rail.title).name,
+                        color = palette.text, fontSize = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (rail.count > 0) Text(rail.count.toString(), color = palette.dim, fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp))
+                }
             }
         }
     }

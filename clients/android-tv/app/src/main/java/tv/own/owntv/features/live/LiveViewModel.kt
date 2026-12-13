@@ -1041,6 +1041,16 @@ class LiveViewModel(
         }
     }
 
+    init {
+        // Owner 14.12 (п.214): a category tile on Home opens Live TV on that category.
+        viewModelScope.launch {
+            tv.own.owntv.core.live.LiveCategoryRequest.pending.filterNotNull().collect {
+                val id = tv.own.owntv.core.live.LiveCategoryRequest.take() ?: return@collect
+                select(LiveKey.Folder(id))
+            }
+        }
+    }
+
     fun setSearchQuery(query: String) {
         _search.value = query
     }

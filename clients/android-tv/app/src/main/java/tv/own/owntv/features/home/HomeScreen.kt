@@ -144,6 +144,8 @@ fun HomeScreen(
     onPlayMovie: (movieId: Long, positionMs: Long) -> Unit,
     onPlayEpisode: (seriesId: Long, episodeId: Long, positionMs: Long) -> Unit,
     onPlayChannel: (channelId: Long, zapChannels: List<ChannelEntity>) -> Unit,
+    /** Owner 14.12 (п.214): a category tile opens Live TV on that category. */
+    onOpenLiveCategory: (categoryId: Long) -> Unit = {},
     onActivateTrending: (TrendingHomeItem, onUnavailable: () -> Unit) -> Unit,
     onOpenMovie: (MovieEntity) -> Unit,
     onOpenSeries: (SeriesEntity) -> Unit,
@@ -648,23 +650,16 @@ fun HomeScreen(
                                 modifier = rowModifier,
                             )
 
-                            HomeRow.LIVE_CATEGORIES -> Column(rowModifier) {
-                                state.liveCategoryRails.forEachIndexed { i, rail ->
-                                    HomeLiveRow(
-                                        title = rail.title,
-                                        mode = HomeLiveRowMode.CARDS,
-                                        channels = rail.channels,
-                                        guide = state.railGuide,
-                                        withGuide = true,
-                                        onChannelClick = onPlayChannel,
-                                        onFocus = onNonHeroFocused,
-                                        // Only the first rail takes the row's entry focus; one requester per node.
-                                        firstItemFocusRequester = if (i == 0) firstItemFocusRequester else null,
-                                        start = contentStart,
-                                        track = track,
-                                    )
-                                }
-                            }
+                            HomeRow.LIVE_CATEGORIES -> HomeCategoryTiles(
+                                title = row.displayTitle(),
+                                categories = state.liveCategoryRails,
+                                onOpenCategory = onOpenLiveCategory,
+                                onFocus = onNonHeroFocused,
+                                firstItemFocusRequester = firstItemFocusRequester,
+                                start = contentStart,
+                                track = track,
+                                modifier = rowModifier,
+                            )
 
                             HomeRow.ALL_CHANNELS -> HomeLiveRow(
                                 title = row.displayTitle(),

@@ -168,6 +168,8 @@ data class ChannelRail(
     val categoryId: Long,
     val title: String,
     val channels: List<ChannelEntity>,
+    /** How many channels the category holds (owner 14.12, п.214: Home shows the categories as tiles with this count). */
+    val count: Int = 0,
 )
 
 /** Everything Home shows, for one profile, at one moment. */
@@ -318,12 +320,15 @@ class HomeFeedReader(
             val categoryRailsAsync = async {
                 if (HomeRow.LIVE_CATEGORIES !in config.visibleOrder || liveIds.isEmpty()) emptyList()
                 else {
+                    // Owner 14.12 (п.214): the categories are tiles now, not a rail of channel cards each. One grouped
+                    // count replaces a channel query per category (≈145 on a 4,000-channel playlist) and the guide read
+                    // for every card, which made Home stall for seconds.
+                    val counts = channelDao.observeCountsByCategory(liveIds.toList()).first().associate { it.categoryId to it.itemCount }
                     val rails = ArrayList<ChannelRail>()
                     for (cat in categoryDao.observe(liveIds.toList(), MediaType.LIVE).first()) {
                         if (cat.id in hidden.liveCats) continue
-                        val channels = channelDao.channelsAfterCategory(cat.id, Int.MIN_VALUE, Long.MIN_VALUE, CATEGORY_RAIL_CHANNELS)
-                            .filterNot { isChannelHidden(it, hidden) }
-                        if (channels.isNotEmpty()) rails += ChannelRail(cat.id, cat.name, channels)
+                        val n = counts[cat.id] ?: 0
+                        if (n > 0) rails += ChannelRail(cat.id, cat.name, emptyList(), n)
                     }
                     rails
                 }

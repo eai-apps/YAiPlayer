@@ -901,6 +901,7 @@
 1	uri	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsCommon.kt	watching
 1	uri	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsDestination.kt	settings/
 1	empty	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsEpgSourcesPage.kt	\0
+2	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsEpgSourcesPage.kt	,
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsEpgSourcesPage.kt	add
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsEpgSourcesPage.kt	background_resync
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsEpgSourcesPage.kt	background_resync_threshold

@@ -477,6 +477,24 @@ class EpgRepository(
      */
     fun guideUrls(source: SourceEntity): List<String> = splitGuideUrls(guideUrl(source))
 
+    /** Who uses one guide and since when it keeps programmes (owner 14.12, п.215). */
+    data class SourceUsage(
+        /** Each playlist or portal that loads this guide, with the profiles that have it. Empty: nobody does. */
+        val users: List<Pair<String, List<String>>>,
+        val oldestStartMs: Long?,
+    )
+
+    suspend fun sourceUsage(guide: tv.own.owntv.core.epg.EpgSource): SourceUsage = withContext(Dispatchers.IO) {
+        fun norm(u: String) = u.trim().trimEnd('/').lowercase()
+        val key = norm(guide.url)
+        val portalId = stalkerSourceIdOf(guide.url)
+        val users = sourceDao.getAllOnce().filter { s -> s.id == portalId || guideUrls(s).any { norm(it) == key } }
+        val profiles = db.profileDao().getAllOnce().map { p -> p.name to sourceDao.sourceIdsForProfile(p.id).toSet() }
+        val named = users.map { s -> s.name to profiles.filter { s.id in it.second }.map { it.first } }
+        val oldest = runCatching { epgDao.oldestStart(guide.id) }.getOrNull()
+        SourceUsage(named, oldest)
+    }
+
     fun hasGuide(source: SourceEntity): Boolean = guideUrl(source) != null
 
     /**
