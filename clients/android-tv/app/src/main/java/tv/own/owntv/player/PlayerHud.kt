@@ -154,6 +154,11 @@ fun PlayerHud(
     // recent channel without leaving full-screen. Null = not a live channel.
     onOpenHistoryList: (() -> Unit)? = null,
     onOpenChannelGuide: (() -> Unit)? = null,
+    /**
+     * Owner 13.12 (п.197): the Vizo split view (video left, programme right) — ▶ or OK on the picture goes full screen,
+     * as in Televizo, instead of opening the history list. Null elsewhere.
+     */
+    onSplitFullScreen: (() -> Unit)? = null,
     mateLayout: Boolean = false,
     // Live rewind / timeshift (catch-up channels). onRewindLive non-null = this live channel can rewind;
     // timeshiftOffsetSec non-null = currently watching that many seconds behind the live edge.
@@ -572,7 +577,7 @@ fun PlayerHud(
             }
             // Player buttons: OK with the controls hidden. No plan (the default) leaves OK to the code below.
             if (isPlayerOkKey(e.key) && e.type != KeyEventType.Unknown) {
-                val okPlan = if (controlsVisible || showNextCard || inert || dialog != HudDialog.NONE || digitsActive || onToastOk != null) null
+                val okPlan = if (controlsVisible || showNextCard || inert || dialog != HudDialog.NONE || digitsActive || onToastOk != null || onSplitFullScreen != null) null
                     else playerOkPlan(remoteOptions, PlayerOkTargets(channelList = onOpenChannelList != null, guide = isLive, programmeInfo = isLive))
                 val ok = okPress.onKey(e.type == KeyEventType.KeyDown, e.nativeKeyEvent.repeatCount, e.nativeKeyEvent.eventTime, okPlan)
                 if (ok is PlayerOkResult.Fire) when (ok.outcome) {
@@ -603,6 +608,11 @@ fun PlayerHud(
                 !isLive && nav.hasPrev && e.key == Key.MediaPrevious -> { player.previous(); true }
                 canZap && isLive && !controlsVisible && e.key == Key.DirectionUp -> { zap(zapDirection(up = true, remoteOptions)); true }
                 canZap && isLive && !controlsVisible && e.key == Key.DirectionDown -> { zap(zapDirection(up = false, remoteOptions)); true }
+                onSplitFullScreen != null && !controlsVisible && e.type == KeyEventType.KeyDown &&
+                    (e.key.horizontalDirection(layoutDirection) == HorizontalDirection.END ||
+                        e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter) -> {
+                    onSplitFullScreen(); true
+                }
                 onOpenChannelGuide != null && !controlsVisible &&
                     e.key.horizontalDirection(layoutDirection) == HorizontalDirection.END -> {
                     onOpenChannelGuide(); true
@@ -689,6 +699,8 @@ fun PlayerHud(
         // focusable and not interactive: stopping a recording is the Recordings screen's job, and a
         // stop button one stray D-pad press from the middle of a programme is not a kindness.
         RecordingBadge(modifier = Modifier.align(Alignment.TopEnd))
+        // Owner 13.12 (п.194): the guide / channel update with a percent, left of the picture, HUD up or down.
+        GuideUpdatePlate(modifier = Modifier.align(Alignment.CenterStart).padding(start = 32.dp))
 
         if (controlsVisible) {
             // Scrims: a FLAT semi-transparent panel behind the controls, feathered to transparent only at

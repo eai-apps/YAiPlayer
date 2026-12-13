@@ -52,4 +52,12 @@
     <string name="account_err_device_limit">Device limit reached. Sign out on one of them in the cabinet.</string>
     <string name="account_err_generic">Something went wrong. Try again later.</string>
     <string name="account_err_wrong_unlock">That did not work. Check the password or code.</string>
+    <string name="account_delete_profiles">Delete profiles</string>
+    <string name="account_delete_pick_hint">Tick the profiles to delete. They will disappear from the account and from your other devices.</string>
+    <string name="account_delete_selected">Delete selected (%1$d)</string>
+    <string name="account_delete_cancel">Cancel</string>
+    <string name="account_delete_confirm_title">Delete %1$d profile(s)?</string>
+    <string name="account_delete_confirm_text">The profiles, their playlists and settings will be removed from the account and from all your devices. This cannot be undone.</string>
+    <string name="account_deleted_done">Deleted profiles: %1$d</string>
+    <string name="account_delete_main_kept">The main profile of the account cannot be deleted.</string>
 </resources>

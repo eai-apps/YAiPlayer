@@ -2120,6 +2120,7 @@ fun OwnTVShell(
                     // its hide/error focus grabs can't yank D-pad focus off the overlay.
                     inert = showChannelList || showHistoryList || showCategoryBrowser || showSubtitleSearch ||
                         showLocalSubPicker || showOtherChannels || channelGuideHasFocus || (mateEnabled && splitChannelGuide),
+                    onSplitFullScreen = if (vizoEnabled && splitChannelGuide) ({ channelGuideVisible = false }) else null,
                     onOpenChannelGuide = if (guideChannel != null) {
                         {
                             channelGuideVisible = true
@@ -2430,7 +2431,9 @@ fun OwnTVShell(
                 firstFocus = channelGuideFocus,
                 onReplayStarted = if (mateEnabled) ({ channelGuideVisible = false }) else null,
             )
-        } else if (guideChannel != null) {
+        } else if (guideChannel != null && !vizoEnabled) {
+            // Owner 13.12 (п.198): in Vizo the «Телепрограмма» plate stayed over the picture in full screen — a bug. Vizo
+            // brings the panel back with ▶ (the HUD's own guide key); Mate keeps its button.
             VizoScheduleButton(
                 tvVizoPalette(), { channelGuideVisible = true; focusChannelGuide = true },
                 Modifier.align(Alignment.TopEnd).padding(14.dp),

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_view_title">Вид</string>
+    <string name="live_view_list">Список</string>
+    <string name="live_view_tile">Плитка</string>
+    <string name="live_view_grid">Сетка</string>
+    <string name="live_view_poster">Плакат</string>
+</resources>

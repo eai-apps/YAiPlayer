@@ -215,6 +215,12 @@ fun LiveScreen(
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val selFocus = remember { FocusRequester() }
     val firstItemFocus = remember { FocusRequester() }
+    // Owner 13.12 (п.195/199): in the Vizo theme the list can be a list, tiles, a grid or posters (like Televizo).
+    val vizoTheme = app.yai.shells.vizo.LocalShellModes.current.selected == app.yai.shells.vizo.ShellMode.VIZO
+    val viewCtx = androidx.compose.ui.platform.LocalContext.current
+    var viewMode by remember { mutableStateOf(LiveViewPrefs.get(viewCtx)) }
+    var viewMenu by remember { mutableStateOf(false) }
+    val gridView = vizoTheme && !mateLayout && viewMode != LiveViewMode.LIST
     // Right from the rail on an empty list: the list's search box, so a search with no results can be cleared.
     val listSearchFocus = remember { FocusRequester() }
 
@@ -850,6 +856,14 @@ fun LiveScreen(
                         value = if (sortMode == tv.own.owntv.core.settings.SettingsRepository.SortMode.ALPHA) stringResource(R.string.settings_sort_alpha) else stringResource(R.string.content_epg_sort_provider),
                         onClick = vm::toggleSort,
                     )
+                    if (vizoTheme && !mateLayout) {
+                        tv.own.owntv.ui.stage.StageTool(
+                            text = null,
+                            icon = OwnTVIcon.GRID,
+                            value = stringResource(viewMode.label),
+                            onClick = { viewMenu = true },
+                        )
+                    }
                     tv.own.owntv.ui.stage.StageTool(
                         text = stringResource(if (archiveOnly) R.string.content_archive_only_on else R.string.content_archive_only),
                         icon = OwnTVIcon.REWIND,
@@ -879,6 +893,26 @@ fun LiveScreen(
                     // Scroll only as far as the focused row needs to be on screen, as Home does: the TV
                     // default pins focus a third of the way down, so each ▼ moved the highlight a row
                     // and then slid the whole list back under it — a double step.
+                    if (gridView) {
+                        LiveChannelGrid(
+                            channels = channels,
+                            mode = viewMode,
+                            nowProgrammes = nowProgrammes,
+                            nowTitles = nowPlaying,
+                            firstItemFocus = firstItemFocus,
+                            onFocus = { channel ->
+                                vm.onChannelFocused(channel)
+                                if (rememberLive) perCategoryChannelIds[selectedKey] = channel.id
+                            },
+                            onClick = { channel ->
+                                vm.watchFullscreen(channel, channels.itemSnapshotList.items.filterNotNull())
+                                if (!externalPlayerOn) onFullscreen()
+                            },
+                            onLongClick = { channel -> contextChannel = channel; contextChannelId = channel.id },
+                            onLeft = { if (lockedKey == null) openCategories() },
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides edgeScrollSpec) {
                     LazyColumn(
                         state = effectiveListState,
@@ -1155,6 +1189,25 @@ fun LiveScreen(
     }
 
     // Long-press a channel → quick actions.
+    if (viewMenu) {
+        val vFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { vFocus.requestFocus() } }
+        tv.own.owntv.ui.stage.StagePopup(
+            onDismiss = { viewMenu = false },
+            title = stringResource(tv.own.owntv.core.R.string.live_view_title),
+            body = null,
+            buttons = { tv.own.owntv.ui.stage.StageButton(stringResource(R.string.common_cancel), onClick = { viewMenu = false }, height = 56.mpx, textSize = 19) },
+        ) {
+            LiveViewMode.entries.forEach { m ->
+                tv.own.owntv.ui.stage.StagePopupOption(
+                    title = stringResource(m.label),
+                    chosen = m == viewMode,
+                    onClick = { viewMode = m; LiveViewPrefs.set(viewCtx, m); viewMenu = false },
+                    modifier = if (m == viewMode) Modifier.focusRequester(vFocus) else Modifier,
+                )
+            }
+        }
+    }
     contextChannel?.let { ch ->
         ChannelContextMenu(
             channel = ch,

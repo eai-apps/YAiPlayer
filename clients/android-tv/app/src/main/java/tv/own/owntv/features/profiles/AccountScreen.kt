@@ -224,14 +224,55 @@ private fun SignedInTv(account: AccountService, login: String, profiles: List<Pr
     }
     Text(stringResource(R.string.account_profiles), style = stageText(30, 700), color = StageColors.Text, modifier = Modifier.padding(top = 8.dp))
     val mine = profiles.filter { it.id in linked }
+    // Owner 13.12 (п.192): «Удалить профили» → галочки → удалить выбранные (и на других устройствах).
+    var deleteMode by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(setOf<Long>()) }
+    var confirmDelete by remember { mutableStateOf(false) }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         mine.forEachIndexed { i, p ->
-            StageButton(p.name, onClick = { onEnter(p) }, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier)
+            val mark = if (p.id in picked) "☑ " else "☐ "
+            StageButton(
+                if (deleteMode) mark + p.name else p.name,
+                onClick = { if (deleteMode) picked = if (p.id in picked) picked - p.id else picked + p.id else onEnter(p) },
+                tinted = deleteMode && p.id in picked,
+                modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+            )
         }
         val nameLabel = stringResource(R.string.account_profile_name)
-        StageButton("＋ " + stringResource(R.string.account_new_profile), onClick = {
-            askText(ctx, nameLabel, false) { name -> if (name.isNotBlank()) run { account.createProfile(name) } }
-        })
+        if (!deleteMode) {
+            StageButton("＋ " + stringResource(R.string.account_new_profile), onClick = {
+                askText(ctx, nameLabel, false) { name -> if (name.isNotBlank()) run { account.createProfile(name) } }
+            })
+        }
+    }
+    if (mine.size > 1 || deleteMode) {
+        if (deleteMode) Text(stringResource(R.string.account_delete_pick_hint), style = stageText(18, 500), color = StageColors.Muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (!deleteMode) {
+                StageButton(stringResource(R.string.account_delete_profiles), onClick = { deleteMode = true; picked = emptySet() })
+            } else {
+                StageButton(stringResource(R.string.account_delete_selected, picked.size), tinted = picked.isNotEmpty(),
+                    onClick = { if (picked.isNotEmpty()) confirmDelete = true })
+                StageButton(stringResource(R.string.account_delete_cancel), onClick = { deleteMode = false; picked = emptySet() })
+            }
+        }
+    }
+    if (confirmDelete) {
+        tv.own.owntv.features.settings.ConfirmDialog(
+            title = stringResource(R.string.account_delete_confirm_title, picked.size),
+            message = stringResource(R.string.account_delete_confirm_text),
+            onConfirm = {
+                confirmDelete = false
+                val ids = picked
+                deleteMode = false; picked = emptySet()
+                run {
+                    val r = account.deleteProfiles(ids)
+                    status = if (r.main > 0) ctx.getString(R.string.account_delete_main_kept)
+                    else ctx.getString(R.string.account_deleted_done, r.deleted)
+                }
+            },
+            onDismiss = { confirmDelete = false },
+        )
     }
     LaunchedEffect(mine.isNotEmpty()) { if (mine.isNotEmpty()) runCatching { first.requestFocus() } }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

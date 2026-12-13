@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_plate_channels">Оновлення каналів…</string>
+    <string name="guide_plate_guide">Оновлення телепрограми…</string>
+    <string name="guide_plate_guide_pct">Оновлення телепрограми: %1$d%%</string>
+</resources>

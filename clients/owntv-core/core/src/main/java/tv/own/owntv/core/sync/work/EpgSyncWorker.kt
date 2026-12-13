@@ -62,11 +62,11 @@ class EpgSyncWorker(
             return Result.success()
         }
 
-        // An automatic refresh never runs under a film or channel: it waits until playback stops
-        // (WorkManager restarts it later if the wait outlives the job's time limit).
+        // Owner 13.12 (п.193): the morning guide refresh used to wait until playback stopped, so a person who
+        // opened a channel right after switching the box on never got the guide updated, and the queued job hung
+        // in the pill afterwards. It now runs under playback too (the progress plate in the player shows it, п.194).
         if (reason == tv.own.owntv.core.sync.AutoRefresh.REASON && watchSession.watching.value.isNotEmpty()) {
-            Log.i(TAG, "auto refresh waiting for playback to stop sourceId=$sourceId")
-            watchSession.awaitIdle()
+            Log.i(TAG, "auto refresh runs under playback sourceId=$sourceId")
         }
         val baseProgrammes = inputData.getInt(KEY_BASE_PROGRAMMES, 0)
         val progress = ProgressPublisher(baseProgrammes, source.id, source.name) { channels, programmes ->

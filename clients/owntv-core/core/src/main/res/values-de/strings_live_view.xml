@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_view_title">Ansicht</string>
+    <string name="live_view_list">Liste</string>
+    <string name="live_view_tile">Kacheln</string>
+    <string name="live_view_grid">Raster</string>
+    <string name="live_view_poster">Plakat</string>
+</resources>

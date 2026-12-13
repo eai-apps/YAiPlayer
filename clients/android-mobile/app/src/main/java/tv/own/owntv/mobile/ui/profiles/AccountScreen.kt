@@ -191,8 +191,53 @@ private fun SignedIn(account: AccountService, login: String, profiles: List<Prof
     }
 
     Text(stringResource(R.string.account_profiles), style = stageText(18f, 700), color = palette.text, modifier = Modifier.padding(top = 8.dp))
+    // Owner 13.12 (п.192): «Удалить профили» → галочки → удалить выбранные (и на других устройствах).
+    var deleteMode by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(setOf<Long>()) }
+    var confirmDelete by remember { mutableStateOf(false) }
     mine.forEach { p ->
-        OutlinedButton(onClick = { onEnter(p) }, modifier = Modifier.fillMaxWidth()) { Text(p.name, color = palette.text) }
+        if (deleteMode) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Checkbox(checked = p.id in picked, onCheckedChange = { picked = if (it) picked + p.id else picked - p.id })
+                Text(p.name, color = palette.text)
+            }
+        } else {
+            OutlinedButton(onClick = { onEnter(p) }, modifier = Modifier.fillMaxWidth()) { Text(p.name, color = palette.text) }
+        }
+    }
+    if (mine.size > 1 || deleteMode) {
+        if (deleteMode) {
+            Text(stringResource(R.string.account_delete_pick_hint), style = stageText(13f, 500), color = palette.muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(enabled = !busy && picked.isNotEmpty(), onClick = { confirmDelete = true }) {
+                    Text(stringResource(R.string.account_delete_selected, picked.size))
+                }
+                OutlinedButton(onClick = { deleteMode = false; picked = emptySet() }) { Text(stringResource(R.string.account_delete_cancel)) }
+            }
+        } else {
+            OutlinedButton(enabled = !busy, onClick = { deleteMode = true; picked = emptySet() }, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.account_delete_profiles), color = androidx.compose.ui.graphics.Color(0xFFEF4444))
+            }
+        }
+    }
+    if (confirmDelete) {
+        tv.own.owntv.mobile.ui.screens.settings.StageConfirmSheet(
+            title = stringResource(R.string.account_delete_confirm_title, picked.size),
+            text = stringResource(R.string.account_delete_confirm_text),
+            confirm = stringResource(R.string.common_delete),
+            danger = true,
+            onConfirm = {
+                confirmDelete = false
+                val ids = picked
+                deleteMode = false; picked = emptySet()
+                run {
+                    val r = account.deleteProfiles(ids)
+                    status = if (r.main > 0) ctx.getString(R.string.account_delete_main_kept)
+                    else ctx.getString(R.string.account_deleted_done, r.deleted)
+                }
+            },
+            onDismiss = { confirmDelete = false },
+        )
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) { Field(newProfile, { newProfile = it }, stringResource(R.string.account_profile_name)) }

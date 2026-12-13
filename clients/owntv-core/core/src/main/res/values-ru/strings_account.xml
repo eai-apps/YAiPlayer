@@ -51,4 +51,12 @@
     <string name="account_err_device_limit">Достигнут предел устройств. Выйдите на одном из них в кабинете.</string>
     <string name="account_err_generic">Что-то пошло не так. Попробуйте позже.</string>
     <string name="account_err_wrong_unlock">Не подошло. Проверьте пароль или код.</string>
+    <string name="account_delete_profiles">Удалить профили</string>
+    <string name="account_delete_pick_hint">Отметьте галочками профили для удаления. Они исчезнут из аккаунта и на других ваших устройствах.</string>
+    <string name="account_delete_selected">Удалить выбранные (%1$d)</string>
+    <string name="account_delete_cancel">Отмена</string>
+    <string name="account_delete_confirm_title">Удалить профили: %1$d?</string>
+    <string name="account_delete_confirm_text">Профили, их плейлисты и настройки будут удалены из аккаунта и со всех ваших устройств. Отменить нельзя.</string>
+    <string name="account_deleted_done">Удалено профилей: %1$d</string>
+    <string name="account_delete_main_kept">Главный профиль аккаунта удалить нельзя.</string>
 </resources>

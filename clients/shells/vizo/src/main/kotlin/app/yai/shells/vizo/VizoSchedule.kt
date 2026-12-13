@@ -4,6 +4,14 @@
 package app.yai.shells.vizo
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -50,25 +58,47 @@ fun VizoSchedule(
     LaunchedEffect(programmes.getOrNull(current)?.id) {
         if (current >= 0) listState.scrollToItem(current)
     }
+    // Owner 13.12 (п.196): not a flat box — a neon-edged liquid-glass panel. A dark base, a soft accent light in the
+    // top corner, a thin glowing edge; rows are frosted cards that light up in the accent when focused.
+    val shape = RoundedCornerShape(26.dp)
     Column(
-        modifier.background(palette.background).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier.padding(12.dp)
+            .shadow(18.dp, shape, ambientColor = palette.accent, spotColor = palette.accent)
+            .clip(shape)
+            .background(palette.background)
+            .drawBehind {
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(palette.accent.copy(alpha = 0.22f), Color.Transparent),
+                        center = Offset(size.width, 0f), radius = size.maxDimension * 0.75f,
+                    ),
+                )
+                drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.07f), Color.Transparent), endY = size.height * 0.35f))
+            }
+            .border(
+                1.5.dp,
+                Brush.linearGradient(listOf(palette.accent.copy(alpha = 0.85f), palette.accent.copy(alpha = 0.12f), palette.accent.copy(alpha = 0.55f))),
+                shape,
+            )
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            VizoText(channel, palette.text, Modifier.weight(1f), size = 20, strong = true)
+            VizoText(channel, palette.text, Modifier.weight(1f), size = 24, strong = true)
             VizoButton(
                 stringResource(R.string.vizo_fullscreen), palette, onFullScreen,
                 firstFocus?.let { Modifier.focusRequester(it) } ?: Modifier,
+                accent = true,
             )
         }
         if (programmes.isEmpty()) {
             VizoText(stringResource(R.string.vizo_no_guide), palette.muted)
         }
-        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(programmes, key = { it.id }) { programme ->
                 if (programme.canReplay) {
                     VizoButton(
@@ -77,10 +107,24 @@ fun VizoSchedule(
                     )
                 } else {
                     var focused by remember { mutableStateOf(false) }
+                    val row = RoundedCornerShape(16.dp)
                     Column(
                         Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused }.focusable()
-                            .background(if (focused) palette.accent.copy(alpha = 0.20f) else palette.surface)
-                            .padding(horizontal = 13.dp, vertical = 8.dp),
+                            .then(if (focused) Modifier.shadow(10.dp, row, ambientColor = palette.accent, spotColor = palette.accent) else Modifier)
+                            .clip(row)
+                            .background(
+                                when {
+                                    focused -> palette.accent.copy(alpha = 0.22f)
+                                    programme.onNow -> palette.accent.copy(alpha = 0.10f)
+                                    else -> Color.White.copy(alpha = 0.06f)
+                                },
+                            )
+                            .border(
+                                if (focused) 2.dp else 1.dp,
+                                if (focused) palette.focus else Color.White.copy(alpha = if (programme.onNow) 0.22f else 0.10f),
+                                row,
+                            )
+                            .padding(horizontal = 15.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         VizoText(programme.title, palette.text, strong = programme.onNow)

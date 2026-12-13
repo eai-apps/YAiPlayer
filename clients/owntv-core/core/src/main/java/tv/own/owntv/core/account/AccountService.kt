@@ -176,6 +176,30 @@ class AccountService(
         sync()
     }
 
+    /**
+     * Owner 13.12 (п.192): delete account profiles chosen on the «Ваш аккаунт» screen. The server marks the profile
+     * and its records deleted; every other device drops them at its next sync. Returns how many were deleted; the
+     * account's main profile is refused by the server (409 main_profile) and counted in [DeleteResult.main].
+     */
+    data class DeleteResult(val deleted: Int, val main: Int)
+
+    suspend fun deleteProfiles(localIds: Collection<Long>): DeleteResult {
+        var deleted = 0
+        var main = 0
+        val byLocal = store.profileLinks.entries.associate { it.value to it.key }
+        for (lid in localIds) {
+            val sid = byLocal[lid] ?: continue
+            try {
+                api.obj("DELETE", "/v1/profiles/$sid", null, token())
+                deleted++
+            } catch (e: AccountApiException) {
+                if (e.code == "main_profile") main++ else if (e.status != 404) throw e
+            }
+        }
+        if (deleted > 0) sync()
+        return DeleteResult(deleted, main)
+    }
+
     // ---------- automatic sync (owner 13.11: a playlist added on the phone must reach the TV by itself) ----------
     private var auto: Job? = null
 

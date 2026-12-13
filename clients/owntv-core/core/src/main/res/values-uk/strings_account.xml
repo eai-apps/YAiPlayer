@@ -51,4 +51,12 @@
     <string name="account_err_device_limit">Досягнуто ліміту пристроїв. Вийдіть на одному з них у кабінеті.</string>
     <string name="account_err_generic">Щось пішло не так. Спробуйте пізніше.</string>
     <string name="account_err_wrong_unlock">Не підійшло. Перевірте пароль або код.</string>
+    <string name="account_delete_profiles">Видалити профілі</string>
+    <string name="account_delete_pick_hint">Позначте галочками профілі для видалення. Вони зникнуть з акаунта та на інших ваших пристроях.</string>
+    <string name="account_delete_selected">Видалити вибрані (%1$d)</string>
+    <string name="account_delete_cancel">Скасувати</string>
+    <string name="account_delete_confirm_title">Видалити профілі: %1$d?</string>
+    <string name="account_delete_confirm_text">Профілі, їхні плейлисти та налаштування буде видалено з акаунта та з усіх ваших пристроїв. Скасувати не можна.</string>
+    <string name="account_deleted_done">Видалено профілів: %1$d</string>
+    <string name="account_delete_main_kept">Головний профіль акаунта видалити не можна.</string>
 </resources>

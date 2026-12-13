@@ -51,4 +51,12 @@
     <string name="account_err_device_limit">Gerätelimit erreicht. Melden Sie eines im Konto ab.</string>
     <string name="account_err_generic">Etwas ist schiefgelaufen. Später erneut versuchen.</string>
     <string name="account_err_wrong_unlock">Hat nicht geklappt. Passwort oder Code prüfen.</string>
+    <string name="account_delete_profiles">Profile löschen</string>
+    <string name="account_delete_pick_hint">Profile zum Löschen abhaken. Sie verschwinden aus dem Konto und von Ihren anderen Geräten.</string>
+    <string name="account_delete_selected">Ausgewählte löschen (%1$d)</string>
+    <string name="account_delete_cancel">Abbrechen</string>
+    <string name="account_delete_confirm_title">%1$d Profil(e) löschen?</string>
+    <string name="account_delete_confirm_text">Die Profile, ihre Playlists und Einstellungen werden aus dem Konto und von allen Geräten entfernt. Das kann nicht rückgängig gemacht werden.</string>
+    <string name="account_deleted_done">Gelöschte Profile: %1$d</string>
+    <string name="account_delete_main_kept">Das Hauptprofil des Kontos kann nicht gelöscht werden.</string>
 </resources>
