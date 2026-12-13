@@ -858,6 +858,7 @@ fun LiveScreen(
                             tv.own.owntv.core.settings.SettingsRepository.SortMode.ALPHA -> stringResource(R.string.settings_sort_alpha)
                             tv.own.owntv.core.settings.SettingsRepository.SortMode.ALPHA_DESC -> stringResource(R.string.live_sort_desc)
                             tv.own.owntv.core.settings.SettingsRepository.SortMode.WATCHED -> stringResource(R.string.live_sort_watched)
+                            tv.own.owntv.core.settings.SettingsRepository.SortMode.NUMBER -> stringResource(R.string.live_sort_number)
                             else -> stringResource(R.string.content_epg_sort_provider)
                         },
                         onClick = if (vizoTheme && !mateLayout) ({ sortMenu = true }) else vm::toggleSort,
@@ -1209,6 +1210,7 @@ fun LiveScreen(
                 tv.own.owntv.core.settings.SettingsRepository.SortMode.WATCHED to tv.own.owntv.core.R.string.live_sort_watched,
                 tv.own.owntv.core.settings.SettingsRepository.SortMode.ALPHA to tv.own.owntv.core.R.string.live_sort_asc,
                 tv.own.owntv.core.settings.SettingsRepository.SortMode.ALPHA_DESC to tv.own.owntv.core.R.string.live_sort_desc,
+                tv.own.owntv.core.settings.SettingsRepository.SortMode.NUMBER to tv.own.owntv.core.R.string.live_sort_number,
             ).forEach { (m, label) ->
                 tv.own.owntv.ui.stage.StagePopupOption(
                     title = stringResource(label),

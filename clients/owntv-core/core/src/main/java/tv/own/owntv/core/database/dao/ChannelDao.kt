@@ -298,6 +298,12 @@ interface ChannelDao {
     @Query("SELECT * FROM channels WHERE categoryId = :categoryId ORDER BY name DESC")
     fun pagingByCategoryAlphaDesc(categoryId: Long): PagingSource<Int, ChannelEntity>
 
+    @Query("SELECT * FROM channels WHERE sourceId IN (:sourceIds) ORDER BY (number IS NULL OR number <= 0) ASC, number ASC, name ASC")
+    fun pagingAllNumber(sourceIds: List<Long>): PagingSource<Int, ChannelEntity>
+
+    @Query("SELECT * FROM channels WHERE categoryId = :categoryId ORDER BY (number IS NULL OR number <= 0) ASC, number ASC, name ASC")
+    fun pagingByCategoryNumber(categoryId: Long): PagingSource<Int, ChannelEntity>
+
     @Query(
         "SELECT c.* FROM channels c LEFT JOIN watch_history h ON h.itemId = c.id AND h.mediaType = 'LIVE' AND h.profileId = :profileId " +
             "WHERE c.sourceId IN (:sourceIds) ORDER BY (h.watchedAt IS NULL) ASC, h.watchedAt DESC, c.name ASC",

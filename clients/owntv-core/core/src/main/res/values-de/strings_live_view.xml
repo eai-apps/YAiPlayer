@@ -10,4 +10,5 @@
     <string name="live_sort_none">Ohne Sortierung</string>
     <string name="live_sort_asc">A–Z</string>
     <string name="live_sort_title">Sortierung</string>
+    <string name="live_sort_number">Nach Nummer</string>
 </resources>

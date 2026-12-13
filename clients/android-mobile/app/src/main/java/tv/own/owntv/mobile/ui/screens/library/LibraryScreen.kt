@@ -555,6 +555,7 @@ private fun SettingsRepository.SortMode.labelRes() = when (this) {
     SettingsRepository.SortMode.DATE_ADDED -> R.string.settings_sort_date_added
     SettingsRepository.SortMode.ALPHA_DESC -> R.string.live_sort_desc
     SettingsRepository.SortMode.WATCHED -> R.string.live_sort_watched
+    SettingsRepository.SortMode.NUMBER -> R.string.live_sort_number
 }
 
 private fun SettingsRepository.VodViewMode.labelRes() = when (this) {

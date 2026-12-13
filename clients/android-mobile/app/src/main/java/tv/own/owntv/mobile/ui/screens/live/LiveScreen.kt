@@ -285,6 +285,7 @@ fun LiveScreen(
                                 SettingsRepository.SortMode.ALPHA -> R.string.settings_sort_alpha
                                 SettingsRepository.SortMode.ALPHA_DESC -> R.string.live_sort_desc
                                 SettingsRepository.SortMode.WATCHED -> R.string.live_sort_watched
+                                SettingsRepository.SortMode.NUMBER -> R.string.live_sort_number
                                 else -> R.string.content_epg_sort_provider
                             },
                         ),
@@ -295,6 +296,7 @@ fun LiveScreen(
                             SettingsRepository.SortMode.WATCHED to R.string.live_sort_watched,
                             SettingsRepository.SortMode.ALPHA to R.string.live_sort_asc,
                             SettingsRepository.SortMode.ALPHA_DESC to R.string.live_sort_desc,
+                            SettingsRepository.SortMode.NUMBER to R.string.live_sort_number,
                         ).forEach { (m, label) ->
                             androidx.compose.material3.DropdownMenuItem(
                                 text = { androidx.compose.material3.Text(stringResource(label) + if (m == sort) "  ✓" else "") },

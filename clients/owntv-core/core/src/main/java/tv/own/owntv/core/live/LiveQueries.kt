@@ -40,6 +40,7 @@ fun livePagingSource(
         when (key) {
             LiveKey.All -> when {
                 playlist -> channelDao.pagingAllOriginal(ids)
+                sort == SettingsRepository.SortMode.NUMBER -> channelDao.pagingAllNumber(ids)
                 sort == SettingsRepository.SortMode.ALPHA_DESC -> channelDao.pagingAllDesc(ids)
                 sort == SettingsRepository.SortMode.WATCHED -> channelDao.pagingAllWatched(profileId, ids)
                 else -> channelDao.pagingAll(ids)
@@ -55,6 +56,7 @@ fun livePagingSource(
                 if (!hasManualOrder(ctxKey)) {
                     when {
                         playlist -> channelDao.pagingByCategory(key.id)
+                        sort == SettingsRepository.SortMode.NUMBER -> channelDao.pagingByCategoryNumber(key.id)
                         sort == SettingsRepository.SortMode.ALPHA_DESC -> channelDao.pagingByCategoryAlphaDesc(key.id)
                         sort == SettingsRepository.SortMode.WATCHED -> channelDao.pagingByCategoryWatched(profileId, key.id)
                         else -> channelDao.pagingByCategoryAlpha(key.id)
