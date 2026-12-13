@@ -283,6 +283,11 @@ class LiveViewModel(
     val sortMode: StateFlow<SettingsRepository.SortMode> = settings.sortLive
         .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.SortMode.PLAYLIST)
 
+    /** Owner 13.12 (п.195): the Vizo sort menu picks the order directly. */
+    fun setSort(mode: SettingsRepository.SortMode) {
+        viewModelScope.launch { settings.setSortLive(mode) }
+    }
+
     fun toggleSort() {
         viewModelScope.launch {
             settings.setSortLive(

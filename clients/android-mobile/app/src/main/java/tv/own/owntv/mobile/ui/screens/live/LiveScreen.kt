@@ -122,6 +122,11 @@ fun LiveScreen(
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val count by vm.count.collectAsStateWithLifecycle()
     val sort by vm.sort.collectAsStateWithLifecycle()
+    // Owner 13.12 (п.195/199): in the Vizo theme — a sort menu and a list / tile / grid / poster view (parity with the TV).
+    val vizoTheme = app.yai.shells.vizo.LocalShellModes.current.selected == app.yai.shells.vizo.ShellMode.VIZO
+    val viewCtx = androidx.compose.ui.platform.LocalContext.current
+    var viewMode by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(LiveViewPrefs.get(viewCtx)) }
+    var sortMenu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val archiveOnly by vm.archiveOnly.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
     val providers by vm.providerNames.collectAsStateWithLifecycle()
@@ -271,13 +276,40 @@ fun LiveScreen(
                     inline = true,
                     modifier = Modifier.weight(1f),
                 )
-                StageTool(
-                    onClick = vm::toggleSort,
-                    icon = MobileIcons.Sort,
-                    label = stringResource(
-                        if (sort == SettingsRepository.SortMode.ALPHA) R.string.settings_sort_alpha else R.string.content_epg_sort_provider,
-                    ),
-                )
+                Box {
+                    StageTool(
+                        onClick = if (vizoTheme) ({ sortMenu = true }) else vm::toggleSort,
+                        icon = MobileIcons.Sort,
+                        label = stringResource(
+                            when (sort) {
+                                SettingsRepository.SortMode.ALPHA -> R.string.settings_sort_alpha
+                                SettingsRepository.SortMode.ALPHA_DESC -> R.string.live_sort_desc
+                                SettingsRepository.SortMode.WATCHED -> R.string.live_sort_watched
+                                else -> R.string.content_epg_sort_provider
+                            },
+                        ),
+                    )
+                    androidx.compose.material3.DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+                        listOf(
+                            SettingsRepository.SortMode.PLAYLIST to R.string.live_sort_none,
+                            SettingsRepository.SortMode.WATCHED to R.string.live_sort_watched,
+                            SettingsRepository.SortMode.ALPHA to R.string.live_sort_asc,
+                            SettingsRepository.SortMode.ALPHA_DESC to R.string.live_sort_desc,
+                        ).forEach { (m, label) ->
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { androidx.compose.material3.Text(stringResource(label) + if (m == sort) "  ✓" else "") },
+                                onClick = { vm.setSort(m); sortMenu = false },
+                            )
+                        }
+                    }
+                }
+                if (vizoTheme) {
+                    StageTool(
+                        onClick = { viewMode = viewMode.next(); LiveViewPrefs.set(viewCtx, viewMode) },
+                        icon = MobileIcons.Guide,
+                        label = stringResource(viewMode.label),
+                    )
+                }
                 StageTool(
                     onClick = vm::toggleArchiveOnly,
                     icon = MobileIcons.History,
@@ -316,6 +348,35 @@ fun LiveScreen(
                 )
             } else if (channels.itemCount == 0) {
                 EmptyChannels(query)
+            } else if (vizoTheme && viewMode != LiveViewMode.LIST) {
+                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                    columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(viewMode.columns),
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(count = channels.itemCount, key = channels.itemKey { it.id }) { index ->
+                        val channel = channels[index]
+                        if (channel != null) {
+                            LiveChannelCard(
+                                channel = channel,
+                                mode = viewMode,
+                                now = nowPlaying[channel.id]?.takeIf { it.stopMs > nowMs },
+                                current = showPreview && channel.id == playing?.id,
+                                onClick = {
+                                    when {
+                                        multiviewPending -> { tuner.selectWithoutPlaying(channel); onOpenPlayer() }
+                                        channel.id == playing?.id -> openFullscreen()
+                                        !previewOn -> { tuner.tune(channel.id); openFullscreen() }
+                                        else -> tuner.preview(channel.id)
+                                    }
+                                },
+                                onLongClick = { menuFor = channel },
+                            )
+                        }
+                    }
+                }
             } else {
                 LazyColumn(
                     state = listState,

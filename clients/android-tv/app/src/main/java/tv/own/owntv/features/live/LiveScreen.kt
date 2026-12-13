@@ -220,6 +220,7 @@ fun LiveScreen(
     val viewCtx = androidx.compose.ui.platform.LocalContext.current
     var viewMode by remember { mutableStateOf(LiveViewPrefs.get(viewCtx)) }
     var viewMenu by remember { mutableStateOf(false) }
+    var sortMenu by remember { mutableStateOf(false) }
     val gridView = vizoTheme && !mateLayout && viewMode != LiveViewMode.LIST
     // Right from the rail on an empty list: the list's search box, so a search with no results can be cleared.
     val listSearchFocus = remember { FocusRequester() }
@@ -853,8 +854,13 @@ fun LiveScreen(
                     tv.own.owntv.ui.stage.StageTool(
                         text = null,
                         icon = OwnTVIcon.SORT,
-                        value = if (sortMode == tv.own.owntv.core.settings.SettingsRepository.SortMode.ALPHA) stringResource(R.string.settings_sort_alpha) else stringResource(R.string.content_epg_sort_provider),
-                        onClick = vm::toggleSort,
+                        value = when (sortMode) {
+                            tv.own.owntv.core.settings.SettingsRepository.SortMode.ALPHA -> stringResource(R.string.settings_sort_alpha)
+                            tv.own.owntv.core.settings.SettingsRepository.SortMode.ALPHA_DESC -> stringResource(R.string.live_sort_desc)
+                            tv.own.owntv.core.settings.SettingsRepository.SortMode.WATCHED -> stringResource(R.string.live_sort_watched)
+                            else -> stringResource(R.string.content_epg_sort_provider)
+                        },
+                        onClick = if (vizoTheme && !mateLayout) ({ sortMenu = true }) else vm::toggleSort,
                     )
                     if (vizoTheme && !mateLayout) {
                         tv.own.owntv.ui.stage.StageTool(
@@ -1189,6 +1195,30 @@ fun LiveScreen(
     }
 
     // Long-press a channel → quick actions.
+    if (sortMenu) {
+        val sFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { sFocus.requestFocus() } }
+        tv.own.owntv.ui.stage.StagePopup(
+            onDismiss = { sortMenu = false },
+            title = stringResource(tv.own.owntv.core.R.string.live_sort_title),
+            body = null,
+            buttons = { tv.own.owntv.ui.stage.StageButton(stringResource(R.string.common_cancel), onClick = { sortMenu = false }, height = 56.mpx, textSize = 19) },
+        ) {
+            listOf(
+                tv.own.owntv.core.settings.SettingsRepository.SortMode.PLAYLIST to tv.own.owntv.core.R.string.live_sort_none,
+                tv.own.owntv.core.settings.SettingsRepository.SortMode.WATCHED to tv.own.owntv.core.R.string.live_sort_watched,
+                tv.own.owntv.core.settings.SettingsRepository.SortMode.ALPHA to tv.own.owntv.core.R.string.live_sort_asc,
+                tv.own.owntv.core.settings.SettingsRepository.SortMode.ALPHA_DESC to tv.own.owntv.core.R.string.live_sort_desc,
+            ).forEach { (m, label) ->
+                tv.own.owntv.ui.stage.StagePopupOption(
+                    title = stringResource(label),
+                    chosen = m == sortMode,
+                    onClick = { vm.setSort(m); sortMenu = false },
+                    modifier = if (m == sortMode) Modifier.focusRequester(sFocus) else Modifier,
+                )
+            }
+        }
+    }
     if (viewMenu) {
         val vFocus = remember { FocusRequester() }
         LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { vFocus.requestFocus() } }

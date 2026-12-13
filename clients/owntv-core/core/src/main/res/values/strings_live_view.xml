@@ -5,4 +5,9 @@
     <string name="live_view_tile">Tile</string>
     <string name="live_view_grid">Grid</string>
     <string name="live_view_poster">Poster</string>
+    <string name="live_sort_desc">Z–A</string>
+    <string name="live_sort_watched">Watched first</string>
+    <string name="live_sort_none">No sorting</string>
+    <string name="live_sort_asc">A–Z</string>
+    <string name="live_sort_title">Sort</string>
 </resources>

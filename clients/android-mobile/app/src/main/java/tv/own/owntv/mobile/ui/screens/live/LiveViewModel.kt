@@ -348,6 +348,11 @@ class LiveViewModel(
     /** The order tool: Provider (the playlist's own) or A–Z, one tap between them as on the TV. */
     val sort: StateFlow<SettingsRepository.SortMode> = sortMode
 
+    /** Owner 13.12 (п.195): the Vizo sort menu picks the order directly. */
+    fun setSort(mode: SettingsRepository.SortMode) {
+        viewModelScope.launch { settings.setSortLive(mode) }
+    }
+
     fun toggleSort() {
         viewModelScope.launch {
             settings.setSortLive(

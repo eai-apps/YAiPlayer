@@ -5,4 +5,9 @@
     <string name="live_view_tile">Kacheln</string>
     <string name="live_view_grid">Raster</string>
     <string name="live_view_poster">Plakat</string>
+    <string name="live_sort_desc">Z–A</string>
+    <string name="live_sort_watched">Zuletzt gesehen zuerst</string>
+    <string name="live_sort_none">Ohne Sortierung</string>
+    <string name="live_sort_asc">A–Z</string>
+    <string name="live_sort_title">Sortierung</string>
 </resources>

@@ -290,6 +290,26 @@ interface ChannelDao {
     @Query("SELECT * FROM channels WHERE sourceId IN (:sourceIds) ORDER BY sourceId ASC, sortOrder ASC, name ASC")
     fun pagingAllOriginal(sourceIds: List<Long>): PagingSource<Int, ChannelEntity>
 
+    // Owner 13.12 (п.195): Televizo-style sort menu — Z–A, and «watched first» (the app keeps one history row per channel,
+    // not a view count, so «most watched» means the channels watched most recently, then the rest A–Z).
+    @Query("SELECT * FROM channels WHERE sourceId IN (:sourceIds) ORDER BY name DESC")
+    fun pagingAllDesc(sourceIds: List<Long>): PagingSource<Int, ChannelEntity>
+
+    @Query("SELECT * FROM channels WHERE categoryId = :categoryId ORDER BY name DESC")
+    fun pagingByCategoryAlphaDesc(categoryId: Long): PagingSource<Int, ChannelEntity>
+
+    @Query(
+        "SELECT c.* FROM channels c LEFT JOIN watch_history h ON h.itemId = c.id AND h.mediaType = 'LIVE' AND h.profileId = :profileId " +
+            "WHERE c.sourceId IN (:sourceIds) ORDER BY (h.watchedAt IS NULL) ASC, h.watchedAt DESC, c.name ASC",
+    )
+    fun pagingAllWatched(profileId: Long, sourceIds: List<Long>): PagingSource<Int, ChannelEntity>
+
+    @Query(
+        "SELECT c.* FROM channels c LEFT JOIN watch_history h ON h.itemId = c.id AND h.mediaType = 'LIVE' AND h.profileId = :profileId " +
+            "WHERE c.categoryId = :categoryId ORDER BY (h.watchedAt IS NULL) ASC, h.watchedAt DESC, c.name ASC",
+    )
+    fun pagingByCategoryWatched(profileId: Long, categoryId: Long): PagingSource<Int, ChannelEntity>
+
     // --- Catch-up rail: every channel whose provider advertises an archive. A filter over the same
     //     rows as ALL, so it needs no sync work and stays correct after every re-sync. Deliberately
     //     independent of the guide: `catchup` comes from the playlist, so these lists are populated

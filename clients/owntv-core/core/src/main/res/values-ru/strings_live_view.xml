@@ -5,4 +5,9 @@
     <string name="live_view_tile">Плитка</string>
     <string name="live_view_grid">Сетка</string>
     <string name="live_view_poster">Плакат</string>
+    <string name="live_sort_desc">По убыванию (Я–А)</string>
+    <string name="live_sort_watched">Просматриваемые сверху</string>
+    <string name="live_sort_none">Без сортировки</string>
+    <string name="live_sort_asc">По возрастанию (А–Я)</string>
+    <string name="live_sort_title">Сортировка</string>
 </resources>
