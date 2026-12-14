@@ -63,7 +63,8 @@ enum class HeroKind {
 data class HomeConfig(
     val order: List<HomeRow> = HomeRow.entries.toList(),
     // Owner 17.11: «Сейчас в тренде» is off until turned on in Settings → Home screen.
-    val hidden: Set<HomeRow> = setOf(HomeRow.RECENT_CHANNELS, HomeRow.TRENDING),
+    // Owner 14.12 (п.221): Home keeps «Продолжить просмотр» and the category tiles — «Сейчас в эфире» and «Все каналы» are off.
+    val hidden: Set<HomeRow> = setOf(HomeRow.RECENT_CHANNELS, HomeRow.TRENDING, HomeRow.NOW_ON_AIR, HomeRow.ALL_CHANNELS),
     val heroIncludeLive: Boolean = true,
     val heroIncludeMovies: Boolean = true,
     val heroIncludeSeries: Boolean = true,
@@ -91,15 +92,21 @@ data class HomeConfig(
         put("recentLiveMode", recentLiveMode.name)
         put("favoriteLiveMode", favoriteLiveMode.name)
         put("trendingStyle", trendingStyle.name)
+        put("v", CONFIG_VERSION)
     }
 
     companion object {
+        private const val CONFIG_VERSION = 2
+
         fun fromJson(raw: String?): HomeConfig {
             if (raw.isNullOrBlank()) return HomeConfig()
             val obj = runCatching { JSONObject(raw) }.getOrNull() ?: return HomeConfig()
             val storedOrder = obj.optJSONArray("order").toHomeRows()
-            val hidden = if (obj.has("hidden")) obj.optJSONArray("hidden").toHomeRows().toSet()
+            var hidden = if (obj.has("hidden")) obj.optJSONArray("hidden").toHomeRows().toSet()
                 else HomeConfig().hidden
+            // Owner 14.12 (п.221): once, for a config saved before version 2, hide the two rows he asked to remove.
+            // They can be turned back on in Settings → Home screen; the version is written on the next save.
+            if (obj.optInt("v", 1) < CONFIG_VERSION) hidden = hidden + setOf(HomeRow.NOW_ON_AIR, HomeRow.ALL_CHANNELS)
             return HomeConfig(
                 order = mergeOrder(storedOrder),
                 hidden = hidden,

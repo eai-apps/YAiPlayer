@@ -34,11 +34,14 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     var selected by mutableStateOf(available.firstOrNull { it.name == preferences.getString("mode", null) } ?: ShellMode.CLASSIC)
         private set
     internal var page by mutableStateOf<DialogPage?>(null)
+    // Owner 14.12 (п.224): «Назад» из выбора темы закрывает окно сразу, если его открыли не из окна настроек Vizo.
+    internal var appearanceFromSettings by mutableStateOf(false)
     internal var transition by mutableIntStateOf(0)
         private set
 
     fun openSettings() { page = DialogPage.SETTINGS }
-    fun openAppearance() { page = DialogPage.APPEARANCE }
+    fun openAppearance() { appearanceFromSettings = false; page = DialogPage.APPEARANCE }
+    internal fun openAppearanceFromSettings() { appearanceFromSettings = true; page = DialogPage.APPEARANCE }
     fun checkUpdates() { if (canCheckUpdates) page = DialogPage.UPDATE }
 
     internal fun select(mode: ShellMode) {
@@ -60,6 +63,14 @@ fun ShellModeHost(
     palette: VizoPalette,
     animate: Boolean = true,
     updateContent: (@Composable (onDismiss: () -> Unit) -> Unit)? = null,
+    /**
+     * Owner 14.12 (п.224): the app's own picker for the theme (title, options as value to label, the chosen value,
+     * pick, close), drawn like the rest of its settings menus. Without it the plain dialog below is used.
+     */
+    appearanceContent: (@Composable (
+        title: String, options: List<Pair<String, String>>, selected: String,
+        onSelect: (String) -> Unit, onDismiss: () -> Unit,
+    ) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val app = LocalContext.current.applicationContext
@@ -88,6 +99,14 @@ fun ShellModeHost(
         val page = modes.page
         if (page == DialogPage.UPDATE) {
             updateContent?.invoke { modes.page = DialogPage.SETTINGS }
+        } else if (page == DialogPage.APPEARANCE && appearanceContent != null) {
+            val options = modes.available.map { it.name to stringResource(it.title) }
+            fun close() { modes.page = if (modes.appearanceFromSettings) DialogPage.SETTINGS else null }
+            appearanceContent(
+                stringResource(R.string.shell_appearance), options, modes.selected.name,
+                { picked -> ShellMode.entries.firstOrNull { it.name == picked }?.let(modes::select) },
+                ::close,
+            )
         } else if (page != null) {
             ShellModeDialog(modes, page, palette)
         }
@@ -98,7 +117,7 @@ fun ShellModeHost(
 private fun ShellModeDialog(modes: ShellModes, page: DialogPage, palette: VizoPalette) {
     val first = remember { FocusRequester() }
     fun back() {
-        modes.page = if (page == DialogPage.APPEARANCE) DialogPage.SETTINGS else null
+        modes.page = if (page == DialogPage.APPEARANCE && modes.appearanceFromSettings) DialogPage.SETTINGS else null
     }
 
     Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -111,7 +130,7 @@ private fun ShellModeDialog(modes: ShellModes, page: DialogPage, palette: VizoPa
             val title = if (page == DialogPage.SETTINGS) R.string.vizo_settings else R.string.shell_appearance
             VizoText(stringResource(title), palette.text, size = 23, strong = true)
             if (page == DialogPage.SETTINGS) {
-                VizoButton(stringResource(R.string.shell_appearance), palette, modes::openAppearance,
+                VizoButton(stringResource(R.string.shell_appearance), palette, modes::openAppearanceFromSettings,
                     Modifier.fillMaxWidth().focusRequester(first), accent = true)
                 VizoText(stringResource(modes.selected.title), palette.muted)
                 if (modes.canCheckUpdates) {

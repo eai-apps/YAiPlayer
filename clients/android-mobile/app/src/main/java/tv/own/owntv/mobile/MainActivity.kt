@@ -176,6 +176,16 @@ open class MainActivity : FragmentActivity() {
                                 updateContent = if (BuildConfig.SELF_UPDATE) @androidx.compose.runtime.Composable { dismiss ->
                                     tv.own.owntv.mobile.ui.screens.settings.UpdateSheet(onDismiss = dismiss, checkOnOpen = true)
                                 } else null,
+                                // Owner 14.12 (п.224): the theme chooser is a sheet like the other settings.
+                                appearanceContent = @androidx.compose.runtime.Composable { title, options, selected, onSelect, onDismiss ->
+                                    tv.own.owntv.mobile.ui.screens.settings.SettingsChoiceSheet(
+                                        title = title,
+                                        choices = options.map { (value, label) -> tv.own.owntv.mobile.ui.screens.settings.SettingsChoice(value, label) },
+                                        selected = selected,
+                                        onSelect = onSelect,
+                                        onDismiss = onDismiss,
+                                    )
+                                },
                             ) {
                                 MobileShell(windowWidthDp = LocalConfiguration.current.screenWidthDp)
                             }

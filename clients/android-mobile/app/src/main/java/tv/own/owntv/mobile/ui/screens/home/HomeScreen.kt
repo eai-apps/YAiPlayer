@@ -837,7 +837,10 @@ private fun ChannelRail(
     }
 }
 
-/** Owner 14.12 (п.214): the channel categories as tiles in two rows that scroll sideways — name and channel count. */
+/**
+ * Owner 14.12 (п.214, п.222): the channel categories as cards like «Продолжить просмотр» — a 190 dp 16:9 still with the
+ * name set large on a soft gradient, and the channel count under it.
+ */
 @Composable
 private fun CategoryTiles(
     title: String,
@@ -847,33 +850,37 @@ private fun CategoryTiles(
     val palette = LocalStagePalette.current
     Column {
         RowHeading(title, count = categories.size)
-        androidx.compose.foundation.lazy.grid.LazyHorizontalGrid(
-            rows = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(horizontal = 18.dp),
-            modifier = Modifier.height(138.dp),
-        ) {
-            items(count = categories.size, key = { categories[it].categoryId }) { index ->
-                val rail = categories[index]
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 18.dp)) {
+            items(categories, key = { it.categoryId }) { rail ->
                 val interaction = remember { MutableInteractionSource() }
-                Row(
-                    Modifier
-                        .width(168.dp).height(64.dp)
-                        .clip(RoundedCornerShape(StageRadii.Row))
-                        .background(palette.ink.copy(alpha = 0.06f))
-                        .stageClickable(interaction, { onOpen(rail.categoryId) }, null)
-                        .padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        tv.own.owntv.core.live.ProviderTags.parse(rail.title).name,
-                        color = palette.text, fontSize = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp), fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
+                val name = tv.own.owntv.core.live.ProviderTags.parse(rail.title).name.ifBlank { rail.title }
+                val hue = ((rail.categoryId * 47L) % 360L).toFloat().let { if (it < 0f) it + 360f else it }
+                Column(Modifier.width(190.dp).stageClickable(interaction, { onOpen(rail.categoryId) }, null)) {
+                    StageStill(imageUrl = null) {
+                        Box(
+                            Modifier.matchParentSize().background(
+                                androidx.compose.ui.graphics.Brush.linearGradient(
+                                    listOf(Color.hsv(hue, 0.55f, 0.46f), Color.hsv((hue + 40f) % 360f, 0.6f, 0.2f), palette.cardSolid),
+                                ),
+                            ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                name,
+                                style = stageText(19f, 800),
+                                color = Color.White,
+                                textAlign = TextAlign.Center,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                        }
+                    }
+                    if (rail.count > 0) Text(
+                        pluralStringResource(R.plurals.content_live_channel_count, rail.count, rail.count),
+                        style = stageText(11f, 500), color = palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 6.dp),
                     )
-                    if (rail.count > 0) Text(rail.count.toString(), color = palette.dim, fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp))
                 }
             }
         }

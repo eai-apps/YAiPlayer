@@ -453,6 +453,13 @@ open class MainActivity : ComponentActivity() {
                         updateContent = if (BuildConfig.SELF_UPDATE) @androidx.compose.runtime.Composable { dismiss ->
                             tv.own.owntv.features.update.UpdateDialog(onDismiss = dismiss, checkOnOpen = true)
                         } else null,
+                        // Owner 14.12 (п.224): the theme chooser looks like the other settings menus.
+                        appearanceContent = @androidx.compose.runtime.Composable { title, options, selected, onSelect, onDismiss ->
+                            tv.own.owntv.features.settings.PickerDialog(
+                                title = title, options = options, selected = selected,
+                                onSelect = onSelect, onDismiss = onDismiss,
+                            )
+                        },
                     ) {
                     Box(
                         modifier = Modifier.fillMaxSize()
