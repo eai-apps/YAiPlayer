@@ -26,6 +26,8 @@ permissions:
 jobs:
   test:
     name: Unit tests
+    # A documentation commit can say [skip desktop] so it does not publish another beta.
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip desktop]')
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -54,6 +56,7 @@ jobs:
   build:
     name: Package ${{ matrix.os }}
     needs: test
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip desktop]')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     strategy:
@@ -129,7 +132,7 @@ jobs:
   release:
     name: Pre-release desktop-beta
     needs: build
-    if: github.ref == 'refs/heads/test/desktop'
+    if: github.ref == 'refs/heads/test/desktop' && (github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip desktop]'))
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -199,12 +202,14 @@ jobs:
           fi
           printf '%s\n' "${files[@]}"
           if ! gh release create "$TAG" "${files[@]}" \
+            --target "${{ github.sha }}" \
             --prerelease \
             --title "$TAG" \
             --notes "YAiPlayer Desktop ${version}. Установщики Windows (NSIS и portable) и macOS (arm64, x64). Без подписи и без notarization."; then
             echo "release create failed, retrying once"
             sleep 20
             gh release create "$TAG" "${files[@]}" \
+              --target "${{ github.sha }}" \
               --prerelease \
               --title "$TAG" \
               --notes "YAiPlayer Desktop ${version}. Установщики Windows (NSIS и portable) и macOS (arm64, x64). Без подписи и без notarization."

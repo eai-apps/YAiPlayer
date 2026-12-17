@@ -9,12 +9,13 @@
 - Шрифты Onest (текст) и Unbounded (заголовки и название) подключены через `@font-face` из `apps/web/src/assets/fonts/`.
 - Иконки Windows (`.ico`, 16–256), macOS (`.icns`), PNG, фон `.dmg` и картинки NSIS собраны из `brand/logo.svg` с полями.
 - Убраны кнопки доната, спонсорства, ссылки на GitHub, сайт и блог автора, пункт меню «проверить обновления». Автообновление с GitHub автора выключено (`YAI_ENABLE_UPSTREAM_UPDATES` не задаётся в собранном приложении).
-- `LICENSE.md` не менялся. В установщик он кладётся как `LICENSE-IPTVnator-MIT.txt` (`extraResources` и `extraFiles`).
+- `LICENSE.md` не менялся. В установщик он кладётся как `LICENSE-IPTVnator-MIT.txt`: на macOS в `Contents/Resources`, на Windows рядом с exe.
 - Сборка: `.github/workflows/desktop.yml`. Windows: NSIS и portable. macOS: DMG arm64 и x64, ad-hoc подпись electron-builder, без Apple ID и notarization. Успешная сборка ветки `test/desktop` публикует pre-release `desktop-beta-N`.
+- Последний pre-release: https://github.com/eai-apps/YAiPlayer/releases/tag/desktop-beta-1 — версия **0.1.0**, коммит сборки `dd8a0ba1`. Прогон: https://github.com/eai-apps/YAiPlayer/actions/runs/49965352562. Файлы: `YAiPlayer-Desktop-0.1.0-win-x64.exe`, `YAiPlayer-Desktop-0.1.0-win-x64-portable.exe`, `YAiPlayer-Desktop-0.1.0-mac-arm64.dmg`, `YAiPlayer-Desktop-0.1.0-mac-x64.dmg`. Подписи и notarization нет.
 
 ## Как собрать и запустить локально
 
-Нужны Node.js 22.24+ (или 24.22+) и pnpm 10.33.0. Из папки `desktop/`:
+Нужны Node.js 24.22.1 (как в `.nvmrc` и в CI; на Node 22 падают юнит-тесты web) и pnpm 10.33.0. Из папки `desktop/`:
 
 ```bash
 corepack enable
@@ -29,16 +30,17 @@ pnpm exec nx serve web
 pnpm exec nx serve electron-backend
 ```
 
-Установщики (на своей системе; подпись не нужна):
+Установщики собирает `nx run electron-backend:make`: прямой вызов electron-builder пакует исходники и не находит `main.js`. На своей системе, без подписи:
 
 ```bash
 pnpm exec nx run electron-backend:build --configuration=production
 pnpm exec nx run electron-backend:generate-builder-metadata
 pnpm exec nx run web-backend:build
 pnpm exec nx run web:build-hosted
-pnpm exec electron-builder --win nsis portable --x64 --publish never
-pnpm exec electron-builder --mac dmg --x64 --arm64 --publish never
+pnpm exec nx run electron-backend:make --arch=x64 --publishPolicy=never
 ```
+
+На macOS второй прогон затирает DMG, поэтому arm64 сохраняют отдельно и затем собирают x64, как в workflow.
 
 Файлы появятся в `desktop/dist/executables/`:
 
@@ -78,3 +80,4 @@ pnpm exec nx test electron-backend --output-style=static
 
 - Cursor, 17.12.2026: проверка записи в `eai-apps/YAiPlayer`, ветка `test/desktop` от `test/account-login`. Пустой push уже запустил чужие Build, Tests и WHATS_NEW check, потому что у `build.yml`, `tests.yml` и `whats-new-check.yml` нет фильтра путей.
 - Cursor: копия IPTVnator в `desktop/`, бренд YAiPlayer, отключение чужого обновления и донатов, workflow `.github/workflows/desktop.yml`. Задача 2 (вход в аккаунт) не делалась.
+- Cursor, 17.12.2026, 04:29 (Europe/Berlin): Desktop на `dd8a0ba1` зелёный. Опубликован pre-release `desktop-beta-1`. `gh release create` без `--target` ставит тег на `main`; тег перенесён на коммит сборки. Чужие workflow на push в `test/desktop` стартуют. Вне desktop упали Workers `yaiplayer-bot` и Android-тест Room migration (`junit:junit:4.13.2` не скачался). `telegram-bot` и `clients/` не менялись.
