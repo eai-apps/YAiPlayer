@@ -79,6 +79,7 @@ describe('pinned relay certificate', () => {
     let server: Server;
     let pin: string;
     let port: number;
+    let requests = 0;
 
     beforeAll(async () => {
         await new Promise<void>((resolve, reject) => {
@@ -94,6 +95,7 @@ describe('pinned relay certificate', () => {
         const keyPem = readFileSync('/tmp/yai-relay.key');
         pin = createHash('sha256').update(new X509Certificate(certPem).raw).digest('hex');
         server = createServer({ cert: certPem, key: keyPem }, (_req, res) => {
+            requests += 1;
             res.writeHead(200, { 'content-type': 'application/json' });
             res.end('{"ok":true}');
         });
@@ -106,6 +108,7 @@ describe('pinned relay certificate', () => {
     });
 
     it('accepts the pinned certificate and rejects a different pin', async () => {
+        requests = 0;
         const { pinnedRelayTransport } = await import('./http');
         const good = await pinnedRelayTransport(pin)({
             method: 'GET',
@@ -120,5 +123,7 @@ describe('pinned relay certificate', () => {
                 headers: {},
             })
         ).rejects.toThrow(/certificate mismatch/);
+        // The request (token, password) never reached a relay with a wrong certificate.
+        expect(requests).toBe(1);
     });
 });

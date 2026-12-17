@@ -1,3 +1,4 @@
+import * as tls from 'node:tls';
 import { createHash } from 'node:crypto';
 import https, { type RequestOptions } from 'node:https';
 import {
@@ -63,58 +64,64 @@ export function fetchTransport(timeoutMs = 15_000): Transport {
 }
 
 /**
- * HTTPS to a relay with the pinned leaf certificate. A pin mismatch throws
- * before the body is trusted. `rejectUnauthorized` is off because the pin,
- * not a public CA, is the identity — the same rule as Android.
+ * HTTPS to a relay with the pinned leaf certificate. The pin is checked right
+ * after the TLS handshake and BEFORE any byte of the request (Authorization
+ * token, password, body) is written, as Android does in its TrustManager.
+ * `rejectUnauthorized` is off because the pin, not a public CA, is the identity.
  */
 export function pinnedRelayTransport(expectedPin: string, timeoutMs = 15_000): Transport {
     const pin = expectedPin.toLowerCase();
     return (request) =>
         new Promise((resolve, reject) => {
             const url = new URL(request.url);
-            const req = https.request(
-                {
-                    protocol: url.protocol,
-                    hostname: url.hostname,
-                    port: url.port || 443,
-                    path: `${url.pathname}${url.search}`,
-                    method: request.method,
-                    headers: request.headers,
-                    rejectUnauthorized: false,
-                    servername: '',
-                    timeout: timeoutMs,
-                    ALPNProtocols: ['http/1.1'],
-                } as RequestOptions,
-                (res) => {
-                    const cert = (
-                        res.socket as unknown as {
-                            getPeerCertificate?: () => { raw?: Buffer };
-                        }
-                    ).getPeerCertificate?.();
-                    const raw = cert?.raw;
-                    const got = raw
-                        ? createHash('sha256').update(raw).digest('hex')
-                        : '';
-                    if (got !== pin) {
-                        res.resume();
-                        req.destroy();
-                        reject(new Error('relay certificate mismatch'));
-                        return;
-                    }
-                    const chunks: Buffer[] = [];
-                    res.on('data', (chunk) => chunks.push(chunk as Buffer));
-                    res.on('end', () =>
-                        resolve({
-                            status: res.statusCode ?? 0,
-                            body: Buffer.concat(chunks).toString('utf8'),
-                        })
-                    );
-                }
+            const port = Number(url.port || 443);
+            const socket = tls.connect({
+                host: url.hostname,
+                port,
+                rejectUnauthorized: false,
+                ALPNProtocols: ['http/1.1'],
+            });
+            socket.setTimeout(timeoutMs, () =>
+                socket.destroy(new Error('relay timeout'))
             );
-            req.on('timeout', () => req.destroy(new Error('relay timeout')));
-            req.on('error', (error) => reject(error));
-            if (request.body) req.write(request.body);
-            req.end();
+            socket.once('error', (error) => reject(error));
+            socket.once('secureConnect', () => {
+                const raw = socket.getPeerCertificate()?.raw;
+                const got = raw
+                    ? createHash('sha256').update(raw).digest('hex')
+                    : '';
+                if (got !== pin) {
+                    socket.destroy();
+                    reject(new Error('relay certificate mismatch'));
+                    return;
+                }
+                const req = https.request(
+                    {
+                        protocol: url.protocol,
+                        hostname: url.hostname,
+                        port,
+                        path: `${url.pathname}${url.search}`,
+                        method: request.method,
+                        headers: request.headers,
+                        rejectUnauthorized: false,
+                        createConnection: () => socket,
+                    } as RequestOptions,
+                    (res) => {
+                        const chunks: Buffer[] = [];
+                        res.on('data', (chunk) => chunks.push(chunk as Buffer));
+                        res.on('end', () => {
+                            socket.end();
+                            resolve({
+                                status: res.statusCode ?? 0,
+                                body: Buffer.concat(chunks).toString('utf8'),
+                            });
+                        });
+                    }
+                );
+                req.on('error', (error) => reject(error));
+                if (request.body) req.write(request.body);
+                req.end();
+            });
         });
 }
 
