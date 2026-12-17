@@ -242,7 +242,6 @@
         "artifactName": "YAiPlayer-Desktop-${version}-win-${arch}.${ext}",
         "icon": "apps/web/src/assets/icons/icon.png",
         "signAndEditExecutable": false,
-        "publisherName": "YAiPlayer",
         "legalTrademarks": "© YAiPlayer"
     },
     "nsis": {
