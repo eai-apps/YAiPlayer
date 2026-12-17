@@ -30,7 +30,6 @@ import {
     RadioGroupDirective,
     RadioOptionDirective,
 } from '@iptvnator/ui/components/radio-group';
-import { SERVER_GUIDES } from './settings-server-about-dialog.component';
 import { SettingsHostedDevicesComponent } from './settings-hosted-devices.component';
 import { SettingsSyncStatusComponent } from './settings-sync-status.component';
 
@@ -99,7 +98,6 @@ class HostedServerDrafts {
     styles: [':host { display: contents; }'],
 })
 export class SettingsHostedServerComponent {
-    readonly guides = SERVER_GUIDES;
     readonly modeOptions = (Object.keys(ACCESS_MODE_LABELS) as Mode[]).map(
         (mode) => ({ mode, labelKey: ACCESS_MODE_LABELS[mode] })
     );

@@ -87,27 +87,6 @@
                         {{ 'HOSTED_SERVER.CONNECTED_LOCAL' | translate }}
                     </p>
                 }
-                <a
-                    mat-icon-button
-                    class="settings-card__help"
-                    [href]="guides.connection"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    [title]="
-                        (supportsHosting
-                            ? 'HOSTED_SERVER.CLIENT_GUIDE'
-                            : 'SOURCE_SYNC.SETUP_GUIDE'
-                        ) | translate
-                    "
-                    [attr.aria-label]="
-                        (supportsHosting
-                            ? 'HOSTED_SERVER.CLIENT_GUIDE'
-                            : 'SOURCE_SYNC.SETUP_GUIDE'
-                        ) | translate
-                    "
-                    data-test-id="source-server-help"
-                    ><mat-icon aria-hidden="true">help_outline</mat-icon></a
-                >
                 @if (
                     localUrl && sync.connection?.apiUrl !== localUrl + '/api'
                 ) {

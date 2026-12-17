@@ -1,19 +1,8 @@
-import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
-import { catchError, map } from 'rxjs';
+import { Injectable } from '@angular/core';
+import { EMPTY } from 'rxjs';
 import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('App update');
-
-const PRERELEASE_KEYWORDS = [
-    'beta',
-    'alpha',
-    'rc',
-    'preview',
-    'dev',
-    'canary',
-    'nightly',
-] as const;
 
 interface ParsedVersion {
     major: number;
@@ -40,11 +29,6 @@ function parseVersion(input: string): ParsedVersion | null {
     };
 }
 
-function hasPrereleaseKeyword(value: string): boolean {
-    const normalized = value.toLowerCase();
-    return PRERELEASE_KEYWORDS.some((keyword) => normalized.includes(keyword));
-}
-
 function compareVersions(a: ParsedVersion, b: ParsedVersion): number {
     if (a.major !== b.major) {
         return a.major - b.major;
@@ -57,46 +41,12 @@ function compareVersions(a: ParsedVersion, b: ParsedVersion): number {
 
 @Injectable({ providedIn: 'root' })
 export class SettingsAppVersionService {
-    private readonly http = inject(HttpClient);
-
     /**
-     * Returns the version of the released app
-     * Filters out pre-release versions (beta, alpha, rc)
+     * Does not query the upstream release feed. Settings then show no
+     * "newer version" note.
      */
     getAppVersion() {
-        return this.http
-            .get<{ created_at: string; name: string }[]>(
-                'https://api.github.com/repos/4gray/iptvnator/releases'
-            )
-            .pipe(
-                map((response) => {
-                    // Filter out pre-release versions (beta, alpha, rc, etc.)
-                    const stableReleases = response.filter((release) => {
-                        if (hasPrereleaseKeyword(release.name)) {
-                            return false;
-                        }
-
-                        const version = parseVersion(release.name);
-                        if (!version) return false;
-
-                        return !version.prerelease;
-                    });
-
-                    // Sort stable releases by creation date
-                    const sortedReleases = stableReleases.sort(
-                        (a, b) =>
-                            new Date(b.created_at).getTime() -
-                            new Date(a.created_at).getTime()
-                    );
-
-                    return sortedReleases[0];
-                }),
-                map((response) => response.name),
-                catchError((err) => {
-                    logger.error(err);
-                    throw new Error(err);
-                })
-            );
+        return EMPTY;
     }
 
     /**

@@ -10,16 +10,6 @@
                     [stateKey]="statusLabel()"
                     testId="hosted-server-status"
                 />
-                <a
-                    mat-icon-button
-                    class="settings-card__help"
-                    [href]="guides.desktop"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    [title]="'HOSTED_SERVER.SETUP_GUIDE' | translate"
-                    [attr.aria-label]="'HOSTED_SERVER.SETUP_GUIDE' | translate"
-                    ><mat-icon aria-hidden="true">help_outline</mat-icon></a
-                >
                 <div class="inline-actions">
                     @if (status().state === 'running') {
                         <button

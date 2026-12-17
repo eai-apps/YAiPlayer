@@ -873,14 +873,12 @@ describe('source server settings', () => {
         ).toBe(false);
     });
 
-    it('links directly to client setup instructions', () => {
+    it('does not offer an external setup guide', () => {
         expect(
             fixture.nativeElement.querySelector(
                 '[data-test-id="source-server-help"]'
-            ).href
-        ).toBe(
-            'https://github.com/4gray/iptvnator/blob/master/docker/README.md#connect-your-clients'
-        );
+            )
+        ).toBeNull();
     });
 
     it.each([401, 403])(
