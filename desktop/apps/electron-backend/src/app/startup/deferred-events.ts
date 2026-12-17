@@ -14,6 +14,7 @@
  */
 import { app } from 'electron';
 import { autoUpdater } from 'electron-updater';
+import { createPackagedMacZipUpdater } from '../services/mac-zip-updater';
 import { registerM3uSourceProbe } from '../events/m3u-source-probe';
 import { registerSourceProbeCancellation } from '../events/source-probe-control';
 import App from '../app';
@@ -77,7 +78,10 @@ export function bootstrapDeferredEvents(
         channel: readStoredAppUpdateChannel(),
         checkOnStartup: readStoredAppUpdateCheckOnStartup,
         getMainWindow: () => App.mainWindow,
-        updater: () => autoUpdater,
+        updater: () =>
+            process.platform === 'darwin'
+                ? createPackagedMacZipUpdater(context.appVersion)
+                : autoUpdater,
         // quitAndInstall() closes the windows before 'before-quit' fires
         // (macOS), so without this an armed close guard would intercept
         // the install's window close and strand the update.
@@ -85,6 +89,7 @@ export function bootstrapDeferredEvents(
         cancelPreparedQuit: () => windowCloseGuard.revokeAllowedClose(),
     });
     AppUpdateEvents.bootstrapAppUpdateEvents(appUpdateService);
+    appUpdateService.startPeriodicChecks();
     onAppUpdateChannelChange((channel) => appUpdateService.setChannel(channel));
 
     ElectronEvents.bootstrapElectronEvents();

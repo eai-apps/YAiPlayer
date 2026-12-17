@@ -171,7 +171,13 @@ export class AppUpdateReleaseCatalog {
     }
 
     private async loadPage(page: number): Promise<void> {
-        const url = `${appUpdateReleasesApiUrl(this.channel)}?per_page=${GITHUB_RELEASES_PER_PAGE}&page=${page}`;
+        const api = appUpdateReleasesApiUrl(this.channel);
+        if (!api) {
+            this.loadedReleasePages = page;
+            this.loadedAllReleases = true;
+            return;
+        }
+        const url = `${api}?per_page=${GITHUB_RELEASES_PER_PAGE}&page=${page}`;
         const response = await this.fetcher(url, {
             headers: {
                 Accept: 'application/vnd.github+json',

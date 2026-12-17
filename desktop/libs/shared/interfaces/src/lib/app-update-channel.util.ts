@@ -1,17 +1,10 @@
 /**
  * Desktop update channel. Electron only.
  *
- * `stable` follows the tagged releases of `4gray/iptvnator`; `nightly`
- * follows the prereleases that every master merge publishes to
- * `4gray/iptvnator-nightly`. The value is persisted with the other settings
- * in the renderer and mirrored into the main-process config by the
- * `SETTINGS_UPDATE` handler, because the startup update check runs before
- * any renderer exists to ask.
- *
- * Channel switches are forward-only on purpose: a nightly build stays
- * installed until the next stable version is newer than it. A downgrade
- * could land on a release that does not understand the database schema a
- * nightly migration already applied.
+ * Both saved values read the same YAiPlayer feed (`desktop-latest`).
+ * The old upstream repositories are not used. The value is persisted with
+ * the other settings and mirrored into the main process because the startup
+ * check runs before any renderer exists.
  */
 export type AppUpdateChannel = 'stable' | 'nightly';
 
@@ -38,45 +31,24 @@ export function normalizeAppUpdateChannel(value: unknown): AppUpdateChannel {
         : DEFAULT_APP_UPDATE_CHANNEL;
 }
 
-interface AppUpdateRepository {
-    owner: string;
-    repo: string;
-}
-
-const APP_UPDATE_REPOSITORIES: Record<AppUpdateChannel, AppUpdateRepository> = {
-    stable: { owner: '4gray', repo: 'iptvnator' },
-    nightly: { owner: '4gray', repo: 'iptvnator-nightly' },
-};
-
-export function appUpdateRepository(
-    channel: AppUpdateChannel
-): AppUpdateRepository {
-    return { ...APP_UPDATE_REPOSITORIES[channel] };
-}
-
 /**
- * Page a user can open to install by hand. `/releases/latest` never resolves
- * to a prerelease, and the nightly repository holds nothing else, so that
- * channel links to the release list instead.
+ * No page is opened from the interface. The app downloads the update itself.
+ * The argument is kept so existing callers still compile.
  */
-export function appUpdateReleasesPageUrl(channel: AppUpdateChannel): string {
-    const { owner, repo } = APP_UPDATE_REPOSITORIES[channel];
-    const base = `https://github.com/${owner}/${repo}/releases`;
-
-    return channel === 'stable' ? `${base}/latest` : base;
+export function appUpdateReleasesPageUrl(
+    _channel?: AppUpdateChannel
+): string {
+    return '';
 }
 
-/** The channel's release list; the page to browse when one version is missing. */
-export function appUpdateReleasesListUrl(channel: AppUpdateChannel): string {
-    const { owner, repo } = APP_UPDATE_REPOSITORIES[channel];
-
-    return `https://github.com/${owner}/${repo}/releases`;
+export function appUpdateReleasesListUrl(
+    _channel?: AppUpdateChannel
+): string {
+    return '';
 }
 
-export function appUpdateReleasesApiUrl(channel: AppUpdateChannel): string {
-    const { owner, repo } = APP_UPDATE_REPOSITORIES[channel];
-
-    return `https://api.github.com/repos/${owner}/${repo}/releases`;
+export function appUpdateReleasesApiUrl(_channel?: AppUpdateChannel): string {
+    return '';
 }
 
 const VERSION_PATTERN =

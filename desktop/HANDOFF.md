@@ -1,6 +1,6 @@
 # YAiPlayer Desktop — передача
 
-Версия приложения: **0.1.0**. Идентификатор: `app.yai.player.desktop`. Ветка: `test/desktop`. Папка: `desktop/`.
+Версия приложения: **0.1.1**. Идентификатор: `app.yai.player.desktop`. Ветка: `test/desktop`. Папка: `desktop/`. Ожидаемый pre-release этой сборки: **desktop-beta-2** (workflow берёт следующий номер после desktop-beta-1).
 
 ## Что сделано
 
@@ -8,7 +8,7 @@
 - Имя в окнах, меню, заголовке и переводах — YAiPlayer. Тёмная тема по умолчанию: фон `#040E0B`, поверхности `#0E1513`, акцент `#52DBC8`.
 - Шрифты Onest (текст) и Unbounded (заголовки и название) подключены через `@font-face` из `apps/web/src/assets/fonts/`.
 - Иконки Windows (`.ico`, 16–256), macOS (`.icns`), PNG, фон `.dmg` и картинки NSIS собраны из `brand/logo.svg` с полями.
-- Убраны кнопки доната, спонсорства, ссылки на GitHub, сайт и блог автора, пункт меню «проверить обновления». Автообновление с GitHub автора выключено (`YAI_ENABLE_UPSTREAM_UPDATES` не задаётся в собранном приложении).
+- Убраны кнопки доната, спонсорства, ссылки на GitHub, сайт и блог автора. `YAI_ENABLE_UPSTREAM_UPDATES` больше нигде не читается: лента `4gray/iptvnator` удалена. Обновления идут только с постоянной ленты `desktop-latest`.
 - `LICENSE.md` не менялся. В установщик он кладётся как `LICENSE-IPTVnator-MIT.txt`: на macOS в `Contents/Resources`, на Windows рядом с exe.
 - Сборка: `.github/workflows/desktop.yml`. Windows: NSIS и portable. macOS: DMG arm64 и x64, ad-hoc подпись electron-builder, без Apple ID и notarization. Успешная сборка ветки `test/desktop` публикует pre-release `desktop-beta-N`.
 - Последний pre-release: https://github.com/eai-apps/YAiPlayer/releases/tag/desktop-beta-1 — версия **0.1.0**, коммит сборки `dd8a0ba1`. Прогон: https://github.com/eai-apps/YAiPlayer/actions/runs/49965352562. Файлы: `YAiPlayer-Desktop-0.1.0-win-x64.exe`, `YAiPlayer-Desktop-0.1.0-win-x64-portable.exe`, `YAiPlayer-Desktop-0.1.0-mac-arm64.dmg`, `YAiPlayer-Desktop-0.1.0-mac-x64.dmg`. Подписи и notarization нет.
@@ -70,8 +70,8 @@ pnpm exec nx test electron-backend --output-style=static
 - переменные окружения сборки `IPTVNATOR_*` (не те, что написаны в настройках; видимые `YAI_ACCESS_TOKEN` и `YAI_MAX_PROVIDER_RESPONSE_MB` переименованы);
 - схема CSP `iptvnator-artwork:`;
 - каталоги вроде `tv-shell/.../org/tvshell/iptvnator` и файл `com.fourgray.iptvnator.metainfo.xml` (имя файла; в тексте имя приложения YAiPlayer);
-- ключ перевода `SUPPORT_SPONSORS_HINT` (карточка поддержки из экрана «О программе» убрана);
-- константы канала обновления `owner: '4gray'` в `libs/shared/interfaces/.../app-update-channel.util.ts` — юнит-тесты сверяют их, а собранное приложение запросы не отправляет;
+- ключи `SUPPORT_*`, `GITHUB_*`, `BUY_ME_A_COFFEE_*`, `LINK_GITHUB_*` удалены из всех файлов i18n;
+- константы `owner: '4gray'` из ленты обновлений удалены. Запросы к репозиторию автора приложение не отправляет;
 - история в `CHANGELOG.md`, `tools/release/` и тексте сайта в `apps/website/` (сайт в установщик не входит).
 
 Слово IPTVnator в интерфейсе, меню и заголовке заменено на YAiPlayer.
@@ -89,4 +89,14 @@ pnpm exec nx test electron-backend --output-style=static
 - Релиз desktop-beta-1: pre-release, четыре установщика с верными именами, LICENSE-IPTVnator-MIT.txt лежит в папке portable-сборки и в resources.
 - Иконки: .ico 16–256, PNG, картинки установщика NSIS, фон DMG — наши, по центру.
 - Найдено и исправлено: в окне «внешний плеер» была ссылка на wiki автора (github.com/4gray/iptvnator/wiki) — убрана.
-- Не исправлено (список для следующего прохода): `app.setName('iptvnator')` в electron-backend/main.ts (имя папки данных); неиспользуемые строки переводов про GitHub и спонсоров (в интерфейсе не показываются); пункт «обновления» в настройках «О программе» остаётся в интерфейсе, хотя проверка выключена; визуальная проверка на Windows и Mac руками владельца ещё не сделана.
+- Визуальная проверка на Windows и Mac руками владельца ещё не сделана.
+
+## Задание 17.12.2026: обновление, язык, Stalker, бренд, постоянная ссылка
+
+Версия в «О программе» и в `latest.yml`: **0.1.1**. Тег архива, который поставит workflow: **desktop-beta-2**. Постоянный тег: **desktop-latest** (на коммите сборки, не на `main`).
+
+1. **Сделано.** Windows: electron-updater, провайдер generic, лента `https://github.com/eai-apps/YAiPlayer/releases/download/desktop-latest`, канал `latest`, скачивание само, проверка при запуске (если в настройках не выключено) и каждые 4 часа. Кнопка «Обновить и перезапустить» / «Update and restart». «Проверить обновления» в «О программе». Ссылок на GitHub в этих экранах нет. Mac: electron-updater не используется. Две проверки кода `MacUpdater` (electron-builder 26.0.12): установка идёт через Squirrel.Mac (`Electron.autoUpdater`), обхода подписи нет, флаг `verifyUpdateCodeSignature` есть только у NSIS. Ad-hoc (`identity: "-"`) Squirrel.Mac не принимает. Свой путь: `MacZipUpdater` качает zip из `latest-mac.yml`, сверяет sha512 (base64), после выхода скрипт `yai-apply-update.sh` заменяет `.app` в «Программах», делает `xattr -dr com.apple.quarantine` и открывает снова. Код ленты 4gray (owner, репозитории, страницы релизов) удалён. `YAI_ENABLE_UPSTREAM_UPDATES` не включает её обратно.
+2. **Сделано.** Первый запуск: `ru` → русский, `de` → немецкий (перевод полный, ключи совпадают с английским), иначе английский. Сохранённый язык в `iptvnator:preferred-language` и в настройках важнее. Пустых ключей в `ru.json` не было. Тёмная тема при первом запуске и если тема не сохранена, независимо от системы.
+3. **Сделано.** Форма Stalker: название, URL, MAC, логин, пароль, переключатель «Генерировать серийный номер и ID из MAC» (включён), серийный номер, ID устройства, ID 2. Кнопки «Сгенерировать MAC» (`00:1A:79`) и «Надёжный MAC» (`59:41:49`). Серийник — первые 13 символов MD5(MAC), device id — SHA-256(MAC), device id 2 — SHA-256(серийника). Пустой MAC при сохранении заменяется надёжным. Подписи на русском и английском. Юнит-тесты `yai-stalker-device.spec.ts` проходят. Тесты формы на идентичность проходят; полный файл формы на этой машине упирается в память и в CI не добавлен.
+4. **Сделано.** `app.setName('YAiPlayer')`. До первого `userData` папка `iptvnator` копируется в `YAiPlayer`, если новой ещё нет; старая папка не удаляется, маркер `.migrated-from-iptvnator`. Из «О программе» и всех i18n убраны строки автора, GitHub и спонсоров. Ссылка на wiki автора не возвращалась.
+5. **Сделано в workflow, проверяется зелёной сборкой.** Архив `desktop-beta-N` по-прежнему с четырьмя установщиками, в имени которых есть версия. Дополнительно pre-release `desktop-latest`: `YAiPlayer-Desktop-win-x64.exe`, `YAiPlayer-Desktop-win-x64-portable.exe`, `YAiPlayer-Desktop-mac-arm64.dmg`, `YAiPlayer-Desktop-mac-x64.dmg`, zip и blockmap обеих платформ, `latest.yml`, `latest-mac.yml` (arm64 и x64 в одном файле). Старый `desktop-latest` удаляется и создаётся заново на `github.sha`, лишних файлов не остаётся. Сайт и Worker не менялись.

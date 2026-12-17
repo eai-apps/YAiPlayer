@@ -27,6 +27,21 @@ export enum Language {
 
 const SUPPORTED_LANGUAGES = new Set<string>(Object.values(Language));
 
+/**
+ * First-launch language. Russian systems use Russian. German is complete,
+ * so a German system uses German. Every other locale uses English.
+ * A saved choice does not go through this function.
+ */
+export function languageFromSystemLocale(
+    locale: string | null | undefined
+): Language {
+    const code = (locale ?? '').trim().toLowerCase().replace(/_/g, '-');
+    const primary = code.split('-')[0];
+    if (primary === 'ru') return Language.RUSSIAN;
+    if (primary === 'de') return Language.GERMAN;
+    return Language.ENGLISH;
+}
+
 /** Canonicalize saved language codes; legacy Portuguese was Brazilian. */
 export function normalizeAppLanguage(value: unknown): Language {
     const code =

@@ -56,7 +56,7 @@ export function onAppUpdateChannelChange(
  * YAiPlayer feed can opt in with an explicit `true`.
  */
 export function readStoredAppUpdateCheckOnStartup(): boolean {
-    return store.get(APP_UPDATE_CHECK_ON_STARTUP) === true;
+    return store.get(APP_UPDATE_CHECK_ON_STARTUP) !== false;
 }
 
 /** Mirrors a saved `Settings.checkForUpdatesOnStartup` for the next launch. */

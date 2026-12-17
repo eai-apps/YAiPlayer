@@ -4,7 +4,6 @@ import {
     appUpdateReleasesPageUrl,
     buildAppUpdateReleaseNotesNotFoundMessage,
     isAppUpdateReleaseNotesNotFoundMessage,
-    appUpdateRepository,
     appVersionChannel,
     compareAppVersions,
     normalizeAppUpdateChannel,
@@ -20,31 +19,12 @@ describe('app update channel util', () => {
         expect(normalizeAppUpdateChannel(null)).toBe('stable');
     });
 
-    it('maps each channel to its repository and pages', () => {
-        expect(appUpdateRepository('stable')).toEqual({
-            owner: '4gray',
-            repo: 'iptvnator',
-        });
-        expect(appUpdateRepository('nightly')).toEqual({
-            owner: '4gray',
-            repo: 'iptvnator-nightly',
-        });
-        // /releases/latest never resolves to a prerelease.
-        expect(appUpdateReleasesPageUrl('stable')).toBe(
-            'https://github.com/4gray/iptvnator/releases/latest'
-        );
-        expect(appUpdateReleasesPageUrl('nightly')).toBe(
-            'https://github.com/4gray/iptvnator-nightly/releases'
-        );
-        expect(appUpdateReleasesApiUrl('nightly')).toBe(
-            'https://api.github.com/repos/4gray/iptvnator-nightly/releases'
-        );
-        expect(appUpdateReleasesListUrl('stable')).toBe(
-            'https://github.com/4gray/iptvnator/releases'
-        );
-        expect(appUpdateReleasesListUrl('nightly')).toBe(
-            'https://github.com/4gray/iptvnator-nightly/releases'
-        );
+    it('does not expose a repository page', () => {
+        expect(appUpdateReleasesPageUrl('stable')).toBe('');
+        expect(appUpdateReleasesPageUrl('nightly')).toBe('');
+        expect(appUpdateReleasesApiUrl('nightly')).toBe('');
+        expect(appUpdateReleasesListUrl('stable')).toBe('');
+        expect(appUpdateReleasesListUrl('nightly')).toBe('');
     });
 
     it('recognises the not-found rejection through the IPC wrapper', () => {

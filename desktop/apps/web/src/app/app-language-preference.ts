@@ -1,16 +1,30 @@
-import { Language, normalizeAppLanguage } from '@iptvnator/shared/interfaces';
+import {
+    Language,
+    languageFromSystemLocale,
+    normalizeAppLanguage,
+} from '@iptvnator/shared/interfaces';
 
 export const PREFERRED_LANGUAGE_STORAGE_KEY = 'iptvnator:preferred-language';
 
-/** Read the saved hint before IndexedDB settings are available. */
+function systemLocale(): string {
+    try {
+        return typeof navigator === 'undefined' ? 'en' : navigator.language;
+    } catch {
+        return 'en';
+    }
+}
+
+/** Saved choice wins. Otherwise the system language, then English. */
 export function getInitialLanguage(): Language {
     try {
-        return normalizeAppLanguage(
-            localStorage.getItem(PREFERRED_LANGUAGE_STORAGE_KEY)
-        );
+        const saved = localStorage.getItem(PREFERRED_LANGUAGE_STORAGE_KEY);
+        if (saved && saved.trim()) {
+            return normalizeAppLanguage(saved);
+        }
     } catch {
-        return Language.ENGLISH;
+        return languageFromSystemLocale(systemLocale());
     }
+    return languageFromSystemLocale(systemLocale());
 }
 
 /** Mirror saved UI choices for the next cold start, including legacy aliases. */

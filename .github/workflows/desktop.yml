@@ -52,6 +52,8 @@ jobs:
         run: pnpm exec nx test web --output-style=static
       - name: Electron unit tests
         run: pnpm exec nx test electron-backend --output-style=static
+      - name: Stalker identity unit tests
+        run: pnpm exec nx test shared-interfaces --testPathPatterns=yai-stalker-device --output-style=static
 
   build:
     name: Package ${{ matrix.os }}
@@ -110,10 +112,26 @@ jobs:
               return 0
             fi
             pnpm exec nx run electron-backend:make --arch=arm64 --publishPolicy=never || return 1
-            mkdir -p "$RUNNER_TEMP/yai-dmgs"
-            cp -a dist/executables/*.dmg "$RUNNER_TEMP/yai-dmgs/"
+            mkdir -p "$RUNNER_TEMP/yai-mac/arm64"
+            shopt -s nullglob
+            cp -a dist/executables/*.dmg dist/executables/*.zip dist/executables/*.blockmap "$RUNNER_TEMP/yai-mac/arm64/" || true
+            if [ -f dist/executables/latest-mac.yml ]; then
+              cp dist/executables/latest-mac.yml "$RUNNER_TEMP/yai-mac/arm64/latest-mac.yml"
+            fi
             pnpm exec nx run electron-backend:make --arch=x64 --publishPolicy=never || return 1
-            cp -a "$RUNNER_TEMP/yai-dmgs/"*.dmg dist/executables/
+            mkdir -p "$RUNNER_TEMP/yai-mac/x64"
+            cp -a dist/executables/*.dmg dist/executables/*.zip dist/executables/*.blockmap "$RUNNER_TEMP/yai-mac/x64/" || true
+            if [ -f dist/executables/latest-mac.yml ]; then
+              cp dist/executables/latest-mac.yml "$RUNNER_TEMP/yai-mac/x64/latest-mac.yml"
+            fi
+            cp -a "$RUNNER_TEMP/yai-mac/arm64/"* dist/executables/
+            if [ -f "$RUNNER_TEMP/yai-mac/arm64/latest-mac.yml" ]; then
+              cp "$RUNNER_TEMP/yai-mac/arm64/latest-mac.yml" dist/executables/latest-mac-arm64.yml
+            fi
+            if [ -f "$RUNNER_TEMP/yai-mac/x64/latest-mac.yml" ]; then
+              cp "$RUNNER_TEMP/yai-mac/x64/latest-mac.yml" dist/executables/latest-mac-x64.yml
+            fi
+            rm -f dist/executables/latest-mac.yml
           }
           if ! package_app; then
             echo "package failed, retrying once"
@@ -128,6 +146,9 @@ jobs:
           path: |
             desktop/dist/executables/YAiPlayer-Desktop-*.exe
             desktop/dist/executables/YAiPlayer-Desktop-*.dmg
+            desktop/dist/executables/YAiPlayer-Desktop-*.zip
+            desktop/dist/executables/*.blockmap
+            desktop/dist/executables/*.yml
 
   release:
     name: Pre-release desktop-beta
@@ -214,3 +235,141 @@ jobs:
               --title "$TAG" \
               --notes "YAiPlayer Desktop ${version}. Установщики Windows (NSIS и portable) и macOS (arm64, x64). Без подписи и без notarization."
           fi
+      - name: Publish permanent desktop-latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - << 'PY'
+          import os, pathlib, shutil
+          root = pathlib.Path("artifacts")
+          version = pathlib.Path("desktop/package.json").read_text(encoding="utf-8")
+          import json
+          version = json.loads(version)["version"]
+          token = f"-{version}-"
+          stage = pathlib.Path("desktop-latest-stage")
+          if stage.exists():
+              shutil.rmtree(stage)
+          stage.mkdir()
+          wanted = []
+          for path in root.rglob("*"):
+              if not path.is_file():
+                  continue
+              name = path.name
+              if name in {"latest.yml", "latest-mac-arm64.yml", "latest-mac-x64.yml"} or name.endswith((".exe", ".dmg", ".zip", ".blockmap")):
+                  wanted.append(path)
+          def versionless(name: str) -> str:
+              return name.replace(token, "-", 1)
+          copied = {}
+          for path in wanted:
+              if path.name.startswith("latest-mac"):
+                  continue
+              target_name = path.name if path.name == "latest.yml" else versionless(path.name)
+              dest = stage / target_name
+              if path.suffix == ".yml" or path.name.endswith(".yml"):
+                  text = path.read_text(encoding="utf-8").replace(token, "-")
+                  dest.write_text(text, encoding="utf-8")
+              else:
+                  shutil.copy2(path, dest)
+              copied[dest.name] = dest
+          def files_block(text: str) -> str:
+              lines = text.splitlines()
+              block = []
+              capture = False
+              for line in lines:
+                  if line.startswith("files:"):
+                      capture = True
+                      continue
+                  if capture:
+                      if line.startswith(" ") or line.startswith("-") or line.strip() == "":
+                          if line.startswith(("path:", "sha512:", "releaseDate:", "version:")) and not line.startswith(" "):
+                              break
+                          block.append(line)
+                      else:
+                          break
+              return "\n".join(block).strip()
+          arm = root.rglob("latest-mac-arm64.yml")
+          intel = root.rglob("latest-mac-x64.yml")
+          arm_text = next(arm, None)
+          intel_text = next(intel, None)
+          chunks = []
+          header = None
+          for source in (arm_text, intel_text):
+              if source is None:
+                  continue
+              text = source.read_text(encoding="utf-8").replace(token, "-")
+              if header is None:
+                  header = text
+              block = files_block(text)
+              if block:
+                  chunks.append(block)
+          if header and chunks:
+              lines = header.splitlines()
+              kept = []
+              skip = False
+              for line in lines:
+                  if line.startswith("files:"):
+                      skip = True
+                      continue
+                  if skip:
+                      if line.startswith(" ") or line.startswith("-"):
+                          continue
+                      skip = False
+                  kept.append(line)
+              merged = ["version: " + version, "files:"]
+              for chunk in chunks:
+                  merged.append(chunk)
+              for line in kept:
+                  if line.startswith("version:"):
+                      continue
+                  merged.append(line)
+              (stage / "latest-mac.yml").write_text("\n".join(merged) + "\n", encoding="utf-8")
+          nsis = stage / "YAiPlayer-Desktop-win-x64.exe"
+          win_feed = stage / "latest.yml"
+          if nsis.exists():
+              import base64, hashlib, re
+              digest = base64.b64encode(hashlib.sha512(nsis.read_bytes()).digest()).decode("ascii")
+              release_date = ""
+              if win_feed.exists():
+                  match = re.search(r"^releaseDate:\s*(.+)$", win_feed.read_text(encoding="utf-8"), re.M)
+                  if match:
+                      release_date = match.group(1).strip()
+              lines = [
+                  f"version: {version}",
+                  "files:",
+                  "  - url: YAiPlayer-Desktop-win-x64.exe",
+                  f"    sha512: {digest}",
+                  f"    size: {nsis.stat().st_size}",
+                  "path: YAiPlayer-Desktop-win-x64.exe",
+                  f"sha512: {digest}",
+              ]
+              if release_date:
+                  lines.append(f"releaseDate: {release_date}")
+              win_feed.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          names = sorted(p.name for p in stage.iterdir())
+          print("desktop-latest files:", *names, sep="\n")
+          required = [
+              "YAiPlayer-Desktop-win-x64.exe",
+              "YAiPlayer-Desktop-win-x64-portable.exe",
+              "YAiPlayer-Desktop-mac-arm64.dmg",
+              "YAiPlayer-Desktop-mac-x64.dmg",
+              "latest.yml",
+              "latest-mac.yml",
+          ]
+          required.extend(
+              [
+                  "YAiPlayer-Desktop-mac-arm64.zip",
+                  "YAiPlayer-Desktop-mac-x64.zip",
+                  "YAiPlayer-Desktop-win-x64.exe.blockmap",
+              ]
+          )
+          missing = [name for name in required if name not in names]
+          if missing:
+              raise SystemExit("missing desktop-latest files: " + ", ".join(missing))
+          PY
+          gh release delete desktop-latest --yes --cleanup-tag || true
+          gh release create desktop-latest desktop-latest-stage/* \
+            --target "${{ github.sha }}" \
+            --prerelease \
+            --title "YAiPlayer Desktop" \
+            --notes "Постоянная сборка YAiPlayer Desktop. Имена файлов не меняются между версиями."

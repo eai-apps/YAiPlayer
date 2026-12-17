@@ -45,7 +45,11 @@ export class SettingsService {
     private accentTokens?: typeof import('./theme-accent-tokens');
 
     /** The preset on screen; "System" resolves to light or dark. */
-    readonly appliedThemePresetId = signal<ThemePreset['id']>('light');
+    readonly appliedThemePresetId = signal<ThemePreset['id']>('dark');
+
+    constructor() {
+        this.changeTheme(Theme.DarkTheme);
+    }
 
     /**
      * Changes the visual theme of the application

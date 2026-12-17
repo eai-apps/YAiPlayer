@@ -264,7 +264,7 @@ export class SettingsAboutSectionComponent {
     readonly canOpenManualAppUpdate = computed(() => {
         const status = this.appUpdateStatus();
 
-        return Boolean(status && !status.supportedSelfUpdate);
+        return Boolean(status?.manualDownloadUrl && !status.supportedSelfUpdate);
     });
 
     readonly appUpdateStatusLabelKey = computed(() => {

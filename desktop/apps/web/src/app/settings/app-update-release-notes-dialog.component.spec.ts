@@ -123,17 +123,12 @@ describe('AppUpdateReleaseNotesDialogComponent', () => {
             version: '0.23.0',
         });
 
-        (
+        expect(
             fixture.nativeElement.querySelector(
                 '[data-test-id="release-notes-open-releases"]'
-            ) as HTMLButtonElement
-        ).click();
-
-        expect(openSpy).toHaveBeenCalledWith(
-            'https://github.com/4gray/iptvnator/releases',
-            '_blank',
-            'noreferrer'
-        );
+            )
+        ).toBeNull();
+        expect(openSpy).not.toHaveBeenCalled();
         openSpy.mockRestore();
     });
 
@@ -142,7 +137,7 @@ describe('AppUpdateReleaseNotesDialogComponent', () => {
             window.electron.getAppUpdateReleaseNotes as jest.Mock
         ).mockRejectedValueOnce(
             new Error(
-                "Error invoking remote method 'APP_UPDATE:GET_RELEASE_NOTES': Error: GitHub releases request failed: 403 rate limit exceeded"
+                "Error invoking remote method 'APP_UPDATE:GET_RELEASE_NOTES': Error: update feed request failed: 403 rate limit exceeded"
             )
         );
 
@@ -160,14 +155,14 @@ describe('AppUpdateReleaseNotesDialogComponent', () => {
             'SETTINGS.APP_UPDATE_RELEASE_NOTES_LOAD_FAILED'
         );
         expect(error.textContent).toContain(
-            'GitHub releases request failed: 403 rate limit exceeded'
+            'update feed request failed: 403 rate limit exceeded'
         );
         expect(error.textContent).not.toContain('Error invoking remote method');
         expect(
             fixture.nativeElement.querySelector(
                 '[data-test-id="release-notes-open-releases"]'
             )
-        ).not.toBeNull();
+        ).toBeNull();
     });
 
     it('explains in the active language that the build has no release notes', async () => {
@@ -214,7 +209,7 @@ describe('AppUpdateReleaseNotesDialogComponent', () => {
         fixture.detectChanges();
 
         // The earlier notes stay for navigation, but the body is the error,
-        // so the action must match the body.
+        // and there is no repository page to open.
         expect(fixture.componentInstance.notes()?.tagName).toBe('v0.23.0');
         expect(
             fixture.nativeElement.querySelector(
@@ -230,7 +225,7 @@ describe('AppUpdateReleaseNotesDialogComponent', () => {
             fixture.nativeElement.querySelector(
                 '[data-test-id="release-notes-open-releases"]'
             )
-        ).not.toBeNull();
+        ).toBeNull();
     });
 
     it('loads previous notes lazily without closing the dialog', async () => {

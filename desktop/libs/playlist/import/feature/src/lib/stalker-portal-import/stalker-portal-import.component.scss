@@ -14,6 +14,13 @@ form {
     gap: var(--app-space-2);
 }
 
+.mac-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-2);
+    margin: 0 0 var(--app-space-3);
+}
+
 .derive-device-ids {
     margin: var(--app-space-1) 0 var(--app-space-3);
 }

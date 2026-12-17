@@ -12,6 +12,9 @@
  */
 import { app } from 'electron';
 import * as nodeModule from 'node:module';
+import { migrateLegacyIptvnatorProfile } from './app/services/migrate-user-data';
+
+migrateLegacyIptvnatorProfile(app);
 import {
     enableStartupCompileCache,
     publishCompileCacheOutcome,
@@ -23,10 +26,8 @@ declare const __non_webpack_require__: NodeJS.Require;
 publishCompileCacheOutcome(
     enableStartupCompileCache({
         module: nodeModule as CompileCacheModule,
-        // Read before main.ts calls app.setName(), deliberately: renaming
-        // here would move every path derived from the app name, including
-        // the settings store's, for existing Linux profiles. On macOS and
-        // Windows the directory is the same either way.
+        // The profile name is already YAiPlayer, and an old iptvnator folder
+        // has been copied across when one existed.
         userDataPath: () => app.getPath('userData'),
     })
 );

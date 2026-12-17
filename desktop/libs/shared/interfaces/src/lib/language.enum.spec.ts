@@ -1,4 +1,23 @@
-import { Language, normalizeAppLanguage } from './language.enum';
+import {
+    Language,
+    languageFromSystemLocale,
+    normalizeAppLanguage,
+} from './language.enum';
+
+describe('languageFromSystemLocale', () => {
+    it.each([
+        ['ru-RU', Language.RUSSIAN],
+        ['ru', Language.RUSSIAN],
+        ['de-DE', Language.GERMAN],
+        ['de', Language.GERMAN],
+        ['en-US', Language.ENGLISH],
+        ['fr-FR', Language.ENGLISH],
+        ['', Language.ENGLISH],
+        [undefined, Language.ENGLISH],
+    ])('maps %p to %s', (locale, expected) => {
+        expect(languageFromSystemLocale(locale)).toBe(expected);
+    });
+});
 
 describe('normalizeAppLanguage', () => {
     it.each([

@@ -17,7 +17,7 @@ import {
     ReactiveFormsModule,
     Validators,
 } from '@angular/forms';
-import { MatIconButton } from '@angular/material/button';
+import { MatButtonModule, MatIconButton } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIcon } from '@angular/material/icon';
@@ -37,8 +37,10 @@ import {
 } from '@iptvnator/portal/stalker/data-access';
 import {
     createRandomId,
-    deriveStalkerDeviceIdsFromMac,
     hasInfomirMacOui,
+    identityFor,
+    randomMac,
+    reliableMac,
     isFullStalkerPortalUrl,
     normalizeStalkerMacAddress,
     Playlist,
@@ -73,6 +75,7 @@ interface StalkerSettledIdentity {
     imports: [
         RevealDetailsDirective,
         FormsModule,
+        MatButtonModule,
         MatCheckboxModule,
         MatFormFieldModule,
         MatIcon,
@@ -135,8 +138,8 @@ export class StalkerPortalImportComponent {
         PasswordVisibilityToggleDirective
     );
 
-    /** Whether the device IDs are being generated from the MAC. */
-    readonly derivesDeviceIds = signal(false);
+    /** Serial number and device IDs are generated from the MAC. On by default. */
+    readonly derivesDeviceIds = signal(true);
 
     /** Stamps each derivation so a late one cannot overwrite a newer one. */
     private deriveGeneration = 0;
@@ -144,7 +147,16 @@ export class StalkerPortalImportComponent {
     private readonly serialPrefill = new StalkerSerialPrefill();
 
     constructor() {
+        this.lockDerivedFields(true);
         this.destroyRef.onDestroy(() => this.cancelPendingImport());
+        this.form.controls.macAddress.valueChanges
+            .pipe(takeUntilDestroyed())
+            .subscribe((value) => {
+                if (!this.derivesDeviceIds()) return;
+                void this.applyDerivedDeviceIds(
+                    normalizeStalkerMacAddress(value) ?? ''
+                );
+            });
         // Like the Xtream connection test: a message describes the values it
         // was produced for, so any edit makes it stale.
         this.form.valueChanges
@@ -166,15 +178,9 @@ export class StalkerPortalImportComponent {
         const c = this.form.controls;
         return (
             Boolean(this.feedback()) ||
-            [
-                c.serialNumber,
-                c.deviceId1,
-                c.deviceId2,
-                c.signature1,
-                c.signature2,
-                c.username,
-                c.password,
-            ].some((control) => Boolean(control.value) || control.invalid)
+            [c.signature1, c.signature2].some(
+                (control) => Boolean(control.value) || control.invalid
+            )
         );
     }
 
@@ -273,9 +279,8 @@ export class StalkerPortalImportComponent {
     }
 
     /**
-     * Fills both device ID fields with the StbEmu / stalker-to-m3u pair
-     * (`SHA256(MAC)` and `SHA256(MAC + "stalker")`, which a real box never
-     * reports as equal) — or empties them again.
+     * Fills the serial number and both device IDs from the MAC
+     * (MD5 prefix, SHA-256 of the MAC, SHA-256 of the serial).
      *
      * The derived values are written into the visible fields and persisted as
      * literal strings, never recomputed at request time. `device_id` is pinned
@@ -293,14 +298,16 @@ export class StalkerPortalImportComponent {
             // straight back into the fields the user just opted out of —
             // which then reach the portal and get pinned permanently.
             this.invalidatePendingDerivation();
-            deviceId1.enable();
-            deviceId2.enable();
-            this.form.patchValue({ deviceId1: '', deviceId2: '' });
+            this.lockDerivedFields(false);
+            this.form.patchValue({
+                serialNumber: '',
+                deviceId1: '',
+                deviceId2: '',
+            });
             return;
         }
 
-        deviceId1.disable();
-        deviceId2.disable();
+        this.lockDerivedFields(true);
         // Through the same single-read path as blur and submit, so the MAC
         // the IDs are derived from is never read twice.
         await this.settleMacAddressIdentity();
@@ -335,18 +342,40 @@ export class StalkerPortalImportComponent {
         // generation stamp discards every completion but the newest, so the
         // fields can never end up holding an older MAC's IDs.
         const generation = ++this.deriveGeneration;
-        const derived = await deriveStalkerDeviceIdsFromMac(macAddress);
+        const identity = await identityFor(macAddress);
 
         if (generation !== this.deriveGeneration) {
             return null;
         }
 
-        this.form.patchValue({
-            deviceId1: derived?.deviceId1 ?? '',
-            deviceId2: derived?.deviceId2 ?? '',
-        });
+        const derived = identity
+            ? { deviceId1: identity.deviceId, deviceId2: identity.deviceId2 }
+            : null;
+        this.form.patchValue(
+            {
+                serialNumber: identity?.serialNumber ?? '',
+                deviceId1: derived?.deviceId1 ?? '',
+                deviceId2: derived?.deviceId2 ?? '',
+            },
+            { emitEvent: false }
+        );
 
         return derived;
+    }
+
+    /** MAG prefix, or the YAiPlayer prefix `59:41:49`. */
+    async generateMac(kind: 'mag' | 'reliable'): Promise<void> {
+        const mac = kind === 'reliable' ? reliableMac() : randomMac();
+        this.form.controls.macAddress.setValue(mac);
+        await this.settleMacAddressIdentity();
+    }
+
+    private lockDerivedFields(locked: boolean): void {
+        const { serialNumber, deviceId1, deviceId2 } = this.form.controls;
+        for (const control of [serialNumber, deviceId1, deviceId2]) {
+            if (locked) control.disable({ emitEvent: false });
+            else control.enable({ emitEvent: false });
+        }
     }
 
     /** Explicit prefill only; see `StalkerSerialPrefill`. */
@@ -359,12 +388,10 @@ export class StalkerPortalImportComponent {
         // resolve into the freshly cleared form.
         this.invalidatePendingDerivation();
         this.serialPrefill.invalidate();
-        this.derivesDeviceIds.set(false);
+        this.derivesDeviceIds.set(true);
         this.feedback.set(null);
         // A cleared form is a fresh entry: the next password starts masked.
         this.passwordToggle()?.hide();
-        this.form.controls.deviceId1.enable();
-        this.form.controls.deviceId2.enable();
         this.form.reset({
             _id: createRandomId(),
             title: '',
@@ -380,6 +407,7 @@ export class StalkerPortalImportComponent {
             importDate: new Date().toISOString(),
             userAgent: '',
         });
+        this.lockDerivedFields(true);
     }
 
     cancelPendingImport(): void {
@@ -387,7 +415,13 @@ export class StalkerPortalImportComponent {
     }
 
     async addPlaylist() {
-        if (!this.form.valid || this.isLoading()) {
+        if (this.isLoading()) {
+            return;
+        }
+        if (!`${this.form.controls.macAddress.value ?? ''}`.trim()) {
+            this.form.controls.macAddress.setValue(reliableMac());
+        }
+        if (!this.form.valid) {
             return;
         }
 
@@ -585,8 +619,7 @@ export class StalkerPortalImportComponent {
             // device ID controls, so restore it for a form the user stays on
             // after a refused import.
             if (this.derivesDeviceIds()) {
-                this.form.controls.deviceId1.disable({ emitEvent: false });
-                this.form.controls.deviceId2.disable({ emitEvent: false });
+                this.lockDerivedFields(true);
             }
             this.isLoading.set(false);
         }

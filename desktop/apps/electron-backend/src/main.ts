@@ -61,7 +61,7 @@ import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('App');
 
-app.setName('iptvnator');
+app.setName('YAiPlayer');
 // Custom schemes can only be granted privileges before `ready`.
 registerDownloadArtworkScheme();
 

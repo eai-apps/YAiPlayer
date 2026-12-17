@@ -1,4 +1,6 @@
 export * from './lib/app-update-channel.util';
+export * from './lib/yai-update-feed';
+export * from './lib/yai-stalker-device';
 export * from './lib/xtream-content-selection';
 export * from './lib/xtream-history-recovery';
 export type { XtreamCategoryVisibility } from './lib/xtream-category-visibility';

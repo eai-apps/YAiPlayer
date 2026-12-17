@@ -198,7 +198,9 @@ export class AppUpdateNotificationCardComponent {
         }
 
         if (!status.supportedSelfUpdate) {
-            window.open(status.manualDownloadUrl, '_blank', 'noreferrer');
+            if (status.manualDownloadUrl) {
+                window.open(status.manualDownloadUrl, '_blank', 'noreferrer');
+            }
             return;
         }
 

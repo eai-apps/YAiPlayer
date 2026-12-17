@@ -113,7 +113,7 @@ describe('StalkerPortalImportComponent identity handling', () => {
 
     it('reveals additional settings for prefilled values, invalid fields and portal feedback', () => {
         expect(component.hasAdvancedOptions).toBe(false);
-        component.form.controls.serialNumber.setValue('SN-A');
+        component.form.controls.signature1.setValue('SN-A');
         expect(component.hasAdvancedOptions).toBe(true);
         component.clearForm();
         expect(component.hasAdvancedOptions).toBe(false);
@@ -138,6 +138,7 @@ describe('StalkerPortalImportComponent identity handling', () => {
     });
 
     it('passes trimmed SN, device IDs, and signatures into initial authentication and persisted playlist metadata', async () => {
+        await component.toggleDeriveDeviceIds(false);
         component.form.patchValue({
             _id: 'playlist-1',
             title: 'Strict Portal',
@@ -193,6 +194,7 @@ describe('StalkerPortalImportComponent identity handling', () => {
     });
 
     it('keeps blank Stalker identity fields absent instead of generating defaults', async () => {
+        await component.toggleDeriveDeviceIds(false);
         component.form.patchValue({
             _id: 'playlist-1',
             title: 'MAC Only Portal',
@@ -619,6 +621,22 @@ describe('StalkerPortalImportComponent identity handling', () => {
             );
         });
 
+        it('generates a reliable MAC when the field is empty on save', async () => {
+            component.form.patchValue({
+                _id: 'playlist-empty-mac',
+                title: 'Empty MAC',
+                macAddress: '',
+                portalUrl: 'https://portal.example.com/c',
+                importDate: '2026-05-15T00:00:00.000Z',
+            });
+
+            await component.addPlaylist();
+
+            const mac = portalDiscovery.discover.mock.calls[0][1] as string;
+            expect(mac.startsWith('59:41:49:')).toBe(true);
+            expect(component.form.getRawValue().serialNumber).toHaveLength(13);
+        });
+
         it('rejects a malformed MAC before anything reaches the portal', async () => {
             component.form.patchValue({
                 _id: 'playlist-bad-mac',
@@ -711,7 +729,7 @@ describe('StalkerPortalImportComponent identity handling', () => {
             deviceId1:
                 '21DA59C248805FDF0F36FA2C4CA4569E10D1F80268D8104C7AF8BB776D657ED8',
             deviceId2:
-                'C6BA0906206A93A6CC4B6C2E94AC92EBC1A217784B692979DB373FABE0B3D2F5',
+                '6B778A8F885F2BCFB3869B826D76C58A9343BACC8454DA9DF65F78867DF6D068',
         };
 
         it('fills the serial with the StbEmu-compatible MD5 prefix on request', async () => {
@@ -761,6 +779,7 @@ describe('StalkerPortalImportComponent identity handling', () => {
         });
 
         it('leaves the serial alone when the MAC is invalid', async () => {
+            await component.toggleDeriveDeviceIds(false);
             component.form.patchValue({
                 macAddress: 'invalid',
                 serialNumber: 'KEEP',
@@ -831,7 +850,7 @@ describe('StalkerPortalImportComponent identity handling', () => {
                 'A1474C4E43345F99C018F151C2D401A0231CFADC310E2514944641590F9C4504'
             );
             expect(component.form.controls.deviceId2.value).toBe(
-                'EF401CECA8498585809B8D0FC20640A51148B72343D39DBC0A442AD26ED7A8DD'
+                'B326B6749B4F818955F28419DC8ABCD86702074497D98ECAC7AD131ADAE1F158'
             );
         });
 
@@ -860,7 +879,7 @@ describe('StalkerPortalImportComponent identity handling', () => {
                 'A1474C4E43345F99C018F151C2D401A0231CFADC310E2514944641590F9C4504'
             );
             expect(playlist.stalkerDeviceId2).toBe(
-                'EF401CECA8498585809B8D0FC20640A51148B72343D39DBC0A442AD26ED7A8DD'
+                'B326B6749B4F818955F28419DC8ABCD86702074497D98ECAC7AD131ADAE1F158'
             );
         });
 
@@ -904,7 +923,7 @@ describe('StalkerPortalImportComponent identity handling', () => {
                 'A1474C4E43345F99C018F151C2D401A0231CFADC310E2514944641590F9C4504'
             );
             expect(component.form.controls.deviceId2.value).toBe(
-                'EF401CECA8498585809B8D0FC20640A51148B72343D39DBC0A442AD26ED7A8DD'
+                'B326B6749B4F818955F28419DC8ABCD86702074497D98ECAC7AD131ADAE1F158'
             );
         });
 
@@ -1131,7 +1150,8 @@ describe('StalkerPortalImportComponent identity handling', () => {
             expect(component.form.controls.deviceId1.disabled).toBe(true);
         });
 
-        it('refuses to overwrite a hand-entered device ID', () => {
+        it('refuses to overwrite a hand-entered device ID', async () => {
+            await component.toggleDeriveDeviceIds(false);
             expect(component.hasManualDeviceIds).toBe(false);
 
             component.form.patchValue({ deviceId1: 'PROVIDER-SUPPLIED' });
@@ -1155,8 +1175,8 @@ describe('StalkerPortalImportComponent identity handling', () => {
 
             component.clearForm();
 
-            expect(component.derivesDeviceIds()).toBe(false);
-            expect(component.form.controls.deviceId1.enabled).toBe(true);
+            expect(component.derivesDeviceIds()).toBe(true);
+            expect(component.form.controls.deviceId1.disabled).toBe(true);
             expect(component.form.controls.deviceId1.value).toBe('');
         });
 

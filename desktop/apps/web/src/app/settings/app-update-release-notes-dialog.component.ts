@@ -185,23 +185,22 @@ function decorateReleaseNotesHtml(html: string): string {
                     ></article>
                 }
             </div>
-            <!-- The link to GitHub is a third action at the footer's start. The
-             error is checked first: a failed Previous/Next keeps the earlier
-             notes for navigation, but the body shows the error, so the
-             action must not open that earlier release. -->
             <div appDialogFooterStart>
                 @if (error()) {
-                    <button
-                        mat-button
-                        type="button"
-                        (click)="openRelease(releasesPageUrl())"
-                        data-test-id="release-notes-open-releases"
-                    >
-                        <mat-icon>open_in_new</mat-icon>
-                        {{
-                            'SETTINGS.APP_UPDATE_OPEN_RELEASES_PAGE' | translate
-                        }}
-                    </button>
+                    @if (releasesPageUrl(); as releasesPageUrl) {
+                        <button
+                            mat-button
+                            type="button"
+                            (click)="openRelease(releasesPageUrl)"
+                            data-test-id="release-notes-open-releases"
+                        >
+                            <mat-icon>open_in_new</mat-icon>
+                            {{
+                                'SETTINGS.APP_UPDATE_OPEN_RELEASES_PAGE'
+                                    | translate
+                            }}
+                        </button>
+                    }
                 } @else if (notes()?.htmlUrl; as htmlUrl) {
                     <button
                         mat-button

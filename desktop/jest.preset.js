@@ -1,7 +1,4 @@
-// Unit tests still exercise the upstream updater. The packaged app does not
-// set this variable, so release checks and author's notes stay disabled.
-process.env.YAI_ENABLE_UPSTREAM_UPDATES = '1';
-
+// YAI_ENABLE_UPSTREAM_UPDATES is retired. The old upstream feed is gone.
 const nxPreset = require('@nx/jest/preset').default;
 
 const coverageReporters = ['json', 'json-summary', 'lcovonly', 'text-summary'];

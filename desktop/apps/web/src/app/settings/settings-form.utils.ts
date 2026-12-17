@@ -16,6 +16,7 @@ import {
     DEFAULT_TMDB_SETTINGS,
     EpgViewMode,
     Language,
+    languageFromSystemLocale,
     normalizeAppUpdateChannel,
     normalizeDashboardRailsSettings,
     normalizeEmbeddedMpvExtraOptions,
@@ -84,7 +85,9 @@ export function createSettingsForm(
             : {}),
         streamFormat: StreamFormat.AutoStreamFormat,
         openStreamOnDoubleClick: false,
-        language: Language.ENGLISH,
+        language: languageFromSystemLocale(
+            typeof navigator === 'undefined' ? 'en' : navigator.language
+        ),
         showCaptions: false,
         showDashboard: true,
         dashboardRails: formBuilder.group({

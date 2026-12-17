@@ -394,13 +394,10 @@ test('GitHub Releases auto-update metadata is generated and uploaded', () => {
         packageMetadata.dependencies?.['electron-updater'],
         'electron-updater must be a runtime dependency because the packaged app imports it'
     );
-    assert.deepEqual(electronBuilderConfig.publish, [
-        {
-            provider: 'github',
-            owner: '4gray',
-            repo: 'iptvnator',
-        },
-    ]);
+    assert.deepEqual(electronBuilderConfig.publish, {
+        provider: 'generic',
+        url: 'https://github.com/eai-apps/YAiPlayer/releases/download/desktop-latest',
+    });
     assert.deepEqual(electronBuilderConfig.mac?.target, [
         {
             target: 'dmg',

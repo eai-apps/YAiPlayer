@@ -25,6 +25,17 @@ describe('cold-start language preference', () => {
         expect(getInitialLanguage()).toBe(Language.ENGLISH);
     });
 
+    it('uses Russian when the system language is Russian and nothing is saved', () => {
+        jest.spyOn(navigator, 'language', 'get').mockReturnValue('ru-RU');
+        expect(getInitialLanguage()).toBe(Language.RUSSIAN);
+    });
+
+    it('keeps a saved language ahead of the system language', () => {
+        jest.spyOn(navigator, 'language', 'get').mockReturnValue('ru-RU');
+        rememberLanguage(Language.ENGLISH);
+        expect(getInitialLanguage()).toBe(Language.ENGLISH);
+    });
+
     it('defaults to English when browser storage cannot be read', () => {
         jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
             throw new Error('Storage disabled');

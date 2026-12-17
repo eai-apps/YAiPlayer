@@ -35,6 +35,7 @@ import {
     Theme,
     normalizeAppLanguage,
 } from '@iptvnator/shared/interfaces';
+import { getInitialLanguage } from './app-language-preference';
 import { AppDateLocaleService } from './app-date-locales';
 import { SettingsService } from '@iptvnator/workspace/runtime/data-access';
 import { ParentalLockEnforcementService } from './services/parental-lock-enforcement.service';
@@ -200,6 +201,7 @@ export class AppComponent implements OnInit {
                         settings.themeAccent
                     );
                 } else {
+                    void this.dateLocales.use(getInitialLanguage());
                     this.detectDarkMode();
                 }
             });
@@ -209,7 +211,7 @@ export class AppComponent implements OnInit {
      * Applies the operating system color scheme when no explicit theme is set
      */
     detectDarkMode(): void {
-        this.settingsService.changeTheme(Theme.SystemTheme);
+        this.settingsService.changeTheme(Theme.DarkTheme);
     }
 
     /**

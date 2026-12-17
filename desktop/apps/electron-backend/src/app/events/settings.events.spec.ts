@@ -305,7 +305,7 @@ describe('SETTINGS_UPDATE', () => {
         expect(listener).not.toHaveBeenCalled();
     });
 
-    it('mirrors the startup update check and leaves it off unless explicitly enabled', async () => {
+    it('mirrors the startup update check and leaves it on unless explicitly turned off', async () => {
         const channelModule = await import('../services/app-update-channel');
 
         settingsUpdateHandler({}, { checkForUpdatesOnStartup: false });
@@ -322,7 +322,7 @@ describe('SETTINGS_UPDATE', () => {
         mockStoreGet.mockReturnValueOnce(false);
         expect(channelModule.readStoredAppUpdateCheckOnStartup()).toBe(false);
         mockStoreGet.mockReturnValueOnce(undefined);
-        expect(channelModule.readStoredAppUpdateCheckOnStartup()).toBe(false);
+        expect(channelModule.readStoredAppUpdateCheckOnStartup()).toBe(true);
     });
 
     it('reconciles an enabled remote-control update with the stored port', () => {

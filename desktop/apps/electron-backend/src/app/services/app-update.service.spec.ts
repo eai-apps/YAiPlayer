@@ -175,7 +175,7 @@ describe('AppUpdateService', () => {
         await expect(service.checkForUpdates()).resolves.toEqual({
             currentVersion: '0.22.0',
             manualDownloadUrl:
-                'https://github.com/4gray/iptvnator/releases/latest',
+                '',
             status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Unsupported,
             supportedSelfUpdate: false,
             channel: 'stable',
@@ -199,7 +199,7 @@ describe('AppUpdateService', () => {
         expect(service.getStatus()).toEqual({
             currentVersion: '0.0',
             manualDownloadUrl:
-                'https://github.com/4gray/iptvnator/releases/latest',
+                '',
             status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Unsupported,
             supportedSelfUpdate: false,
             channel: 'stable',
@@ -225,7 +225,7 @@ describe('AppUpdateService', () => {
         expect(service.getStatus()).toEqual({
             currentVersion: '0.22.0',
             manualDownloadUrl:
-                'https://github.com/4gray/iptvnator/releases/latest',
+                '',
             status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Unsupported,
             supportedSelfUpdate: false,
             channel: 'stable',
@@ -233,7 +233,7 @@ describe('AppUpdateService', () => {
         });
     });
 
-    it('checks GitHub releases without resolving the updater on unsupported packaged Linux builds', async () => {
+    it('does not ask a repository for updates on packaged Linux builds', async () => {
         const fetcher = createReleaseFetcher();
         const updaterFactory = jest.fn(() => new FakeUpdater());
         const service = new AppUpdateService({
@@ -251,14 +251,11 @@ describe('AppUpdateService', () => {
         await service.checkForUpdates();
 
         expect(updaterFactory).not.toHaveBeenCalled();
-        expect(fetcher).toHaveBeenCalledWith(
-            'https://api.github.com/repos/4gray/iptvnator/releases?per_page=10&page=1',
-            expect.any(Object)
-        );
+        expect(fetcher).not.toHaveBeenCalled();
         expect(service.getStatus()).toEqual(
             expect.objectContaining({
-                latestVersion: '0.24.0',
-                status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Available,
+                latestVersion: undefined,
+                status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.NotAvailable,
                 supportedSelfUpdate: false,
             })
         );
@@ -287,7 +284,7 @@ describe('AppUpdateService', () => {
 
         await service.checkForUpdates();
 
-        expect(updater.autoDownload).toBe(false);
+        expect(updater.autoDownload).toBe(true);
         expect(updater.checkForUpdates).toHaveBeenCalledTimes(1);
         expect(service.getStatus().status).toBe(
             ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Checking
@@ -399,22 +396,10 @@ describe('AppUpdateService', () => {
         await service.checkForUpdates();
 
         expect(updater.checkForUpdates).not.toHaveBeenCalled();
-        expect(fetcher).toHaveBeenCalledWith(
-            'https://api.github.com/repos/4gray/iptvnator/releases?per_page=10&page=1',
-            expect.objectContaining({
-                headers: expect.objectContaining({
-                    Accept: 'application/vnd.github+json',
-                    'User-Agent': 'iptvnator/0.22.0',
-                }),
-            })
-        );
+        expect(fetcher).not.toHaveBeenCalled();
         expect(service.getStatus()).toMatchObject({
-            latestVersion: '0.24.0',
-            release: {
-                releaseName: 'v0.24.0',
-                version: '0.24.0',
-            },
-            status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Available,
+            latestVersion: undefined,
+            status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.NotAvailable,
             supportedSelfUpdate: false,
             channel: 'stable',
             installedChannel: 'stable',
@@ -439,15 +424,10 @@ describe('AppUpdateService', () => {
 
         await service.checkForUpdates();
 
-        expect(fetcher).toHaveBeenCalledTimes(2);
-        expect(
-            fetcher.mock.calls.map(([url]) =>
-                new URL(url).searchParams.get('page')
-            )
-        ).toEqual(['1', '2']);
+        expect(fetcher).not.toHaveBeenCalled();
         expect(service.getStatus()).toMatchObject({
-            latestVersion: '0.24.0',
-            status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Available,
+            latestVersion: undefined,
+            status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.NotAvailable,
             supportedSelfUpdate: false,
             channel: 'stable',
             installedChannel: 'stable',
@@ -459,7 +439,7 @@ describe('AppUpdateService', () => {
 
         await service.checkForUpdatesOnStartup();
 
-        expect(updater.autoDownload).toBe(false);
+        expect(updater.autoDownload).toBe(true);
         expect(updater.downloadUpdate).not.toHaveBeenCalled();
         expect(updater.checkForUpdates).toHaveBeenCalledTimes(1);
     });
@@ -493,21 +473,17 @@ describe('AppUpdateService', () => {
             version: older.tagName,
         });
 
-        expect(fetcher).toHaveBeenCalledTimes(1);
+        expect(fetcher).not.toHaveBeenCalled();
         expect(current).toMatchObject({
-            bodyMarkdown: '## Current\n\nUpdate details',
-            hasNext: true,
-            hasPrevious: true,
-            tagName: 'v0.23.0',
+            bodyMarkdown: '',
+            hasNext: false,
+            hasPrevious: false,
+            htmlUrl: '',
+            tagName: '',
             version: '0.23.0',
         });
-        expect(older).toMatchObject({
-            bodyMarkdown: '## Older\n\nBug fixes',
-            hasNext: true,
-            hasPrevious: false,
-            tagName: 'v0.22.0',
-        });
-        expect(newer.tagName).toBe('v0.23.0');
+        expect(older.htmlUrl).toBe('');
+        expect(newer.htmlUrl).toBe('');
     });
 
     it('falls back to latest stable release notes when a local dev version is unpublished', async () => {
@@ -520,13 +496,12 @@ describe('AppUpdateService', () => {
                 version: '0.25.0',
             })
         ).resolves.toMatchObject({
-            bodyMarkdown: '## New\n\nFresh build',
-            tagName: 'v0.24.0',
-            version: '0.24.0',
+            bodyMarkdown: '',
+            htmlUrl: '',
+            tagName: '',
+            version: '0.25.0',
         });
-        // The miss must not reload the list before falling back: the
-        // first pass already holds the answer.
-        expect(fetcher).toHaveBeenCalledTimes(1);
+        expect(fetcher).not.toHaveBeenCalled();
     });
 
     it('stores available release details from updater events', () => {
@@ -712,9 +687,8 @@ describe('AppUpdateService', () => {
         await service.checkForUpdates();
 
         expect(updater.setFeedURL).toHaveBeenCalledWith({
-            provider: 'github',
-            owner: '4gray',
-            repo: 'iptvnator',
+            provider: 'generic',
+            url: 'https://github.com/eai-apps/YAiPlayer/releases/download/desktop-latest',
         });
         expect(updater.allowPrerelease).toBe(false);
         expect(updater.channel).toBe('latest');
@@ -730,19 +704,17 @@ describe('AppUpdateService', () => {
         expect(service.getStatus()).toMatchObject({
             channel: 'nightly',
             installedChannel: 'stable',
-            manualDownloadUrl:
-                'https://github.com/4gray/iptvnator-nightly/releases',
+            manualDownloadUrl: '',
         });
 
         await service.checkForUpdates();
 
         expect(updater.setFeedURL).toHaveBeenCalledWith({
-            provider: 'github',
-            owner: '4gray',
-            repo: 'iptvnator-nightly',
+            provider: 'generic',
+            url: 'https://github.com/eai-apps/YAiPlayer/releases/download/desktop-latest',
         });
-        expect(updater.allowPrerelease).toBe(true);
-        expect(updater.channel).toBe('nightly');
+        expect(updater.allowPrerelease).toBe(false);
+        expect(updater.channel).toBe('latest');
         expect(updater.allowDowngrade).toBe(false);
     });
 
@@ -772,7 +744,10 @@ describe('AppUpdateService', () => {
 
         expect(updater.checkForUpdates).toHaveBeenCalledTimes(1);
         expect(updater.setFeedURL).toHaveBeenLastCalledWith(
-            expect.objectContaining({ repo: 'iptvnator-nightly' })
+            expect.objectContaining({
+                provider: 'generic',
+                url: 'https://github.com/eai-apps/YAiPlayer/releases/download/desktop-latest',
+            })
         );
         const pushed = (
             win.webContents.send.mock.calls as [
@@ -808,7 +783,7 @@ describe('AppUpdateService', () => {
             channel: 'nightly',
             latestVersion: '0.23.0',
             manualDownloadUrl:
-                'https://github.com/4gray/iptvnator-nightly/releases',
+                '',
             status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Downloading,
             // The retained download still belongs to the channel it was found on.
             verdictChannel: 'stable',
@@ -846,7 +821,10 @@ describe('AppUpdateService', () => {
             });
             expect(updater.checkForUpdates).toHaveBeenCalledTimes(2);
             expect(updater.setFeedURL).toHaveBeenLastCalledWith(
-                expect.objectContaining({ repo: 'iptvnator-nightly' })
+                expect.objectContaining({
+                provider: 'generic',
+                url: 'https://github.com/eai-apps/YAiPlayer/releases/download/desktop-latest',
+            })
             );
             expect(win.webContents.send).not.toHaveBeenCalledWith(
                 expect.anything(),
@@ -889,14 +867,10 @@ describe('AppUpdateService', () => {
         await service.checkForUpdates();
 
         expect(updater.checkForUpdates).not.toHaveBeenCalled();
-        expect(fetcher).toHaveBeenCalledWith(
-            'https://api.github.com/repos/4gray/iptvnator-nightly/releases?per_page=10&page=1',
-            expect.any(Object)
-        );
-        // v9.9.9 is not a nightly and must not win the list.
+        expect(fetcher).not.toHaveBeenCalled();
         expect(service.getStatus()).toMatchObject({
-            latestVersion: '0.23.1-nightly.20260915.7',
-            status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Available,
+            latestVersion: undefined,
+            status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.NotAvailable,
             installedChannel: 'nightly',
         });
     });
@@ -920,9 +894,9 @@ describe('AppUpdateService', () => {
         await expect(pending).resolves.toMatchObject({
             channel: 'nightly',
             verdictChannel: 'nightly',
-            latestVersion: '0.23.1-nightly.20260915.7',
+            latestVersion: undefined,
         });
-        expect(fetcher).toHaveBeenCalledTimes(2);
+        expect(fetcher).not.toHaveBeenCalled();
         expect(win.webContents.send).not.toHaveBeenCalledWith(
             expect.anything(),
             expect.objectContaining({
@@ -944,7 +918,7 @@ describe('AppUpdateService', () => {
         await service.checkForUpdates();
 
         expect(service.getStatus()).toMatchObject({
-            latestVersion: '0.24.0',
+            latestVersion: undefined,
             status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.NotAvailable,
             installedChannel: 'nightly',
         });
@@ -966,28 +940,14 @@ describe('AppUpdateService', () => {
         const older = await service.getReleaseNotes({
             version: '0.23.1-nightly.20260914.5',
         });
-        expect(older.tagName).toBe('v0.23.1-nightly.20260914.5');
-        expect(fetcher).toHaveBeenCalledTimes(1);
-
-        published.unshift(nightlyReleases[0]);
+        expect(older).toMatchObject({ htmlUrl: '', tagName: '' });
+        expect(fetcher).not.toHaveBeenCalled();
 
         const newer = await service.getReleaseNotes({
             version: '0.23.1-nightly.20260915.7',
         });
-        expect(newer).toMatchObject({
-            tagName: 'v0.23.1-nightly.20260915.7',
-            hasNext: false,
-            hasPrevious: true,
-        });
-        expect(fetcher).toHaveBeenCalledTimes(2);
-
-        // A version GitHub really does not have reloads once and then stops.
-        await expect(
-            service.getReleaseNotes({ version: '0.23.1-nightly.20260916.9' })
-        ).rejects.toThrow(
-            'Release notes were not found for 0.23.1-nightly.20260916.9'
-        );
-        expect(fetcher).toHaveBeenCalledTimes(3);
+        expect(newer.htmlUrl).toBe('');
+        expect(fetcher).not.toHaveBeenCalled();
     });
 
     it('serializes overlapping readers so a reload cannot pull the list out from under a navigation', async () => {
@@ -1037,14 +997,16 @@ describe('AppUpdateService', () => {
         });
         openGate();
 
-        await expect(missing).rejects.toThrow(
-            'Release notes were not found for 0.99.0'
-        );
-        await expect(navigation).resolves.toMatchObject({
-            tagName: 'v0.22.0',
-            hasNext: true,
-            hasPrevious: false,
+        await expect(missing).resolves.toMatchObject({
+            htmlUrl: '',
+            tagName: '',
+            version: '0.99.0',
         });
+        await expect(navigation).resolves.toMatchObject({
+            htmlUrl: '',
+            tagName: '',
+        });
+        expect(fetcher).not.toHaveBeenCalled();
     });
 
     it('runs catalog work one caller at a time and survives a rejected caller', async () => {
@@ -1086,12 +1048,12 @@ describe('AppUpdateService', () => {
 
         await service.getReleaseNotes();
         await service.getReleaseNotes();
-        expect(fetcher).toHaveBeenCalledTimes(1);
+        expect(fetcher).not.toHaveBeenCalled();
 
         service.handleUpdateAvailable({ version: '0.25.0' });
 
         await service.getReleaseNotes();
-        expect(fetcher).toHaveBeenCalledTimes(2);
+        expect(fetcher).not.toHaveBeenCalled();
     });
 
     it('reads release notes from the repository the requested version belongs to', async () => {
@@ -1102,29 +1064,16 @@ describe('AppUpdateService', () => {
             version: '0.23.1-nightly.20260915.7',
         });
         expect(nightlyNotes).toMatchObject({
-            tagName: 'v0.23.1-nightly.20260915.7',
+            htmlUrl: '',
+            tagName: '',
             hasNext: false,
-            hasPrevious: true,
+            hasPrevious: false,
         });
-
-        const previous = await service.getReleaseNotes({
-            version: nightlyNotes.tagName,
-            direction: 'previous',
-        });
-        expect(previous.tagName).toBe('v0.23.1-nightly.20260914.5');
 
         const stableNotes = await service.getReleaseNotes({
             version: '0.23.0',
         });
-        expect(stableNotes.tagName).toBe('v0.23.0');
-
-        const latestOnStableChannel = await service.getReleaseNotes();
-        expect(latestOnStableChannel.tagName).toBe('v0.24.0');
-        expect(
-            fetcher.mock.calls.map(([url]) => new URL(url).pathname)
-        ).toEqual([
-            '/repos/4gray/iptvnator-nightly/releases',
-            '/repos/4gray/iptvnator/releases',
-        ]);
+        expect(stableNotes).toMatchObject({ htmlUrl: '', tagName: '' });
+        expect(fetcher).not.toHaveBeenCalled();
     });
 });

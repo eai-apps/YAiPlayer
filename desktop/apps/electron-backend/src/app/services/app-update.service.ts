@@ -196,7 +196,7 @@ export class AppUpdateService {
             ((url, init) => fetch(url, init) as Promise<ReleaseFetchResponse>);
         this.catalogs = new AppUpdateReleaseCatalogs(
             releaseFetcher,
-            `iptvnator/${this.currentVersion}`
+            `YAiPlayer/${this.currentVersion}`
         );
         this.status = {
             currentVersion: this.currentVersion,
@@ -209,7 +209,7 @@ export class AppUpdateService {
 
         if (this.supportedSelfUpdate) {
             this.updater = this.resolveUpdater(options.updater);
-            this.updater.autoDownload = false;
+            this.updater.autoDownload = true;
             this.updater.autoInstallOnAppQuit = false;
             this.attachUpdaterEvents(this.updater);
         }
@@ -266,18 +266,18 @@ export class AppUpdateService {
         }
     }
 
-    private async checkSavedChannel(): Promise<void> {
-        // Upstream GitHub releases stay unreachable until YAiPlayer has its own feed.
-        if (process.env.YAI_ENABLE_UPSTREAM_UPDATES !== '1') {
-            this.setStatus({
-                error: undefined,
-                latestVersion: undefined,
-                release: undefined,
-                status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Unsupported,
-            });
-            return;
-        }
+    /** Looks again while the app stays open. Startup checks are separate. */
+    startPeriodicChecks(intervalMs = 4 * 60 * 60 * 1000): void {
+        if (this.periodicCheck) return;
+        this.periodicCheck = setInterval(() => {
+            void this.checkForUpdates();
+        }, intervalMs);
+        this.periodicCheck.unref?.();
+    }
 
+    private periodicCheck: ReturnType<typeof setInterval> | null = null;
+
+    private async checkSavedChannel(): Promise<void> {
         if (!this.isPackaged) {
             this.setStatus({
                 status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Unsupported,
@@ -322,29 +322,21 @@ export class AppUpdateService {
     getReleaseNotes(
         request: ElectronBridgeAppUpdateReleaseNotesRequest = {}
     ): Promise<ElectronBridgeAppUpdateReleaseNotes> {
-        if (process.env.YAI_ENABLE_UPSTREAM_UPDATES !== '1') {
-            return Promise.resolve({
-                version: request.version ?? this.currentVersion,
-                tagName: '',
-                releaseName: null,
-                publishedAt: null,
-                bodyMarkdown: '',
-                htmlUrl: '',
-                hasPrevious: false,
-                hasNext: false,
-            });
-        }
-        return this.catalogs.getReleaseNotes(this.channel, request);
+        // Release notes are not loaded from a repository page. The version
+        // is shown in About; there is no link to open.
+        return Promise.resolve({
+            version: request.version ?? this.currentVersion,
+            tagName: '',
+            releaseName: null,
+            publishedAt: null,
+            bodyMarkdown: '',
+            htmlUrl: '',
+            hasPrevious: false,
+            hasNext: false,
+        });
     }
 
     async downloadUpdate(): Promise<ElectronBridgeAppUpdateStatus> {
-        if (process.env.YAI_ENABLE_UPSTREAM_UPDATES !== '1') {
-            this.setStatus({
-                status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Unsupported,
-            });
-            return this.getStatus();
-        }
-
         if (!this.updater) {
             this.setStatus({
                 status: ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Unsupported,
@@ -373,10 +365,6 @@ export class AppUpdateService {
     }
 
     installUpdate(): ElectronBridgeAppUpdateStatus {
-        if (process.env.YAI_ENABLE_UPSTREAM_UPDATES !== '1') {
-            return this.getStatus();
-        }
-
         if (
             this.updater &&
             !this.quitPreparationPending &&
