@@ -1,5 +1,6 @@
 import { app, ipcMain, type IpcMain } from 'electron';
 import { join } from 'node:path';
+import * as QRCode from 'qrcode';
 import { createAccountApi } from './client';
 import { AccountService } from './service';
 import { electronSecretBox, fileSessionPort, SessionStore } from './session';
@@ -14,10 +15,9 @@ export function accountService(): AccountService {
             electronSecretBox(),
             fileSessionPort(join(app.getPath('userData'), 'yai-account.json'))
         );
-        service = new AccountService(createAccountApi(), store, async (text) => {
-            const qr = await import('qrcode');
-            return qr.toDataURL(text);
-        });
+        service = new AccountService(createAccountApi(), store, (text) =>
+            QRCode.toDataURL(text)
+        );
     }
     return service;
 }

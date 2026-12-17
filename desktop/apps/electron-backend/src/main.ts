@@ -1,6 +1,7 @@
 import { installApplicationMenu } from './app/services/application-menu';
 // Select persistence before eager imports (notably electron-conf) cache userData.
 import './app/services/electron-profile-bootstrap';
+import { registerYaiAccount } from './app/account/ipc';
 import { app, BrowserWindow, ipcMain } from 'electron';
 import App from './app/app';
 import PlaylistOpenEvents from './app/events/playlist-open.events';
@@ -148,8 +149,14 @@ export default class Main {
             performanceCounters,
             isPerformanceCaptureEnabled()
         );
-        const { registerYaiAccount } = await import('./app/account/ipc.js');
-        registerYaiAccount(ipcMain);
+        // Static import: a split chunk was not packaged in 0.2.0 and the
+        // failed import stopped the whole bootstrap (black window). The
+        // account must never block the player from starting.
+        try {
+            registerYaiAccount(ipcMain);
+        } catch (error) {
+            console.error('[yai-account] registration failed', error);
+        }
 
         const windowCloseGuard = bootstrapWindowCloseGuard((listener) =>
             App.onMainWindowCreated(listener)
