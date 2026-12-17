@@ -1,0 +1,31 @@
+---
+interface Props {
+  id?: string;
+  title: string;
+  accent?: string;
+  lead?: string;
+}
+
+const { id, title, accent, lead } = Astro.props;
+---
+
+<section id={id} class="relative py-14 sm:py-16">
+  <div class="wrap">
+    <div class="max-w-2xl">
+      <h2 class="mt-4 font-display text-3xl font-bold text-surface-50 sm:text-4xl">
+        {title}
+        {accent && (
+          <Fragment>
+            {' '}
+            {accent}
+          </Fragment>
+        )}
+      </h2>
+      {lead && <p class="mt-4 text-lg text-surface-300">{lead}</p>}
+    </div>
+
+    <div class="mt-9">
+      <slot />
+    </div>
+  </div>
+</section>

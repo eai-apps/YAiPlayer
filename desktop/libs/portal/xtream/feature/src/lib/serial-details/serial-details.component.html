@@ -1,0 +1,179 @@
+@let item = selectedItem();
+@if (item && item.info) {
+    @let info = item.info;
+    @let hero = heroPresenter.hero;
+    <app-portal-detail-shell
+        [title]="hero.title()"
+        [kindLabel]="hero.kindLabel()"
+        [description]="info.plot"
+        [posterUrl]="info.cover"
+        [backdropUrl]="getBackdropUrl(info)"
+        [trailerBackdropUrl]="heroPresenter.trailerBackdropUrl()"
+        [contentKey]="
+            'xtream-series:' + currentPlaylistId() + ':' + item.series_id
+        "
+        [playbackActive]="!!inlinePlayback()"
+        (backClicked)="goBack()"
+        (closePlayerRequested)="closeInlinePlayer()"
+    >
+        <ng-template appDetailTags>
+            <app-series-detail-tags
+                [hero]="hero"
+                [discover]="discover"
+                [releaseDate]="info.releaseDate"
+                [certifications]="info.tmdb_certifications"
+                [runTimeMinutes]="info.episode_run_time"
+                [rating]="info.rating"
+            />
+        </ng-template>
+
+        <ng-template appDetailMeta>
+            <app-detail-credits
+                [cast]="hero.castNames()"
+                [directors]="hero.directorNames()"
+                (moreRequested)="scrollToCast()"
+            />
+        </ng-template>
+
+        <ng-template appDetailActions>
+            @if (hero.primaryAction(); as primary) {
+                <app-detail-action-button
+                    [label]="primary.label"
+                    [meta]="primary.meta"
+                    [icon]="primary.icon"
+                    [disabled]="primary.disabled"
+                    testId="series-quick-start"
+                    (pressed)="playQuickStartEpisode()"
+                />
+            }
+            @if (heroPresenter.trailerEmbedUrl()) {
+                <app-detail-action-button
+                    variant="secondary"
+                    icon="smart_display"
+                    [label]="'PORTALS.DETAIL.TRAILER' | translate"
+                    testId="series-trailer"
+                    (pressed)="heroPresenter.openTrailer()"
+                />
+            }
+            <app-detail-icon-button
+                [label]="
+                    (isFavorite()
+                        ? 'PORTALS.REMOVE_FROM_FAVORITES'
+                        : 'PORTALS.ADD_TO_FAVORITES'
+                    ) | translate
+                "
+                [icon]="favoriteIcon(isFavorite())"
+                tone="favorite"
+                [active]="isFavorite()"
+                [pressedState]="isFavorite()"
+                testId="series-favorite-toggle"
+                (pressed)="toggleFavorite()"
+            />
+            <app-vod-more-menu
+                [tmdbMatch]="tmdbMatch()"
+                [sections]="menu.sections()"
+                [label]="'PORTALS.DETAIL.MORE_ACTIONS' | translate"
+                testId="series-more-menu"
+                (selected)="menu.run($event)"
+            />
+        </ng-template>
+
+        @if (inlinePlayback(); as playback) {
+            <app-portal-inline-player
+                detail-player
+                [playbackSessionKey]="playbackSessionKey()"
+                [playback]="playback"
+                [episodeMetadata]="inlineEpisodeMetadata()"
+                [seriesTitle]="item.info.name"
+                [seriesNavigation]="inlineSeriesNavigation()"
+                [upNextEpisodes]="upNextEpisodes()"
+                [seriesEpisodes]="item.episodes"
+                [seasonPosters]="seasonPosters()"
+                [episodePlaybackPositions]="episodePlaybackPositions()"
+                (timeUpdate)="handleInlineTimeUpdate($event)"
+                (closed)="closeInlinePlayer()"
+                (streamUrlCopied)="showCopyNotification()"
+                (playbackEnded)="handleInlinePlaybackEnded()"
+                (previousEpisodeRequested)="playPreviousEpisode()"
+                (nextEpisodeRequested)="playNextEpisode()"
+                (upNextEpisodeSelected)="playUpNextEpisode($event)"
+                (episodePanelSeasonSelected)="onSeasonSelected($event)"
+                (externalFallbackRequested)="
+                    handleExternalFallbackRequest($event)
+                "
+            />
+        }
+
+        <app-season-container
+            #seasonContainer
+            detail-episodes
+            [seasons]="item.episodes"
+            [seriesId]="item.series_id"
+            [playlistId]="currentPlaylistId()"
+            [seriesTitle]="info.name"
+            [seriesDescription]="info.plot"
+            [seriesPosterUrl]="info.cover"
+            [metadataLoading]="seasonMetadataLoading()"
+            [playbackPositions]="episodePlaybackPositions()"
+            [downloadAdapter]="episodeDownloadAdapter()"
+            [downloadsEnabled]="!providerOnly()"
+            [openingEpisodeId]="openingEpisodeId()"
+            [activeEpisodeId]="activeEpisodeId()"
+            [playingEpisodeId]="
+                inlinePlayback()?.contentInfo?.contentXtreamId ?? null
+            "
+            [seasonDescriptions]="seasonDescriptions()"
+            [seasonPosters]="seasonPosters()"
+            [seasonWatchBatchRunning]="seasonWatchBatchRunning()"
+            (episodeClicked)="playEpisode($event)"
+            (episodeRestartRequested)="playEpisodeFromStart($event)"
+            (playbackToggleRequested)="handlePlaybackToggleRequested($event)"
+            (seasonPlaybackToggleRequested)="
+                handleSeasonPlaybackToggleRequested($event)
+            "
+            (seriesPlaybackToggleRequested)="
+                handleSeriesPlaybackToggleRequested($event)
+            "
+            (seasonSelected)="onSeasonSelected($event)"
+        />
+
+        <div detail-extras>
+            <app-cast-crew-row
+                [cast]="hero.castMembers()"
+                [directors]="hero.directorMembers()"
+                (personSelected)="openActor($event)"
+            />
+            <app-similar-rail
+                [title]="'XTREAM.SIMILAR' | translate"
+                [items]="heroPresenter.similarRailItems()"
+                (selected)="heroPresenter.openSimilarRailItem($event)"
+            />
+        </div>
+    </app-portal-detail-shell>
+} @else if (detailsError() || detailsStalled()) {
+    <app-portal-detail-shell
+        [errorMessage]="
+            detailsError() ?? ('PORTALS.DETAILS_LOAD_FAILED' | translate)
+        "
+        (backClicked)="goBack()"
+    >
+        <app-detail-action-button
+            hero-error-actions
+            [label]="'RETRY' | translate"
+            icon="refresh"
+            testId="details-retry"
+            (pressed)="retryDetails()"
+        />
+    </app-portal-detail-shell>
+} @else {
+    <app-portal-detail-shell [isLoading]="true" (backClicked)="goBack()">
+        <!-- The episodes section's place under the hero skeleton, so the
+             page does not grow downwards when the series arrives. -->
+        <section detail-episodes data-test-id="episodes-skeleton-section">
+            <app-detail-section-header
+                [title]="'PORTALS.DETAIL.EPISODES' | translate"
+            />
+            <app-episode-skeleton [layout]="savedEpisodeViewMode" [count]="4" />
+        </section>
+    </app-portal-detail-shell>
+}

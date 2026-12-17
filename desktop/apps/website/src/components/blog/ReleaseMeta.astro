@@ -1,0 +1,26 @@
+---
+interface Props {
+  version: string;
+  releaseDate: string;
+  channels?: string[];
+}
+
+const { version, releaseDate, channels = [] } = Astro.props;
+---
+
+<div class="not-prose my-6 rounded-xl bg-surface-900 p-4 sm:p-5">
+  <div class="grid gap-3 sm:grid-cols-3">
+    <div>
+      <p class="m-0 text-sm text-surface-300">Version</p>
+      <p class="mt-1 text-sm font-semibold text-surface-100">{version}</p>
+    </div>
+    <div>
+      <p class="m-0 text-sm text-surface-300">Release date</p>
+      <p class="mt-1 text-sm font-semibold text-surface-100">{releaseDate}</p>
+    </div>
+    <div>
+      <p class="m-0 text-sm text-surface-300">Channels</p>
+      <p class="mt-1 text-sm font-semibold text-surface-100">{channels.length ? channels.join(' · ') : 'N/A'}</p>
+    </div>
+  </div>
+</div>

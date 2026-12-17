@@ -1,0 +1,8 @@
+:host {
+    display: block;
+    color: var(--app-body-color, var(--mat-sys-on-surface));
+    --account-dialog-accent: var(
+        --app-provider-stalker,
+        var(--mat-sys-primary)
+    );
+}

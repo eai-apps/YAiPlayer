@@ -1,0 +1,23 @@
+---
+import LinkRows from '../LinkRows.astro';
+import { COMPARE_HUB_HREF, COMPARISONS } from '../../lib/comparisons';
+import type { ComparisonSlug } from '../../lib/comparisons';
+
+interface Props {
+  current: ComparisonSlug;
+}
+
+const rows = COMPARISONS.filter((comparison) => comparison.slug !== Astro.props.current).map((comparison) => ({
+  href: comparison.href,
+  title: comparison.label,
+  text: comparison.question,
+}));
+---
+
+<section class="wrap py-14 sm:py-16">
+  <div class="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
+    <h2 class="font-display text-3xl font-bold text-surface-50 sm:text-4xl">Still deciding?</h2>
+    <a href={COMPARE_HUB_HREF} class="text-link">All comparisons</a>
+  </div>
+  <div class="mt-6"><LinkRows rows={rows} heading="h3" /></div>
+</section>

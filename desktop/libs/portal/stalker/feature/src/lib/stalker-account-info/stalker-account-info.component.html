@@ -1,0 +1,14 @@
+<app-account-info-dialog
+    headingKey="STALKER.ACCOUNT_INFO.TITLE"
+    [subtitle]="playlistLabel()"
+    [loadState]="loadState()"
+    [requestsPaused]="requestsPaused()"
+    [pills]="pills()"
+    [eyebrow]="eyebrow"
+    [message]="message()"
+    [stats]="heroStats()"
+    [statColumns]="3"
+    [skeletonRows]="2"
+    [panels]="panels()"
+    (retry)="reload()"
+/>

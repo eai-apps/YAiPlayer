@@ -1,0 +1,227 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import CopyCommand from '../../components/blog/CopyCommand.astro';
+import DownloadButton from '../../components/download/DownloadButton.astro';
+import DownloadSection from '../../components/download/DownloadSection.astro';
+import OfficialSourcesNote from '../../components/download/OfficialSourcesNote.astro';
+import { LATEST_RELEASE_URL, REPO_URL, formatReleaseDate, getLatestRelease, resolveDownloads } from '../../lib/downloads';
+import { DOWNLOAD_PLATFORMS, PLATFORM_LABELS, PLATFORM_PAGES } from '../../lib/platforms';
+import { absoluteUrl } from '../../lib/site';
+import mascotImg from '../../assets/illustrations/iptvnator-1-mascot.png';
+
+const release = await getLatestRelease();
+const releaseDate = formatReleaseDate(release.publishedAt);
+const pageUrl = absoluteUrl('/download/');
+
+const stageCopy = {
+  windows: {
+    guess: 'Looks like a Windows PC',
+    summary: 'Installer for Windows 10 and 11, 64-bit.',
+    help: { question: 'SmartScreen shows a warning?', label: 'Why that happens', href: '/iptvnator/download/windows/#install' },
+  },
+  macos: {
+    guess: 'Looks like a Mac',
+    summary: 'Signed and notarized. Pick the chip your Mac has. Not sure? Apple menu, About This Mac.',
+    help: { question: 'macOS says the app is damaged?', label: 'See the fix', href: '/iptvnator/blog/macos-arm-app-damaged-fix/' },
+  },
+  linux: {
+    guess: 'Looks like Linux',
+    summary: 'AppImage, .deb, .rpm, pacman, Flatpak and Snap for x86_64 and ARM.',
+    help: { question: 'Arch, Fedora or ARM?', label: 'All packages and commands', href: '/iptvnator/download/linux/#packages' },
+  },
+} as const;
+
+/** Two files at most in the big block; the platform page lists every package. */
+const stages = DOWNLOAD_PLATFORMS.map((platform) => {
+  const all = resolveDownloads(release, platform);
+  return {
+    platform,
+    label: PLATFORM_LABELS[platform],
+    href: PLATFORM_PAGES[platform],
+    buttons: all.slice(0, 2),
+    more: all.length - Math.min(all.length, 2),
+    ...stageCopy[platform],
+  };
+});
+
+const tvBuilds = [
+  {
+    title: 'Fire TV & Android TV',
+    description: 'The same YAiPlayer app you use in the browser, packaged as an APK with an embedded backend. Designed for Fire TV Stick and Android TV remotes. You can try it on Android tablets. Compact phone screens still need layout work.',
+    guides: [{ label: 'Build and install the APK', href: `${REPO_URL}/blob/master/tv-shell/README.md#building-the-apk` }],
+  },
+  {
+    title: 'LG webOS & Samsung Tizen',
+    description: 'LG and Samsung share a dedicated TV client. Build the package for your TV, install it in Developer Mode, and connect it to a compatible YAiPlayer web backend.',
+    guides: [
+      { label: 'Use it without a home server', href: '/iptvnator/blog/tv-without-server-guide/' },
+      { label: 'LG webOS installation', href: `${REPO_URL}/blob/master/apps/tv/README.md#installation` },
+      { label: 'Samsung Tizen installation', href: `${REPO_URL}/blob/master/apps/tv/tizen/README.md` },
+    ],
+  },
+  {
+    title: 'Enigma2 receivers',
+    description: 'Dreaminator is a standalone IPTV plugin with a browser-based playlist manager. Tested on the Dreambox DM520 and Vu+ Uno 4K SE.',
+    guides: [
+      { label: 'Dreaminator on GitHub', href: 'https://github.com/4gray/dreaminator' },
+      { label: 'Read the blog post', href: '/iptvnator/blog/dreaminator-enigma2/' },
+    ],
+  },
+];
+
+const screens = [
+  ...stages.map((stage) => ({ id: stage.platform as string, label: stage.label, href: stage.href, text: stage.summary as string })),
+  { id: 'browser', label: 'In a browser', href: '/iptvnator/download/docker/', text: 'One Docker container on a home server, for any device that cannot install the app.' },
+  { id: 'tv', label: 'TV', href: '#tv', text: 'LG and Samsung, Fire TV and Android TV, Enigma2 receivers. Experimental.' },
+];
+
+const title = 'Download YAiPlayer – Windows, macOS and Linux';
+const description =
+  'Download YAiPlayer, the free open-source IPTV player, for Windows, macOS and Linux. Direct installers, Homebrew, Snap, AUR and a self-hosted browser version.';
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'YAiPlayer',
+    applicationCategory: 'MultimediaApplication',
+    applicationSubCategory: 'IPTV player',
+    operatingSystem: 'Windows, macOS, Linux',
+    softwareVersion: release.version,
+    url: pageUrl,
+    downloadUrl: LATEST_RELEASE_URL,
+    isAccessibleForFree: true,
+    license: `${REPO_URL}/blob/master/LICENSE`,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    author: { '@type': 'Person', name: '4gray', url: 'https://github.com/4gray' },
+    description,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'YAiPlayer', item: absoluteUrl('/') },
+      { '@type': 'ListItem', position: 2, name: 'Download', item: pageUrl },
+    ],
+  },
+];
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  keywords={['YAiPlayer download', 'IPTV player download', 'IPTV player Windows', 'IPTV player Mac', 'IPTV player Linux', 'open-source IPTV player']}
+  jsonLd={jsonLd}
+>
+  <section class="relative overflow-hidden pb-14 pt-32 lg:pt-40">
+    <div class="wrap grid items-center gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+      <div>
+        <div data-stage="generic">
+          <h1 class="font-display text-5xl font-extrabold text-surface-50 sm:text-7xl">Get YAiPlayer</h1>
+          <p class="mt-5 max-w-xl text-lg leading-relaxed text-surface-200">
+            Free, with no account. Pick your screen for a direct download, install steps and the answers to the usual questions.
+          </p>
+          <div class="mt-8 grid max-w-xl gap-3 sm:grid-cols-3">
+            {stages.map((stage) => <a href={stage.href} class="btn-secondary py-4">{stage.label}</a>)}
+          </div>
+        </div>
+        {stages.map((stage) => (
+          <div data-stage={stage.platform} hidden>
+            <p class="text-base text-surface-200">{stage.guess}</p>
+            {/* Becomes the page's h1 when the script shows this block, so there is always exactly one. */}
+            <p data-stage-title class="mt-2 font-display text-5xl font-extrabold text-surface-50 [font-stretch:80%] sm:text-7xl">YAiPlayer for {stage.label}</p>
+            <p class="mt-5 max-w-xl text-lg leading-relaxed text-surface-200">{stage.summary}</p>
+            <div class:list={['mt-8 grid max-w-xl gap-3', stage.buttons.length > 1 && 'sm:grid-cols-2']}>
+              {stage.buttons.map((download) => <DownloadButton download={download} primary={download.recommended === true} />)}
+              {stage.buttons.length === 0 && <a href={LATEST_RELEASE_URL} class="btn-primary">Download from GitHub releases</a>}
+            </div>
+            <p class="mt-5 text-base text-surface-200">
+              {stage.help.question} <a href={stage.help.href} class="text-link">{stage.help.label}</a>
+            </p>
+            <p class="mt-1 text-base text-surface-200">
+              <a href={stage.href} class="text-link">Install steps and requirements for {stage.label}</a>
+            </p>
+          </div>
+        ))}
+        <p class="mt-5 text-base text-surface-300">
+          Version {release.version}{releaseDate && `, released ${releaseDate}`}. <a href={release.url} class="text-link">Release notes</a>
+        </p>
+      </div>
+      <Image src={mascotImg} alt="" width={900} class="mascot mx-auto hidden h-auto w-full max-w-lg sm:block" loading="eager" />
+    </div>
+  </section>
+
+  <section class="wrap py-8" aria-labelledby="other-screens">
+    <h2 id="other-screens" class="font-display text-3xl font-bold text-surface-50 sm:text-4xl">Other screens</h2>
+    <div class="mt-5">
+      {screens.map((screen) => (
+        <a href={screen.href} data-screen={screen.id} class="row-link grid gap-x-10 gap-y-1 sm:grid-cols-[minmax(0,2fr)_minmax(0,5fr)]">
+          <span class="font-display text-2xl font-bold text-surface-50">{screen.label}</span>
+          <span class="self-center text-base leading-relaxed text-surface-300">{screen.text}</span>
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <DownloadSection id="tv" title="YAiPlayer for TV" lead="Experimental builds. Expect a few manual steps the first time.">
+    <div class="grid gap-x-14 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
+      {tvBuilds.map(({ title, description, guides }) => (
+        <div>
+          <h3 class="font-display text-2xl font-bold text-surface-50">{title}</h3>
+          <p class="mt-3 text-base leading-relaxed text-surface-300">{description}</p>
+          <ul class="mt-3">
+            {guides.map(({ label, href }) => (
+              <li><a href={href} class="text-link inline-flex min-h-11 items-center">{label}</a></li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  </DownloadSection>
+
+  <section class="wrap pb-24 pt-14">
+    <div class="grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+      <div>
+        <h2 class="font-display text-3xl font-bold text-surface-50 sm:text-4xl">One command instead</h2>
+        <p class="mt-4 text-lg leading-relaxed text-surface-300">
+          Homebrew, the Snap Store and the AUR track every release. The self-hosted browser version runs from a
+          single Docker image for devices that cannot install the desktop app.
+        </p>
+        <p class="mt-4 text-base text-surface-300">
+          <a href="/iptvnator/download/docker/" class="text-link">Self-host the browser version with Docker</a>
+        </p>
+      </div>
+      <div class="-mt-6">
+        <CopyCommand title="Homebrew (macOS)" command="brew install --cask iptvnator" />
+        <CopyCommand title="Snap Store (Linux)" command="sudo snap install iptvnator" />
+        <CopyCommand title="AUR (Arch Linux)" command="yay -S iptvnator-bin" />
+      </div>
+    </div>
+
+    <div class="mt-14">
+      <OfficialSourcesNote />
+    </div>
+  </section>
+</BaseLayout>
+
+<script>
+  import { detectPlatform } from '../../lib/detect-platform';
+
+  // The generic block is correct for everyone; a confident guess swaps in the
+  // two buttons that visitor needs and drops the same OS from the list below.
+  const platform = detectPlatform();
+  const stage = platform && document.querySelector<HTMLElement>(`[data-stage="${platform}"]`);
+  if (stage) {
+    document.querySelector('[data-stage="generic"]')?.remove();
+    const title = stage.querySelector('[data-stage-title]');
+    if (title) {
+      const heading = document.createElement('h1');
+      heading.className = title.className;
+      heading.textContent = title.textContent;
+      title.replaceWith(heading);
+    }
+    stage.hidden = false;
+    document.querySelector(`[data-screen="${platform}"]`)?.remove();
+  }
+</script>

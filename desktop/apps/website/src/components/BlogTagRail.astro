@@ -1,0 +1,44 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { BLOG_TAG_SLUGS, blogTagHref, blogTagLabel, type BlogTag } from '../lib/blog-tags';
+
+/**
+ * "Browse by topic" strip: every tag that has at least one published post,
+ * with its post count, linking to the tag hub. `current` marks the tag whose
+ * page is open.
+ */
+interface Props {
+  posts: CollectionEntry<'blog'>[];
+  current?: BlogTag;
+  class?: string;
+}
+
+const { posts, current, class: className = '' } = Astro.props;
+
+const topics = BLOG_TAG_SLUGS.map((tag) => ({
+  tag,
+  count: posts.filter((post) => post.data.tags.includes(tag)).length,
+})).filter((topic) => topic.count > 0);
+---
+
+{
+  topics.length > 0 && (
+    <nav aria-label="Blog topics" class:list={['flex flex-wrap items-center gap-2', className]}>
+      {topics.map(({ tag, count }) => (
+        <a
+          href={blogTagHref(tag)}
+          aria-current={tag === current ? 'page' : undefined}
+          class:list={[
+            'inline-flex min-h-11 items-center gap-2 rounded-lg px-3.5 text-sm font-medium transition-colors sm:min-h-9',
+            tag === current
+              ? 'bg-accent-500 text-accent-950'
+              : 'bg-surface-800 text-surface-100 hover:bg-surface-700',
+          ]}
+        >
+          {blogTagLabel(tag)}
+          <span class:list={['tabular-nums', tag !== current && 'text-surface-300']}>{count}</span>
+        </a>
+      ))}
+    </nav>
+  )
+}

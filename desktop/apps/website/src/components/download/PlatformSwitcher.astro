@@ -1,0 +1,21 @@
+---
+import { DOWNLOAD_PLATFORMS, PLATFORM_LABELS, PLATFORM_PAGES } from '../../lib/platforms';
+import type { DownloadPlatform } from '../../lib/platforms';
+
+interface Props {
+  current?: DownloadPlatform | 'docker';
+}
+
+const links = [
+  ...DOWNLOAD_PLATFORMS.map((id) => ({ id, label: `YAiPlayer for ${PLATFORM_LABELS[id]}`, href: PLATFORM_PAGES[id] })),
+  { id: 'docker', label: 'Browser version with Docker', href: '/iptvnator/download/docker/' },
+  { id: 'all', label: 'All downloads', href: '/iptvnator/download/' },
+].filter((link) => link.id !== Astro.props.current);
+---
+
+<section class="wrap py-14 sm:py-16">
+  <h2 class="font-display text-3xl font-bold text-surface-50 sm:text-4xl">On another screen</h2>
+  <div class="mt-6 flex flex-wrap gap-3">
+    {links.map((link) => <a href={link.href} class="btn-secondary">{link.label}</a>)}
+  </div>
+</section>

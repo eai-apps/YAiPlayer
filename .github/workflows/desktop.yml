@@ -1,0 +1,199 @@
+name: Desktop
+
+# Windows NSIS + portable and macOS DMG. No Apple ID, no notarization, no certificates.
+# working-directory is desktop/ so Android workflows are not part of this file.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'test/**'
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop.yml'
+
+defaults:
+  run:
+    working-directory: desktop
+    shell: bash
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.24.0
+          cache: pnpm
+          cache-dependency-path: desktop/pnpm-lock.yaml
+      - name: Install
+        run: |
+          set -euo pipefail
+          if ! pnpm install --frozen-lockfile; then
+            echo "install failed, retrying once"
+            sleep 20
+            pnpm install --frozen-lockfile
+          fi
+      - name: Web unit tests
+        run: pnpm exec nx test web --output-style=static
+      - name: Electron unit tests
+        run: pnpm exec nx test electron-backend --output-style=static
+
+  build:
+    name: Package ${{ matrix.os }}
+    needs: test
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: --win nsis portable --x64
+          - os: macos-latest
+            args: --mac dmg --x64 --arm64
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.24.0
+          cache: pnpm
+          cache-dependency-path: desktop/pnpm-lock.yaml
+      - name: Install
+        run: |
+          set -euo pipefail
+          if ! pnpm install --frozen-lockfile; then
+            echo "install failed, retrying once"
+            sleep 20
+            pnpm install --frozen-lockfile
+          fi
+      - name: Build frontend and backend
+        run: |
+          set -euo pipefail
+          build() {
+            pnpm exec nx run electron-backend:build --configuration=production
+            pnpm exec nx run electron-backend:generate-builder-metadata
+            pnpm exec nx run web-backend:build
+            pnpm exec nx run web:build-hosted
+          }
+          if ! build; then
+            echo "build failed, retrying once"
+            sleep 20
+            build
+          fi
+      - name: Package
+        run: |
+          set -euo pipefail
+          if ! pnpm exec electron-builder ${{ matrix.args }} --publish never; then
+            echo "package failed, retrying once"
+            sleep 20
+            pnpm exec electron-builder ${{ matrix.args }} --publish never
+          fi
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            desktop/dist/executables/**/*.exe
+            desktop/dist/executables/**/*.dmg
+
+  release:
+    name: Pre-release desktop-beta
+    needs: build
+    if: github.ref == 'refs/heads/test/desktop'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Next desktop-beta tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - << 'PY'
+          import json, os, re, subprocess
+          raw = subprocess.check_output(
+              ["gh", "release", "list", "--limit", "200", "--json", "tagName"],
+              text=True,
+          )
+          tags = [item["tagName"] for item in json.loads(raw or "[]")]
+          refs = subprocess.check_output(
+              ["gh", "api", "repos/${{ github.repository }}/git/matching-refs/tags/desktop-beta-"],
+              text=True,
+          )
+          for item in json.loads(refs or "[]"):
+              tags.append(item.get("ref", "").rsplit("/", 1)[-1])
+          nums = [
+              int(match.group(1))
+              for tag in tags
+              if (match := re.fullmatch(r"desktop-beta-(\d+)", tag))
+          ]
+          tag = f"desktop-beta-{max(nums, default=0) + 1}"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write(f"tag={tag}\n")
+          print(tag)
+          PY
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mapfile -t files < <(find artifacts -type f \( -name '*.exe' -o -name '*.dmg' \) | sort)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "no installers found"
+            exit 1
+          fi
+          printf '%s\n' "${files[@]}"
+          version=$(python3 -c 'import json; print(json.load(open("desktop/package.json"))["version"])')
+          for file in "${files[@]}"; do
+            base=$(basename "$file")
+            case "$base" in
+              YAiPlayer-Desktop-"$version"-win-x64.exe|\
+              YAiPlayer-Desktop-"$version"-win-x64-portable.exe|\
+              YAiPlayer-Desktop-"$version"-mac-arm64.dmg|\
+              YAiPlayer-Desktop-"$version"-mac-x64.dmg)
+                ;;
+              *)
+                echo "unexpected installer name: $base"
+                exit 1
+                ;;
+            esac
+          done
+          if ! gh release create "$TAG" "${files[@]}" \
+            --prerelease \
+            --title "$TAG" \
+            --notes "YAiPlayer Desktop ${version}. Установщики Windows (NSIS и portable) и macOS (arm64, x64). Без подписи и без notarization."; then
+            echo "release create failed, retrying once"
+            sleep 20
+            gh release create "$TAG" "${files[@]}" \
+              --prerelease \
+              --title "$TAG" \
+              --notes "YAiPlayer Desktop ${version}. Установщики Windows (NSIS и portable) и macOS (arm64, x64). Без подписи и без notarization."
+          fi
