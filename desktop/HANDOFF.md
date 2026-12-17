@@ -1,6 +1,6 @@
 # YAiPlayer Desktop — передача
 
-Версия приложения: **0.1.1**. Идентификатор: `app.yai.player.desktop`. Ветка: `test/desktop`. Папка: `desktop/`. Ожидаемый pre-release этой сборки: **desktop-beta-2** (workflow берёт следующий номер после desktop-beta-1).
+Версия приложения: **0.1.1**. Идентификатор: `app.yai.player.desktop`. Ветка: `test/desktop`. Папка: `desktop/`. Pre-release этой сборки: **desktop-beta-4** (desktop-beta-3 вышел с битым `latest-mac.yml`, лента пересобрана).
 
 ## Что сделано
 
@@ -93,7 +93,7 @@ pnpm exec nx test electron-backend --output-style=static
 
 ## Задание 17.12.2026: обновление, язык, Stalker, бренд, постоянная ссылка
 
-Версия в «О программе» и в `latest.yml`: **0.1.1**. Тег архива, который поставит workflow: **desktop-beta-2**. Постоянный тег: **desktop-latest** (на коммите сборки, не на `main`).
+Версия в «О программе» и в `latest.yml`: **0.1.1**. Тег архива: **desktop-beta-4**. Постоянный тег: **desktop-latest** (на коммите сборки, не на `main`). `desktop-beta-3` собрал установщики 0.1.1, но `latest-mac.yml` склеил два манифеста и продублировал файлы. Сборка desktop-beta-4 пишет `latest-mac.yml` заново по sha512 самих zip.
 
 1. **Сделано.** Windows: electron-updater, провайдер generic, лента `https://github.com/eai-apps/YAiPlayer/releases/download/desktop-latest`, канал `latest`, скачивание само, проверка при запуске (если в настройках не выключено) и каждые 4 часа. Кнопка «Обновить и перезапустить» / «Update and restart». «Проверить обновления» в «О программе». Ссылок на GitHub в этих экранах нет. Mac: electron-updater не используется. Две проверки кода `MacUpdater` (electron-builder 26.0.12): установка идёт через Squirrel.Mac (`Electron.autoUpdater`), обхода подписи нет, флаг `verifyUpdateCodeSignature` есть только у NSIS. Ad-hoc (`identity: "-"`) Squirrel.Mac не принимает. Свой путь: `MacZipUpdater` качает zip из `latest-mac.yml`, сверяет sha512 (base64), после выхода скрипт `yai-apply-update.sh` заменяет `.app` в «Программах», делает `xattr -dr com.apple.quarantine` и открывает снова. Код ленты 4gray (owner, репозитории, страницы релизов) удалён. `YAI_ENABLE_UPSTREAM_UPDATES` не включает её обратно.
 2. **Сделано.** Первый запуск: `ru` → русский, `de` → немецкий (перевод полный, ключи совпадают с английским), иначе английский. Сохранённый язык в `iptvnator:preferred-language` и в настройках важнее. Пустых ключей в `ru.json` не было. Тёмная тема при первом запуске и если тема не сохранена, независимо от системы.

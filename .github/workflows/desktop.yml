@@ -256,6 +256,8 @@ jobs:
               if not path.is_file():
                   continue
               name = path.name
+              if name.endswith(".dmg.blockmap"):
+                  continue
               if name in {"latest.yml", "latest-mac-arm64.yml", "latest-mac-x64.yml"} or name.endswith((".exe", ".dmg", ".zip", ".blockmap")):
                   wanted.append(path)
           def versionless(name: str) -> str:
@@ -272,58 +274,26 @@ jobs:
               else:
                   shutil.copy2(path, dest)
               copied[dest.name] = dest
-          def files_block(text: str) -> str:
-              lines = text.splitlines()
-              block = []
-              capture = False
-              for line in lines:
-                  if line.startswith("files:"):
-                      capture = True
-                      continue
-                  if capture:
-                      if line.startswith(" ") or line.startswith("-") or line.strip() == "":
-                          if line.startswith(("path:", "sha512:", "releaseDate:", "version:")) and not line.startswith(" "):
-                              break
-                          block.append(line)
-                      else:
-                          break
-              return "\n".join(block).strip()
-          arm = root.rglob("latest-mac-arm64.yml")
-          intel = root.rglob("latest-mac-x64.yml")
-          arm_text = next(arm, None)
-          intel_text = next(intel, None)
-          chunks = []
-          header = None
-          for source in (arm_text, intel_text):
-              if source is None:
-                  continue
-              text = source.read_text(encoding="utf-8").replace(token, "-")
-              if header is None:
-                  header = text
-              block = files_block(text)
-              if block:
-                  chunks.append(block)
-          if header and chunks:
-              lines = header.splitlines()
-              kept = []
-              skip = False
-              for line in lines:
-                  if line.startswith("files:"):
-                      skip = True
-                      continue
-                  if skip:
-                      if line.startswith(" ") or line.startswith("-"):
-                          continue
-                      skip = False
-                  kept.append(line)
-              merged = ["version: " + version, "files:"]
-              for chunk in chunks:
-                  merged.append(chunk)
-              for line in kept:
-                  if line.startswith("version:"):
-                      continue
-                  merged.append(line)
-              (stage / "latest-mac.yml").write_text("\n".join(merged) + "\n", encoding="utf-8")
+          mac_zips = sorted(stage.glob("YAiPlayer-Desktop-mac-*.zip"))
+          if mac_zips:
+              import base64, hashlib
+              lines = [f"version: {version}", "files:"]
+              first = None
+              for zip_path in mac_zips:
+                  digest = base64.b64encode(
+                      hashlib.sha512(zip_path.read_bytes()).digest()
+                  ).decode("ascii")
+                  if first is None or "arm64" in zip_path.name:
+                      first = (zip_path.name, digest)
+                  lines.extend(
+                      [
+                          f"  - url: {zip_path.name}",
+                          f"    sha512: {digest}",
+                          f"    size: {zip_path.stat().st_size}",
+                      ]
+                  )
+              lines.extend([f"path: {first[0]}", f"sha512: {first[1]}"])
+              (stage / "latest-mac.yml").write_text("\n".join(lines) + "\n", encoding="utf-8")
           nsis = stage / "YAiPlayer-Desktop-win-x64.exe"
           win_feed = stage / "latest.yml"
           if nsis.exists():
