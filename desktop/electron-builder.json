@@ -242,7 +242,13 @@
         "artifactName": "YAiPlayer-Desktop-${version}-win-${arch}.${ext}",
         "icon": "apps/web/src/assets/icons/icon.png",
         "signAndEditExecutable": false,
-        "legalTrademarks": "© YAiPlayer"
+        "legalTrademarks": "© YAiPlayer",
+        "extraFiles": [
+            {
+                "from": "LICENSE.md",
+                "to": "LICENSE-IPTVnator-MIT.txt"
+            }
+        ]
     },
     "nsis": {
         "artifactName": "YAiPlayer-Desktop-${version}-win-${arch}.${ext}",
@@ -261,12 +267,6 @@
         ]
     },
     "copyright": "© YAiPlayer",
-    "extraFiles": [
-        {
-            "from": "LICENSE.md",
-            "to": "LICENSE-IPTVnator-MIT.txt"
-        }
-    ],
     "dmg": {
         "artifactName": "YAiPlayer-Desktop-${version}-mac-${arch}.${ext}",
         "background": "apps/web/src/assets/icons/dmg-background.png",
