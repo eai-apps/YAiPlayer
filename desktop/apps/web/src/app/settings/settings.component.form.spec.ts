@@ -172,7 +172,7 @@ describe('SettingsComponent form', () => {
         const service = TestBed.inject(SettingsService);
         const changeSystemThemes = jest.spyOn(service, 'changeSystemThemes');
         const root = fixture.nativeElement as HTMLElement;
-        expect(component.settingsForm.value.theme).toBe(Theme.DarkTheme);
+        expect(component.settingsForm.value.theme).toBe(Theme.SystemTheme);
         (
             root.querySelector(
                 `[data-test-id="${Theme.SystemTheme}"]`
