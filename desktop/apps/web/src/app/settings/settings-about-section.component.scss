@@ -261,3 +261,14 @@ app-settings-about-section {
         grid-template-columns: 1fr;
     }
 }
+
+.yai-info__body .setting-item__meta p {
+    margin: 0 0 8px;
+    line-height: 1.5;
+}
+
+.yai-info__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}

@@ -1018,7 +1018,15 @@
                 "locked": "Entsperren Sie die Passwörter mit dem Wiederherstellungscode.",
                 "generic": "Das hat nicht geklappt. Versuchen Sie es erneut."
             }
-        }
+        },
+        "YAI_INFO_TITLE": "Über YAiPlayer",
+        "YAI_INFO_TEXT": "YAiPlayer ist ein moderner IPTV-Player für Computer (Windows und Mac), Android TV und Smartphones. M3U-Playlists, Xtream- und Stalker-Portale, TV-Guide, Archiv und Favoriten.",
+        "YAI_INFO_ACCOUNT": "Ein Konto auf allen Geräten: Registrieren Sie sich hier (Einstellungen → Konto) oder auf der Website und melden Sie sich mit demselben Login auf TV, Smartphone und Computer an — Quellen und Favoriten werden synchronisiert. Am Computer geht die Anmeldung auch per QR-Code vom Smartphone.",
+        "YAI_INFO_APPS": "Es gibt Apps für Android TV und Android-Smartphones. Die Smartphone-App enthält eine Fernbedienung für Ihre Android-TV-Box über WLAN.",
+        "YAI_LINK_SITE": "Website und Konto",
+        "YAI_LINK_CHANNEL": "Telegram-Kanal",
+        "YAI_LINK_CHAT": "Chat und Hilfe",
+        "YAI_LINK_BOT": "Apps für TV und Smartphone"
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "Speichern auf dem Server fehlgeschlagen. Prüfen Sie die Verbindung und versuchen Sie es erneut.",

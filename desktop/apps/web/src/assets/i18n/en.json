@@ -1018,7 +1018,15 @@
                 "locked": "Unlock passwords with the recovery code.",
                 "generic": "Something went wrong. Try again."
             }
-        }
+        },
+        "YAI_INFO_TITLE": "About YAiPlayer",
+        "YAI_INFO_TEXT": "YAiPlayer is a modern IPTV player for computers (Windows and Mac), Android TV and smartphones. M3U playlists, Xtream and Stalker portals, TV guide, catch-up and favorites.",
+        "YAI_INFO_ACCOUNT": "One account on all devices: sign up here (Settings → Account) or on the website and sign in with the same login on your TV, phone and computer — sources and favorites stay in sync. On a computer you can also sign in with a QR code from your phone.",
+        "YAI_INFO_APPS": "There are apps for Android TV and Android phones. The phone app includes a remote control for your Android TV box over Wi-Fi.",
+        "YAI_LINK_SITE": "Website and account",
+        "YAI_LINK_CHANNEL": "Telegram channel",
+        "YAI_LINK_CHAT": "Chat and help",
+        "YAI_LINK_BOT": "Get the TV and phone apps"
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "Could not save to the server. Check the connection and try again.",

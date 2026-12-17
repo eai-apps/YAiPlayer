@@ -251,8 +251,8 @@
             }
         ],
         "artifactName": "YAiPlayer-Desktop-${version}-win-${arch}.${ext}",
-        "icon": "apps/web/src/assets/icons/icon.png",
-        "signAndEditExecutable": false,
+        "icon": "apps/web/src/assets/icons/favicon.ico",
+        "signAndEditExecutable": true,
         "legalTrademarks": "© YAiPlayer",
         "extraFiles": [
             {
@@ -267,6 +267,9 @@
         "perMachine": false,
         "allowToChangeInstallationDirectory": true,
         "shortcutName": "YAiPlayer",
+        "createDesktopShortcut": "always",
+        "createStartMenuShortcut": true,
+        "include": "build-resources/installer.nsh",
         "uninstallDisplayName": "YAiPlayer",
         "installerIcon": "apps/web/src/assets/icons/favicon.ico",
         "uninstallerIcon": "apps/web/src/assets/icons/favicon.ico",

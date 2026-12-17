@@ -379,6 +379,33 @@
         </div>
     </section>
 
+    <section class="settings-section" data-setting-id="yai-info">
+        <div class="settings-card yai-info">
+            <div class="setting-item yai-info__body">
+                <div class="setting-item__meta">
+                    <h4>{{ 'SETTINGS.YAI_INFO_TITLE' | translate }}</h4>
+                    <p>{{ 'SETTINGS.YAI_INFO_TEXT' | translate }}</p>
+                    <p>{{ 'SETTINGS.YAI_INFO_ACCOUNT' | translate }}</p>
+                    <p>{{ 'SETTINGS.YAI_INFO_APPS' | translate }}</p>
+                </div>
+            </div>
+            <div class="setting-item yai-info__links">
+                <a mat-stroked-button href="https://yaiplayer.pages.dev" target="_blank" rel="noopener">
+                    <mat-icon>language</mat-icon>{{ 'SETTINGS.YAI_LINK_SITE' | translate }}
+                </a>
+                <a mat-stroked-button href="https://t.me/YAiPlayer" target="_blank" rel="noopener">
+                    <mat-icon>campaign</mat-icon>{{ 'SETTINGS.YAI_LINK_CHANNEL' | translate }}
+                </a>
+                <a mat-stroked-button href="https://t.me/YAiPlayer_Chat" target="_blank" rel="noopener">
+                    <mat-icon>forum</mat-icon>{{ 'SETTINGS.YAI_LINK_CHAT' | translate }}
+                </a>
+                <a mat-stroked-button href="https://t.me/YAiPlayer_App_bot" target="_blank" rel="noopener">
+                    <mat-icon>download</mat-icon>{{ 'SETTINGS.YAI_LINK_BOT' | translate }}
+                </a>
+            </div>
+        </div>
+    </section>
+
     <div class="settings-foot" data-setting-id="tmdb-credits" tabindex="-1">
         <img src="assets/images/tmdb-logo.svg" alt="TMDB" />
         <span>{{ 'SETTINGS.TMDB_ATTRIBUTION' | translate }}</span>
