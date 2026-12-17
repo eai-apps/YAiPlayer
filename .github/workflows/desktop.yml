@@ -123,8 +123,8 @@ jobs:
           name: desktop-${{ matrix.os }}
           if-no-files-found: error
           path: |
-            desktop/dist/executables/**/*.exe
-            desktop/dist/executables/**/*.dmg
+            desktop/dist/executables/YAiPlayer-Desktop-*.exe
+            desktop/dist/executables/YAiPlayer-Desktop-*.dmg
 
   release:
     name: Pre-release desktop-beta
@@ -176,27 +176,28 @@ jobs:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
           set -euo pipefail
-          mapfile -t files < <(find artifacts -type f \( -name '*.exe' -o -name '*.dmg' \) | sort)
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "no installers found"
+          version=$(python3 -c 'import json; print(json.load(open("desktop/package.json"))["version"])')
+          names=(
+            "YAiPlayer-Desktop-${version}-win-x64.exe"
+            "YAiPlayer-Desktop-${version}-win-x64-portable.exe"
+            "YAiPlayer-Desktop-${version}-mac-arm64.dmg"
+            "YAiPlayer-Desktop-${version}-mac-x64.dmg"
+          )
+          files=()
+          missing=0
+          for name in "${names[@]}"; do
+            found=$(find artifacts -type f -name "$name" | head -n 1)
+            if [ -z "$found" ]; then
+              echo "missing installer: $name"
+              missing=1
+              continue
+            fi
+            files+=("$found")
+          done
+          if [ "$missing" -ne 0 ]; then
             exit 1
           fi
           printf '%s\n' "${files[@]}"
-          version=$(python3 -c 'import json; print(json.load(open("desktop/package.json"))["version"])')
-          for file in "${files[@]}"; do
-            base=$(basename "$file")
-            case "$base" in
-              YAiPlayer-Desktop-"$version"-win-x64.exe|\
-              YAiPlayer-Desktop-"$version"-win-x64-portable.exe|\
-              YAiPlayer-Desktop-"$version"-mac-arm64.dmg|\
-              YAiPlayer-Desktop-"$version"-mac-x64.dmg)
-                ;;
-              *)
-                echo "unexpected installer name: $base"
-                exit 1
-                ;;
-            esac
-          done
           if ! gh release create "$TAG" "${files[@]}" \
             --prerelease \
             --title "$TAG" \
