@@ -240,8 +240,8 @@ describe('AppComponent', () => {
             const root = fixture.nativeElement as HTMLElement;
             const viewport = root.querySelector('.app-viewport');
             const statuses = root.querySelectorAll('app-source-sync-status');
-            expect(statuses).toHaveLength(1);
-            expect(viewport?.nextElementSibling).toBe(statuses[0]);
+            expect(statuses).toHaveLength(0);
+            expect(viewport).toBeTruthy();
         }
     );
 

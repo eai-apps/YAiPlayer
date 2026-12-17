@@ -1678,4 +1678,41 @@ export interface ElectronBridgeApi {
         filePath: string
     ) => Promise<ElectronBridgeErrorResult>;
     onRecordingsUpdate?: (callback: () => void) => () => void;
+    /** YAiPlayer account: sign-in, pairing and source/favorite sync. */
+    yaiAccount: (command: YaiAccountCommand) => Promise<YaiAccountResult>;
+}
+
+export interface YaiAccountCommand {
+    cmd:
+        | 'status'
+        | 'register'
+        | 'login'
+        | 'recover'
+        | 'unlock'
+        | 'logout'
+        | 'pairStart'
+        | 'pairPoll'
+        | 'pairCancel'
+        | 'sync'
+        | 'ack';
+    login?: string;
+    password?: string;
+    recoveryCode?: string;
+    newPassword?: string;
+    snapshot?: unknown;
+    cursor?: number;
+    sourceLinks?: { recordId: string; localId: string }[];
+    profileLinks?: { serverId: string; localId: string }[];
+}
+
+export interface YaiAccountResult {
+    phase?: 'signedOut' | 'signedIn' | 'locked' | 'pairing';
+    login?: string;
+    accountId?: string;
+    recoveryCode?: string;
+    pair?: { code: string; url: string; qrDataUrl: string; expiresAt: number };
+    error?: { code: string };
+    storage?: 'safe' | 'memory';
+    ops?: unknown[];
+    pendingCursor?: number;
 }

@@ -127,6 +127,7 @@ describe('buildSettingsSectionNavItems', () => {
             'android-device',
             'remote-control',
             'profiles',
+            'account',
             'server',
             'storage',
             'backup',
@@ -174,10 +175,10 @@ describe('buildSettingsSectionNavItems', () => {
             }).find((item) => item.id === 'server');
 
         expect(build(true)).toMatchObject({
-            visible: true,
+            visible: false,
             group: 'data',
             icon: 'dns',
         });
-        expect(build(false)?.visible).toBe(true);
+        expect(build(false)?.visible).toBe(false);
     });
 });

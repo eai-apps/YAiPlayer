@@ -1,0 +1,110 @@
+<section class="setting-item" data-setting-id="yai-account">
+    <div class="setting-item__meta">
+        <h4>{{ 'SETTINGS.ACCOUNT.TITLE' | translate }}</h4>
+        <p>{{ 'SETTINGS.ACCOUNT.LEAD' | translate }}</p>
+    </div>
+    <div class="setting-item__control yai-account">
+        @if (savedRecovery(); as code) {
+            <p class="yai-account__recovery">{{ code }}</p>
+            <p>{{ 'SETTINGS.ACCOUNT.RECOVERY_HINT' | translate }}</p>
+            <button type="button" (click)="dismissRecovery()">
+                {{ 'SETTINGS.ACCOUNT.SAVED' | translate }}
+            </button>
+        } @else if (status().pair; as pair) {
+            <p class="yai-account__code">{{ pair.code }}</p>
+            <img [src]="pair.qrDataUrl" alt="" width="180" height="180" />
+            <p>{{ 'SETTINGS.ACCOUNT.PAIR_HELP' | translate }}</p>
+            <p>{{ 'SETTINGS.ACCOUNT.WAITING' | translate }}</p>
+            <button type="button" (click)="cancelPair()">
+                {{ 'SETTINGS.ACCOUNT.CANCEL' | translate }}
+            </button>
+        } @else if (status().phase === 'signedIn') {
+            <p>
+                {{
+                    'SETTINGS.ACCOUNT.SIGNED_IN'
+                        | translate: { login: status().login }
+                }}
+            </p>
+            @if (!compact()) {
+                <button type="button" (click)="logout()" [disabled]="busy()">
+                    {{ 'SETTINGS.ACCOUNT.SIGNOUT' | translate }}
+                </button>
+            }
+        } @else {
+            @if (status().phase === 'locked') {
+                <p>{{ 'SETTINGS.ACCOUNT.LOCKED' | translate }}</p>
+                <input
+                    [ngModel]="recoveryInput()"
+                    (ngModelChange)="recoveryInput.set($event)"
+                    [attr.placeholder]="'SETTINGS.ACCOUNT.CODE' | translate"
+                    autocomplete="off"
+                />
+                <button type="button" (click)="unlock()" [disabled]="busy()">
+                    {{ 'SETTINGS.ACCOUNT.UNLOCK' | translate }}
+                </button>
+            }
+            <div class="yai-account__modes">
+                <button type="button" (click)="mode.set('login')">
+                    {{ 'SETTINGS.ACCOUNT.SIGN_IN' | translate }}
+                </button>
+                <button type="button" (click)="mode.set('register')">
+                    {{ 'SETTINGS.ACCOUNT.REGISTER' | translate }}
+                </button>
+                <button type="button" (click)="mode.set('recover')">
+                    {{ 'SETTINGS.ACCOUNT.RECOVER' | translate }}
+                </button>
+            </div>
+            <input
+                [ngModel]="loginName()"
+                (ngModelChange)="loginName.set($event)"
+                [attr.placeholder]="'SETTINGS.ACCOUNT.LOGIN' | translate"
+                autocomplete="username"
+            />
+            @if (mode() === 'recover') {
+                <input
+                    [ngModel]="recoveryInput()"
+                    (ngModelChange)="recoveryInput.set($event)"
+                    [attr.placeholder]="'SETTINGS.ACCOUNT.CODE' | translate"
+                    autocomplete="off"
+                />
+            }
+            <input
+                type="password"
+                [ngModel]="mode() === 'recover' ? newPassword() : password()"
+                (ngModelChange)="
+                    mode() === 'recover'
+                        ? newPassword.set($event)
+                        : password.set($event)
+                "
+                [attr.placeholder]="
+                    (mode() === 'recover'
+                        ? 'SETTINGS.ACCOUNT.NEW_PASSWORD'
+                        : 'SETTINGS.ACCOUNT.PASSWORD'
+                    ) | translate
+                "
+                autocomplete="current-password"
+            />
+            <button type="button" (click)="submit()" [disabled]="busy()">
+                {{
+                    (mode() === 'register'
+                        ? 'SETTINGS.ACCOUNT.REGISTER'
+                        : mode() === 'recover'
+                          ? 'SETTINGS.ACCOUNT.RECOVER'
+                          : 'SETTINGS.ACCOUNT.SIGN_IN'
+                    ) | translate
+                }}
+            </button>
+            <button type="button" (click)="pair()" [disabled]="busy()">
+                {{ 'SETTINGS.ACCOUNT.PAIR' | translate }}
+            </button>
+        }
+        @if (message(); as text) {
+            <p class="yai-account__message">{{ text }}</p>
+        }
+        @if (compact() && status().phase === 'signedIn') {
+            <button type="button" (click)="logout()" [disabled]="busy()">
+                {{ 'SETTINGS.ACCOUNT.SIGNOUT' | translate }}
+            </button>
+        }
+    </div>
+</section>

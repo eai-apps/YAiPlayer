@@ -1,9 +1,11 @@
-import { inject, Injectable, Provider } from '@angular/core';
+import { inject, Injectable, Injector, Provider } from '@angular/core';
 import type { MatDialog } from '@angular/material/dialog';
 import { Router } from '@angular/router';
 import { PORTAL_SHELL_ACTIONS } from '@iptvnator/portal/shared/util/tokens';
 import { LazyMatDialog } from '@iptvnator/ui/components/lazy-dialog';
 import { dialogSize } from '@iptvnator/ui/dialog/dialog-size';
+import { ADD_PLAYLIST_ACCOUNT_HEADER } from '@iptvnator/playlist/import/feature';
+import { SettingsAccountSectionComponent } from '../settings/settings-account-section.component';
 import {
     WORKSPACE_SHELL_ACTIONS,
     WorkspaceAccountInfoData,
@@ -21,6 +23,7 @@ import {
 export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
     private readonly lazyDialog = inject(LazyMatDialog);
     private readonly router = inject(Router);
+    private readonly injector = inject(Injector);
 
     openAddPlaylistDialog(type?: WorkspacePlaylistType): void {
         this.openDialog(
@@ -31,6 +34,15 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
                     // breakpoints inside the large preset.
                     ...dialogSize('lg'),
                     data: type ? { type } : {},
+                    injector: Injector.create({
+                        parent: this.injector,
+                        providers: [
+                            {
+                                provide: ADD_PLAYLIST_ACCOUNT_HEADER,
+                                useValue: SettingsAccountSectionComponent,
+                            },
+                        ],
+                    }),
                 });
             }
         );

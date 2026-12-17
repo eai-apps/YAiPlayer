@@ -148,6 +148,8 @@ export default class Main {
             performanceCounters,
             isPerformanceCaptureEnabled()
         );
+        const { registerYaiAccount } = await import('./app/account/ipc.js');
+        registerYaiAccount(ipcMain);
 
         const windowCloseGuard = bootstrapWindowCloseGuard((listener) =>
             App.onMainWindowCreated(listener)

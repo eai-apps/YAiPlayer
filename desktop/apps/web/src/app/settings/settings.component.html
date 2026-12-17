@@ -155,6 +155,9 @@
                     @case ('profiles') {
                         <app-settings-profiles-section />
                     }
+                    @case ('account') {
+                        <app-settings-account-section />
+                    }
                     @case ('server') {
                         <app-settings-server-section />
                         @if (profilesState() === 'unsupported') {

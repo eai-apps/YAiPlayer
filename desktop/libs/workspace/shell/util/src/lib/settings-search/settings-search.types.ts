@@ -21,6 +21,8 @@ export type SettingsSearchRequirement =
     | 'embedded-mpv-frame-copy'
     /** The PWA runs against self-hosted server storage. */
     | 'server-storage'
+    /** IPTVnator's own server, tunnel and phone-approval screen. Hidden on this desktop. */
+    | 'self-host-sync'
     /** Household profiles: a connected server supports them, whether they are off or on. */
     | 'profiles'
     /** The desktop measures and cleans its own disk usage. */

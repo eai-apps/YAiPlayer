@@ -299,11 +299,19 @@ export const SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
     },
     ...PROFILES_SETTINGS_SEARCH_ENTRIES,
     {
+        id: 'yai-account',
+        section: 'account',
+        labelKey: 'SETTINGS.ACCOUNT.TITLE',
+        descriptionKey: 'SETTINGS.ACCOUNT.LEAD',
+        keywords: ['account', 'login', 'sync', 'profile'],
+    },
+    {
         id: 'source-server',
         section: 'server',
         labelKey: 'SOURCE_SYNC.TITLE',
         descriptionKey: 'SOURCE_SYNC.DESCRIPTION',
         keywords: [...SERVER_KEYWORDS, 'NAS', 'sync', 'sources'],
+        requires: ['self-host-sync'],
     },
     {
         id: 'remove-all-playlists',

@@ -221,11 +221,12 @@ describe('SettingsSearchService', () => {
         expect(entries).not.toContain('embedded-mpv-extra-options');
         expect(entries).not.toContain('embedded-mpv-frame-copy');
         expect(entries).not.toContain('embedded-mpv-screen-resolution');
-        // Connecting a server is available before any connection exists.
-        expect(entries).toContain('source-server');
+        expect(entries).toContain('yai-account');
+        expect(entries).not.toContain('source-server');
         expect(entries).toContain('storage-usage');
-        // The three Profiles rows stay out until profiles are available.
-        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 10);
+        // The three Profiles rows stay out until profiles are available,
+        // and the self-host server row stays hidden.
+        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 11);
     });
 
     it('indexes Android settings when the handheld shell can open them', () => {
@@ -255,11 +256,14 @@ describe('SettingsSearchService', () => {
     it('offers the server section and rows with server storage', () => {
         const { service } = setup({}, true);
 
-        expect(service.visibleSections().map(({ id }) => id)).toContain(
+        expect(service.visibleSections().map(({ id }) => id)).not.toContain(
             'server'
         );
-        expect(service.visibleEntries().map(({ id }) => id)).toEqual(
-            expect.arrayContaining(['source-server'])
+        expect(service.visibleSections().map(({ id }) => id)).toContain(
+            'account'
+        );
+        expect(service.visibleEntries().map(({ id }) => id)).not.toContain(
+            'source-server'
         );
     });
 

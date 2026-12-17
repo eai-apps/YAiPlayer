@@ -1,3 +1,4 @@
+import { NgComponentOutlet } from '@angular/common';
 import {
     afterRenderEffect,
     afterNextRender,
@@ -8,7 +9,9 @@ import {
     ElementRef,
     effect,
     inject,
+    InjectionToken,
     signal,
+    Type,
     ViewEncapsulation,
     viewChild,
     ChangeDetectionStrategy,
@@ -73,6 +76,11 @@ const METHOD_BY_CANDIDATE_KIND: Record<
     'm3u-text': 'text',
 };
 
+/** Account panel shown above the source form. The dialog library does not import the app. */
+export const ADD_PLAYLIST_ACCOUNT_HEADER = new InjectionToken<Type<unknown>>(
+    'ADD_PLAYLIST_ACCOUNT_HEADER'
+);
+
 @Component({
     imports: [
         RadioGroupDirective,
@@ -88,6 +96,7 @@ const METHOD_BY_CANDIDATE_KIND: Record<
         MatIcon,
         StalkerPortalImportComponent,
         TextImportComponent,
+        NgComponentOutlet,
         TranslateModule,
         UrlUploadComponent,
         XtreamCodeImportComponent,
@@ -99,6 +108,9 @@ const METHOD_BY_CANDIDATE_KIND: Record<
     encapsulation: ViewEncapsulation.None,
 })
 export class AddPlaylistDialogComponent {
+    readonly accountHeader = inject(ADD_PLAYLIST_ACCOUNT_HEADER, {
+        optional: true,
+    });
     private readonly injector = inject(Injector);
     private dialogRef = inject(MatDialogRef<AddPlaylistDialogComponent>);
     private store = inject(Store);

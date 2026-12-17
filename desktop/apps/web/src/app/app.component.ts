@@ -45,6 +45,7 @@ import { AppUpdateNotificationPanelComponent } from './app-update-notification-p
 import { AppStartupStatusComponent } from './app-startup-status.component';
 import { syncDocumentLanguage } from './services/document-language';
 import { SourceSyncStatusComponent } from './source-sync-status.component';
+import { YaiAccountSyncService } from './account/yai-account-sync.service';
 import { createLogger } from '@iptvnator/shared/logging';
 
 const logger = createLogger('App');
@@ -107,6 +108,9 @@ export class AppComponent implements OnInit {
     constructor() {
         startAppMenuActions();
         syncDocumentLanguage();
+        if (typeof window.electron?.yaiAccount === 'function') {
+            inject(YaiAccountSyncService).start();
+        }
 
         document.documentElement.classList.toggle(
             'electron',

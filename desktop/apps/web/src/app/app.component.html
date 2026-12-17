@@ -4,7 +4,10 @@
         <router-outlet (activate)="routeReady.set(true)" />
     </div>
 </div>
-<app-source-sync-status />
+@if (false) {
+    <!-- Self-host sync stays in the build and stays off this screen. -->
+    <app-source-sync-status />
+}
 
 <app-epg-progress-panel />
 

@@ -1,0 +1,23 @@
+.yai-account {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 28rem;
+}
+
+.yai-account input {
+    padding: 8px 10px;
+}
+
+.yai-account__code,
+.yai-account__recovery {
+    font-family: ui-monospace, monospace;
+    font-size: 1.25rem;
+    letter-spacing: 0.04em;
+}
+
+.yai-account__modes {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}

@@ -949,6 +949,8 @@ export class DatabaseService {
         if (!result.success) {
             throw new Error(result.error ?? 'Favorite could not be saved');
         }
+        const { notifyYaiAccountTouch } = await import('./yai-account-touch');
+        notifyYaiAccountTouch();
     }
 
     /**
@@ -967,6 +969,11 @@ export class DatabaseService {
                 contentId,
                 playlistId
             );
+            if (result.success) {
+                const { notifyYaiAccountTouch } =
+                    await import('./yai-account-touch');
+                notifyYaiAccountTouch();
+            }
             return result.success;
         } catch (error) {
             logger.error('Error removing from favorites:', error);

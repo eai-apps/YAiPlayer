@@ -86,9 +86,16 @@ export const SETTINGS_SECTION_DEFINITIONS: readonly SettingsSectionDefinition[] 
             group: 'devices',
         },
         {
+            id: 'account',
+            navLabelKey: 'SETTINGS.NAV_ACCOUNT',
+            icon: 'account_circle',
+            group: 'data',
+        },
+        {
             id: 'server',
             navLabelKey: 'SOURCE_SYNC.TITLE',
             icon: 'dns',
+            requires: ['self-host-sync'],
             group: 'data',
         },
         {
