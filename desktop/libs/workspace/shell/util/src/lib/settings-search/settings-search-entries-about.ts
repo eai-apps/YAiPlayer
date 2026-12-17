@@ -37,6 +37,13 @@ export const ABOUT_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         fallbackId: 'version',
     },
     {
+        id: 'yai-info',
+        section: 'about',
+        labelKey: 'SETTINGS.YAI_INFO_TITLE',
+        descriptionKey: 'SETTINGS.YAI_INFO_TEXT',
+        keywords: ['yaiplayer', 'about', 'site', 'telegram', 'account', 'android'],
+    },
+    {
         id: 'tmdb-credits',
         section: 'about',
         labelKey: 'SETTINGS.TMDB_CREDITS',
