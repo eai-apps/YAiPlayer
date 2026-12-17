@@ -88,11 +88,8 @@ export function pickMacUpdateFile(
     arch: string
 ): MacUpdateFile | null {
     const needle = arch === 'arm64' ? 'arm64' : 'x64';
-    return (
-        manifest.files.find((file) => file.url.includes(needle)) ??
-        manifest.files[0] ??
-        null
-    );
+    // No fallback to the other architecture: a wrong build would not update.
+    return manifest.files.find((file) => file.url.includes(needle)) ?? null;
 }
 
 export function sha512Base64(filePath: string): Promise<string> {
@@ -281,26 +278,43 @@ function installTarget(bundlePath: string): string {
 
 function applyScript(): string {
     return `#!/bin/bash
+# YAiPlayer: replace the .app after the running copy quit. Keeps a backup and
+# puts the old copy back if anything fails, so the user never loses the app.
 set -u
 pid="$1"
 zip="$2"
 target="$3"
+log="$(dirname "$zip")/update.log"
+exec >>"$log" 2>&1
+echo "--- $(date) update to $target"
 while kill -0 "$pid" 2>/dev/null; do
   sleep 0.2
 done
 sleep 0.4
 work=$(mktemp -d)
-if ! ditto -x -k "$zip" "$work"; then
-  unzip -q "$zip" -d "$work" || exit 1
-fi
-new=$(find "$work" -name '*.app' -type d -print -quit)
-if [ -z "$new" ]; then
+backup="$work/old.app"
+restore_and_open() {
+  echo "update failed: $1"
+  if [ -d "$backup" ]; then
+    rm -rf "$target"
+    ditto "$backup" "$target"
+  fi
+  rm -rf "$work"
+  [ -d "$target" ] && open "$target"
   exit 1
+}
+if ! ditto -x -k "$zip" "$work/new"; then
+  unzip -q "$zip" -d "$work/new" || restore_and_open "unzip"
 fi
-rm -rf "$target"
-ditto "$new" "$target"
+new=$(find "$work/new" -maxdepth 2 -name '*.app' -type d -print -quit)
+[ -z "$new" ] && restore_and_open "no .app in zip"
+if [ -d "$target" ]; then
+  ditto "$target" "$backup" || restore_and_open "backup"
+  rm -rf "$target" || restore_and_open "remove old"
+fi
+ditto "$new" "$target" || restore_and_open "copy new"
 xattr -dr com.apple.quarantine "$target" || true
-rm -rf "$work"
+rm -rf "$work" "$zip"
 open "$target"
 `;
 }
