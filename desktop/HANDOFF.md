@@ -165,3 +165,11 @@ pnpm exec nx test electron-backend --output-style=static
 
 Известно, не исправлено:
 - Часть Stalker-каналов во встроенном (браузерном) плеере обрывается ошибкой декодирования (`unknown-playback-error`, vhs/segment): Chromium не умеет часть аудио/видео в TS (MP2/AC3 и т.п.). Обход: MPV или VLC как внешний плеер. Также один MAC одновременно на ТВ и компьютере портал может выбивать.
+
+## 0.2.4 — встроенный MPV (18.12.2026 03:00, чат Десктоп, Claude Опус)
+
+- Решение владельца: всё играет во встроенном плеере. ExoPlayer на Windows/Mac невозможен (только Android). Схема: сначала быстрый web-плеер (Chromium), а поток, который он не может декодировать (MP2/AC3 в TS и т.п., ошибки unsupported-codec / media-decode-error / unknown-playback-error / unsupported-container / browser-access-error), сам продолжается во встроенном MPV в том же окне, один раз на видео. Сетевые ошибки и DRM — как раньше, панель диагностики.
+- Код: `libs/ui/playback/.../web-player-embedded-mpv-fallback.ts` (+spec), хук `autoMoveToEmbeddedMpv` в `web-player-recovery-controller.ts`, используется существующий `WebPlayerEmbeddedMpvMove`.
+- Настройка «Автопереход на встроенный MPV» (`embeddedMpvFallback`, по умолчанию вкл.), видна на ПК, когда выбран web-плеер и MPV доступен. «Встроенный MPV» основным — обычный выбор плеера в «Настройки → Воспроизведение».
+- Сборка Windows (`.github/workflows/desktop.yml`): libmpv из закреплённой LGPL-сборки `tools/embedded-mpv/windows-runtime-pin.json` (zhongfly/mpv-winbuild, проверка SHA-256), кэш по SHA; IPTVNATOR_REQUIRE_EMBEDDED_MPV=1 на Windows; проверка `native/embedded_mpv.node` и `lib/mpv*.dll`. ВНИМАНИЕ: релиз-источник хранится ~30 дней (опубликован 2026-12-09) — после истечения сборка держится на кэше; обновлять пин через `node tools/embedded-mpv/update-windows-runtime-pin.mjs`.
+- Mac: встроенный MPV пока НЕ собирается (нужна сборка libmpv из исходников, `build-macos-runtime.mjs`, у автора помечено как тестовое). На Mac автопереход просто не срабатывает, работает как раньше.

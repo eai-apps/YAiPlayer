@@ -1062,7 +1062,9 @@
         "YAI_LINK_SITE": "Website und Konto",
         "YAI_LINK_CHANNEL": "Telegram-Kanal",
         "YAI_LINK_CHAT": "Chat und Hilfe",
-        "YAI_LINK_BOT": "Apps für TV und Smartphone"
+        "YAI_LINK_BOT": "Apps für TV und Smartphone",
+        "EMBEDDED_MPV_FALLBACK": "Automatisch zu Embedded MPV wechseln",
+        "EMBEDDED_MPV_FALLBACK_DESCRIPTION": "Wenn ein Sender im integrierten Player nicht läuft (etwa Ton in einem nicht unterstützten Format), läuft dasselbe Video automatisch in Embedded MPV im selben Fenster weiter."
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "Speichern auf dem Server fehlgeschlagen. Prüfen Sie die Verbindung und versuchen Sie es erneut.",

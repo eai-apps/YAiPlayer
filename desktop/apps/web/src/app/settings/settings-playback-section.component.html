@@ -807,6 +807,29 @@
 
             <!-- Only the web players raise a playback diagnostic, so under MPV,
                  VLC or Embedded MPV nothing would ever trigger a failover. -->
+            @if (isDesktop() && isWebPlayerSelected() && embeddedMpvOffered()) {
+                <div
+                    class="setting-item"
+                    data-setting-id="embedded-mpv-fallback"
+                    data-test-id="embedded-mpv-fallback-setting"
+                >
+                    <div class="setting-item__meta">
+                        <h4 id="embedded-mpv-fallback-label">
+                            {{ 'SETTINGS.EMBEDDED_MPV_FALLBACK' | translate }}
+                        </h4>
+                        <p>
+                            {{ 'SETTINGS.EMBEDDED_MPV_FALLBACK_DESCRIPTION' | translate }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control setting-item__toggle">
+                        <mat-slide-toggle
+                            formControlName="embeddedMpvFallback"
+                            aria-labelledby="embedded-mpv-fallback-label"
+                            data-test-id="embedded-mpv-fallback-toggle"
+                        ></mat-slide-toggle>
+                    </div>
+                </div>
+            }
             @if (supportsVodMultiSource() && isWebPlayerSelected()) {
                 <div
                     class="setting-item"

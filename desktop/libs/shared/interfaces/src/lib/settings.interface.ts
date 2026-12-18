@@ -290,6 +290,12 @@ export interface Settings {
      * Captured per session, so a change applies to the next session.
      */
     embeddedMpvAutoReconnect?: boolean;
+    /**
+     * YAiPlayer desktop: when a built-in web player cannot play a stream
+     * (codecs Chromium lacks, e.g. MP2/AC3 audio in TS), continue the same
+     * video in Embedded MPV inside the window. Saved player untouched.
+     */
+    embeddedMpvFallback?: boolean;
     /** Desktop Xtream/Stalker request cooldown. Default on; applies on Save. */
     portalConnectivityGuard?: boolean;
     /** Cover/poster sizing preset applied across grids and rails */

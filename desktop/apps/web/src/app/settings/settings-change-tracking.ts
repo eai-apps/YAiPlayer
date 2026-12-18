@@ -32,6 +32,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     embeddedMpvExtraOptions: 'playback',
     embeddedMpvScreenResolution: 'playback',
     embeddedMpvAutoReconnect: 'playback',
+    embeddedMpvFallback: 'playback',
     recordingFolder: 'playback',
     mpvPlayerPath: 'playback',
     mpvPlayerArguments: 'playback',

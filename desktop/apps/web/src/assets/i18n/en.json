@@ -1062,7 +1062,9 @@
         "YAI_LINK_SITE": "Website and account",
         "YAI_LINK_CHANNEL": "Telegram channel",
         "YAI_LINK_CHAT": "Chat and help",
-        "YAI_LINK_BOT": "Get the TV and phone apps"
+        "YAI_LINK_BOT": "Get the TV and phone apps",
+        "EMBEDDED_MPV_FALLBACK": "Switch to Embedded MPV automatically",
+        "EMBEDDED_MPV_FALLBACK_DESCRIPTION": "When a channel does not play in the built-in player (for example, audio in a format it cannot decode), the same video continues in Embedded MPV in this window."
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "Could not save to the server. Check the connection and try again.",

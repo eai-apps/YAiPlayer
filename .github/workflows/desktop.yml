@@ -87,7 +87,39 @@ jobs:
             sleep 20
             pnpm install --frozen-lockfile
           fi
+      # Embedded MPV (in-window libmpv): plays the IPTV codecs the Chromium
+      # players cannot. Windows uses the checksum-pinned LGPL build from
+      # tools/embedded-mpv/windows-runtime-pin.json; the staged runtime is
+      # cached by its SHA-256 so builds keep working after the upstream
+      # release expires (refresh the pin with update-windows-runtime-pin.mjs).
+      - name: Resolve pinned Windows Embedded MPV runtime
+        if: runner.os == 'Windows'
+        id: mpvpin
+        run: node tools/embedded-mpv/windows-runtime-pin.mjs --github-output
+      - name: Restore Windows Embedded MPV runtime
+        if: runner.os == 'Windows'
+        id: mpvcache
+        uses: actions/cache@v4
+        with:
+          path: |
+            desktop/vendor/embedded-mpv/win32-x64/include
+            desktop/vendor/embedded-mpv/win32-x64/lib
+            desktop/vendor/embedded-mpv/win32-x64/runtime-manifest.json
+          key: yai-embedded-mpv-win32-x64-${{ steps.mpvpin.outputs.sha256 }}
+      - name: Stage Windows Embedded MPV runtime
+        if: runner.os == 'Windows' && steps.mpvcache.outputs.cache-hit != 'true'
+        env:
+          WINDOWS_RUNTIME_URL: ${{ steps.mpvpin.outputs.url }}
+          WINDOWS_RUNTIME_SHA256: ${{ steps.mpvpin.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          test -n "${WINDOWS_RUNTIME_URL}" && test -n "${WINDOWS_RUNTIME_SHA256}"
+          pnpm embedded-mpv:stage-runtime:windows-archive -- "${WINDOWS_RUNTIME_URL}" "${WINDOWS_RUNTIME_SHA256}"
       - name: Build frontend and backend
+        env:
+          IPTVNATOR_EMBEDDED_MPV_PLATFORM: ${{ runner.os == 'Windows' && 'win32' || '' }}
+          IPTVNATOR_EMBEDDED_MPV_ARCH: ${{ runner.os == 'Windows' && 'x64' || '' }}
+          IPTVNATOR_REQUIRE_EMBEDDED_MPV: ${{ runner.os == 'Windows' && '1' || '0' }}
         run: |
           set -euo pipefail
           build() {
@@ -101,7 +133,19 @@ jobs:
             sleep 20
             build
           fi
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            echo "::group::Embedded MPV native output"
+            find dist/apps/electron-backend/native -maxdepth 2 -type f | sort
+            echo "::endgroup::"
+            test -f dist/apps/electron-backend/native/embedded_mpv.node
+            test -f dist/apps/electron-backend/native/embedded-mpv-runtime.json
+            ls dist/apps/electron-backend/native/lib/ | grep -Eiq '^(lib)?mpv(-2)?\.dll$'
+          fi
       - name: Package
+        env:
+          IPTVNATOR_EMBEDDED_MPV_PLATFORM: ${{ runner.os == 'Windows' && 'win32' || '' }}
+          IPTVNATOR_EMBEDDED_MPV_ARCH: ${{ runner.os == 'Windows' && 'x64' || '' }}
+          IPTVNATOR_REQUIRE_EMBEDDED_MPV: ${{ runner.os == 'Windows' && '1' || '0' }}
         run: |
           set -euo pipefail
           # nx-electron:make packs dist/apps, where the built main.js lives.

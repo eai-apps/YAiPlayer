@@ -67,6 +67,7 @@ export const DEFAULT_SETTINGS = {
     embeddedMpvExtraOptions: '',
     embeddedMpvScreenResolution: false,
     embeddedMpvAutoReconnect: true,
+    embeddedMpvFallback: true,
     portalConnectivityGuard: true,
     coverSize: 'medium',
     showCoverTitles: true,

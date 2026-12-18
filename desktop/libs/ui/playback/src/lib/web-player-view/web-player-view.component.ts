@@ -75,6 +75,7 @@ import { isPlaybackExternallyTransferable } from './web-player-recovery-policy';
 import { WebPlayerSavedEngine } from './web-player-saved-engine';
 import { provideWebPlayerView } from './web-player-view.providers';
 import { WebPlayerEmbeddedMpvMove } from './web-player-embedded-mpv-move';
+import { WebPlayerEmbeddedMpvFallback } from './web-player-embedded-mpv-fallback';
 
 @Component({
     selector: 'app-web-player-view',
@@ -282,6 +283,16 @@ export class WebPlayerViewComponent implements OnDestroy {
             recovery: this.recoverySession,
             settings: this.settingsStore,
         });
+    private lastPositionSeconds = 0;
+    private readonly embeddedMpvFallback = new WebPlayerEmbeddedMpvFallback({
+        player: this.selectedPlayer,
+        playback: this.resolvedPlayback,
+        sessionKey: this.playbackSessionKey,
+        enabled: () => this.settingsStore.embeddedMpvFallback?.() !== false,
+        canMove: () => this.embeddedMpvMove.canMove(),
+        move: (seconds) => this.embeddedMpvMove.move(seconds),
+        position: () => this.lastPositionSeconds,
+    });
     readonly androidPlayback = new AndroidTvPlayback(
         this.playbackSessionKey,
         this.applicationState.token,
@@ -334,6 +345,7 @@ export class WebPlayerViewComponent implements OnDestroy {
             this.runtime.supportsManagedExternalPlayers,
         tryFormatRecovery: this.sourceSniff.recover,
         emitPlaybackFailed: (code) => this.playbackFailed.emit(code),
+        autoMoveToEmbeddedMpv: (issue) => this.embeddedMpvFallback.tryMove(issue),
         emitExternalFallbackRequested: (request) =>
             this.externalFallbackRequested.emit(request),
     });
@@ -400,10 +412,22 @@ export class WebPlayerViewComponent implements OnDestroy {
         started: this.playbackStarted,
         ended: this.playbackEnded,
     });
-    readonly handleTimeUpdate = this.playbackEvents.webPosition;
+    readonly handleTimeUpdate: WebPlayerPlaybackEvents['webPosition'] = (
+        update,
+        ownership
+    ) => {
+        if (Number.isFinite(update.currentTime)) {
+            this.lastPositionSeconds = update.currentTime;
+        }
+        this.playbackEvents.webPosition(update, ownership);
+    };
     readonly handleActivityEnded = this.playbackEvents.webEnded;
 
     constructor() {
+        effect(() => {
+            this.playbackSessionKey();
+            this.lastPositionSeconds = 0;
+        });
         effect(() => this.activity.begin(this.playback()));
         effect(() => {
             const session = this.externalPlayback?.activeSession() ?? null;

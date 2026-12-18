@@ -52,6 +52,11 @@ export interface WebPlayerRecoveryControllerDeps {
         reportOriginal: () => void
     ) => boolean | 'deferred';
     readonly emitPlaybackFailed: (code: PlaybackDiagnosticCode) => void;
+    /**
+     * YAiPlayer: continues a failed web-engine playback in Embedded MPV.
+     * True when the move happened and no diagnostic should be shown.
+     */
+    readonly autoMoveToEmbeddedMpv?: (issue: PlaybackDiagnostic) => boolean;
     readonly emitExternalFallbackRequested: (
         request: PlaybackFallbackRequest
     ) => void;
@@ -222,6 +227,12 @@ export class WebPlayerRecoveryController {
             return;
         }
         if (format) {
+            applicationHandoff.invalidate();
+            recoverySession.clearPlaybackBinding();
+            this.clearDiagnostic();
+            return;
+        }
+        if (this.deps.autoMoveToEmbeddedMpv?.(issue)) {
             applicationHandoff.invalidate();
             recoverySession.clearPlaybackBinding();
             this.clearDiagnostic();
