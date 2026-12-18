@@ -163,6 +163,8 @@ class HomeViewModel(
         viewModelScope.launch {
             val pid = currentProfileId() ?: return@launch
             settings.updateHomeConfig(pid) { it.copy(categoryTap = tap) }
+            // The config in the state is read only when the rails reload — show the new choice at once.
+            _uiState.value = _uiState.value.copy(config = _uiState.value.config.copy(categoryTap = tap))
         }
     }
 

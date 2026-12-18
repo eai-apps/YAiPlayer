@@ -90,7 +90,10 @@ class HomeViewModel(
     fun setCategoryTap(tap: tv.own.owntv.core.model.HomeCategoryTap) {
         viewModelScope.launch {
             val pid = profileId.value
-            if (pid >= 0) settings.updateHomeConfig(pid) { it.copy(categoryTap = tap) }
+            if (pid >= 0) {
+                settings.updateHomeConfig(pid) { it.copy(categoryTap = tap) }
+                refresh()
+            }
         }
     }
 
