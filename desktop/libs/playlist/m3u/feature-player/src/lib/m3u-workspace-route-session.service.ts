@@ -21,7 +21,8 @@ import {
 } from '@iptvnator/shared/logging';
 import { filter, firstValueFrom, map, Subscription, take } from 'rxjs';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
-import { PlaylistsService } from '@iptvnator/services';
+import { PlaylistsService, reportEpgArchiveDepth } from '@iptvnator/services';
+import { getM3uArchiveDays } from '@iptvnator/shared/m3u-utils';
 import {
     capturePersonalScopeGuard,
     PersonalScopeChangedError,
@@ -143,6 +144,15 @@ export class M3uWorkspaceRouteSession {
                 });
 
             const channels = playlist.playlist?.items ?? [];
+            // Guide kept as far back as this provider's archive goes.
+            if (playlist._id) {
+                let deepest = 0;
+                for (const channel of channels) {
+                    const days = getM3uArchiveDays(channel);
+                    if (days > deepest) deepest = days;
+                }
+                reportEpgArchiveDepth(`m3u:${playlist._id}`, deepest);
+            }
             measureRendererPerformancePhase(
                 RENDERER_PERFORMANCE_PHASE.M3U_PUBLISH_CHANNELS,
                 () =>

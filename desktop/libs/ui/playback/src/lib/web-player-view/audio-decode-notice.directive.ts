@@ -1,4 +1,10 @@
-import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
+import {
+    DestroyRef,
+    Directive,
+    ElementRef,
+    inject,
+    Injector,
+} from '@angular/core';
 import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { AudioDecodeWatch } from './audio-decode-watch';
@@ -20,7 +26,9 @@ import { WEB_PLAYER_EMBEDDED_MPV_MOVE } from './web-player-embedded-mpv-move';
 export class AudioDecodeNoticeDirective {
     private readonly notifications = inject(NotificationService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
-    private readonly settings = inject(SettingsStore, { optional: true });
+    // Read only when a verdict comes: creating the settings store here would
+    // start loading settings in every engine.
+    private readonly injector = inject(Injector);
     private readonly embeddedMpvMove = inject(WEB_PLAYER_EMBEDDED_MPV_MOVE, {
         optional: true,
     });
@@ -63,7 +71,9 @@ export class AudioDecodeNoticeDirective {
         // without asking.
         if (
             canSwitch &&
-            (this.settings?.embeddedMpvFallback?.() ?? true) !== false
+            (this.injector
+                .get(SettingsStore, null)
+                ?.embeddedMpvFallback?.() ?? true) !== false
         ) {
             this.switchToEmbeddedMpv();
             return;

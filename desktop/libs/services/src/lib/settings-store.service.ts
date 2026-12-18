@@ -132,6 +132,11 @@ export const SettingsStore = signalStore(
                             }
                         );
                     }
+                    // YAiPlayer desktop only (its preload has the account bridge).
+                    if (
+                        typeof window !== 'undefined' &&
+                        typeof window.electron?.yaiAccount === 'function'
+                    )
                     void import('./settings-store.embedded-mpv')
                         .then(({ applyYaiDesktopDefaults }) =>
                             applyYaiDesktopDefaults(
@@ -140,7 +145,8 @@ export const SettingsStore = signalStore(
                                     this.updateSettings(
                                         patch as Partial<Settings>
                                     ),
-                                VideoPlayer.EmbeddedMpv
+                                VideoPlayer.EmbeddedMpv,
+                                VideoPlayer.VideoJs
                             )
                         )
                         .catch((error) =>

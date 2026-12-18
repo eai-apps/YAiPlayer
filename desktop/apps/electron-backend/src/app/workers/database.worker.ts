@@ -25,6 +25,7 @@ import {
     compactDatabase,
     getDatabaseStorageUsage,
 } from '../database/operations/storage-usage.operations';
+import { cleanupEpgWindow } from '../database/operations/epg-window-cleanup.operations';
 import { getIptvnatorDatabasePath } from '@iptvnator/shared/database/path-utils';
 import {
     armWorkerPerformanceCapture,
@@ -303,12 +304,14 @@ const STORAGE_OPERATIONS: Partial<
         DbWorkerRequestMessage['operation'],
         (
             sqlite: ReturnType<typeof getWorkerSqlite>,
-            filePath: string
+            filePath: string,
+            payload?: unknown
         ) => unknown
     >
 > = {
     DB_GET_STORAGE_USAGE: getDatabaseStorageUsage,
     DB_COMPACT_DATABASE: compactDatabase,
+    DB_EPG_WINDOW_CLEANUP: cleanupEpgWindow,
 };
 
 async function executeWorkerRequest(
@@ -320,7 +323,11 @@ async function executeWorkerRequest(
     // The EPG search worker falls through to the wrong-worker guard.
     if (storageOperation && isEpgSearchWorker !== true) {
         await getWorkerDatabase();
-        return storageOperation(getWorkerSqlite(), getIptvnatorDatabasePath());
+        return storageOperation(
+            getWorkerSqlite(),
+            getIptvnatorDatabasePath(),
+            (message as { payload?: unknown }).payload
+        );
     }
     return executeRequest(message, preRegisteredState, performanceCapture);
 }

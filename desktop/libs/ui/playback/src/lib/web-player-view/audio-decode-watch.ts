@@ -4,7 +4,7 @@ import {
     type MediaDecodeCounters,
 } from '@iptvnator/playback/util';
 
-export const AUDIO_DECODE_SAMPLE_MS = 1000;
+export const AUDIO_DECODE_SAMPLE_MS = 250;
 
 /**
  * The largest media-time step between two samples that still counts as

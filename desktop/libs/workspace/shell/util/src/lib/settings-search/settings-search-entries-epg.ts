@@ -65,6 +65,15 @@ export const EPG_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         requires: ['epg'],
     },
     {
+        id: 'epg-days-back',
+        fallbackId: 'epg-enabled',
+        section: 'epg',
+        labelKey: 'SETTINGS.EPG_DAYS_BACK',
+        descriptionKey: 'SETTINGS.EPG_DAYS_BACK_DESCRIPTION',
+        keywords: ['epg', 'archive', 'catchup', 'days', 'past', 'guide'],
+        requires: ['epg'],
+    },
+    {
         id: 'epg-clear-data',
         fallbackId: 'epg-enabled',
         section: 'epg',

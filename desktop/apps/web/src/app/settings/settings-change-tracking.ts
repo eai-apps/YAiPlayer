@@ -34,6 +34,7 @@ export const SETTINGS_CONTROL_SECTIONS: Readonly<Record<string, string>> = {
     embeddedMpvAutoReconnect: 'playback',
     embeddedMpvFallback: 'playback',
     epgDaysAhead: 'epg',
+    epgDaysBack: 'epg',
     recordingFolder: 'playback',
     mpvPlayerPath: 'playback',
     mpvPlayerArguments: 'playback',

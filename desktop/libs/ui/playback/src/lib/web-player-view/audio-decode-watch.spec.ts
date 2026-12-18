@@ -33,7 +33,8 @@ function playingState(overrides: Partial<FakeVideoState> = {}): FakeVideoState {
 
 /** Advances media time by one second per sample, as real playback does. */
 function play(state: FakeVideoState, seconds: number): void {
-    for (let i = 0; i < seconds; i++) {
+    const steps = Math.round((seconds * 1000) / AUDIO_DECODE_SAMPLE_MS);
+    for (let i = 0; i < steps; i++) {
         state.currentTime += AUDIO_DECODE_SAMPLE_MS / 1000;
         jest.advanceTimersByTime(AUDIO_DECODE_SAMPLE_MS);
     }
@@ -54,7 +55,7 @@ describe('AudioDecodeWatch', () => {
         const onNoAudio = jest.fn();
         watch = new AudioDecodeWatch(createHost(state), onNoAudio);
 
-        play(state, 3);
+        play(state, 1);
         expect(onNoAudio).not.toHaveBeenCalled();
 
         play(state, 10);
@@ -80,7 +81,7 @@ describe('AudioDecodeWatch', () => {
         state.paused = false;
         state.currentTime += 600;
         jest.advanceTimersByTime(AUDIO_DECODE_SAMPLE_MS);
-        play(state, 3);
+        play(state, 1);
 
         expect(onNoAudio).not.toHaveBeenCalled();
     });
@@ -93,7 +94,7 @@ describe('AudioDecodeWatch', () => {
         play(state, 6);
         state.currentSrc = 'https://media.example/next.mkv';
         state.currentTime = 0;
-        play(state, 3);
+        play(state, 1);
         expect(onNoAudio).toHaveBeenCalledTimes(1);
 
         play(state, 3);

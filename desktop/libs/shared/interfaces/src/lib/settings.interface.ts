@@ -298,8 +298,10 @@ export interface Settings {
     embeddedMpvFallback?: boolean;
     /** YAiPlayer desktop defaults applied once (see applyYaiDesktopDefaults). */
     yaiDefaultsVersion?: number;
-    /** Days of programme guide kept ahead (3 or 7), like the Android player. */
+    /** Days of programme guide kept ahead (7 or 3), like the Android player. */
     epgDaysAhead?: number;
+    /** Days of past guide kept: 0 = as deep as the provider's archive (3 without archive), or 3/7/14. */
+    epgDaysBack?: number;
     /** Desktop Xtream/Stalker request cooldown. Default on; applies on Save. */
     portalConnectivityGuard?: boolean;
     /** Cover/poster sizing preset applied across grids and rails */

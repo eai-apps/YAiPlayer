@@ -57,3 +57,14 @@ describe('Stalker season rows (portal without a series section)', () => {
         ).toBe('http://media.example.test/a.mkv');
     });
 });
+
+import { cleanStalkerTitle } from './stores/utils/stalker-content-mappers';
+
+describe('Stalker channel titles', () => {
+    it('drops HTML and BB markup around names', () => {
+        expect(cleanStalkerTitle('<b>Канал</b> <span style=color:lime>HD</span>')).toBe('Канал HD');
+        expect(cleanStalkerTitle('[b]Канал[/b] [br]')).toBe('Канал');
+        expect(cleanStalkerTitle('Шоу [S01]')).toBe('Шоу [S01]');
+        expect(cleanStalkerTitle('&#1050;&#1072;')).toBe('Ка');
+    });
+});

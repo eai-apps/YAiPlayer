@@ -21,6 +21,13 @@ import { EpgImportStaging } from './epg-import-staging';
  * Database helper for worker-owned EPG operations.
  * Creates its own connection to avoid blocking the main thread.
  */
+/** Days of past guide a refresh keeps (archive depth); 7 until told. */
+let archiveDaysBack = 7;
+
+export function setEpgArchiveDaysBack(days: number): void {
+    if (Number.isFinite(days) && days > 0) archiveDaysBack = Math.min(14, days);
+}
+
 export class EpgDatabase {
     private readonly db: BetterSqlite3.Database;
     private readonly knownChannelIds = new Set<string>();
@@ -138,7 +145,7 @@ export class EpgDatabase {
                 this.db.prepare('DROP INDEX IF EXISTS idx_epg_programs_dedup').run();
                 const cutoff = new Date();
                 cutoff.setUTCHours(0, 0, 0, 0);
-                cutoff.setUTCDate(cutoff.getUTCDate() - 7);
+                cutoff.setUTCDate(cutoff.getUTCDate() - archiveDaysBack);
                 const archiveCutoff = cutoff.getTime() / 1000;
                 this.archiveChannelSourcesStmt.run(sourceUrl);
                 restoreSurvivingChannelMetadata(this.db, sourceUrl, archiveCutoff);

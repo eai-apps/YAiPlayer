@@ -25,10 +25,16 @@ describe('createEpgImportWindowFilter', () => {
         expect(keep([at('2030-01-18T12:00:00Z')])).toHaveLength(0);
     });
 
-    it('drops programmes that ended more than 7 days ago', () => {
-        const keep = createEpgImportWindowFilter(3, now);
+    it('keeps the archive depth back and drops older programmes', () => {
+        const keep = createEpgImportWindowFilter(3, now, 7);
         expect(keep([at('2030-01-02T12:00:00Z')])).toHaveLength(0);
         expect(keep([at('2030-01-04T12:00:00Z')])).toHaveLength(1);
+    });
+
+    it('keeps 3 days back by default (no archive)', () => {
+        const keep = createEpgImportWindowFilter(7, now);
+        expect(keep([at('2030-01-06T12:00:00Z')])).toHaveLength(0);
+        expect(keep([at('2030-01-08T12:00:00Z')])).toHaveLength(1);
     });
 
     it('keeps programmes whose start does not parse', () => {

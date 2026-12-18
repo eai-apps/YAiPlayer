@@ -316,24 +316,11 @@ export class AppUpdateService {
         }
 
         // YAiPlayer: a release that comes out while the app stays open is
-        // offered too — checked again every 4 hours while idle.
-        this.periodicCheck ??= setInterval(() => {
-            if (this.options.checkOnStartup?.() === false) return;
-            const busy =
-                this.status.status ===
-                    ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Downloading ||
-                this.status.status ===
-                    ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Downloaded ||
-                this.status.status ===
-                    ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Checking;
-            if (!busy) void this.checkForUpdates();
-        }, 4 * 60 * 60 * 1000);
-        this.periodicCheck.unref?.();
+        // offered too — checked again every 4 hours.
+        this.startPeriodicChecks();
 
         return this.checkForUpdates();
     }
-
-    private periodicCheck: ReturnType<typeof setInterval> | undefined;
 
     /** Release notes for a version; see `AppUpdateReleaseCatalogs`. */
     getReleaseNotes(

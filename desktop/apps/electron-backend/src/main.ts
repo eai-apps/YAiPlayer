@@ -3,6 +3,7 @@ import { installApplicationMenu } from './app/services/application-menu';
 import './app/services/electron-profile-bootstrap';
 import { registerYaiAccount } from './app/account/ipc';
 import { installErrorJournal } from './app/services/error-journal';
+import { registerEpgWindow } from './app/events/epg-window';
 import { app, BrowserWindow, ipcMain } from 'electron';
 import App from './app/app';
 import PlaylistOpenEvents from './app/events/playlist-open.events';
@@ -155,6 +156,7 @@ export default class Main {
         // account must never block the player from starting.
         try {
             installErrorJournal();
+            registerEpgWindow();
         } catch {
             // the journal never stops the app
         }

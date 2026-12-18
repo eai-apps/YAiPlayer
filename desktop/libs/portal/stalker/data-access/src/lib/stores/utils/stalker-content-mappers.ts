@@ -37,7 +37,14 @@ export function processItemUrls<T extends StalkerVodSource>(
  * Some portals put markup into titles (`Amedia 1 <span style=color:lime>HD</span>`).
  * Show the text only, never the tags.
  */
+const BB_TAG = /\[\/?(?:b|br|i|u|s|center|font[^\]]*|color[^\]]*|size[^\]]*)\]/gi;
+
 export function cleanStalkerTitle<T>(value: T): T {
+    if (typeof value === 'string' && BB_TAG.test(value)) {
+        BB_TAG.lastIndex = 0;
+        const stripped = value.replace(BB_TAG, ' ').replace(/\s+/g, ' ').trim();
+        return cleanStalkerTitle((stripped || value) as T);
+    }
     if (typeof value === 'string' && value.includes('&#') && !value.includes('<')) {
         return decodeNumericEntities(value) as T;
     }

@@ -1687,6 +1687,10 @@ export interface ElectronBridgeApi {
         scope?: string;
         message?: unknown;
     }) => Promise<{ path: string }>;
+    /** YAiPlayer guide window: report the deepest provider archive (days). */
+    yaiEpgWindow?: (command: {
+        autoDaysBack: number;
+    }) => Promise<{ daysBack: number; daysAhead: number }>;
 }
 
 export interface YaiAccountCommand {

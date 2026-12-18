@@ -6,7 +6,11 @@ import {
     ElectronBridgeTrustOptions,
 } from '@iptvnator/shared/interfaces';
 import { parentPort, workerData } from 'worker_threads';
-import { createEpgImportWindowFilter } from './epg-import-window';
+import {
+    createEpgImportWindowFilter,
+    normalizeEpgDaysBack,
+} from './epg-import-window';
+import { setEpgArchiveDaysBack } from './epg-database';
 import type { Readable } from 'node:stream';
 import {
     EpgDatabase,
@@ -133,9 +137,18 @@ async function fetchAndParseEpgStreaming(
             : true;
 
     try {
+        const windowData = (workerData ?? {}) as {
+            epgDaysAhead?: number;
+            epgDaysBack?: number;
+        };
         const keepInWindow = createEpgImportWindowFilter(
-            (workerData as { epgDaysAhead?: number } | null)?.epgDaysAhead
+            windowData.epgDaysAhead,
+            Date.now(),
+            windowData.epgDaysBack
         );
+        if (windowData.epgDaysBack !== undefined) {
+            setEpgArchiveDaysBack(normalizeEpgDaysBack(windowData.epgDaysBack));
+        }
         decodedStream = await openEpgSourceStream(url, options);
         const staged = epgDb.createImport(url);
 

@@ -19,8 +19,8 @@ import {
     store,
     VLC_PLAYER_ARGUMENTS,
     VLC_REUSE_INSTANCE,
-    EPG_DAYS_AHEAD,
 } from '../services/store.service';
+import { persistEpgWindowSettings } from './epg-window';
 import { httpServer } from '../server/http-server';
 import { setHostConnectivityGuardEnabled } from '../util/host-connectivity-guard';
 import { applyParentalLockState } from './parental-lock.events';
@@ -139,10 +139,10 @@ ipcMain.handle('SETTINGS_UPDATE', (_event, arg) => {
         persistAppUpdateCheckOnStartup(arg.checkForUpdatesOnStartup);
     }
 
-    // Read by the EPG import worker: programmes further ahead are skipped.
-    if (arg.epgDaysAhead !== undefined) {
-        store.set(EPG_DAYS_AHEAD, Number(arg.epgDaysAhead) === 7 ? 7 : 3);
-    }
+    // Read by the EPG import worker and the weekly guide cleanup.
+    persistEpgWindowSettings(
+        arg as { epgDaysAhead?: unknown; epgDaysBack?: unknown }
+    );
 
     // Handle remote control settings
     if (

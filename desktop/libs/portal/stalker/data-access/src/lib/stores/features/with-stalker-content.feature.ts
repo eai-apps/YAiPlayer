@@ -11,6 +11,7 @@ import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     DataService,
     ParentalLockService,
+    reportEpgArchiveDepth,
     resetHostConnectivityGuard,
 } from '@iptvnator/services';
 import {
@@ -40,6 +41,7 @@ import {
     fromVodSeriesCategoryId,
     stalkerGroupedRowIds,
 } from '../../stalker-season-grouping';
+import { stalkerChannelArchiveDays } from '../../stalker-archive.service';
 import { stalkerCatalogSortBy } from './with-stalker-selection.feature';
 import {
     ResourceState,
@@ -308,6 +310,22 @@ function buildEmptyContentPatch(
  * Portals can shift items between pages while the list is being appended —
  * a duplicate id would render the same card twice and break `track` hints.
  */
+/** The deepest archive of a portal's channels, for the guide window. */
+function reportStalkerArchiveDepth(
+    playlistKey: string | null,
+    channels: readonly object[]
+): void {
+    if (!playlistKey) return;
+    let deepest = 0;
+    for (const channel of channels) {
+        const days = stalkerChannelArchiveDays(
+            channel as Record<string, unknown>
+        );
+        if (days > deepest) deepest = days;
+    }
+    reportEpgArchiveDepth(`stalker:${playlistKey}`, deepest);
+}
+
 function dedupeContentById(items: StalkerContentItem[]): StalkerContentItem[] {
     const seenIds = new Set<string>();
     return items.filter((item) => {
@@ -790,6 +808,10 @@ export function withStalkerContent() {
                                     (categoryParam === '*' ||
                                         channels.length > 0)
                                 ) {
+                                    reportStalkerArchiveDepth(
+                                        stalkerPlaylistKey(playlist),
+                                        channels
+                                    );
                                     patchState(store, {
                                         totalCount: channels.length,
                                         paginatedContent: channels,
@@ -1071,6 +1093,12 @@ export function withStalkerContent() {
                                             : { radioChannels: nextChannels }),
                                         hasMoreChannels,
                                     });
+                                    if (params.contentType === 'itv') {
+                                        reportStalkerArchiveDepth(
+                                            paramsPlaylistKey,
+                                            nextChannels
+                                        );
+                                    }
                                     skipWithheldPage(hasMoreChannels);
                                 } else {
                                     // VOD/series pages accumulate into one

@@ -433,11 +433,11 @@
                                         role="radio"
                                         class="theme-switcher__option"
                                         [class.theme-switcher__option--selected]="
-                                            (form().value.epgDaysAhead ?? 3) ===
+                                            (form().value.epgDaysAhead ?? 7) ===
                                             days
                                         "
                                         [attr.aria-checked]="
-                                            (form().value.epgDaysAhead ?? 3) ===
+                                            (form().value.epgDaysAhead ?? 7) ===
                                             days
                                         "
                                         (click)="
@@ -452,6 +452,57 @@
                                         <span>{{
                                             'SETTINGS.EPG_DAYS_N'
                                                 | translate: { count: days }
+                                        }}</span>
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    <div class="setting-item" data-setting-id="epg-days-back">
+                        <div class="setting-item__meta">
+                            <h4>{{ 'SETTINGS.EPG_DAYS_BACK' | translate }}</h4>
+                            <p>
+                                {{
+                                    'SETTINGS.EPG_DAYS_BACK_DESCRIPTION'
+                                        | translate
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control">
+                            <div
+                                class="theme-switcher"
+                                role="radiogroup"
+                                data-test-id="select-epg-days-back"
+                            >
+                                @for (days of [0, 3, 7, 14]; track days) {
+                                    <button
+                                        type="button"
+                                        role="radio"
+                                        class="theme-switcher__option"
+                                        [class.theme-switcher__option--selected]="
+                                            (form().value.epgDaysBack ?? 0) ===
+                                            days
+                                        "
+                                        [attr.aria-checked]="
+                                            (form().value.epgDaysBack ?? 0) ===
+                                            days
+                                        "
+                                        (click)="
+                                            form()
+                                                .get('epgDaysBack')
+                                                ?.setValue(days);
+                                            form()
+                                                .get('epgDaysBack')
+                                                ?.markAsDirty()
+                                        "
+                                    >
+                                        <span>{{
+                                            days === 0
+                                                ? ('SETTINGS.EPG_DAYS_AUTO'
+                                                  | translate)
+                                                : ('SETTINGS.EPG_DAYS_N'
+                                                  | translate
+                                                      : { count: days })
                                         }}</span>
                                     </button>
                                 }

@@ -50,7 +50,8 @@ describe('AudioDecodeNoticeDirective', () => {
     }
 
     async function playSeconds(seconds: number): Promise<void> {
-        for (let i = 0; i < seconds; i++) {
+        const steps = Math.round((seconds * 1000) / AUDIO_DECODE_SAMPLE_MS);
+        for (let i = 0; i < steps; i++) {
             media.currentTime += AUDIO_DECODE_SAMPLE_MS / 1000;
             jest.advanceTimersByTime(AUDIO_DECODE_SAMPLE_MS);
         }
@@ -222,7 +223,7 @@ describe('AudioDecodeNoticeDirective', () => {
 
     it('stops sampling when the engine is destroyed', async () => {
         mount();
-        await playSeconds(2);
+        await playSeconds(1);
         fixture.destroy();
         await playSeconds(10);
 

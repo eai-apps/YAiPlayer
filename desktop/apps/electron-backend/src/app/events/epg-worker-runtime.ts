@@ -4,17 +4,21 @@ import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { Worker } from 'worker_threads';
 import { resolveWorkerRuntimeBootstrap } from '../workers/worker-runtime-paths';
-/** Days ahead kept by the import (setting "EPG ahead"), 3 by default. */
-function readEpgDaysAhead(): number {
+/** The guide window the import keeps (see epg-window.ts). */
+function readEpgWindow(): { epgDaysAhead: number; epgDaysBack: number } {
     try {
         // Loaded on use: the settings store needs a running Electron app.
         // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const { store } = require('../services/store.service') as {
-            store: { get(key: string): unknown };
+        const window = require('./epg-window') as {
+            resolveEpgDaysAhead(): number;
+            resolveEpgDaysBack(): number;
         };
-        return Number(store.get('EPG_DAYS_AHEAD')) === 7 ? 7 : 3;
+        return {
+            epgDaysAhead: window.resolveEpgDaysAhead(),
+            epgDaysBack: window.resolveEpgDaysBack(),
+        };
     } catch {
-        return 3;
+        return { epgDaysAhead: 7, epgDaysBack: 3 };
     }
 }
 
@@ -196,7 +200,7 @@ export class EpgWorkerRuntime {
             workerData: {
                 nativeModuleSearchPaths: bootstrap.nativeModuleSearchPaths,
                 ...(cancelSignal ? { cancelSignal } : {}),
-                epgDaysAhead: readEpgDaysAhead(),
+                ...readEpgWindow(),
             },
         });
     }
