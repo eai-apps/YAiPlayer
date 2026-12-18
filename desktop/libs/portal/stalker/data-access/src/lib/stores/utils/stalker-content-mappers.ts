@@ -33,13 +33,43 @@ export function processItemUrls<T extends StalkerVodSource>(
     return processed;
 }
 
+/**
+ * Some portals put markup into titles (`Amedia 1 <span style=color:lime>HD</span>`).
+ * Show the text only, never the tags.
+ */
+export function cleanStalkerTitle<T>(value: T): T {
+    if (typeof value !== 'string' || !value.includes('<')) return value;
+    const text = value
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/<[^>]*$/g, ' ')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/\s+/g, ' ')
+        .trim();
+    return (text || value) as T;
+}
+
 export function toStalkerContentItem(
     item: StalkerVodSource,
     portalUrl: string
 ): StalkerContentItem {
     const processed = processItemUrls(item, portalUrl);
+    const named = processed as StalkerVodSource & {
+        name?: unknown;
+        o_name?: unknown;
+    };
     return {
         ...processed,
+        ...(typeof named.name === 'string'
+            ? { name: cleanStalkerTitle(named.name) }
+            : {}),
+        ...(typeof named.o_name === 'string'
+            ? { o_name: cleanStalkerTitle(named.o_name) }
+            : {}),
         cover: processed.screenshot_uri,
     };
 }
@@ -87,8 +117,14 @@ export function toStalkerItvChannel(
         // not shadow it, or the row is unselectable and unplayable.
         id: firstNonBlankStalkerId(item.id, item.stream_id) ?? '',
         cmd: String(item.cmd ?? ''),
-        name: typeof item.name === 'string' ? item.name : undefined,
-        o_name: typeof item.o_name === 'string' ? item.o_name : undefined,
+        name:
+            typeof item.name === 'string'
+                ? cleanStalkerTitle(item.name)
+                : undefined,
+        o_name:
+            typeof item.o_name === 'string'
+                ? cleanStalkerTitle(item.o_name)
+                : undefined,
         logo: typeof item.logo === 'string' ? item.logo : undefined,
     };
 }

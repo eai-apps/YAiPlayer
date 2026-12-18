@@ -1,110 +1,231 @@
-<section class="setting-item" data-setting-id="yai-account">
-    <div class="setting-item__meta">
-        <h4>{{ 'SETTINGS.ACCOUNT.TITLE' | translate }}</h4>
-        <p>{{ 'SETTINGS.ACCOUNT.LEAD' | translate }}</p>
-    </div>
-    <div class="setting-item__control yai-account">
-        @if (savedRecovery(); as code) {
-            <p class="yai-account__recovery">{{ code }}</p>
-            <p>{{ 'SETTINGS.ACCOUNT.RECOVERY_HINT' | translate }}</p>
-            <button type="button" (click)="dismissRecovery()">
-                {{ 'SETTINGS.ACCOUNT.SAVED' | translate }}
-            </button>
-        } @else if (status().pair; as pair) {
-            <p class="yai-account__code">{{ pair.code }}</p>
-            <img [src]="pair.qrDataUrl" alt="" width="180" height="180" />
-            <p>{{ 'SETTINGS.ACCOUNT.PAIR_HELP' | translate }}</p>
-            <p>{{ 'SETTINGS.ACCOUNT.WAITING' | translate }}</p>
-            <button type="button" (click)="cancelPair()">
-                {{ 'SETTINGS.ACCOUNT.CANCEL' | translate }}
-            </button>
-        } @else if (status().phase === 'signedIn') {
-            <p>
-                {{
-                    'SETTINGS.ACCOUNT.SIGNED_IN'
-                        | translate: { login: status().login }
-                }}
-            </p>
-            @if (!compact()) {
-                <button type="button" (click)="logout()" [disabled]="busy()">
-                    {{ 'SETTINGS.ACCOUNT.SIGNOUT' | translate }}
+<section class="yai-acc" [class.yai-acc--compact]="compact()" data-setting-id="yai-account">
+    @if (!compact()) {
+        <header class="yai-acc__head setting-item__meta">
+            <h4>{{ 'SETTINGS.ACCOUNT.TITLE' | translate }}</h4>
+            <p>{{ 'SETTINGS.ACCOUNT.LEAD' | translate }}</p>
+        </header>
+    }
+
+    @if (savedRecovery(); as code) {
+        <!-- Recovery code: shown once after registration -->
+        <div class="yai-glass yai-glass--warn">
+            <div class="yai-glass__title">
+                <mat-icon>key</mat-icon>{{ 'SETTINGS.ACCOUNT.RECOVERY_TITLE' | translate }}
+            </div>
+            <p class="yai-acc__code">{{ code }}</p>
+            <p class="yai-acc__hint">{{ 'SETTINGS.ACCOUNT.RECOVERY_HINT' | translate }}</p>
+            <div class="yai-acc__row">
+                <button mat-stroked-button class="yai-btn" type="button" (click)="copyRecovery(code)">
+                    <mat-icon>{{ copied() ? 'check' : 'content_copy' }}</mat-icon>
+                    {{ (copied() ? 'SETTINGS.ACCOUNT.COPIED' : 'SETTINGS.ACCOUNT.COPY') | translate }}
                 </button>
-            }
-        } @else {
-            @if (status().phase === 'locked') {
-                <p>{{ 'SETTINGS.ACCOUNT.LOCKED' | translate }}</p>
-                <input
-                    [ngModel]="recoveryInput()"
-                    (ngModelChange)="recoveryInput.set($event)"
-                    [attr.placeholder]="'SETTINGS.ACCOUNT.CODE' | translate"
-                    autocomplete="off"
-                />
-                <button type="button" (click)="unlock()" [disabled]="busy()">
-                    {{ 'SETTINGS.ACCOUNT.UNLOCK' | translate }}
-                </button>
-            }
-            <div class="yai-account__modes">
-                <button type="button" (click)="mode.set('login')">
-                    {{ 'SETTINGS.ACCOUNT.SIGN_IN' | translate }}
-                </button>
-                <button type="button" (click)="mode.set('register')">
-                    {{ 'SETTINGS.ACCOUNT.REGISTER' | translate }}
-                </button>
-                <button type="button" (click)="mode.set('recover')">
-                    {{ 'SETTINGS.ACCOUNT.RECOVER' | translate }}
+                <button mat-flat-button class="yai-btn yai-btn--main" type="button" (click)="dismissRecovery()">
+                    {{ 'SETTINGS.ACCOUNT.SAVED' | translate }}
                 </button>
             </div>
-            <input
-                [ngModel]="loginName()"
-                (ngModelChange)="loginName.set($event)"
-                [attr.placeholder]="'SETTINGS.ACCOUNT.LOGIN' | translate"
-                autocomplete="username"
-            />
-            @if (mode() === 'recover') {
-                <input
-                    [ngModel]="recoveryInput()"
-                    (ngModelChange)="recoveryInput.set($event)"
-                    [attr.placeholder]="'SETTINGS.ACCOUNT.CODE' | translate"
-                    autocomplete="off"
-                />
+        </div>
+    } @else if (status().pair; as pair) {
+        <!-- Sign-in by code / QR -->
+        <div class="yai-glass yai-acc__pair">
+            <img [src]="pair.qrDataUrl" alt="" width="168" height="168" />
+            <div>
+                <div class="yai-glass__title"><mat-icon>qr_code_2</mat-icon>{{ 'SETTINGS.ACCOUNT.PAIR' | translate }}</div>
+                <p class="yai-acc__code">{{ pair.code }}</p>
+                <p class="yai-acc__hint">{{ 'SETTINGS.ACCOUNT.PAIR_HELP' | translate }}</p>
+                <p class="yai-acc__wait">
+                    <mat-spinner diameter="16" />{{ 'SETTINGS.ACCOUNT.WAITING' | translate }}
+                </p>
+                <button mat-stroked-button class="yai-btn" type="button" (click)="cancelPair()">
+                    {{ 'SETTINGS.ACCOUNT.CANCEL' | translate }}
+                </button>
+            </div>
+        </div>
+    } @else if (status().phase === 'signedIn') {
+        <!-- Signed in -->
+        <div class="yai-glass yai-acc__me">
+            <div class="yai-acc__avatar">{{ (status().login || '?').slice(0, 1).toUpperCase() }}</div>
+            <div class="yai-acc__who">
+                <strong>{{ 'SETTINGS.ACCOUNT.SIGNED_IN' | translate: { login: status().login } }}</strong>
+                <span [class.yai-acc__bad]="status().lastSync?.ok === false">
+                    @if (syncing()) {
+                        <mat-spinner diameter="12" />{{ 'SETTINGS.ACCOUNT.SYNCING' | translate }}
+                    } @else {
+                        {{ lastSyncText() }}
+                    }
+                </span>
+            </div>
+            <div class="yai-acc__row yai-acc__row--end">
+                <button mat-stroked-button class="yai-btn" type="button" (click)="syncNow()" [disabled]="syncing()">
+                    <mat-icon>sync</mat-icon>{{ 'SETTINGS.ACCOUNT.SYNC_NOW' | translate }}
+                </button>
+                @if (!compact()) {
+                    <button mat-stroked-button class="yai-btn" type="button" (click)="reloadAll()" [disabled]="syncing()"
+                        [matTooltip]="'SETTINGS.ACCOUNT.RELOAD_HINT' | translate">
+                        <mat-icon>cloud_download</mat-icon>{{ 'SETTINGS.ACCOUNT.RELOAD' | translate }}
+                    </button>
+                }
+            </div>
+        </div>
+
+        <!-- Profiles: like the TV, each profile owns its sources -->
+        <div class="yai-glass">
+            <div class="yai-glass__title"><mat-icon>group</mat-icon>{{ 'SETTINGS.ACCOUNT.PROFILES' | translate }}</div>
+            <p class="yai-acc__hint">{{ 'SETTINGS.ACCOUNT.PROFILES_HINT' | translate }}</p>
+            <div class="yai-acc__profiles">
+                @for (profile of account.profiles(); track profile.id) {
+                    <div class="yai-profile" [class.yai-profile--active]="profile.id === account.activeProfileId()">
+                        <button type="button" class="yai-profile__pick" (click)="chooseProfile(profile.id)" [disabled]="busy()">
+                            <span class="yai-profile__avatar">{{ profile.name.slice(0, 1).toUpperCase() }}</span>
+                            <span class="yai-profile__name">{{ profile.name }}</span>
+                            <span class="yai-profile__meta">
+                                @if (profile.isMain) {
+                                    {{ 'SETTINGS.ACCOUNT.MAIN_PROFILE' | translate }} ·
+                                }
+                                {{ 'SETTINGS.ACCOUNT.SOURCES_COUNT' | translate: { n: account.sourceCount(profile.id) } }}
+                                @if (profile.shareSources) {
+                                    · {{ 'SETTINGS.ACCOUNT.PLUS_MAIN' | translate }}
+                                }
+                            </span>
+                            @if (profile.id === account.activeProfileId()) {
+                                <span class="yai-profile__badge"><mat-icon>check</mat-icon>{{ 'SETTINGS.ACCOUNT.ACTIVE' | translate }}</span>
+                            }
+                        </button>
+                        @if (!profile.isMain && !compact()) {
+                            <label class="yai-profile__share" [matTooltip]="'SETTINGS.ACCOUNT.SHARE_HINT' | translate">
+                                <input type="checkbox" [checked]="!!profile.shareSources" [disabled]="busy()"
+                                    (change)="toggleShare(profile.id, $any($event.target).checked)" />
+                                {{ 'SETTINGS.ACCOUNT.SHARE' | translate }}
+                            </label>
+                            <button mat-icon-button type="button" class="yai-profile__delete"
+                                [class.yai-profile__delete--armed]="confirmDelete() === profile.id"
+                                [matTooltip]="(confirmDelete() === profile.id ? 'SETTINGS.ACCOUNT.DELETE_CONFIRM' : 'SETTINGS.ACCOUNT.DELETE_PROFILE') | translate"
+                                (click)="deleteProfile(profile.id)" [disabled]="busy()">
+                                <mat-icon>{{ confirmDelete() === profile.id ? 'delete_forever' : 'delete' }}</mat-icon>
+                            </button>
+                        }
+                    </div>
+                }
+            </div>
+            @if (confirmDelete(); as pending) {
+                <p class="yai-acc__warn">
+                    {{ 'SETTINGS.ACCOUNT.DELETE_WARNING' | translate: { name: profileName(pending) } }}
+                    <button mat-button type="button" (click)="confirmDelete.set(null)">{{ 'SETTINGS.ACCOUNT.CANCEL' | translate }}</button>
+                </p>
             }
-            <input
-                type="password"
-                [ngModel]="mode() === 'recover' ? newPassword() : password()"
-                (ngModelChange)="
-                    mode() === 'recover'
-                        ? newPassword.set($event)
-                        : password.set($event)
-                "
-                [attr.placeholder]="
-                    (mode() === 'recover'
-                        ? 'SETTINGS.ACCOUNT.NEW_PASSWORD'
-                        : 'SETTINGS.ACCOUNT.PASSWORD'
-                    ) | translate
-                "
-                autocomplete="current-password"
-            />
-            <button type="button" (click)="submit()" [disabled]="busy()">
-                {{
-                    (mode() === 'register'
-                        ? 'SETTINGS.ACCOUNT.REGISTER'
-                        : mode() === 'recover'
-                          ? 'SETTINGS.ACCOUNT.RECOVER'
-                          : 'SETTINGS.ACCOUNT.SIGN_IN'
-                    ) | translate
-                }}
-            </button>
-            <button type="button" (click)="pair()" [disabled]="busy()">
-                {{ 'SETTINGS.ACCOUNT.PAIR' | translate }}
-            </button>
+            @if (!compact()) {
+                <div class="yai-acc__add">
+                    <label class="yai-field">
+                        <mat-icon>person_add</mat-icon>
+                        <input [ngModel]="newProfileName()" (ngModelChange)="newProfileName.set($event)"
+                            [attr.placeholder]="'SETTINGS.ACCOUNT.NEW_PROFILE' | translate" maxlength="40"
+                            (keydown.enter)="createProfile()" />
+                    </label>
+                    <button mat-stroked-button class="yai-btn" type="button" (click)="createProfile()"
+                        [disabled]="busy() || !newProfileName().trim()">
+                        <mat-icon>add</mat-icon>{{ 'SETTINGS.ACCOUNT.CREATE_PROFILE' | translate }}
+                    </button>
+                </div>
+            }
+        </div>
+
+        @if (!compact() && linkedSources().length && account.profiles().length > 1) {
+            <div class="yai-glass">
+                <div class="yai-glass__title"><mat-icon>playlist_play</mat-icon>{{ 'SETTINGS.ACCOUNT.SOURCE_PROFILES' | translate }}</div>
+                <p class="yai-acc__hint">{{ 'SETTINGS.ACCOUNT.SOURCE_PROFILES_HINT' | translate }}</p>
+                <div class="yai-acc__sources">
+                    @for (source of linkedSources(); track source.id) {
+                        <div class="yai-source">
+                            <span class="yai-source__title">{{ source.title }}</span>
+                            <select class="yai-select" [ngModel]="source.profileId"
+                                (ngModelChange)="moveSource(source.id, $event)" [disabled]="busy()">
+                                @for (profile of account.profiles(); track profile.id) {
+                                    <option [value]="profile.id">{{ profile.name }}</option>
+                                }
+                            </select>
+                        </div>
+                    }
+                </div>
+            </div>
         }
-        @if (message(); as text) {
-            <p class="yai-account__message">{{ text }}</p>
+
+        @if (!compact()) {
+            <div class="yai-acc__row yai-acc__row--end">
+                @if (confirmLogout()) {
+                    <span class="yai-acc__hint">{{ 'SETTINGS.ACCOUNT.SIGNOUT_HINT' | translate }}</span>
+                    <button mat-button type="button" (click)="confirmLogout.set(false)">{{ 'SETTINGS.ACCOUNT.CANCEL' | translate }}</button>
+                }
+                <button mat-stroked-button class="yai-btn yai-btn--danger" type="button" (click)="logout()" [disabled]="busy()">
+                    <mat-icon>logout</mat-icon>{{ (confirmLogout() ? 'SETTINGS.ACCOUNT.SIGNOUT_CONFIRM' : 'SETTINGS.ACCOUNT.SIGNOUT') | translate }}
+                </button>
+            </div>
         }
-        @if (compact() && status().phase === 'signedIn') {
-            <button type="button" (click)="logout()" [disabled]="busy()">
-                {{ 'SETTINGS.ACCOUNT.SIGNOUT' | translate }}
-            </button>
-        }
-    </div>
+    } @else {
+        <!-- Sign in / create account / new password -->
+        <div class="yai-glass yai-acc__form">
+            @if (status().phase === 'locked') {
+                <p class="yai-acc__warn">{{ 'SETTINGS.ACCOUNT.LOCKED' | translate }}</p>
+                <div class="yai-acc__add">
+                    <label class="yai-field">
+                        <mat-icon>key</mat-icon>
+                        <input [ngModel]="recoveryInput()" (ngModelChange)="recoveryInput.set($event)"
+                            [attr.placeholder]="'SETTINGS.ACCOUNT.CODE' | translate" autocomplete="off" />
+                    </label>
+                    <button mat-stroked-button class="yai-btn" type="button" (click)="unlock()" [disabled]="busy()">
+                        {{ 'SETTINGS.ACCOUNT.UNLOCK' | translate }}
+                    </button>
+                </div>
+            }
+            <div class="yai-seg" role="tablist">
+                <button type="button" role="tab" [class.yai-seg--on]="mode() === 'login'" (click)="setMode('login')">{{ 'SETTINGS.ACCOUNT.SIGN_IN' | translate }}</button>
+                <button type="button" role="tab" [class.yai-seg--on]="mode() === 'register'" (click)="setMode('register')">{{ 'SETTINGS.ACCOUNT.REGISTER' | translate }}</button>
+                <button type="button" role="tab" [class.yai-seg--on]="mode() === 'recover'" (click)="setMode('recover')">{{ 'SETTINGS.ACCOUNT.RECOVER_SHORT' | translate }}</button>
+            </div>
+            <form class="yai-acc__fields" (ngSubmit)="submit()">
+                <label class="yai-field">
+                    <mat-icon>person</mat-icon>
+                    <input name="login" [ngModel]="loginName()" (ngModelChange)="loginName.set($event)"
+                        [attr.placeholder]="'SETTINGS.ACCOUNT.LOGIN' | translate" autocomplete="username" />
+                </label>
+                @if (mode() === 'recover') {
+                    <label class="yai-field">
+                        <mat-icon>key</mat-icon>
+                        <input name="code" [ngModel]="recoveryInput()" (ngModelChange)="recoveryInput.set($event)"
+                            [attr.placeholder]="'SETTINGS.ACCOUNT.CODE' | translate" autocomplete="off" />
+                    </label>
+                }
+                <label class="yai-field">
+                    <mat-icon>lock</mat-icon>
+                    <input name="password" [type]="showPassword() ? 'text' : 'password'"
+                        [ngModel]="mode() === 'recover' ? newPassword() : password()"
+                        (ngModelChange)="mode() === 'recover' ? newPassword.set($event) : password.set($event)"
+                        [attr.placeholder]="(mode() === 'recover' ? 'SETTINGS.ACCOUNT.NEW_PASSWORD' : 'SETTINGS.ACCOUNT.PASSWORD') | translate"
+                        [attr.autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'" />
+                    <button type="button" class="yai-field__eye" (click)="showPassword.set(!showPassword())"
+                        [attr.aria-label]="'SETTINGS.ACCOUNT.SHOW_PASSWORD' | translate">
+                        <mat-icon>{{ showPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+                    </button>
+                </label>
+                <button mat-flat-button class="yai-btn yai-btn--main yai-btn--wide" type="submit" [disabled]="busy()">
+                    @if (busy()) { <mat-spinner diameter="16" /> }
+                    {{ (mode() === 'register' ? 'SETTINGS.ACCOUNT.REGISTER' : mode() === 'recover' ? 'SETTINGS.ACCOUNT.RECOVER' : 'SETTINGS.ACCOUNT.SIGN_IN') | translate }}
+                </button>
+            </form>
+            @if (mode() === 'login') {
+                <div class="yai-acc__or"><span>{{ 'SETTINGS.ACCOUNT.OR' | translate }}</span></div>
+                <button mat-stroked-button class="yai-btn yai-btn--wide" type="button" (click)="pair()" [disabled]="busy()">
+                    <mat-icon>qr_code_2</mat-icon>{{ 'SETTINGS.ACCOUNT.PAIR' | translate }}
+                </button>
+            }
+            @if (!compact()) {
+                <p class="yai-acc__hint yai-acc__help">
+                    {{ 'SETTINGS.ACCOUNT.HELP_' + mode().toUpperCase() | translate }}
+                    <a href="https://yaiplayer.pages.dev" target="_blank" rel="noopener">yaiplayer.pages.dev</a>
+                </p>
+            }
+        </div>
+    }
+
+    @if (message(); as text) {
+        <p class="yai-acc__message">{{ text }}</p>
+    }
 </section>

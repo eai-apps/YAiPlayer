@@ -17,6 +17,8 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { ProfilesRuntime } from '@iptvnator/workspace/runtime/data-access';
 import { firstValueFrom } from 'rxjs';
+import { YaiAccountState } from './yai-account-state.service';
+import { YaiSourceMaterializer, accountLog } from './yai-source-materializer';
 
 interface LocalSource {
     localId: string;
@@ -72,6 +74,9 @@ export class YaiAccountSyncService {
     private timer: ReturnType<typeof setTimeout> | undefined;
     private interval: ReturnType<typeof setInterval> | undefined;
     private pending = new Map<string, FavoriteItem[]>();
+    private running: Promise<void> | null = null;
+    private readonly materializer = inject(YaiSourceMaterializer);
+    private readonly account = inject(YaiAccountState);
 
     start(): void {
         if (this.started || typeof window.electron?.yaiAccount !== 'function') return;
@@ -82,32 +87,87 @@ export class YaiAccountSyncService {
         void this.sync();
     }
 
+    /** Settings → Account: «Синхронизировать сейчас». */
+    syncNow(): Promise<void> {
+        return this.sync();
+    }
+
+    /** Settings → Account: «Загрузить всё заново» (nothing local is deleted). */
+    async reloadAll(): Promise<void> {
+        const bridge = window.electron?.yaiAccount;
+        if (typeof bridge !== 'function') return;
+        await bridge({ cmd: 'resetSync' });
+        await this.sync();
+    }
+
     private schedule(): void {
         if (this.timer) clearTimeout(this.timer);
         this.timer = setTimeout(() => void this.sync(), FIVE_SECONDS);
     }
 
-    private async sync(): Promise<void> {
+    private sync(): Promise<void> {
+        // One at a time: a second run while the first is still applying would
+        // read a half-applied snapshot.
+        if (!this.running) {
+            this.running = this.runOnce().finally(() => {
+                this.running = null;
+            });
+        }
+        return this.running;
+    }
+
+    private async runOnce(): Promise<void> {
         const bridge = window.electron?.yaiAccount;
         if (typeof bridge !== 'function') return;
         const status = await bridge({ cmd: 'status' });
+        this.account.apply(status);
         if (status.phase !== 'signedIn') return;
         const snapshot = await this.snapshot();
         const result = await bridge({ cmd: 'sync', snapshot });
-        if (result.error || !result.ops) return;
+        if (result.error || !result.ops) {
+            accountLog(`sync error: ${result.error?.code ?? 'no ops'}`);
+            this.account.apply(await bridge({ cmd: 'status' }));
+            return;
+        }
         const sourceLinks: { recordId: string; localId: string }[] = [];
         const profileLinks: { serverId: string; localId: string }[] = [];
+        const created = new Map<string, string>();
+        let failed = 0;
         for (const op of result.ops as ApplyOp[]) {
-            const linked = await this.apply(op);
-            if (linked?.source) sourceLinks.push(linked.source);
-            if (linked?.profile) profileLinks.push(linked.profile);
+            if (op.op === 'upsert-favorite' && !op.localSourceId && op.sourceRecordId) {
+                op.localSourceId = created.get(op.sourceRecordId);
+            }
+            try {
+                const linked = await this.apply(op);
+                if (linked === false) failed += 1;
+                if (linked && linked.source) {
+                    sourceLinks.push(linked.source);
+                    created.set(linked.source.recordId, linked.source.localId);
+                }
+                if (linked && linked.profile) profileLinks.push(linked.profile);
+            } catch (error) {
+                failed += 1;
+                accountLog(`apply ${op.op} failed: ${error instanceof Error ? error.name : 'error'}`);
+            }
         }
+        if (created.size) this.store.dispatch(PlaylistActions.loadPlaylists());
+        // The cursor moves only when every change landed; otherwise the next
+        // run reads the same records again (already linked ones are skipped).
         await bridge({
             cmd: 'ack',
-            cursor: result.pendingCursor,
+            cursor: failed ? undefined : result.pendingCursor,
             sourceLinks,
             profileLinks,
         });
+        const after = await bridge({ cmd: 'status' });
+        this.account.apply(after);
+        const metas = await firstValueFrom(
+            this.injector.get(PlaylistsService).getAllPlaylists()
+        ).catch(() => [] as PlaylistMeta[]);
+        const linked = new Set(Object.keys(after.sourceProfiles ?? {}));
+        if (await this.materializer.repair(metas, linked)) {
+            this.store.dispatch(PlaylistActions.loadPlaylists());
+        }
     }
 
     private async snapshot() {
@@ -234,7 +294,7 @@ export class YaiAccountSyncService {
     private async apply(op: ApplyOp): Promise<{
         source?: { recordId: string; localId: string };
         profile?: { serverId: string; localId: string };
-    } | void> {
+    } | void | false> {
         const playlists = this.injector.get(PlaylistsService);
         if (op.op === 'upsert-source' && op.source && op.recordId) {
             const localId = op.localId || crypto.randomUUID();
@@ -244,23 +304,29 @@ export class YaiAccountSyncService {
                     : null
             ) as Playlist | null;
             if (!existing) {
-                this.store.dispatch(
-                    PlaylistActions.addPlaylist({
-                        playlist: playlistFromSource(op.source, localId),
-                    })
+                // Stored without opening it: a sync must not switch the screen.
+                const stored = await this.materializer.create(
+                    playlistFromSource(op.source, localId)
                 );
+                if (!stored) return false;
             } else {
+                const fields = fieldsFromSource(op.source, existing, op.secrets !== false);
+                const connectionChanged =
+                    op.source.type === 'stalker' &&
+                    (existing.macAddress !== fields.macAddress ||
+                        !sameHost(existing.portalUrl, op.source.url));
+                if (op.source.type === 'stalker' && !connectionChanged) {
+                    // Keep the probed endpoint this computer already uses.
+                    delete fields.portalUrl;
+                }
                 this.store.dispatch(
                     PlaylistActions.updatePlaylistMeta({
-                        playlist: {
-                            ...existing,
-                            ...fieldsFromSource(op.source, existing, op.secrets !== false),
-                        } as PlaylistMetaUpdate,
+                        playlist: { ...existing, ...fields } as PlaylistMetaUpdate,
                     })
                 );
-            }
-            if (op.items) {
-                /* favorites arrive as their own op */
+                if (connectionChanged) {
+                    setTimeout(() => void this.materializer.reprobe(existing._id), 1500);
+                }
             }
             return op.localId ? undefined : { source: { recordId: op.recordId, localId } };
         }
@@ -475,6 +541,18 @@ function playlistFromSource(source: LocalSource, localId: string): Playlist {
         stalkerSignature1: source.signature,
         manualEpgUrls: source.epgUrl ? [source.epgUrl] : undefined,
     };
+}
+
+function sameHost(a: string | undefined, b: string | undefined): boolean {
+    const host = (value: string | undefined) => {
+        try {
+            const url = new URL(/^[a-z]+:\/\//i.test(value ?? '') ? value! : `http://${value}`);
+            return `${url.hostname.toLowerCase()}:${url.port}`;
+        } catch {
+            return (value ?? '').toLowerCase();
+        }
+    };
+    return host(a) === host(b);
 }
 
 function stalkerType(value: StalkerPortalItem['favoriteContentType']): FavoriteItem['t'] {

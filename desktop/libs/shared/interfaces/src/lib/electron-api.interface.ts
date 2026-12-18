@@ -1694,7 +1694,19 @@ export interface YaiAccountCommand {
         | 'pairPoll'
         | 'pairCancel'
         | 'sync'
-        | 'ack';
+        | 'ack'
+        | 'setActiveProfile'
+        | 'setShareSources'
+        | 'createProfile'
+        | 'deleteProfile'
+        | 'moveSource'
+        | 'resetSync'
+        | 'log';
+    profileId?: string;
+    share?: boolean;
+    localId?: string;
+    name?: string;
+    line?: string;
     login?: string;
     password?: string;
     recoveryCode?: string;
@@ -1715,4 +1727,16 @@ export interface YaiAccountResult {
     storage?: 'safe' | 'memory';
     ops?: unknown[];
     pendingCursor?: number;
+    profiles?: { id: string; name: string; isMain: boolean; shareSources?: boolean }[];
+    activeProfileId?: string;
+    sourceProfiles?: Record<string, string>;
+    lastSync?: {
+        at: number;
+        ok: boolean;
+        error?: string;
+        pulledSources: number;
+        pulledFavorites: number;
+        skippedSources: number;
+        pushed: number;
+    };
 }

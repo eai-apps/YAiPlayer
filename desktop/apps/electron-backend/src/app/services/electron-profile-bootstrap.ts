@@ -1,8 +1,11 @@
 import { app } from 'electron';
 import { getElectronUserDataPath } from '@iptvnator/shared/database';
+import { migrateLegacyDataRoot } from '@iptvnator/shared/database/path-utils';
 import { selectLegacyProfile } from './legacy-profile';
 import { activateSourceServerProfile } from './source-server-config';
 
+// Before anything reads the data folder: ~/.iptvnator → ~/.yaiplayer (copy, old kept).
+migrateLegacyDataRoot((line) => console.log(`[yai] ${line}`));
 activateSourceServerProfile();
 
 const override = getElectronUserDataPath();

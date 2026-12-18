@@ -49,6 +49,8 @@ export interface AccountProfile {
     id: string;
     name: string;
     isMain: boolean;
+    /** Sees the main profile's sources (site: «Видит плейлисты главного профиля»). */
+    shareSources?: boolean;
     rev: number;
     updatedAt: number;
     deleted: boolean;
@@ -132,20 +134,24 @@ export class AccountApi {
         return this.call<AccountProfile[]>('GET', '/v1/profiles', undefined, token);
     }
 
-    createProfile(token: string, name: string) {
+    createProfile(token: string, name: string, shareSources = false) {
         return this.call<AccountProfile>(
             'POST',
             '/v1/profiles',
-            { name },
+            { name, shareSources },
             token
         );
     }
 
-    patchProfile(token: string, id: string, name: string) {
+    patchProfile(
+        token: string,
+        id: string,
+        patch: { name?: string; shareSources?: boolean } | string
+    ) {
         return this.call<AccountProfile>(
             'PATCH',
             `/v1/profiles/${encodeURIComponent(id)}`,
-            { name },
+            typeof patch === 'string' ? { name: patch } : patch,
             token
         );
     }

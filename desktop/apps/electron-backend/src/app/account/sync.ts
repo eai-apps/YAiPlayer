@@ -15,6 +15,9 @@ import {
 } from './records';
 import { FavoriteState, ProfileLink, SessionData, SourceLink } from './session';
 
+/** Diagnostic line without secrets: counts, ids and codes only. */
+export type SyncLog = (line: string) => void;
+
 export interface LocalFavorite {
     localSourceId: string;
     /** IPTVnator profile id. The account's main profile is `default`. */
@@ -79,6 +82,12 @@ export type ApplyOp =
 export interface SyncResult {
     ops: ApplyOp[];
     pendingCursor: number;
+    stats?: {
+        pulledSources: number;
+        pulledFavorites: number;
+        skippedSources: number;
+        pushed: number;
+    };
 }
 
 const DEFAULT_PROFILE = 'default';
@@ -88,21 +97,29 @@ export async function runSync(
     snapshot: SyncSnapshot,
     api: AccountApi,
     token: string,
-    dataKey: Uint8Array
+    dataKey: Uint8Array,
+    log: SyncLog = () => undefined
 ): Promise<SyncResult> {
     const ops: ApplyOp[] = [];
+    const stats = { pulledSources: 0, pulledFavorites: 0, skippedSources: 0, pushed: 0 };
+    state.pendingSources = state.pendingSources ?? {};
     let cursor = state.cursor;
     const pulled: AccountRecord[] = [];
-    const pulledProfiles: SessionData['profileLinks'] extends infer _T
-        ? Array<{
-              id: string;
-              name: string;
-              isMain: boolean;
-              rev: number;
-              updatedAt: number;
-              deleted: boolean;
-          }>
-        : never = [];
+    const pulledProfiles: Array<{
+        id: string;
+        name: string;
+        isMain: boolean;
+        shareSources?: boolean;
+        rev: number;
+        updatedAt: number;
+        deleted: boolean;
+    }> = [];
+    if (state.sourceLinks.some((link) => !link.profileId)) {
+        // Links written before profiles were tracked: read every record once
+        // more so each source learns the profile that owns it.
+        log('links without profile: full pull');
+        cursor = 0;
+    }
     let more = true;
     while (more) {
         const page = await api.getSync(token, cursor);
@@ -112,6 +129,10 @@ export async function runSync(
         more = page.more;
         if (!page.records.length && !page.profiles.length) break;
     }
+    log(
+        `pull cursor ${state.cursor}->${cursor}: ${pulled.length} records ` +
+            `(${countKinds(pulled)}), ${pulledProfiles.length} profiles`
+    );
 
     const profileByServer = new Map(state.profileLinks.map((link) => [link.serverId, link]));
     const profileByLocal = new Map(state.profileLinks.map((link) => [link.localId, link]));
@@ -164,6 +185,7 @@ export async function runSync(
             localId,
             name: profile.name,
             isMain: false,
+            shareSources: !!profile.shareSources,
         };
         state.profileLinks = [
             ...state.profileLinks.filter((item) => item.serverId !== profile.id),
@@ -212,6 +234,16 @@ export async function runSync(
         }
     }
     if (!main) throw new Error('no_main_profile');
+    const mainServerId = main.serverId;
+    if (
+        state.activeProfileId &&
+        !state.profileLinks.some((link) => link.serverId === state.activeProfileId)
+    ) {
+        state.activeProfileId = undefined;
+    }
+    /** Profile a new local source is written to: the one this computer shows. */
+    const homeProfile = state.activeProfileId ?? mainServerId;
+    const ownerOf = (link: SourceLink | undefined) => link?.profileId ?? mainServerId;
 
     if (snapshot.profilesReady) {
         for (const local of snapshot.profiles) {
@@ -237,8 +269,11 @@ export async function runSync(
     const localById = new Map(snapshot.sources.map((source) => [source.localId, source]));
 
     for (const record of pulled.filter((item) => item.kind === 'source')) {
+        stats.pulledSources += 1;
         const secret = await readSecret(dataKey, record.secret);
+        if (secret === null) log(`source ${record.id}: secret did not open`);
         const linked = linkByRecord.get(record.id);
+        if (linked) linked.profileId = record.profileId;
         const local = linked ? localById.get(linked.localId) : undefined;
         if (record.deleted) {
             if (linked && local) {
@@ -256,7 +291,14 @@ export async function runSync(
             linked?.localId ?? '',
             record.updatedAt
         );
-        if (!decoded) continue;
+        if (!decoded) {
+            stats.skippedSources += 1;
+            log(
+                `source ${record.id}: skipped (type ${String(record.data.type)}, ` +
+                    `secret ${secret === null ? 'locked' : 'open'})`
+            );
+            continue;
+        }
         const matched =
             local ??
             snapshot.sources.find(
@@ -272,12 +314,18 @@ export async function runSync(
                 updatedAt: record.updatedAt,
                 rev: record.rev,
             });
+            state.pendingSources[record.id] = {
+                fingerprint: sourceFingerprint(decoded),
+                rev: record.rev,
+                updatedAt: record.updatedAt,
+                profileId: record.profileId,
+            };
             appliedSourceIds.add(record.id);
             continue;
         }
         const fingerprint = sourceFingerprint(matched);
         const known = linkByLocal.get(matched.localId);
-        if (known && known.fingerprint === fingerprint && known.rev === record.rev) {
+        if (known && known.rev === record.rev && (known.fingerprint === fingerprint || known.fresh)) {
             continue;
         }
         const localNewer = matched.updatedAt > record.updatedAt && fingerprint !== sourceFingerprint(decoded);
@@ -288,6 +336,7 @@ export async function runSync(
                 fingerprint: '',
                 rev: record.rev,
                 updatedAt: matched.updatedAt,
+                profileId: record.profileId,
             };
             linkByLocal.set(matched.localId, adopted);
             linkByRecord.set(record.id, adopted);
@@ -308,6 +357,8 @@ export async function runSync(
             fingerprint: sourceFingerprint(decoded),
             rev: record.rev,
             updatedAt: record.updatedAt,
+            profileId: record.profileId,
+            fresh: true,
         };
         linkByLocal.set(matched.localId, adopted);
         linkByRecord.set(record.id, adopted);
@@ -322,10 +373,19 @@ export async function runSync(
         const link = linkByLocal.get(source.localId);
         if (link && appliedSourceIds.has(link.recordId)) continue;
         const fingerprint = sourceFingerprint(source);
-        if (link && link.fingerprint === fingerprint) continue;
+        if (link && link.fingerprint === fingerprint) {
+            link.fresh = false;
+            continue;
+        }
+        if (link?.fresh) {
+            // The row the account just wrote, as this app stored it. Not a user edit.
+            link.fingerprint = fingerprint;
+            link.fresh = false;
+            continue;
+        }
         const recordId = link?.recordId ?? newRecordId();
         const built = sourceRecord(source);
-        const profileId = profileIdFor(DEFAULT_PROFILE, state, main.serverId);
+        const profileId = link ? ownerOf(link) : homeProfile;
         changes.push({
             id: recordId,
             profileId,
@@ -346,6 +406,7 @@ export async function runSync(
                 fingerprint,
                 rev: 0,
                 updatedAt: source.updatedAt,
+                profileId,
             };
             linkByLocal.set(source.localId, created);
             linkByRecord.set(recordId, created);
@@ -355,9 +416,10 @@ export async function runSync(
     for (const link of [...linkByLocal.values()]) {
         if (localById.has(link.localId)) continue;
         if (appliedSourceIds.has(link.recordId)) continue;
+        if (!link.rev) continue; // never reached the server
         changes.push({
             id: link.recordId,
-            profileId: profileIdFor(DEFAULT_PROFILE, state, main.serverId),
+            profileId: ownerOf(link),
             kind: 'source',
             baseRev: link.rev,
             deleted: true,
@@ -373,7 +435,8 @@ export async function runSync(
             const built = sourceRecord(source);
             return {
                 id: conflict.id,
-                profileId: profileIdFor(DEFAULT_PROFILE, state, main.serverId),
+                // The record stays in the profile that owns it on the server.
+                profileId: conflict.server.profileId,
                 kind: 'source',
                 data: built.data,
                 ...(built.secret
@@ -405,6 +468,8 @@ export async function runSync(
                 fingerprint: sourceFingerprint(decoded),
                 rev: conflict.server.rev,
                 updatedAt: conflict.server.updatedAt,
+                profileId: conflict.server.profileId,
+                fresh: true,
             };
             linkByLocal.set(local.localId, adopted);
             linkByRecord.set(conflict.id, adopted);
@@ -418,13 +483,16 @@ export async function runSync(
             removedIds.add(applied.id);
             return;
         }
+        const previous = linkByRecord.get(applied.id);
         const link: SourceLink = {
             recordId: applied.id,
             localId: meta.localId,
             fingerprint: meta.fingerprint,
             rev: applied.rev,
             updatedAt: meta.updatedAt,
+            profileId: previous?.profileId ?? homeProfile,
         };
+        stats.pushed += 1;
         linkByLocal.set(meta.localId, link);
         linkByRecord.set(applied.id, link);
     });
@@ -462,11 +530,13 @@ export async function runSync(
         const items = normalizeFavoriteItems(asItems(record.data.items));
         const previous = favoriteById.get(record.id);
         if (previous && previous.rev === record.rev) continue;
+        stats.pulledFavorites += 1;
         const sourceRecordId = clean(record.data.source) ?? '';
         const link = linkByRecord.get(sourceRecordId);
-        const profileLink = profileByServer.get(record.profileId);
-        const localProfileId = profileLink?.localId;
-        if (localProfileId?.startsWith('account:')) continue;
+        // This computer shows each source with the favorites of the profile
+        // that owns it; favorites another profile keeps for it stay there.
+        if (link && record.profileId !== ownerOf(link)) continue;
+        const localProfileId = DEFAULT_PROFILE;
         ops.push({
             op: 'upsert-favorite',
             recordId: record.id,
@@ -493,8 +563,8 @@ export async function runSync(
         if (!favorite.catalogLoaded) continue;
         const sourceRid = sourceRecordByLocal.get(favorite.localSourceId);
         if (!sourceRid || appliedSourceIds.has(sourceRid)) continue;
-        const profileId = profileIdFor(favorite.profileLocalId, state, main.serverId);
-        if (!profileId) continue;
+        if (favorite.profileLocalId !== DEFAULT_PROFILE) continue;
+        const profileId = ownerOf(linkByRecord.get(sourceRid));
         const id = favoriteRecordId(profileId, sourceRid);
         if (appliedFavoriteIds.has(id)) continue;
         const agreed = favoriteById.get(id);
@@ -520,6 +590,10 @@ export async function runSync(
         const fingerprint = favoriteFingerprint(items);
         if (agreed && agreed.localFp === fingerprint) continue;
         if (!agreed && items.length === 0) continue;
+        // An empty list never replaces a non-empty one automatically: it is far
+        // more often a source whose favorites were not applied here yet than
+        // a user who removed every favorite, and it would wipe the TV's list.
+        if (items.length === 0 && (agreed?.keys.length ?? 0) > 0) continue;
         favoriteChanges.push({
             id,
             profileId,
@@ -577,7 +651,11 @@ export async function runSync(
     });
 
     state.favoriteStates = [...favoriteById.values()];
-    return { ops, pendingCursor: cursor };
+    log(
+        `done: ${ops.length} ops, pulled ${stats.pulledSources} sources / ` +
+            `${stats.pulledFavorites} favorites, skipped ${stats.skippedSources}, pushed ${stats.pushed}`
+    );
+    return { ops, pendingCursor: cursor, stats };
 }
 
 async function readSecret(
@@ -592,7 +670,16 @@ async function readSecret(
     }
 }
 
-function profileIdFor(
+function countKinds(records: AccountRecord[]): string {
+    const counts = new Map<string, number>();
+    for (const record of records) {
+        const key = record.deleted ? `${record.kind}-deleted` : record.kind;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return [...counts].map(([kind, n]) => `${kind} ${n}`).join(', ') || 'none';
+}
+
+export function profileIdFor(
     localId: string,
     state: SessionData,
     mainServerId: string

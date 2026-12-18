@@ -48,6 +48,31 @@ export interface SourceLink {
     fingerprint: string;
     rev: number;
     updatedAt: number;
+    /** Account profile that owns the record. Never changed by a sync, only by an explicit move. */
+    profileId?: string;
+    /**
+     * Just written from the account: the first local fingerprint (after the
+     * app normalised the row, e.g. a probed portal address) is adopted instead
+     * of being pushed back as a change.
+     */
+    fresh?: boolean;
+}
+
+export interface PendingSource {
+    fingerprint: string;
+    rev: number;
+    updatedAt: number;
+    profileId: string;
+}
+
+export interface SyncReport {
+    at: number;
+    ok: boolean;
+    error?: string;
+    pulledSources: number;
+    pulledFavorites: number;
+    skippedSources: number;
+    pushed: number;
 }
 
 export interface FavoriteState {
@@ -64,6 +89,8 @@ export interface ProfileLink {
     localId: string;
     name: string;
     isMain: boolean;
+    /** Also shows the main profile's sources. */
+    shareSources?: boolean;
 }
 
 export interface SessionData {
@@ -83,6 +110,11 @@ export interface SessionData {
     sourceLinks: SourceLink[];
     favoriteStates: FavoriteState[];
     profileLinks: ProfileLink[];
+    /** Account profile whose sources this computer shows. Main when unset. */
+    activeProfileId?: string;
+    /** Records handed to the app for creation, waiting for its local id (ack). */
+    pendingSources?: Record<string, PendingSource>;
+    lastSync?: SyncReport;
     pair?: { pollTokenEnc?: string; code: string; url: string; expiresAt: number };
 }
 

@@ -139,6 +139,11 @@ app-workspace-shell-context-sidebar {
 }
 
 .workspace-content {
+    // Always the stretching second row: the server banner above it is not
+    // rendered in YAiPlayer, and without an explicit row the scroller fell
+    // into the `auto` banner row and shrank to its content (channel list cut
+    // to a quarter of the window).
+    grid-row: 2;
     position: relative;
     z-index: 0;
     min-width: 0;

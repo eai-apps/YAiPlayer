@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync } from 'fs';
+import {
+    cpSync,
+    existsSync,
+    mkdirSync,
+    readdirSync,
+    rmSync,
+    statSync,
+    writeFileSync,
+} from 'fs';
 import { homedir } from 'os';
 import { join } from 'path';
 
@@ -31,7 +39,93 @@ export function getIptvnatorDataRoot(): string {
         return ensureDirectory(dataDir);
     }
 
-    return ensureDirectory(join(homedir(), '.iptvnator'));
+    return defaultDataRoot();
+}
+
+/** YaiPlayer data folder. The inherited `.iptvnator` stays as a read-only fallback. */
+const DATA_DIR = '.yaiplayer';
+const LEGACY_DATA_DIR = '.iptvnator';
+/** Written only after a complete, verified copy: until then the old folder is used. */
+const READY_MARK = '.yaiplayer-data-ready';
+
+function defaultDataRoot(): string {
+    const fresh = join(homedir(), DATA_DIR);
+    if (existsSync(join(fresh, READY_MARK))) return fresh;
+    const legacy = join(homedir(), LEGACY_DATA_DIR);
+    if (existsSync(legacy)) return legacy;
+    ensureDirectory(fresh);
+    writeFileSync(join(fresh, READY_MARK), 'new\n');
+    return fresh;
+}
+
+function tally(dir: string): { files: number; bytes: number } {
+    let files = 0;
+    let bytes = 0;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) {
+            const inner = tally(path);
+            files += inner.files;
+            bytes += inner.bytes;
+        } else if (entry.isFile()) {
+            files += 1;
+            bytes += statSync(path).size;
+        }
+    }
+    return { files, bytes };
+}
+
+function liveDatabase(root: string): boolean {
+    const databases = join(root, 'databases');
+    if (!existsSync(databases)) return false;
+    return readdirSync(databases).some((name) => {
+        if (!name.endsWith('-wal')) return false;
+        try {
+            return statSync(join(databases, name)).size > 0;
+        } catch {
+            return false;
+        }
+    });
+}
+
+/**
+ * Once, at startup before any database opens: copies `~/.iptvnator` to
+ * `~/.yaiplayer`. The old folder is never changed or deleted, so a failed or
+ * interrupted copy simply keeps the app on the old folder. Skipped while the
+ * old database looks open (a non-empty write-ahead log).
+ */
+export function migrateLegacyDataRoot(log: (line: string) => void = () => undefined): void {
+    if (
+        process.env[IPTVNATOR_E2E_DATA_DIR_ENV]?.trim() ||
+        process.env[IPTVNATOR_DATA_DIR_ENV]?.trim()
+    ) {
+        return;
+    }
+    const fresh = join(homedir(), DATA_DIR);
+    const legacy = join(homedir(), LEGACY_DATA_DIR);
+    if (existsSync(join(fresh, READY_MARK)) || !existsSync(legacy)) return;
+    if (liveDatabase(legacy)) {
+        log('data folder: old database is open, copy postponed');
+        return;
+    }
+    try {
+        if (existsSync(fresh)) rmSync(fresh, { recursive: true, force: true });
+        cpSync(legacy, fresh, { recursive: true, preserveTimestamps: true });
+        const before = tally(legacy);
+        const after = tally(fresh);
+        if (before.files !== after.files || before.bytes !== after.bytes) {
+            throw new Error(`copy mismatch ${before.files}/${before.bytes} vs ${after.files}/${after.bytes}`);
+        }
+        writeFileSync(join(fresh, READY_MARK), `copied ${new Date().toISOString()}\n`);
+        log(`data folder: copied ${after.files} files to ${DATA_DIR}`);
+    } catch (error) {
+        log(`data folder: copy failed, staying on the old folder (${String(error).slice(0, 200)})`);
+        try {
+            rmSync(fresh, { recursive: true, force: true });
+        } catch {
+            /* the old folder is used either way */
+        }
+    }
 }
 
 export function getIptvnatorDatabaseDirectory(): string {

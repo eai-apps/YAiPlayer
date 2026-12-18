@@ -1,4 +1,5 @@
 import { createActionGroup, emptyProps, props } from '@ngrx/store';
+import type { AccountProfileFilter } from './playlists.state';
 import {
     Channel,
     EpgProgram,
@@ -11,6 +12,10 @@ export const PlaylistActions = createActionGroup({
     source: 'Playlists',
     events: {
         'Load Playlists': emptyProps(),
+        /** Account profile switch: which sources the lists show. Nothing is deleted. */
+        'Set Account Profile Filter': props<{
+            filter: AccountProfileFilter | null;
+        }>(),
         'Personal Scope Changed': emptyProps(),
         'Load Shared Playlists': emptyProps(),
         /** A local projection is already persisted; this only rehydrates the open view. */

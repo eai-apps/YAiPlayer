@@ -28,6 +28,13 @@ function retainPersonalProjection(current?: PlaylistMeta) {
 }
 
 export const playlistReducers = [
+    on(
+        PlaylistActions.setAccountProfileFilter,
+        (state, action): PlaylistState => ({
+            ...state,
+            playlists: { ...state.playlists, accountFilter: action.filter },
+        })
+    ),
     on(PlaylistActions.personalScopeChanged, (state): PlaylistState => ({
         ...state,
         favoritesReady: [],

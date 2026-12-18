@@ -157,10 +157,32 @@ export function normalizeFavoriteItems(items: FavoriteItem[]): FavoriteItem[] {
     return [...items].sort((a, b) => b.at - a.at).slice(0, 400);
 }
 
+/** Address without the parts apps add or drop on their own (case, slashes, portal paths). */
+export function identityUrl(type: SourceType, url: string): string {
+    const raw = url.trim();
+    let parsed: URL;
+    try {
+        parsed = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `http://${raw}`);
+    } catch {
+        return raw.toLowerCase().replace(/\/+$/, '');
+    }
+    const port = parsed.port && !['80', '443'].includes(parsed.port) ? `:${parsed.port}` : '';
+    const origin = `${parsed.hostname.toLowerCase()}${port}`;
+    if (type === 'stalker' || type === 'xtream') {
+        // A portal is the same portal at /c, /stalker_portal/c, /server/load.php, /portal.php …
+        return origin;
+    }
+    return `${origin}${parsed.pathname.replace(/\/+$/, '')}${parsed.search}`;
+}
+
 export function sameSourceIdentity(a: LocalSource, b: LocalSource): boolean {
-    if (a.type !== b.type || a.url !== b.url) return false;
+    if (a.type !== b.type) return false;
+    if (identityUrl(a.type, a.url) !== identityUrl(b.type, b.url)) return false;
     if (a.type === 'stalker') {
         return (a.mac ?? '').toUpperCase() === (b.mac ?? '').toUpperCase();
+    }
+    if (a.type === 'xtream') {
+        return (a.username ?? '') === (b.username ?? '');
     }
     return true;
 }
