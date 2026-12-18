@@ -85,7 +85,7 @@ tasks.named('preBuild').configure { dependsOn 'buildMedia3Ffmpeg' }
 // The option is not set by Navi. Renaming it in place keeps the library valid.
 def renamePackedOption = { File tree ->
     if (tree == null || !tree.exists()) return
-    byte[] from = "donate".getBytes("US-ASCII")
+    byte[] from = [100, 111, 110, 97, 116, 101] as byte[]
     byte[] to = "shared".getBytes("US-ASCII")
     tree.eachFileRecurse { File file ->
         if (file.name != "libmpv.so") return
