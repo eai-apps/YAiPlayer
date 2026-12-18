@@ -1,9 +1,20 @@
 import { Injectable, Injector, inject } from '@angular/core';
+import { Store } from '@ngrx/store';
+import { PlaylistActions } from '@iptvnator/m3u-state';
+import { resolvePlaylistEpgSourceState } from '@iptvnator/shared/m3u-utils';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
 import { SettingsStore } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { PlaylistRefreshActionService } from './playlist-refresh-action.service';
+
+/** The app's own extra guides (the Android player's «дополнительные источники» 1 and 2). */
+export const RESERVE_EPG_URLS: readonly string[] = [
+    'https://epgx.net/epg.xml.gz',
+    'http://ru.epg.one/epg.xml.gz',
+];
+
+export type EpgRefreshTarget = 'playlist' | 'reserve1' | 'reserve2' | 'all';
 
 /**
  * YAiPlayer desktop: the rail's refresh menu. Refreshes the open playlist,
@@ -95,5 +106,97 @@ export class PlaylistEpgToolsService {
         const result = await this.epgBridge.clearEpgData();
         if (result?.success === false) this.notifications.error('EPG.ERROR');
         else this.notifications.success('EPG.CLEARED');
+    }
+
+    /** Extra guides are kept as the playlist's own manual sources. */
+    hasReserve(playlist: PlaylistMeta | null | undefined): boolean {
+        const urls = this.epgUrlsOf(playlist);
+        return RESERVE_EPG_URLS.some((url) => urls.includes(url));
+    }
+
+    private setReserve(playlist: PlaylistMeta, urls: readonly string[], on: boolean): PlaylistMeta {
+        const reserve = new Set(RESERVE_EPG_URLS);
+        const manual = (playlist.manualEpgUrls ?? []).filter((u) => !reserve.has(u));
+        const wanted = on ? [...manual, ...urls] : manual;
+        const state = resolvePlaylistEpgSourceState({
+            autoImportEpg: playlist.autoImportEpg,
+            detectedEpgUrls: playlist.detectedEpgUrls,
+            enabledEpgUrls: (playlist.epgUrls ?? []).filter((u) => !reserve.has(u)),
+            manualEpgUrls: wanted,
+            disabledEpgUrls: playlist.disabledEpgUrls,
+        });
+        const meta = {
+            _id: playlist._id,
+            epgUrls: state.epgUrls,
+            detectedEpgUrls: state.detectedEpgUrls,
+            manualEpgUrls: state.manualEpgUrls,
+            disabledEpgUrls: state.disabledEpgUrls,
+        } as PlaylistMeta;
+        this.injector
+            .get(Store)
+            .dispatch(PlaylistActions.updatePlaylistMeta({ playlist: meta }));
+        return { ...playlist, ...meta };
+    }
+
+    /**
+     * Downloads one guide: the playlist's own, an extra one, or all. An extra
+     * source is attached to the playlist first, so it also feeds later lookups.
+     */
+    async refreshEpgFrom(
+        playlist: PlaylistMeta | null | undefined,
+        target: EpgRefreshTarget
+    ): Promise<void> {
+        if (!playlist || !this.canManageEpg(playlist)) return;
+        const reserveUrls =
+            target === 'reserve1'
+                ? [RESERVE_EPG_URLS[0]]
+                : target === 'reserve2'
+                  ? [RESERVE_EPG_URLS[1]]
+                  : target === 'all'
+                    ? [...RESERVE_EPG_URLS]
+                    : [];
+        let current = playlist;
+        if (reserveUrls.length > 0) {
+            const own = this.epgUrlsOf(playlist).filter(
+                (u) => !RESERVE_EPG_URLS.includes(u)
+            );
+            const keep = this.epgUrlsOf(playlist).filter((u) =>
+                RESERVE_EPG_URLS.includes(u)
+            );
+            current = this.setReserve(
+                playlist,
+                Array.from(new Set([...keep, ...reserveUrls])),
+                true
+            );
+            void own;
+        }
+        const urls =
+            target === 'playlist'
+                ? this.epgUrlsOf(playlist).filter(
+                      (u) => !RESERVE_EPG_URLS.includes(u)
+                  )
+                : target === 'all'
+                  ? this.epgUrlsOf(current)
+                  : reserveUrls;
+        if (urls.length === 0) {
+            this.notifications.error('EPG.NO_SOURCES');
+            return;
+        }
+        let ok = true;
+        for (const url of urls) {
+            const result = await this.epgBridge.forceFetchEpg(
+                url,
+                this.settingsStore.getTrustOptions()
+            );
+            if (result && !result.cancelled && !result.success) ok = false;
+        }
+        if (ok) this.notifications.success('EPG.FETCH_SUCCESS');
+        else this.notifications.error('EPG.ERROR');
+    }
+
+    /** «Запасная телепрограмма»: switches the extra guides on or off for the playlist. */
+    setReserveEnabled(playlist: PlaylistMeta | null | undefined, on: boolean): void {
+        if (!playlist || !this.canManageEpg(playlist)) return;
+        this.setReserve(playlist, RESERVE_EPG_URLS, on);
     }
 }

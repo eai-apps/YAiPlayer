@@ -58,7 +58,8 @@
     }
 }
 
-.app-rail a {
+.app-rail a,
+.app-rail button.rail-shortcut {
     width: 44px;
     height: 44px;
     border-radius: 14px;
@@ -84,7 +85,15 @@
     }
 }
 
-.app-rail a:hover {
+.app-rail button.rail-shortcut {
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+}
+
+.app-rail a:hover,
+.app-rail button.rail-shortcut:hover {
     color: var(--rail-link-hover-color);
     background: var(--rail-link-hover-bg);
 }
@@ -140,6 +149,10 @@
         margin: 3px 0;
         opacity: 0.25;
     }
+}
+
+.rail-extras {
+    --region-accent: #52dbc8;
 }
 
 .rail-context-region--xtreams {
