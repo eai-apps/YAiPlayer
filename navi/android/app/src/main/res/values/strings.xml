@@ -137,6 +137,11 @@
     <string name="native_playback_mute">Mute</string>
     <string name="native_playback_unmute">Unmute</string>
     <string name="native_playback_back">Back to previous screen</string>
+    <string name="mpv_back">Back</string>
+    <string name="mpv_pause">Pause</string>
+    <string name="mpv_play">Play</string>
+    <string name="mpv_rewind">−10 s</string>
+    <string name="mpv_forward">+10 s</string>
     <string name="native_playback_audio">Audio</string>
     <string name="native_playback_subtitles">Subtitles</string>
     <string name="native_playback_quality">Quality</string>

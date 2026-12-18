@@ -22,5 +22,10 @@
     <string name="update_permission_missing">Dieser Einstellungsbildschirm fehlt auf dem Gerät.</string>
     <string name="update_added">Hinzugefügt</string>
     <string name="update_fixed">Behoben</string>
+    <string name="mpv_back">Zurück</string>
+    <string name="mpv_pause">Pause</string>
+    <string name="mpv_play">Wiedergabe</string>
+    <string name="mpv_rewind">−10 s</string>
+    <string name="mpv_forward">+10 s</string>
     <string name="done">Fertig</string>
 </resources>

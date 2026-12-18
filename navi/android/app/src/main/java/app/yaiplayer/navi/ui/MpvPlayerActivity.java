@@ -3,12 +3,16 @@ package app.yaiplayer.navi.ui;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -29,6 +33,8 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     private long position;
     private long duration;
     private boolean created;
+    private boolean paused;
+    private Button playButton;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -46,11 +52,18 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         SurfaceView surface = new SurfaceView(this);
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFF040E0B);
+        int surfaceId = View.generateViewId();
+        surface.setId(surfaceId);
         root.addView(surface, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root.addView(controlBar(surfaceId), new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         setContentView(root);
+        surface.setNextFocusUpId(playButton.getId());
+        surface.setFocusable(true);
         surface.getHolder().addCallback(this);
         surface.requestFocus();
+        surface.setOnClickListener(v -> togglePause());
         CURRENT.set(this);
         try {
             MPVLib.create(this);
@@ -88,6 +101,45 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         if (created) MPVLib.setPropertyString("vo", "null");
     }
 
+    private LinearLayout controlBar(int surfaceId) {
+        int pad = Math.round(8 * getResources().getDisplayMetrics().density);
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackgroundColor(0xE6040E0B);
+        bar.setPadding(pad, pad, pad, pad);
+        bar.addView(playerButton(R.string.mpv_back, surfaceId, v -> finish()));
+        playButton = playerButton(R.string.mpv_pause, surfaceId, v -> togglePause());
+        bar.addView(playButton);
+        bar.addView(playerButton(R.string.mpv_rewind, surfaceId, v -> seek(-10)));
+        bar.addView(playerButton(R.string.mpv_forward, surfaceId, v -> seek(10)));
+        return bar;
+    }
+
+    private Button playerButton(int label, int surfaceId, android.view.View.OnClickListener action) {
+        Button button = new Button(this);
+        button.setId(View.generateViewId());
+        button.setText(label);
+        button.setNextFocusDownId(surfaceId);
+        button.setAllCaps(false);
+        button.setMinHeight(Math.round(48 * getResources().getDisplayMetrics().density));
+        button.setBackgroundResource(R.drawable.navi_player_button);
+        button.setTextColor(getResources().getColorStateList(R.color.navi_player_button_text, getTheme()));
+        button.setOnClickListener(action);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        int gap = Math.round(6 * getResources().getDisplayMetrics().density);
+        params.setMarginEnd(gap);
+        button.setLayoutParams(params);
+        return button;
+    }
+
+    private void togglePause() {
+        if (!created) return;
+        MPVLib.command(new String[] {"cycle", "pause"});
+        paused = !paused;
+        if (playButton != null) playButton.setText(paused ? R.string.mpv_play : R.string.mpv_pause);
+    }
+
     private void applyHeaders(Bundle headers) {
         if (headers == null) return;
         for (String name : headers.keySet()) {
@@ -112,9 +164,15 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             return true;
         }
         if (!created) return super.onKeyDown(keyCode, event);
+        boolean onSurface = !(getCurrentFocus() instanceof Button);
+        if (onSurface && keyCode == KeyEvent.KEYCODE_DPAD_UP && playButton != null) {
+            playButton.requestFocus();
+            return true;
+        }
+        if (!onSurface) return super.onKeyDown(keyCode, event);
         if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
             || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
-            MPVLib.command(new String[] {"cycle", "pause"});
+            togglePause();
             return true;
         }
         if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_MEDIA_REWIND) {

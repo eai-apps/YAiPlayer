@@ -2063,8 +2063,10 @@
 
     function installPhoneLayout() {
         var style = document.createElement('style');
-        style.textContent = 'html,body{max-width:100%;overflow-x:hidden}'
-            + '.cdk-overlay-pane{max-width:calc(100vw - 16px)!important;max-height:calc(100vh - 16px)}'
+        style.textContent = 'html,body{max-width:100%;overflow-x:hidden;touch-action:manipulation}'
+            + 'a,button,[role="button"],input,select,textarea{touch-action:manipulation}'
+            + '.cdk-overlay-pane{max-width:calc(100vw - 16px)!important}'
+            + '.cdk-overlay-pane .mat-mdc-dialog-surface,.cdk-overlay-pane .mat-mdc-dialog-container{max-height:calc(100vh - 24px);overflow:auto}'
             + 'input,select,textarea{font-size:16px}';
         document.head.appendChild(style);
     }

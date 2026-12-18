@@ -22,5 +22,10 @@
     <string name="update_permission_missing">На этом устройстве нет экрана этого разрешения.</string>
     <string name="update_added">Добавлено</string>
     <string name="update_fixed">Исправлено</string>
+    <string name="mpv_back">Назад</string>
+    <string name="mpv_pause">Пауза</string>
+    <string name="mpv_play">Пуск</string>
+    <string name="mpv_rewind">−10 с</string>
+    <string name="mpv_forward">+10 с</string>
     <string name="done">Готово</string>
 </resources>

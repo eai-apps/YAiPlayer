@@ -4,7 +4,9 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#040E0B"
-    android:fillViewport="true">
+    android:descendantFocusability="afterDescendants"
+    android:fillViewport="true"
+    android:focusable="false">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -80,7 +82,7 @@
             android:id="@+id/width_group"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            android:orientation="vertical">
 
             <RadioButton
                 android:id="@+id/width_960"

@@ -279,6 +279,10 @@ public class SettingsActivity extends Activity {
         int min = (int) (48 * getResources().getDisplayMetrics().density);
         exo.setMinHeight(min);
         mpv.setMinHeight(min);
+        RadioGroup.LayoutParams row = new RadioGroup.LayoutParams(
+            RadioGroup.LayoutParams.MATCH_PARENT, RadioGroup.LayoutParams.WRAP_CONTENT);
+        exo.setLayoutParams(row);
+        mpv.setLayoutParams(new RadioGroup.LayoutParams(row));
         group.addView(exo);
         group.addView(mpv);
         group.check("mpv".equals(prefs.playerEngine()) ? mpv.getId() : exo.getId());
