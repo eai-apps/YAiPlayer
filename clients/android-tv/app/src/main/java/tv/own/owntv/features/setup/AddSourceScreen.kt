@@ -520,6 +520,8 @@ fun AddSourceScreen(
     val changeKeys = listOf(ok to stringResource(R.string.settings_key_change), back to parent)
     val switchKeys = listOf(ok to stringResource(R.string.settings_key_switch), back to parent)
 
+    var phoneInput by remember { mutableStateOf<Pair<String, (String) -> Unit>?>(null) }
+
     @Composable
     fun field(
         label: String,
@@ -532,13 +534,22 @@ fun AddSourceScreen(
         modifier: Modifier = Modifier,
         required: Boolean = false,
         error: String? = null,
+        fromPhone: Boolean = false,
     ) = StageFieldRow(
         icon = OwnTVIcon.PENCIL,
         label = label,
         badge = if (required) stringResource(R.string.setup_badge_required) else null,
         value = value,
         onValueChange = onChange,
-        help = SettingHelp(label, listOfNotNull(if (required) stringResource(R.string.setup_badge_required) else null, about, fieldHelp).joinToString(" "), extra = submitButton),
+        help = SettingHelp(
+            label, listOfNotNull(if (required) stringResource(R.string.setup_badge_required) else null, about, fieldHelp).joinToString(" "),
+            extra = if (!fromPhone) submitButton else {
+                {
+                    submitButton()
+                    StageActionColumn(listOf(StageAction(OwnTVIcon.PHONE, stringResource(R.string.setup_from_phone), { phoneInput = label to onChange })), back = null)
+                }
+            },
+        ),
         placeholder = placeholder,
         password = password,
         keyboardType = keyboardType,
@@ -547,6 +558,10 @@ fun AddSourceScreen(
         modifier = modifier.then(toSubmit),
         error = error,
     )
+
+    phoneInput?.let { (label, apply) ->
+        RemoteTextDialog(fieldLabel = label, onText = { apply(it.trim()); phoneInput = null }, onDismiss = { phoneInput = null })
+    }
 
     Box(modifier.fillMaxSize()) {
     StageFullPage(
@@ -604,7 +619,7 @@ fun AddSourceScreen(
 
         when (kind) {
             SourceKind.XTREAM -> {
-                field(stringResource(R.string.setup_server_url), server, { server = it }, placeholder = stringResource(R.string.setup_server_example), keyboardType = KeyboardType.Uri)
+                field(stringResource(R.string.setup_server_url), server, { server = it }, placeholder = stringResource(R.string.setup_server_example), keyboardType = KeyboardType.Uri, fromPhone = true)
                 field(stringResource(R.string.setup_username), username, { username = it })
                 field(stringResource(if (editing) R.string.setup_password_keep else R.string.setup_password), password, { password = it }, password = true)
             }
@@ -613,6 +628,7 @@ fun AddSourceScreen(
                     stringResource(R.string.setup_playlist_url_local_file), m3uUrl, { m3uUrl = it },
                     placeholder = stringResource(R.string.setup_playlist_example), keyboardType = KeyboardType.Uri,
                     about = stringResource(R.string.settings_help_playlist_url),
+                    fromPhone = true,
                 )
                 val picked = remember(m3uUrl) { if (m3uUrl.startsWith("/")) java.io.File(m3uUrl).name else null }
                 val fileTitle = stringResource(R.string.settings_choose_local_file)
@@ -650,6 +666,7 @@ fun AddSourceScreen(
                     placeholder = stringResource(R.string.setup_portal_example),
                     keyboardType = KeyboardType.Uri,
                     required = true,
+                    fromPhone = true,
                 )
                 field(
                     stringResource(R.string.setup_mac_address),
@@ -819,6 +836,7 @@ fun AddSourceScreen(
                             keyboardType = KeyboardType.Uri,
                             about = errorText,
                             error = errorText,
+                            fromPhone = true,
                         )
                     }
                     StageSurface(

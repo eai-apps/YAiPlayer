@@ -3296,4 +3296,6 @@
     <string name="companion_epg_title">Guide address from your phone</string>
     <string name="companion_epg_description">Enter the guide (XMLTV) address here — the TV adds it to its guide sources.</string>
     <string name="companion_epg_name">Name (optional)</string>
+    <string name="companion_text_title">Send text from your phone</string>
+    <string name="companion_text_description">Paste or type the address here — it goes straight into the field on the TV.</string>
 </resources>

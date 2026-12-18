@@ -1768,4 +1768,6 @@
     <string name="companion_epg_title">Programmadresse vom Smartphone</string>
     <string name="companion_epg_description">Geben Sie hier die Adresse des Programmführers (XMLTV) ein – der Fernseher fügt sie den Programmquellen hinzu.</string>
     <string name="companion_epg_name">Name (optional)</string>
+    <string name="companion_text_title">Eingabe vom Smartphone</string>
+    <string name="companion_text_description">Fügen Sie die Adresse hier ein oder tippen Sie sie – sie landet sofort im Feld auf dem Fernseher.</string>
 </resources>

@@ -18,9 +18,9 @@ internal object CompanionHtml {
     private const val CSS = """
       :root{
         color-scheme: dark;
-        --bg:#040E0B; --panel:#12191700; --card:#1B211F; --card-2:#252B29;
-        --line:#3F4945; --text:#DEE4E1; --muted:#BFC9C4;
-        --accent:#8CEE2B; --accent-ink:#123A06; --danger:#FFB4AB;
+        --bg:#040E0B; --panel:#12191700; --card:#0E1513; --card-2:#16201D;
+        --line:#26322E; --text:#E6EEEB; --muted:#A9B8B3;
+        --accent:#52DBC8; --accent-ink:#00201C; --danger:#FFB4AB;
       }
       @font-face{
         font-family:'Lora'; font-style:normal; font-weight:400 700;
@@ -31,8 +31,8 @@ internal object CompanionHtml {
         margin:0; color:var(--text);
         font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
         background:
-          radial-gradient(1200px 520px at 12% -12%, rgba(140,238,43,0.10) 0%, transparent 60%),
-          radial-gradient(900px 460px at 100% 0%, rgba(140,238,43,0.06) 0%, transparent 62%),
+          radial-gradient(1200px 520px at 12% -12%, rgba(82,219,200,0.14) 0%, transparent 60%),
+          radial-gradient(900px 460px at 100% 0%, rgba(124,92,255,0.10) 0%, transparent 62%),
           var(--bg);
         min-height:100vh;
       }
@@ -49,10 +49,10 @@ internal object CompanionHtml {
       p{line-height:1.55; color:var(--muted); margin:0 0 16px}
       form{display:grid; gap:14px}
       label{display:grid; gap:6px; font-size:14px; color:var(--text)}
-      input,select{border:1px solid var(--line); border-radius:12px; padding:13px 14px;
-        background:#0C1311; color:var(--text); font-size:16px; width:100%}
-      input:focus,select:focus{outline:none; border-color:var(--accent);
-        box-shadow:0 0 0 3px rgba(140,238,43,.20)}
+      input,select,textarea{border:1px solid var(--line); border-radius:12px; padding:13px 14px;
+        background:#0A1210; color:var(--text); font-size:16px; width:100%; font-family:inherit}
+      input:focus,select:focus,textarea:focus{outline:none; border-color:var(--accent);
+        box-shadow:0 0 0 3px rgba(82,219,200,.22)}
       .grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px}
       .checks{display:grid; gap:10px; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:2px}
       .check{display:flex; align-items:center; gap:9px; color:var(--muted)}
@@ -60,11 +60,11 @@ internal object CompanionHtml {
       .tabs{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:18px}
       .tab{border:1px solid var(--line); border-radius:12px; padding:12px 10px; background:var(--card-2);
         color:var(--muted); font-weight:600; font-size:15px; cursor:pointer; font-family:inherit}
-      .tab.active{border-color:var(--accent); background:#1E2E0C; color:#EAFFD0}
+      .tab.active{border-color:var(--accent); background:#0F2B27; color:#D7FFF8}
       .panel{display:none}
       .panel.active{display:grid; gap:14px}
-      button.go{border:0; border-radius:12px; padding:15px 16px; background:var(--accent);
-        color:var(--accent-ink); font-weight:700; font-size:16px; cursor:pointer; margin-top:4px}
+      button.go{border:0; border-radius:12px; padding:15px 16px; background:linear-gradient(135deg,#52DBC8,#7C5CFF);
+        color:#04110E; font-weight:700; font-size:16px; cursor:pointer; margin-top:4px}
       .pin{font-family:'Lora',Georgia,'Noto Sans',system-ui,sans-serif; font-size:34px; letter-spacing:12px; text-align:center;
         padding:16px; caret-color:var(--accent)}
       .err{color:var(--danger); font-size:14px; margin:0 0 12px}
@@ -542,6 +542,36 @@ internal object CompanionHtml {
                 b.disabled=true;s.textContent=${sending.js()};
                 fetch('/serviceconfig?pin=$pin',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})
                   .then(function(res){if(res.ok){return res.text().then(function(t){document.open();document.write(t);document.close();});}b.disabled=false;s.textContent=${failed.js()}.replace('__STATUS__',String(res.status));})
+                  .catch(function(){b.disabled=false;s.textContent=${unreachable.js()};});return false;
+              });
+            </script>
+        """.trimIndent())
+    }
+
+    /** One-line text page ([CompanionMode.TEXT_INPUT]): paste or type an address on the phone, it lands in the TV's field. */
+    fun textInputPage(context: Context, pin: String): String {
+        val title = context.getString(R.string.companion_text_title)
+        val description = context.getString(R.string.companion_text_description)
+        val send = context.getString(R.string.companion_send_to_tv)
+        val c = Copy(context)
+        val sending = c.sending
+        val failed = c.uploadFailed
+        val unreachable = c.couldNotReach
+        return page(context, title, """
+            <div class="card">
+              <h1>${title.h()}</h1><p>${description.h()}</p>
+              <form id="f" onsubmit="return false">
+                <label><textarea id="txt" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false" required></textarea></label>
+                <button class="go" id="send" type="submit">${send.h()}</button>
+              </form><p id="status" class="hint"></p>
+            </div>
+            <script>
+              var t=document.getElementById('txt'),b=document.getElementById('send'),s=document.getElementById('status');
+              document.getElementById('f').addEventListener('submit',function(){
+                var body=new URLSearchParams({apiKey:'',serverUrl:(t.value||'').trim()}).toString();
+                b.disabled=true;s.textContent=${sending.js()};
+                fetch('/serviceconfig?pin=$pin',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})
+                  .then(function(res){if(res.ok){return res.text().then(function(x){document.open();document.write(x);document.close();});}b.disabled=false;s.textContent=${failed.js()}.replace('__STATUS__',String(res.status));})
                   .catch(function(){b.disabled=false;s.textContent=${unreachable.js()};});return false;
               });
             </script>

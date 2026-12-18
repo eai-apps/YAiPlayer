@@ -10,6 +10,8 @@ package tv.own.owntv.core.companion
  *  - [IMAGE_UPLOAD] — an upload page the remote device uses to send a background image to the TV;
  *  - [EPG_SOURCE] — a page the remote device uses to send a guide (XMLTV) address and a name to the TV
  *    (carried in [CompanionServiceConfig.serverUrl] / [CompanionServiceConfig.username]);
+ *  - [TEXT_INPUT] — a page the remote device uses to send one line of text (an address pasted from the
+ *    phone) to the field the TV user is editing; the text arrives in [CompanionServiceConfig.serverUrl];
  *  - [TMDB_CONFIG] / [OPEN_SUBTITLES_CONFIG] — a page the remote device uses to send a service's key
  *    and server (and, for OpenSubtitles, the account) to the TV;
  *  - [LOCAL_SYNC] — the only mode with no web page behind it: the other OwnTV app on the same Wi-Fi
@@ -22,7 +24,7 @@ package tv.own.owntv.core.companion
  *
  * One server, one PIN gate; the mode only changes which page is served and which endpoint is accepted.
  */
-enum class CompanionMode { ADD_SOURCE, EDIT_SOURCE, BACKUP_RESTORE, BACKUP_DOWNLOAD, IMAGE_UPLOAD, EPG_SOURCE, TMDB_CONFIG, OPEN_SUBTITLES_CONFIG, LOCAL_SYNC }
+enum class CompanionMode { ADD_SOURCE, EDIT_SOURCE, BACKUP_RESTORE, BACKUP_DOWNLOAD, IMAGE_UPLOAD, EPG_SOURCE, TEXT_INPUT, TMDB_CONFIG, OPEN_SUBTITLES_CONFIG, LOCAL_SYNC }
 
 /**
  * A service setup handed over from the remote browser.

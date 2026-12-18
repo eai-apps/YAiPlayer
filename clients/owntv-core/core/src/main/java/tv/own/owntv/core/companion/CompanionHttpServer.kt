@@ -360,6 +360,12 @@ class CompanionHttpServer(
                     ))
                 }
                 if (key.isNotBlank() && !Regex("^[A-Za-z0-9._-]{8,256}$").matches(key)) return sendText(socket, 400, localized(R.string.companion_service_config_invalid_key))
+                if (mode == CompanionMode.TEXT_INPUT) {
+                    // One line from the phone, e.g. a pasted playlist address; carried in `serverUrl`, not validated.
+                    if (url.isBlank() || url.length > 4000) return sendText(socket, 400, localized(R.string.companion_service_config_empty))
+                    onServiceConfig(CompanionServiceConfig(key, url, username, password))
+                    return sendHtml(socket, 200, CompanionHtml.serviceConfigSentPage(pageContext, pin))
+                }
                 if (epgMode) {
                     // A guide address is usually plain http, so unlike the service servers http is accepted.
                     val ok = runCatching { java.net.URI(url).let { it.scheme?.startsWith("http") == true && !it.host.isNullOrBlank() } }.getOrDefault(false)
@@ -467,6 +473,7 @@ class CompanionHttpServer(
         CompanionMode.BACKUP_DOWNLOAD -> CompanionHtml.backupDownloadPage(context, pin)
         CompanionMode.IMAGE_UPLOAD -> CompanionHtml.imageUploadPage(context, pin)
         CompanionMode.EPG_SOURCE -> CompanionHtml.epgSourcePage(context, pin)
+        CompanionMode.TEXT_INPUT -> CompanionHtml.textInputPage(context, pin)
         CompanionMode.TMDB_CONFIG -> CompanionHtml.serviceConfigPage(context, pin, openSubtitles = false)
         CompanionMode.OPEN_SUBTITLES_CONFIG -> CompanionHtml.serviceConfigPage(context, pin, openSubtitles = true)
         // Local sync has no browser side. Someone who opens the address in a browser and types the

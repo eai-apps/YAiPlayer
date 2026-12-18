@@ -1848,4 +1848,6 @@
     <string name="companion_epg_title">Адреса телепрограми з телефона</string>
     <string name="companion_epg_description">Введіть адресу телепрограми (XMLTV) — телевізор додасть її до джерел EPG.</string>
     <string name="companion_epg_name">Назва (необов’язково)</string>
+    <string name="companion_text_title">Введення з телефона</string>
+    <string name="companion_text_description">Вставте або надрукуйте адресу тут — вона одразу потрапить у поле на телевізорі.</string>
 </resources>
