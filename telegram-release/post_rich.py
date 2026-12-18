@@ -7,6 +7,7 @@
   phone  — приложение для Android-телефона
   site   — новый сайт, регистрация и синхронизация
   ad     — большой рекламный пост для пересылки в другие каналы (все возможности)
+  qr     — «Плейлист за 2 секунды»: ввод плейлиста/портала/файла по QR-коду с телефона (раз в неделю)
 Расписание — .github/workflows/weekly-posts.yml.
 Запуск: post_rich.py KIND [--dry-run]"""
 from __future__ import annotations
@@ -31,6 +32,7 @@ BUTTONS = {
     "phone": [[{"text": "📥 Скачать YAiPlayer", "url": BOT}], [{"text": "🌐 Сайт", "url": SITE}, {"text": "💬 Чат", "url": CHAT}]],
     "site": [[{"text": "🌐 Открыть сайт", "url": SITE}], [{"text": "🔐 Зарегистрироваться", "url": SITE + "#/register"}, {"text": "📥 Скачать", "url": BOT}]],
     # The ad post is forwarded to other channels: everything a newcomer needs is in its own buttons.
+    "qr": [[{"text": "📥 Скачать YAiPlayer", "url": BOT}], [{"text": "🌐 Сайт", "url": SITE}, {"text": "🔔 Канал", "url": CHANNEL}, {"text": "💬 Чат", "url": CHAT}]],
     "ad": [[{"text": "📥 Скачать YAiPlayer", "url": BOT}], [{"text": "🌐 Сайт", "url": SITE}, {"text": "🔔 Канал", "url": CHANNEL}, {"text": "💬 Чат", "url": CHAT}]],
 }
 FALLBACK_TITLE = {
@@ -38,6 +40,7 @@ FALLBACK_TITLE = {
     "phone": "📱 <b>YAiPlayer на телефоне</b>",
     "site": "🌐 <b>Новый сайт YAiPlayer</b>",
     "ad": "📺 <b>YAiPlayer — всё ваше ТВ в одном плеере</b>",
+    "qr": "📲 <b>Плейлист в телевизор за 2 секунды</b>",
 }
 
 
