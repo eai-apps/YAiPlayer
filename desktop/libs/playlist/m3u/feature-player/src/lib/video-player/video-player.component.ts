@@ -105,6 +105,8 @@ import {
     AudioPlayerComponent,
     buildCatchupTimelineSegments,
     FULLSCREEN_CHANNEL_PANEL,
+    FULLSCREEN_PROGRAMME,
+    type FullscreenProgrammeContext,
     type FullscreenChannelPanelContext,
     type FullscreenChannelPanelHost,
     type PlaybackFallbackRequest,
@@ -237,6 +239,10 @@ function isInsideScrollableRegion(
             provide: FULLSCREEN_CHANNEL_PANEL,
             useExisting: forwardRef(() => VideoPlayerComponent),
         },
+        {
+            provide: FULLSCREEN_PROGRAMME,
+            useExisting: forwardRef(() => VideoPlayerComponent),
+        },
         M3uEpgGuideSourceService,
         { provide: EPG_GUIDE_SOURCE, useExisting: M3uEpgGuideSourceService },
         {
@@ -365,6 +371,20 @@ export class VideoPlayerComponent
             ? (this.fullscreenTimelineTemplate() ?? null)
             : null
     );
+    private readonly fullscreenProgrammeTemplate =
+        viewChild<TemplateRef<FullscreenProgrammeContext>>(
+            'fullscreenProgramme'
+        );
+    /** FULLSCREEN_PROGRAMME: the playing channel's programme list with archive. */
+    readonly programmeTemplate = computed(() =>
+        this.supportsEpg &&
+        this.activeChannel() &&
+        this.activeChannel()?.radio !== 'true' &&
+        !this.showMovieDetail()
+            ? (this.fullscreenProgrammeTemplate() ?? null)
+            : null
+    );
+    readonly programmeTitle = computed(() => this.timelineChannelName() ?? '');
     /** Guide mode: sidebar and timeline give way to the multi-channel grid. */
     readonly guideOpen = signal(false);
     readonly guideDockCollapsed = signal(restoreEpgGuideDockCollapsed());

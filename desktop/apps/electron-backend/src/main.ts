@@ -4,6 +4,7 @@ import './app/services/electron-profile-bootstrap';
 import { registerYaiAccount } from './app/account/ipc';
 import { installErrorJournal } from './app/services/error-journal';
 import { registerEpgWindow } from './app/events/epg-window';
+import { registerRadioWindow } from './app/events/radio-window';
 import { app, BrowserWindow, ipcMain } from 'electron';
 import App from './app/app';
 import PlaylistOpenEvents from './app/events/playlist-open.events';
@@ -157,6 +158,7 @@ export default class Main {
         try {
             installErrorJournal();
             registerEpgWindow();
+            registerRadioWindow();
         } catch {
             // the journal never stops the app
         }

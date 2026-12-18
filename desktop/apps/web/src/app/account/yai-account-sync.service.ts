@@ -261,20 +261,19 @@ export class YaiAccountSyncService {
                 },
             ];
         }
-        const channels = (playlist.playlist?.items ?? []) as {
-            url?: string;
-            name?: string;
-            tvg?: { id?: string };
-        }[];
+        const channels = (playlist.playlist?.items ?? []) as M3uChannelLike[];
         if (source.type === 'm3u') {
             const loaded = channels.length > 0;
             const urls = new Set(
                 (playlist.favorites ?? []).filter((item): item is string => typeof item === 'string')
             );
             const items: FavoriteItem[] = [];
-            for (const channel of channels) {
+            const keys = m3uStableKeys(channels);
+            for (const [index, channel] of channels.entries()) {
                 if (!channel.url || !urls.has(channel.url)) continue;
-                const rid = channel.tvg?.id || undefined;
+                // The same key the Android apps give a playlist channel, so
+                // favorites meet across devices (not the playlist's tvg-id).
+                const rid = keys[index];
                 items.push({
                     t: 'LIVE',
                     rid,
@@ -422,23 +421,24 @@ export class YaiAccountSyncService {
             return;
         }
         if (source.type === 'm3u') {
-            const channels = (playlist.playlist?.items ?? []) as {
-                url?: string;
-                name?: string;
-                tvg?: { id?: string };
-            }[];
+            const channels = (playlist.playlist?.items ?? []) as M3uChannelLike[];
             if (!channels.length) {
                 this.pending.set(localId, items);
                 return;
             }
             const urls: string[] = [];
             const unresolved: FavoriteItem[] = [];
+            const keys = m3uStableKeys(channels);
             for (const item of items) {
-                const channel = channels.find(
-                    (entry) =>
-                        (item.rid && entry.tvg?.id === item.rid) ||
-                        (!item.rid && entry.name === item.name)
-                );
+                const byKey = item.rid ? keys.indexOf(item.rid) : -1;
+                const channel =
+                    byKey >= 0
+                        ? channels[byKey]
+                        : channels.find(
+                              (entry) =>
+                                  (item.rid && entry.tvg?.id === item.rid) ||
+                                  (item.name && entry.name === item.name)
+                          );
                 if (channel?.url) urls.push(channel.url);
                 else unresolved.push(item);
             }
@@ -580,6 +580,24 @@ function stalkerType(value: StalkerPortalItem['favoriteContentType']): FavoriteI
     if (value === 'vod') return 'MOVIE';
     if (value === 'series') return 'SERIES';
     return 'LIVE';
+}
+
+interface M3uChannelLike {
+    url?: string;
+    name?: string;
+    tvg?: { id?: string };
+    group?: { title?: string };
+}
+
+/** Android's stable channel key: `name<U+0001>group`, `#n` for repeated pairs. */
+function m3uStableKeys(channels: readonly M3uChannelLike[]): string[] {
+    const counters = new Map<string, number>();
+    return channels.map((channel) => {
+        const base = `${channel.name ?? ''}\u0001${channel.group?.title ?? ''}`;
+        const n = (counters.get(base) ?? 0) + 1;
+        counters.set(base, n);
+        return n === 1 ? base : `${base}\u0001#${n}`;
+    });
 }
 
 function keyOf(item: FavoriteItem): string {

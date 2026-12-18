@@ -1691,6 +1691,8 @@ export interface ElectronBridgeApi {
     yaiEpgWindow?: (command: {
         autoDaysBack: number;
     }) => Promise<{ daysBack: number; daysAhead: number }>;
+    /** YAiPlayer Radio: opens (or focuses) the radio window. */
+    yaiRadioOpen?: () => Promise<{ opened: boolean }>;
 }
 
 export interface YaiAccountCommand {

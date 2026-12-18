@@ -73,9 +73,27 @@ import { PlayerUpNextCardComponent } from './player-up-next-card.component';
         class: 'player-controls-host',
         '[class.player-controls-host--cursor-hidden]': 'hideCursor()',
         '[class.player-controls-host--android]': 'androidPlayback?.visible()',
+        // YAiPlayer: every control button names itself on hover, also in
+        // fullscreen and where no Material tooltip is attached.
+        '(mouseover)': 'nameHoveredButton($event)',
     },
 })
 export class PlayerControlsComponent implements OnDestroy {
+    nameHoveredButton(event: Event): void {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const button = target.closest('button, [role="button"], [role="slider"]');
+        if (
+            !button ||
+            button.hasAttribute('title') ||
+            button.classList.contains('mat-mdc-tooltip-trigger')
+        ) {
+            return;
+        }
+        const label = button.getAttribute('aria-label');
+        if (label) button.setAttribute('title', label);
+    }
+
     private readonly host = inject(ElementRef<HTMLElement>).nativeElement;
     private readonly translate = inject(TranslateService);
     readonly controller = input.required<PlayerController>();

@@ -109,12 +109,6 @@ export function buildPortalRailLinks(
                 section: 'itv',
             },
             {
-                icon: 'radio',
-                tooltip: 'Radio (this playlist)',
-                path: [...root, 'radio'],
-                section: 'radio',
-            },
-            {
                 icon: 'tv',
                 tooltip: 'Series (this playlist)',
                 path: [...root, 'series'],

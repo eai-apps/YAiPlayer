@@ -85,6 +85,17 @@
                     {{ 'EPG.TIMELINE.RETURN_TO_LIVE' | translate }}
                 </button>
             }
+            @if (canSwitchView()) {
+                <button
+                    type="button"
+                    class="g-iconbtn g-view"
+                    (click)="toggleEpgView()"
+                    [matTooltip]="'EPG.TIMELINE.VIEW_GRID' | translate"
+                    [attr.aria-label]="'EPG.TIMELINE.VIEW_GRID' | translate"
+                >
+                    <mat-icon>view_timeline</mat-icon>
+                </button>
+            }
             @if (guideAvailable()) {
                 <button
                     type="button"

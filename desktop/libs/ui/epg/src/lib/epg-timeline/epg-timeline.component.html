@@ -119,6 +119,20 @@
                     <app-epg-schedule-notice />
                 }
                 @if (showRibbonControls()) {
+                    @if (canSwitchView()) {
+                        <button
+                            type="button"
+                            mat-icon-button
+                            class="epg-timeline__viewbtn"
+                            (click)="toggleEpgView()"
+                            [matTooltip]="'EPG.TIMELINE.VIEW_LIST' | translate"
+                            [attr.aria-label]="
+                                'EPG.TIMELINE.VIEW_LIST' | translate
+                            "
+                        >
+                            <mat-icon>view_list</mat-icon>
+                        </button>
+                    }
                     @if (guideAvailable()) {
                         <button
                             type="button"

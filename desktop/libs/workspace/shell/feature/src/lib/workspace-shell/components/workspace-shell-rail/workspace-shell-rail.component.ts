@@ -19,6 +19,8 @@ import {
     type ServerConnectionState,
     ServerStorageStatusService,
 } from '@iptvnator/services';
+import { PlaylistEpgToolsService } from '@iptvnator/playlist/shared/ui';
+import { WorkspaceShellRouteStateService } from '../../services/workspace-shell-route-state.service';
 import { WorkspaceShellRailLinksComponent } from '../workspace-shell-rail-links/workspace-shell-rail-links.component';
 
 @Component({
@@ -56,6 +58,51 @@ export class WorkspaceShellRailComponent {
     readonly serverLabelKey = computed(
         () => SERVER_LABEL_KEYS[this.serverState()]
     );
+
+    private readonly epgTools = inject(PlaylistEpgToolsService, {
+        optional: true,
+    });
+    private readonly routeState = inject(WorkspaceShellRouteStateService, {
+        optional: true,
+    });
+    private readonly activePlaylist = computed(
+        () => this.routeState?.activePlaylist() ?? null
+    );
+    /** The refresh menu appears while a source is open. */
+    readonly syncAvailable = computed(
+        () => !!this.epgTools && !!this.activePlaylist()
+    );
+    readonly canRefreshPlaylist = computed(
+        () => !!this.epgTools?.canRefreshPlaylist(this.activePlaylist())
+    );
+    readonly canManageEpg = computed(
+        () => !!this.epgTools?.canManageEpg(this.activePlaylist())
+    );
+
+    /** YAiPlayer Radio (desktop): the site's radio in its own window. */
+    readonly radioAvailable =
+        typeof window !== 'undefined' &&
+        typeof window.electron?.yaiRadioOpen === 'function';
+
+    openRadio(): void {
+        void window.electron?.yaiRadioOpen?.();
+    }
+
+    refreshPlaylist(): void {
+        this.epgTools?.refreshPlaylist(this.activePlaylist());
+    }
+
+    refreshEpg(): void {
+        void this.epgTools?.refreshEpg(this.activePlaylist());
+    }
+
+    reloadAll(): void {
+        void this.epgTools?.reloadAll(this.activePlaylist());
+    }
+
+    clearEpg(): void {
+        void this.epgTools?.clearEpg();
+    }
 }
 
 const SERVER_ICONS: Record<ServerConnectionState, string> = {

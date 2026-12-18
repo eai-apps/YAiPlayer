@@ -189,7 +189,8 @@
 /* Guide, Now and zoom: the kit's ghost icon actions (labels live in the
    tooltip and aria-label, so the channel/programme title keeps the width).
    Only the zoom's "detail" level, a state the user switched on, is filled. */
-.epg-timeline__iconbtn {
+.epg-timeline__iconbtn,
+.epg-timeline__viewbtn {
     @include controls.ghost-icon-button(32px, 18px);
     flex: 0 0 auto;
 }

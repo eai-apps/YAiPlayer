@@ -17,7 +17,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { normalizeDateLocale } from '@iptvnator/pipes';
-import { injectTranslationTick } from '@iptvnator/services';
+import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -110,6 +110,18 @@ export class EpgListViewComponent {
     private readonly destroyRef = inject(DestroyRef);
     private readonly programmeDialog = inject(EpgProgrammeDialogService);
     private readonly translate = inject(TranslateService);
+    private readonly settingsStore = inject(SettingsStore, { optional: true });
+
+    /** YAiPlayer: the programme can be read as a grid or as a scrolling list. */
+    readonly canSwitchView = computed(
+        () => typeof this.settingsStore?.updateSettings === 'function'
+    );
+
+    toggleEpgView(): void {
+        const next =
+            this.settingsStore?.epgViewMode?.() === 'list' ? 'timeline' : 'list';
+        void this.settingsStore?.updateSettings({ epgViewMode: next });
+    }
 
     readonly list = viewChild<ElementRef<HTMLElement>>('list');
     readonly nowMs = signal(Date.now());

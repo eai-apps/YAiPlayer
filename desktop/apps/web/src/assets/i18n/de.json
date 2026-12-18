@@ -1556,6 +1556,8 @@
         },
         "TIMELINE": {
             "OPEN_GUIDE": "Programmführer öffnen",
+            "VIEW_LIST": "Als Liste anzeigen",
+            "VIEW_GRID": "Als Raster anzeigen",
             "TODAY": "Heute",
             "NOW": "Jetzt",
             "JUMP_NOW": "Zu jetzt springen",
@@ -1591,7 +1593,13 @@
             "ZOOM_TOOLTIP": "Zoom: {{level}} · ⌘/Strg + Scrollen zum Feinabstimmen",
             "GROUP_SHORT": "kurze Sendungen",
             "GROUP_EXPAND": "anzeigen ›"
-        }
+        },
+        "FULLSCREEN": {
+            "PROGRAMME": "Programm",
+            "CLOSE": "Schließen"
+        },
+        "CLEARED": "Programmführer gelöscht.",
+        "NO_SOURCES": "Die Playlist enthält keine Programmadresse"
     },
     "EPG_MAPPING_DIALOG": {
         "TITLE": "EPG-Kanal zuordnen",
@@ -2510,7 +2518,13 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "Favoriten, Wiedergabeverlauf, ausgeblendete Kategorien und Wiedergabefortschritt werden für die Wiederherstellung nach der Synchronisierung vorbereitet.",
             "XTREAM_REFRESH_PROGRESS": "Lokale Einträge verarbeitet: {{current}} / {{total}}",
             "RAIL_RADIO": "Live-Radio",
-            "MORE_ACTIONS": "Weitere Aktionen"
+            "MORE_ACTIONS": "Weitere Aktionen",
+            "SYNC_MENU": "Aktualisieren",
+            "SYNC_PLAYLIST": "Playlist aktualisieren",
+            "SYNC_EPG": "Programmführer aktualisieren",
+            "SYNC_FULL": "Playlist und Programmführer neu laden",
+            "SYNC_CLEAR_EPG": "Gesamten Programmführer löschen",
+            "RADIO": "Radio"
         },
         "SOURCES": {
             "TITLE": "Quellen",

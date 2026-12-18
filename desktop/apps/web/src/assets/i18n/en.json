@@ -1556,6 +1556,8 @@
         },
         "TIMELINE": {
             "OPEN_GUIDE": "Open the programme guide",
+            "VIEW_LIST": "Show as list",
+            "VIEW_GRID": "Show as grid",
             "TODAY": "Today",
             "NOW": "Now",
             "JUMP_NOW": "Jump to now",
@@ -1591,7 +1593,13 @@
             "ZOOM_TOOLTIP": "Zoom: {{level}} · ⌘/Ctrl + scroll to fine-tune",
             "GROUP_SHORT": "short progs",
             "GROUP_EXPAND": "show ›"
-        }
+        },
+        "FULLSCREEN": {
+            "PROGRAMME": "Programme guide",
+            "CLOSE": "Close"
+        },
+        "CLEARED": "Programme guide deleted. Press \"Refresh programme guide\".",
+        "NO_SOURCES": "The playlist has no guide address"
     },
     "EPG_MAPPING_DIALOG": {
         "TITLE": "Map EPG channel",
@@ -2510,7 +2518,13 @@
             "XTREAM_REFRESH_DETAIL_LOCAL": "Keeping favorites, watch history, hidden categories, and playback progress ready for restore after sync.",
             "XTREAM_REFRESH_PROGRESS": "Local records processed: {{current}} / {{total}}",
             "RAIL_RADIO": "Radio",
-            "MORE_ACTIONS": "More actions"
+            "MORE_ACTIONS": "More actions",
+            "SYNC_MENU": "Refresh",
+            "SYNC_PLAYLIST": "Refresh playlist",
+            "SYNC_EPG": "Refresh programme guide",
+            "SYNC_FULL": "Re-download playlist and guide",
+            "SYNC_CLEAR_EPG": "Delete the whole programme guide",
+            "RADIO": "Radio"
         },
         "SOURCES": {
             "TITLE": "Sources",

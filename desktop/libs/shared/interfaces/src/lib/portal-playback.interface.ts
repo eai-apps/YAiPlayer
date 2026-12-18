@@ -12,6 +12,8 @@ export interface ResolvedPortalPlayback {
     streamUrl: string;
     /** The provider must resolve a fresh URL before another playback engine opens it. */
     requiresFreshStreamUrl?: boolean;
+    /** YAiPlayer desktop: open straight in Embedded MPV (portal films, one-shot links). */
+    preferEmbeddedMpv?: boolean;
     /** Source-owner supplied, advertised TS alternative for Xtream live Auto only. */
     liveAutoTsUrl?: string;
     title: string;

@@ -257,6 +257,7 @@ export function withStalkerPlayer() {
                         streamUrl,
                         requiresFreshStreamUrl:
                             isEpisode || requiresFreshStreamUrl,
+                        preferEmbeddedMpv: true,
                         title: title ?? '',
                         thumbnail,
                         startTime,

@@ -106,6 +106,56 @@
                 </button>
             </mat-menu>
         }
+        @if (radioAvailable) {
+            <button
+                type="button"
+                class="rail-shortcut nav-item"
+                [matTooltip]="'WORKSPACE.SHELL.RADIO' | translate"
+                [matTooltipPosition]="'right'"
+                [attr.aria-label]="'WORKSPACE.SHELL.RADIO' | translate"
+                data-test-id="rail-radio"
+                (click)="openRadio()"
+            >
+                <mat-icon aria-hidden="true">radio</mat-icon>
+            </button>
+        }
+        @if (syncAvailable()) {
+            <button
+                type="button"
+                class="rail-shortcut nav-item"
+                [matMenuTriggerFor]="syncMenu"
+                [matTooltip]="'WORKSPACE.SHELL.SYNC_MENU' | translate"
+                [matTooltipPosition]="'right'"
+                [attr.aria-label]="'WORKSPACE.SHELL.SYNC_MENU' | translate"
+                data-test-id="rail-sync-menu"
+            >
+                <mat-icon aria-hidden="true">sync</mat-icon>
+            </button>
+            <mat-menu #syncMenu="matMenu" xPosition="after">
+                @if (canRefreshPlaylist()) {
+                    <button type="button" mat-menu-item (click)="refreshPlaylist()">
+                        <mat-icon aria-hidden="true">playlist_play</mat-icon>
+                        <span>{{ 'WORKSPACE.SHELL.SYNC_PLAYLIST' | translate }}</span>
+                    </button>
+                }
+                @if (canManageEpg()) {
+                    <button type="button" mat-menu-item (click)="refreshEpg()">
+                        <mat-icon aria-hidden="true">event_repeat</mat-icon>
+                        <span>{{ 'WORKSPACE.SHELL.SYNC_EPG' | translate }}</span>
+                    </button>
+                }
+                <button type="button" mat-menu-item (click)="reloadAll()">
+                    <mat-icon aria-hidden="true">cloud_sync</mat-icon>
+                    <span>{{ 'WORKSPACE.SHELL.SYNC_FULL' | translate }}</span>
+                </button>
+                @if (canManageEpg()) {
+                    <button type="button" mat-menu-item (click)="clearEpg()">
+                        <mat-icon aria-hidden="true">delete_sweep</mat-icon>
+                        <span>{{ 'WORKSPACE.SHELL.SYNC_CLEAR_EPG' | translate }}</span>
+                    </button>
+                }
+            </mat-menu>
+        }
         <a
             class="rail-shortcut nav-item"
             routerLink="/workspace/settings"

@@ -28,6 +28,12 @@ function askSupport(): void {
         });
 }
 
+/** True once Embedded MPV is known to work on this machine. */
+export function embeddedMpvSupported(): boolean {
+    askSupport();
+    return supported() === true;
+}
+
 /**
  * Failures a different engine can fix: formats Chromium cannot decode, and
  * browser-only access limits. A dead source (network) or DRM stays with the
