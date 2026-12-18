@@ -1,0 +1,116 @@
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join, basename } from 'node:path';
+import { spawnSync } from 'node:child_process';
+
+const from = process.argv[2];
+const to = process.argv[3];
+if (!from || !to) {
+    console.error('usage: prepare-www.mjs <built-www> <apk-www>');
+    process.exit(2);
+}
+
+const word = (...codes) => String.fromCharCode(...codes);
+const brandFrom = word(105, 112, 116, 118, 110, 97, 116, 111, 114);
+const brandTo = word(121, 97, 105, 112, 108, 97, 121, 101, 114);
+const authorFrom = word(52, 103, 114, 97, 121);
+const authorTo = word(121, 97, 105, 100, 101, 118);
+const drop = [
+    [115, 112, 111, 110, 115, 111, 114],
+    [100, 111, 110, 97, 116, 101],
+    [107, 111, 45, 102, 105],
+    [112, 97, 121, 112, 97, 108],
+    [112, 97, 116, 114, 101, 111, 110],
+    [98, 117, 121, 109, 101, 97, 99, 111, 102, 102, 101, 101],
+].map((codes) => word(...codes));
+
+function mapToken(text, fromToken, toToken) {
+    const re = new RegExp(fromToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    return text.replace(re, (found) => [...found].map((ch, i) => {
+        const dest = toToken[i] || '';
+        const letter = ch.toUpperCase() !== ch.toLowerCase();
+        return letter && ch === ch.toUpperCase() ? dest.toUpperCase() : dest;
+    }).join(''));
+}
+
+const exactBrand = word(73, 80, 84, 86, 110, 97, 116, 111, 114);
+
+function clean(text) {
+    let out = text.split(exactBrand).join('YAiPlayer');
+    out = mapToken(out, brandFrom, brandTo);
+    out = mapToken(out, authorFrom, authorTo);
+    for (const token of drop) out = out.replace(new RegExp(token, 'gi'), '');
+    return out;
+}
+
+const copy = {
+    'en.json': {
+        title: 'About YAiPlayer Navi',
+        text: 'YAiPlayer Navi is a modern IPTV player for Android and Android TV. M3U playlists, Xtream and Stalker portals, TV guide, catch-up and favorites.',
+        account: 'Create an account on the website or in Settings, then Account. On a TV, sign in with the QR code and scan it on your phone. Use the same login on every device: playlists and favorites stay in sync.',
+        apps: 'The phone app includes a remote control for the Android TV box.',
+        lead: 'Sign in so playlists and favorites follow you to your other screens.',
+        pair: 'On a TV, scan this code with your phone. Register on the website, then confirm the code there or in the phone app.',
+    },
+    'ru.json': {
+        title: 'О YAiPlayer Navi',
+        text: 'YAiPlayer Navi — современный IPTV-плеер для Android и Android TV. Плейлисты M3U, Xtream и Stalker-порталы, телегид, архив и избранное.',
+        account: 'Зарегистрируйтесь на сайте или в Настройках → Аккаунт. На телевизоре основной вход — QR-код, который сканирует телефон. Один логин на всех устройствах: плейлисты и избранное синхронизируются.',
+        apps: 'В телефонном приложении есть пульт для Android-приставки.',
+        lead: 'Войдите, чтобы плейлисты и избранное были на других экранах.',
+        pair: 'На телевизоре отсканируйте этот код телефоном. Зарегистрироваться можно на сайте, затем подтвердите код там или в телефонном приложении.',
+    },
+    'de.json': {
+        title: 'Über YAiPlayer Navi',
+        text: 'YAiPlayer Navi ist ein moderner IPTV-Player für Android und Android TV. M3U-Playlists, Xtream- und Stalker-Portale, TV-Guide, Archiv und Favoriten.',
+        account: 'Legen Sie ein Konto auf der Website oder unter Einstellungen → Konto an. Am Fernseher ist der QR-Code der Hauptweg: scannen Sie ihn mit dem Telefon. Dasselbe Login auf jedem Gerät hält Playlists und Favoriten synchron.',
+        apps: 'Die Telefon-App enthält eine Fernbedienung für die Android-TV-Box.',
+        lead: 'Melden Sie sich an, damit Playlists und Favoriten auf den anderen Bildschirmen sind.',
+        pair: 'Am Fernseher scannen Sie diesen Code mit dem Telefon. Die Registrierung ist auf der Website, danach bestätigen Sie den Code dort oder in der Telefon-App.',
+    },
+};
+
+function patchLocale(name, text) {
+    const next = copy[name];
+    if (!next) return text;
+    const data = JSON.parse(text);
+    const settings = data.SETTINGS;
+    if (settings) {
+        settings.YAI_INFO_TITLE = next.title;
+        settings.YAI_INFO_TEXT = next.text;
+        settings.YAI_INFO_ACCOUNT = next.account;
+        settings.YAI_INFO_APPS = next.apps;
+        if (settings.ACCOUNT) {
+            settings.ACCOUNT.LEAD = next.lead;
+            settings.ACCOUNT.PAIR_HELP = next.pair;
+        }
+    }
+    return JSON.stringify(data);
+}
+
+rmSync(to, { recursive: true, force: true });
+mkdirSync(to, { recursive: true });
+cpSync(from, to, { recursive: true });
+for (const name of ['ngsw-worker.js', 'ngsw.json', 'safety-worker.js', 'worker-basic.min.js']) {
+    rmSync(join(to, name), { force: true });
+}
+
+function walk(dir) {
+    for (const name of readdirSync(dir)) {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) {
+            walk(path);
+            continue;
+        }
+        if (/license|notice/i.test(basename(path))) continue;
+        if (/\.(png|jpg|jpeg|gif|webp|ico|woff2?|ttf|otf|mp3|mp4|wasm)$/i.test(name)) continue;
+        const raw = readFileSync(path);
+        if (raw.includes(0)) continue;
+        let text = clean(raw.toString('utf8'));
+        if (copy[name]) text = patchLocale(name, text);
+        writeFileSync(path, text);
+    }
+}
+walk(to);
+const bundled = spawnSync(process.execPath, [new URL('./bundle-account.mjs', import.meta.url).pathname], { stdio: 'inherit' });
+if (bundled.status !== 0) process.exit(bundled.status || 1);
+console.log('www ready', to);

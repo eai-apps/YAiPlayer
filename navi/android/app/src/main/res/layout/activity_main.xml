@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000">
+
+    <!-- The WebView is created in code and inserted first (MainActivity.onCreate): inflating one
+         while the system WebView is being updated would throw before the error panel can show. -->
+
+    <!-- Cover WebView startup until the app reports its first render. -->
+    <LinearLayout
+        android:id="@+id/splash"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#040E0B"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <ImageView
+            android:layout_width="96dp"
+            android:layout_height="96dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@mipmap/ic_launcher" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:fontFamily="@font/unbounded_bold"
+            android:gravity="center"
+            android:text="@string/app_name"
+            android:textColor="#f2f7f5"
+            android:textSize="28sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:fontFamily="@font/onest_regular"
+            android:gravity="center"
+            android:text="@string/loading"
+            android:textColor="#a8bdb6"
+            android:textSize="16sp" />
+
+        <ProgressBar
+            style="@android:style/Widget.Material.ProgressBar.Small"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginTop="20dp"
+            android:indeterminateTint="#52DBC8"
+            android:importantForAccessibility="no" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/error_panel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#040E0B"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="32dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter"
+            android:src="@mipmap/ic_launcher" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:fontFamily="@font/unbounded_bold"
+            android:gravity="center"
+            android:text="@string/load_error_title"
+            android:textColor="#f2f7f5"
+            android:textSize="22sp" />
+
+        <TextView
+            android:id="@+id/error_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:fontFamily="@font/onest_regular"
+            android:gravity="center"
+            android:textColor="#a8bdb6"
+            android:textSize="15sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:orientation="vertical">
+
+            <Button
+                android:id="@+id/error_retry"
+                style="@style/NaviSettingsButton"
+                android:layout_marginTop="0dp"
+                android:background="@drawable/navi_glass_primary"
+                android:text="@string/retry"
+                android:textColor="@color/phone_settings_on_accent" />
+
+            <Button
+                android:id="@+id/error_settings"
+                style="@style/NaviSettingsButton"
+                android:text="@string/settings_title" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

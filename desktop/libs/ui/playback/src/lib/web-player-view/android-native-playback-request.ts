@@ -95,14 +95,14 @@ function isHlsManifest(pathname: string, extension: string): boolean {
     );
 }
 
+function isDashPath(pathname: string, extension: string): boolean {
+    return extension === 'mpd' || pathname.toLowerCase().endsWith('.mpd');
+}
+
 export function isAndroidNativePlayable(
     playback: ResolvedPortalPlayback
 ): boolean {
-    if (
-        playback.drm ||
-        getPlaybackMediaExtensionFromUrl(playback.streamUrl) === 'mpd'
-    )
-        return false;
+    if (playback.drm) return false;
     const url = parsePlaybackHttpUrl(playback);
     if (!url) return false;
     try {
@@ -111,7 +111,6 @@ export function isAndroidNativePlayable(
         return (
             !username &&
             !password &&
-            !path.toLowerCase().endsWith('.mpd') &&
             (!isSmoothStreamingPath(path) ||
                 isHlsManifest(
                     path,
@@ -146,6 +145,10 @@ export function createAndroidNativePlaybackMessage(options: {
         audibleVolume,
     } = options;
     const extension = getPlaybackMediaExtensionFromUrl(playback.streamUrl);
+    const path = decodeURIComponent(
+        new URL(playback.streamUrl).pathname
+    ).replace(/\/+$/, '');
+    const dash = isDashPath(path, extension);
     const contentInfo = live ? undefined : playback.contentInfo;
     const headers = { ...playback.headers };
     for (const [key, value] of [
@@ -164,10 +167,8 @@ export function createAndroidNativePlaybackMessage(options: {
         id,
         {
             url: playback.streamUrl,
-            hls: isHlsManifest(
-                decodeURIComponent(new URL(playback.streamUrl).pathname),
-                extension
-            ),
+            hls: !dash && isHlsManifest(path, extension),
+            dash,
             live,
             requiresFreshStreamUrl:
                 live && playback.requiresFreshStreamUrl === true,

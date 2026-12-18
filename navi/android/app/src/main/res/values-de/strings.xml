@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">YAiPlayer Navi</string>
+    <string name="settings_title">YAiPlayer Navi</string>
+    <string name="loading">YAiPlayer Navi wird geladen…</string>
+    <string name="player_engine_title">Player</string>
+    <string name="player_engine_exo">ExoPlayer</string>
+    <string name="player_engine_mpv">MPV</string>
+    <string name="update_check">Nach Update suchen</string>
+    <string name="update_title">Version %1$s ist verfügbar</string>
+    <string name="update_action">Aktualisieren</string>
+    <string name="update_later">Später</string>
+    <string name="update_none">Das ist die aktuelle Version (%1$s).</string>
+    <string name="update_error">Das Update konnte nicht geprüft werden. Bitte in einer Minute erneut versuchen.</string>
+    <string name="update_busy">Eine Prüfung läuft bereits.</string>
+    <string name="update_downloading">Update wird geladen…</string>
+    <string name="update_verify_failed">Die Datei stimmte nicht überein und wurde nicht installiert.</string>
+    <string name="update_install_failed">Android hat die Installation nicht gestartet.</string>
+    <string name="update_permission_title">Installation erlauben</string>
+    <string name="update_permission_body">Erlauben Sie auf dem nächsten Bildschirm, dass diese App Updates installiert. Kommen Sie danach zurück und tippen Sie erneut auf Aktualisieren.</string>
+    <string name="update_permission_open">Einstellungen öffnen</string>
+    <string name="update_permission_missing">Dieser Einstellungsbildschirm fehlt auf dem Gerät.</string>
+    <string name="update_added">Hinzugefügt</string>
+    <string name="update_fixed">Behoben</string>
+    <string name="mpv_back">Zurück</string>
+    <string name="mpv_pause">Pause</string>
+    <string name="mpv_play">Wiedergabe</string>
+    <string name="mpv_rewind">−10 s</string>
+    <string name="mpv_forward">+10 s</string>
+    <string name="done">Fertig</string>
+</resources>
