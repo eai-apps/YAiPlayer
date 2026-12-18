@@ -347,7 +347,9 @@ class CompanionHttpServer(
                 // Credentials belong to the OpenSubtitles page only; dropped outright in TMDB mode so
                 // a hand-crafted POST can't push an account into a flow that has no use for one.
                 val credentials = mode == CompanionMode.OPEN_SUBTITLES_CONFIG
-                val username = if (credentials) fields["username"].orEmpty().trim() else ""
+                // The guide page reuses `username` for the source's display name; no password there.
+                val epgMode = mode == CompanionMode.EPG_SOURCE
+                val username = if (credentials || epgMode) fields["username"].orEmpty().trim() else ""
                 // NOT trimmed: leading/trailing spaces can be part of a password, and silently eating
                 // them would produce an "invalid credentials" the user cannot explain.
                 val password = if (credentials) fields["password"].orEmpty() else ""
@@ -358,6 +360,13 @@ class CompanionHttpServer(
                     ))
                 }
                 if (key.isNotBlank() && !Regex("^[A-Za-z0-9._-]{8,256}$").matches(key)) return sendText(socket, 400, localized(R.string.companion_service_config_invalid_key))
+                if (epgMode) {
+                    // A guide address is usually plain http, so unlike the service servers http is accepted.
+                    val ok = runCatching { java.net.URI(url).let { it.scheme?.startsWith("http") == true && !it.host.isNullOrBlank() } }.getOrDefault(false)
+                    if (!ok || username.length > 120) return sendText(socket, 400, localized(R.string.companion_service_config_invalid_url))
+                    onServiceConfig(CompanionServiceConfig(key, url, username, password))
+                    return sendHtml(socket, 200, CompanionHtml.serviceConfigSentPage(pageContext, pin))
+                }
                 if (url.isNotBlank() && runCatching { java.net.URI(url).let { it.scheme == "https" && !it.host.isNullOrBlank() } }.getOrDefault(false).not()) return sendText(socket, 400, localized(R.string.companion_service_config_invalid_url))
                 // Length-bounded only. A password may legitimately contain anything, and OpenSubtitles
                 // does not publish a username charset — rejecting on a guessed pattern would lock real
@@ -457,6 +466,7 @@ class CompanionHttpServer(
         CompanionMode.BACKUP_RESTORE -> CompanionHtml.backupUploadPage(context, pin)
         CompanionMode.BACKUP_DOWNLOAD -> CompanionHtml.backupDownloadPage(context, pin)
         CompanionMode.IMAGE_UPLOAD -> CompanionHtml.imageUploadPage(context, pin)
+        CompanionMode.EPG_SOURCE -> CompanionHtml.epgSourcePage(context, pin)
         CompanionMode.TMDB_CONFIG -> CompanionHtml.serviceConfigPage(context, pin, openSubtitles = false)
         CompanionMode.OPEN_SUBTITLES_CONFIG -> CompanionHtml.serviceConfigPage(context, pin, openSubtitles = true)
         // Local sync has no browser side. Someone who opens the address in a browser and types the

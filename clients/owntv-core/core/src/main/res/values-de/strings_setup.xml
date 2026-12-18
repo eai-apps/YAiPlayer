@@ -3,7 +3,7 @@
     <string name="setup_background_image">Hintergrundbild</string>
     <string name="setup_background_image_description">Wähle ein Foto aus, das hinter der Benutzeroberfläche angezeigt werden soll, oder entferne es, um wieder einfarbige Flächen zu verwenden.</string>
     <string name="setup_from_device">Lokal</string>
-    <string name="setup_from_phone">Extern</string>
+    <string name="setup_from_phone">Per Smartphone (QR-Code)</string>
     <string name="setup_send_from_phone">Von einem anderen Gerät senden</string>
     <string name="setup_phone_background_description">Scannen Sie auf einem beliebigen Gerät mit Browser im selben WLAN – Smartphone, Computer oder ein anderer Fernseher – den QR-Code (oder öffnen Sie die URL), geben Sie diese PIN ein und senden Sie ein Foto. Es wird sofort zum Hintergrund.</string>
     <string name="setup_opening_server">Server wird gestartet…</string>

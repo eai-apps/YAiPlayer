@@ -7,7 +7,7 @@
     <!-- Translators: Button in the background-image chooser that selects an image stored on this TV/device. Contrasts with the Remote button, which receives an image from another device. -->
     <string name="setup_from_device">Local</string>
     <!-- Translators: Button label used in three places: (1) Add-source chooser card for the remote companion flow, (2) Import-backup chooser card for uploading from another device, (3) Background-image chooser button for the remote companion flow. Always means "use a phone, tablet or computer on the same Wi-Fi". Contrasts with Local/Manual. -->
-    <string name="setup_from_phone">Remote</string>
+    <string name="setup_from_phone">Add from phone (QR code)</string>
     <!-- Translators: Screen title for the remote-background dialog shown on the TV when sending a background image from another device. -->
     <string name="setup_send_from_phone">Send from another device</string>
     <!-- Translators: Description in the remote-background dialog explaining how to send an image from another device. -->

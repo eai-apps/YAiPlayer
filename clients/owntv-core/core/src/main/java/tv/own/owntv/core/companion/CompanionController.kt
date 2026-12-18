@@ -54,6 +54,9 @@ class CompanionController(context: Context, localeStore: LocaleStore) {
 
     private val _tmdbConfigs = MutableSharedFlow<CompanionServiceConfig>(extraBufferCapacity = 4)
     val tmdbConfigs: SharedFlow<CompanionServiceConfig> = _tmdbConfigs.asSharedFlow()
+    private val _epgConfigs = MutableSharedFlow<CompanionServiceConfig>(extraBufferCapacity = 4)
+    /** A guide address sent from the remote page: [CompanionServiceConfig.serverUrl] is the address, [CompanionServiceConfig.username] the name. */
+    val epgConfigs: SharedFlow<CompanionServiceConfig> = _epgConfigs.asSharedFlow()
     private val _openSubtitlesConfigs = MutableSharedFlow<CompanionServiceConfig>(extraBufferCapacity = 4)
     val openSubtitlesConfigs: SharedFlow<CompanionServiceConfig> = _openSubtitlesConfigs.asSharedFlow()
 
@@ -120,6 +123,7 @@ class CompanionController(context: Context, localeStore: LocaleStore) {
     /** Starts the companion server in image-upload mode: the remote device sends a background image, emitted on [images]. */
     fun startForImageUpload(port: Int) = startInternal(port, CompanionMode.IMAGE_UPLOAD)
 
+    fun startForEpgSource(port: Int) = startInternal(port, CompanionMode.EPG_SOURCE)
     fun startForTmdbConfig(port: Int) = startInternal(port, CompanionMode.TMDB_CONFIG)
     fun startForOpenSubtitlesConfig(port: Int) = startInternal(port, CompanionMode.OPEN_SUBTITLES_CONFIG)
 
@@ -160,6 +164,7 @@ class CompanionController(context: Context, localeStore: LocaleStore) {
                 onImage = ::onImageUploaded,
                 onServiceConfig = { config ->
                     when (mode) {
+                        CompanionMode.EPG_SOURCE -> _epgConfigs.tryEmit(config)
                         CompanionMode.TMDB_CONFIG -> _tmdbConfigs.tryEmit(config)
                         CompanionMode.OPEN_SUBTITLES_CONFIG -> _openSubtitlesConfigs.tryEmit(config)
                         else -> Unit

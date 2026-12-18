@@ -1600,7 +1600,7 @@
         <item quantity="one"><xliff:g id="count">%1$d</xliff:g> Datei</item>
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> Dateien</item>
     </plurals>
-    <string name="settings_line_add_from_phone">Formular im Browser eines anderen Geräts ausfüllen</string>
+    <string name="settings_line_add_from_phone">QR-Code mit dem Smartphone scannen: Playlist-Link, Portal, Programmadresse oder die Datei selbst – ohne Tippen mit der Fernbedienung</string>
     <string name="settings_add_type_here">Hier eingeben</string>
     <string name="settings_line_add_type_here">Xtream, M3U oder Stalker mit der Fernbedienung</string>
     <string name="settings_help_add_from_phone">Öffnen Sie die Adresse oder scannen Sie den Code im Browser eines beliebigen Geräts im selben WLAN – Smartphone, Computer oder ein anderer Fernseher –, füllen Sie dort Ihre Playlist aus und senden Sie sie hierher. Viel schneller als eine URL mit der Fernbedienung zu tippen.</string>
@@ -1765,4 +1765,7 @@
     <string name="home_category_tap_open">In „Sender“ öffnen</string>
     <string name="home_category_tap_expand">Hier aufklappen</string>
     <string name="settings_line_category_tap">Was das Tippen auf eine Kategoriekachel auf der Startseite tut</string>
+    <string name="companion_epg_title">Programmadresse vom Smartphone</string>
+    <string name="companion_epg_description">Geben Sie hier die Adresse des Programmführers (XMLTV) ein – der Fernseher fügt sie den Programmquellen hinzu.</string>
+    <string name="companion_epg_name">Name (optional)</string>
 </resources>

@@ -3014,7 +3014,7 @@
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> files</item>
     </plurals>
     <!-- Translators: Short line under From your phone. -->
-    <string name="settings_line_add_from_phone">Fill the form in a browser on another device</string>
+    <string name="settings_line_add_from_phone">Scan the QR code with your phone: playlist link, portal, guide address or the file itself, no typing on the remote</string>
     <!-- Translators: Add a source: type the details on the TV with the remote. -->
     <string name="settings_add_type_here">Type it here</string>
     <!-- Translators: Short line under Type it here. -->
@@ -3293,4 +3293,7 @@
     <string name="home_category_tap_open">Open Channels</string>
     <string name="home_category_tap_expand">Expand here</string>
     <string name="settings_line_category_tap">What pressing a category tile on Home does</string>
+    <string name="companion_epg_title">Guide address from your phone</string>
+    <string name="companion_epg_description">Enter the guide (XMLTV) address here — the TV adds it to its guide sources.</string>
+    <string name="companion_epg_name">Name (optional)</string>
 </resources>

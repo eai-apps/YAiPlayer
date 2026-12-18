@@ -1668,7 +1668,7 @@
         <item quantity="many"><xliff:g id="count">%1$d</xliff:g> файлов</item>
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> файлов</item>
     </plurals>
-    <string name="settings_line_add_from_phone">Заполните форму в браузере на другом устройстве</string>
+    <string name="settings_line_add_from_phone">Отсканируйте QR-код телефоном: ссылка на плейлист, портал, адрес телепрограммы или сам файл, без набора пультом</string>
     <string name="settings_add_type_here">Ввести здесь</string>
     <string name="settings_line_add_type_here">Xtream, M3U или Stalker с пульта</string>
     <string name="settings_help_add_from_phone">Откройте адрес или отсканируйте код в браузере любого устройства в той же сети Wi-Fi — телефона, компьютера или другого телевизора, — заполните там плейлист и отправьте его сюда. Гораздо быстрее, чем набирать адрес пультом.</string>
@@ -1845,4 +1845,7 @@
     <string name="home_category_tap_open">Открыть «Каналы»</string>
     <string name="home_category_tap_expand">Раскрыть здесь</string>
     <string name="settings_line_category_tap">Что делает нажатие на плитку категории на главной</string>
+    <string name="companion_epg_title">Адрес телепрограммы с телефона</string>
+    <string name="companion_epg_description">Введите адрес телепрограммы (XMLTV) — телевизор добавит его в источники EPG.</string>
+    <string name="companion_epg_name">Название (необязательно)</string>
 </resources>

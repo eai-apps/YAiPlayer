@@ -3,7 +3,7 @@
     <string name="setup_background_image">Фоновое изображение</string>
     <string name="setup_background_image_description">Выберите фотографию, которая будет отображаться за интерфейсом, или удалите её, чтобы вернуть однотонные панели.</string>
     <string name="setup_from_device">На устройстве</string>
-    <string name="setup_from_phone">Удалённо</string>
+    <string name="setup_from_phone">С телефона по QR-коду</string>
     <string name="setup_send_from_phone">Отправка с другого устройства</string>
     <string name="setup_phone_background_description">На любом устройстве с браузером в той же сети Wi-Fi — телефоне, компьютере или другом телевизоре — отсканируйте QR-код (или откройте адрес), введите этот PIN и отправьте фото. Оно сразу станет фоном.</string>
     <string name="setup_opening_server">Запуск сервера…</string>

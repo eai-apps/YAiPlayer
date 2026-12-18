@@ -3,7 +3,7 @@
     <string name="setup_background_image">Фонове зображення</string>
     <string name="setup_background_image_description">Виберіть фото для тла інтерфейсу або очистіть, щоб повернути звичайний фон панелей.</string>
     <string name="setup_from_device">Цей пристрій</string>
-    <string name="setup_from_phone">Інший пристрій</string>
+    <string name="setup_from_phone">З телефона за QR-кодом</string>
     <string name="setup_send_from_phone">Надіслати з іншого пристрою</string>
     <string name="setup_phone_background_description">На будь-якому пристрої з браузером у тій самій мережі Wi‑Fi (телефоні, комп\'ютері чи іншому телевізорі) відскануйте QR-код (або відкрийте URL), введіть цей PIN-код і надішліть фотографію. Вона миттєво стане тлом.</string>
     <string name="setup_opening_server">Запуск сервера…</string>

@@ -548,6 +548,39 @@ internal object CompanionHtml {
         """.trimIndent())
     }
 
+    /** The guide-address page: a name (optional) and an XMLTV address, posted to `/serviceconfig` in [CompanionMode.EPG_SOURCE]. */
+    fun epgSourcePage(context: Context, pin: String): String {
+        val title = context.getString(R.string.companion_epg_title)
+        val description = context.getString(R.string.companion_epg_description)
+        val nameLabel = context.getString(R.string.companion_epg_name)
+        val urlLabel = context.getString(R.string.settings_epg_sources_url)
+        val send = context.getString(R.string.companion_send_to_tv)
+        val c = Copy(context)
+        val sending = c.sending
+        val failed = c.uploadFailed
+        val unreachable = c.couldNotReach
+        return page(context, title, """
+            <div class="card">
+              <h1>${title.h()}</h1><p>${description.h()}</p>
+              <form id="f" onsubmit="return false">
+                <label>${nameLabel.h()} <input id="name" type="text" autocomplete="off" maxlength="120"></label>
+                <label>${urlLabel.h()} <input id="url" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://" required></label>
+                <button class="go" id="send" type="submit">${send.h()}</button>
+              </form><p id="status" class="hint"></p>
+            </div>
+            <script>
+              var n=document.getElementById('name'),u=document.getElementById('url'),b=document.getElementById('send'),s=document.getElementById('status');
+              document.getElementById('f').addEventListener('submit',function(){
+                var body=new URLSearchParams({apiKey:'',serverUrl:(u.value||'').trim(),username:(n.value||'').trim()}).toString();
+                b.disabled=true;s.textContent=${sending.js()};
+                fetch('/serviceconfig?pin=$pin',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})
+                  .then(function(res){if(res.ok){return res.text().then(function(t){document.open();document.write(t);document.close();});}b.disabled=false;s.textContent=${failed.js()}.replace('__STATUS__',String(res.status));})
+                  .catch(function(){b.disabled=false;s.textContent=${unreachable.js()};});return false;
+              });
+            </script>
+        """.trimIndent())
+    }
+
     fun serviceConfigSentPage(context: Context, pin: String): String {
         val c = Copy(context)
         return page(context, c.savedTitle, """
