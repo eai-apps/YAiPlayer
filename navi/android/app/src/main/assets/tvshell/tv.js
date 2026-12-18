@@ -86,7 +86,7 @@
         var style = document.createElement('style');
         style.setAttribute('data-tvshell', '');
         style.textContent =
-            '.' + FOCUS_CLASS + '{outline:3px solid var(--app-focus-ring,#7cc4ff)!important;outline-offset:2px!important;' +
+            '.' + FOCUS_CLASS + '{outline:3px solid var(--app-focus-ring,#9af6e8)!important;outline-offset:2px!important;' +
             'scroll-margin:32px;box-shadow:0 0 0 3px rgba(0,0,0,.55)!important;border-radius:6px}' +
             'video.' + FOCUS_CLASS + '{outline-offset:-3px!important}' +
             // In fullscreen the picture fills the screen, so a ring on it (or on the fullscreen
@@ -2064,8 +2064,7 @@
     function installPhoneLayout() {
         var style = document.createElement('style');
         style.textContent = 'html,body{max-width:100%;overflow-x:hidden}'
-            + 'button,a,[role="button"]{min-height:44px}'
-            + '.cdk-overlay-pane{max-width:calc(100vw - 24px)}'
+            + '.cdk-overlay-pane{max-width:calc(100vw - 16px)!important;max-height:calc(100vh - 16px)}'
             + 'input,select,textarea{font-size:16px}';
         document.head.appendChild(style);
     }

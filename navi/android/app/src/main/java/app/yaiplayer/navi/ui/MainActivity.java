@@ -1544,6 +1544,9 @@ public class MainActivity extends ComponentActivity {
         touchWindowInsets.setActive(handheldControls);
         if (!immersive) {
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+            getWindow().setStatusBarColor(0xFF040E0B);
+            getWindow().setNavigationBarColor(0xFF040E0B);
             getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             decor.setSystemUiVisibility(0);
             return;

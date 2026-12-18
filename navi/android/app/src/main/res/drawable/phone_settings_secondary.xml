@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    android:color="#337cc4ff">
+    android:color="#3352DBC8">
     <item>
         <shape>
             <solid android:color="@color/phone_settings_control" />

@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">YAiPlayer Navi</string>
     <string name="file_picker_unavailable">Aucun sélecteur de documents n\'est disponible sur cet appareil.</string>
-    <string name="loading">Chargement d’YAiPlayer…</string>
+    <string name="loading">Chargement de YAiPlayer Navi…</string>
     <string name="load_error_title">Le lecteur n\'a pas pu être chargé</string>
     <string name="load_error">Erreur : %1$s (code %2$s)</string>
     <string name="server_error">Le serveur embarqué n\'a pas pu démarrer (aucun port libre).</string>

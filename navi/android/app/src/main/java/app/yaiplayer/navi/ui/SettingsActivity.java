@@ -290,7 +290,18 @@ public class SettingsActivity extends Activity {
     private void addUpdateCheck() {
         Button button = new Button(this);
         button.setText(R.string.update_check);
-        button.setMinHeight((int) (48 * getResources().getDisplayMetrics().density));
+        int min = (int) (48 * getResources().getDisplayMetrics().density);
+        button.setMinHeight(min);
+        button.setAllCaps(false);
+        if (!tvDevice) {
+            button.setBackgroundResource(R.drawable.phone_settings_primary);
+            button.setTextColor(0xFF04211C);
+            button.setTypeface(getResources().getFont(R.font.onest_semibold));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            params.topMargin = (int) (16 * getResources().getDisplayMetrics().density);
+            button.setLayoutParams(params);
+        }
         button.setOnClickListener(v -> NaviUpdates.check(this, true));
         LinearLayout content = findViewById(R.id.settings_content);
         View done = findViewById(R.id.done);
