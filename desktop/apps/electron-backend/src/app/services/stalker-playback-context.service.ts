@@ -1,4 +1,5 @@
 import {
+    stalkerLocaleCookieParts,
     STALKER_MAG_USER_AGENT,
     buildStalkerSerialCfduid,
     isStalkerStreamCredentialSafe,
@@ -79,8 +80,7 @@ export function rememberStalkerPlaybackContext(input: {
     const serialNumber = normalizeStalkerSerialNumber(input.serialNumber);
     const cookieParts = [
         `mac=${input.macAddress}`,
-        'stb_lang=en_US@rg=dezzzz',
-        'timezone=Europe/Berlin',
+        ...stalkerLocaleCookieParts(),
     ];
 
     if (serialNumber) {

@@ -66,6 +66,9 @@ export const APP_UPDATE_CHECK_ON_STARTUP = 'APP_UPDATE_CHECK_ON_STARTUP';
  */
 export const TRUSTED_LOCAL_EPG_SOURCES = 'TRUSTED_LOCAL_EPG_SOURCES';
 
+/** Days of programme guide kept ahead (3 or 7), mirrored from Settings. */
+export const EPG_DAYS_AHEAD = 'EPG_DAYS_AHEAD';
+
 /**
  * Extra libmpv options for embedded sessions, one "key=value" per line, as
  * typed in Settings > Playback. Mirrored here by the SETTINGS_UPDATE handler
@@ -120,6 +123,7 @@ export type StoreType = {
     [APP_UPDATE_CHANNEL]: AppUpdateChannel;
     [APP_UPDATE_CHECK_ON_STARTUP]: boolean;
     [TRUSTED_LOCAL_EPG_SOURCES]: string[];
+    [EPG_DAYS_AHEAD]: number;
 };
 
 // Export singleton store instance

@@ -238,4 +238,32 @@ describe('account profiles on the desktop', () => {
         expect(status.sourceProfiles?.['local-rec-stalker']).toBe('profstalk');
         expect(server.pushes.flat().map((c) => [c.id, c.kind, c.profileId])).toEqual([]);
     });
+
+    it('shows the favorites a viewing profile keeps on the TV and writes back there', async () => {
+        const server = cloud();
+        const key = globalThis.crypto.getRandomValues(new Uint8Array(32));
+        await seed(server, key);
+        // The TV user watched "Мой плейлист 2" (owned by main) in the
+        // second viewing profile and saved favorites there.
+        server.records.push({
+            id: 'fav-show',
+            profileId: 'profshow1',
+            kind: 'favorite',
+            data: { source: 'rec-main', items: [{ key: 'ch-1', name: 'Канал 1', addedAt: 1 }] },
+            secret: null,
+            rev: server.bump(),
+            updatedAt: 1000,
+            deleted: false,
+        });
+        const account = await signedIn(server, key);
+        const local: LocalSource[] = [];
+        const first = await account.sync({ sources: [], favorites: [], profiles: [], profilesReady: false });
+        const favoriteOps = first.ops.filter((op) => op.op === 'upsert-favorite');
+        expect(favoriteOps).toHaveLength(1);
+        expect(favoriteOps[0]).toMatchObject({ recordId: 'fav-show', sourceRecordId: 'rec-main' });
+        await applyAll(account, first.ops as never, local, first as never);
+        await account.sync({ sources: local, favorites: [], profiles: [], profilesReady: false });
+        // Nothing is written to the main profile's favorites.
+        expect(server.pushes.flat().filter((c) => c.kind === 'favorite')).toEqual([]);
+    });
 });

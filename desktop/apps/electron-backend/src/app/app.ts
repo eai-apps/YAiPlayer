@@ -1,3 +1,4 @@
+import { attachErrorJournal } from './services/error-journal';
 import { app, BrowserWindow, Menu, screen, session, shell } from 'electron';
 import {
     ElectronBridgeWindowState,
@@ -550,6 +551,7 @@ export default class App {
             }
         );
         attachWindowTrace(App.mainWindow);
+        attachErrorJournal(App.mainWindow);
         App.attachWindowStateEvents(App.mainWindow);
         // Mouse Back buttons and Browser Back (Windows/Linux) and the
         // trackpad swipe (macOS) run the workspace header's Back.

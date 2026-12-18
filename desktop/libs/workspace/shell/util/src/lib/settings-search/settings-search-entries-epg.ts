@@ -56,6 +56,15 @@ export const EPG_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] = [
         requires: ['epg'],
     },
     {
+        id: 'epg-days-ahead',
+        fallbackId: 'epg-enabled',
+        section: 'epg',
+        labelKey: 'SETTINGS.EPG_DAYS_AHEAD',
+        descriptionKey: 'SETTINGS.EPG_DAYS_AHEAD_DESCRIPTION',
+        keywords: ['epg', 'days', 'ahead', 'guide', 'size', 'space'],
+        requires: ['epg'],
+    },
+    {
         id: 'epg-clear-data',
         fallbackId: 'epg-enabled',
         section: 'epg',

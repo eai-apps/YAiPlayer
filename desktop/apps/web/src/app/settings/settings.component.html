@@ -102,6 +102,7 @@
                             [form]="settingsForm"
                             [epgUrl]="form.epgUrl"
                             [isClearingEpgData]="epg.isClearing()"
+                            [epgBytes]="epg.epgBytes()"
                             [sourceActionsUnavailable]="!libraryReady()"
                             [canBrowseFiles]="epg.supportsFilePicker"
                             [showsXmltvSources]="supportsEpg"

@@ -1,5 +1,5 @@
 import { DestroyRef, Directive, ElementRef, inject } from '@angular/core';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import { NotificationService } from '@iptvnator/services/notifications';
 import { AudioDecodeWatch } from './audio-decode-watch';
 import { WEB_PLAYER_EMBEDDED_MPV_MOVE } from './web-player-embedded-mpv-move';
@@ -20,6 +20,7 @@ import { WEB_PLAYER_EMBEDDED_MPV_MOVE } from './web-player-embedded-mpv-move';
 export class AudioDecodeNoticeDirective {
     private readonly notifications = inject(NotificationService);
     private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly settings = inject(SettingsStore, { optional: true });
     private readonly embeddedMpvMove = inject(WEB_PLAYER_EMBEDDED_MPV_MOVE, {
         optional: true,
     });
@@ -55,6 +56,16 @@ export class AudioDecodeNoticeDirective {
             this.embeddedMpvMove?.canMove() === true &&
             (await this.isEmbeddedMpvAvailable());
         if (signal.aborted) {
+            return;
+        }
+        // YAiPlayer: with "auto switch to the built-in MPV" on (default), a
+        // stream whose sound Chromium cannot decode moves to MPV at once,
+        // without asking.
+        if (
+            canSwitch &&
+            (this.settings?.embeddedMpvFallback?.() ?? true) !== false
+        ) {
+            this.switchToEmbeddedMpv();
             return;
         }
         if (!canSwitch) {

@@ -315,8 +315,25 @@ export class AppUpdateService {
             return this.getStatus();
         }
 
+        // YAiPlayer: a release that comes out while the app stays open is
+        // offered too — checked again every 4 hours while idle.
+        this.periodicCheck ??= setInterval(() => {
+            if (this.options.checkOnStartup?.() === false) return;
+            const busy =
+                this.status.status ===
+                    ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Downloading ||
+                this.status.status ===
+                    ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Downloaded ||
+                this.status.status ===
+                    ELECTRON_BRIDGE_APP_UPDATE_STATUSES.Checking;
+            if (!busy) void this.checkForUpdates();
+        }, 4 * 60 * 60 * 1000);
+        this.periodicCheck.unref?.();
+
         return this.checkForUpdates();
     }
+
+    private periodicCheck: ReturnType<typeof setInterval> | undefined;
 
     /** Release notes for a version; see `AppUpdateReleaseCatalogs`. */
     getReleaseNotes(
@@ -324,12 +341,20 @@ export class AppUpdateService {
     ): Promise<ElectronBridgeAppUpdateReleaseNotes> {
         // Release notes are not loaded from a repository page. The version
         // is shown in About; there is no link to open.
+        // YAiPlayer: the update feed carries this version's notes
+        // («Добавлено / Исправлено»); they are shown for the offered version.
+        const offered = this.status.release;
+        const notes =
+            offered?.releaseNotes &&
+            (!request.version || request.version === offered.version)
+                ? offered.releaseNotes
+                : '';
         return Promise.resolve({
             version: request.version ?? this.currentVersion,
             tagName: '',
-            releaseName: null,
+            releaseName: offered?.releaseName ?? null,
             publishedAt: null,
-            bodyMarkdown: '',
+            bodyMarkdown: notes,
             htmlUrl: '',
             hasPrevious: false,
             hasNext: false,

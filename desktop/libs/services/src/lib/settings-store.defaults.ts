@@ -68,6 +68,8 @@ export const DEFAULT_SETTINGS = {
     embeddedMpvScreenResolution: false,
     embeddedMpvAutoReconnect: true,
     embeddedMpvFallback: true,
+    yaiDefaultsVersion: 0,
+    epgDaysAhead: 3,
     portalConnectivityGuard: true,
     coverSize: 'medium',
     showCoverTitles: true,

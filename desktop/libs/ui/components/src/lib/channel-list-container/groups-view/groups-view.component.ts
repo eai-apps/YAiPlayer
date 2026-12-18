@@ -1,3 +1,7 @@
+import {
+    getM3uArchiveDays,
+    isM3uCatchupPlaybackSupported,
+} from '@iptvnator/shared/m3u-utils';
 import { ChannelScrollFocusDirective } from '../../channel-scroll-focus/channel-scroll-focus.directive';
 import { TitleCasePipe } from '@angular/common';
 import {
@@ -532,6 +536,13 @@ export class GroupsViewComponent {
     }
 
     /** Resolves the channel logo. Called per visible row from the template. */
+    /** Days of archive the channel plays back (0: none): the history badge. */
+    channelArchiveDays(channel: Channel | null | undefined): number {
+        return isM3uCatchupPlaybackSupported(channel ?? null)
+            ? getM3uArchiveDays(channel ?? null)
+            : 0;
+    }
+
     getLogoForChannel(channel: Channel): string {
         return resolveChannelLogo(
             channel,

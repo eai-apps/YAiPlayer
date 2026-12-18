@@ -1680,6 +1680,13 @@ export interface ElectronBridgeApi {
     onRecordingsUpdate?: (callback: () => void) => () => void;
     /** YAiPlayer account: sign-in, pairing and source/favorite sync. */
     yaiAccount: (command: YaiAccountCommand) => Promise<YaiAccountResult>;
+    /** YAiPlayer error journal: write a line or show the file. */
+    yaiErrorJournal?: (command: {
+        action: 'write' | 'open';
+        level?: 'error' | 'warn' | 'info';
+        scope?: string;
+        message?: unknown;
+    }) => Promise<{ path: string }>;
 }
 
 export interface YaiAccountCommand {

@@ -119,6 +119,15 @@ export async function runSync(
         // more so each source learns the profile that owns it.
         log('links without profile: full pull');
         cursor = 0;
+    } else if (
+        state.favoriteProfileBySource === undefined &&
+        state.sourceLinks.length > 0
+    ) {
+        // Before 0.2.5 favorites of other viewing profiles were skipped; read
+        // them all once so the TV's favorites reach this computer.
+        log('favorites per profile: full pull');
+        cursor = 0;
+        state.favoriteProfileBySource = {};
     }
     let more = true;
     while (more) {
@@ -511,49 +520,79 @@ export async function runSync(
         [...linkByRecord.values()].map((link) => [link.localId, link.recordId])
     );
 
+    // Every favorites record is kept (whatever profile wrote it); which one
+    // a source shows is chosen below, per source.
+    const touchedSources = new Set<string>();
     for (const record of pulled.filter((item) => item.kind === 'favorite')) {
+        const sourceRecordId = clean(record.data.source) ?? '';
         if (record.deleted) {
             const previous = favoriteById.get(record.id);
-            const sourceRecordId = clean(record.data.source) ?? '';
-            const link = linkByRecord.get(sourceRecordId);
-            ops.push({
-                op: 'delete-favorite',
-                recordId: record.id,
-                localSourceId: link?.localId,
-                localProfileId: profileByServer.get(record.profileId)?.localId,
-            });
-            appliedFavoriteIds.add(record.id);
             favoriteById.delete(record.id);
-            void previous;
+            appliedFavoriteIds.add(record.id);
+            const chosen = state.favoriteProfileBySource?.[sourceRecordId];
+            const sourceRid = previous?.sourceRid ?? sourceRecordId;
+            if (sourceRid) touchedSources.add(sourceRid);
+            if (chosen && previous?.profileId === chosen) {
+                const link = linkByRecord.get(sourceRid);
+                ops.push({
+                    op: 'delete-favorite',
+                    recordId: record.id,
+                    localSourceId: link?.localId,
+                    localProfileId: profileByServer.get(record.profileId)?.localId,
+                });
+                delete state.favoriteProfileBySource?.[sourceRid];
+            }
             continue;
         }
         const items = normalizeFavoriteItems(asItems(record.data.items));
         const previous = favoriteById.get(record.id);
-        if (previous && previous.rev === record.rev) continue;
-        stats.pulledFavorites += 1;
-        const sourceRecordId = clean(record.data.source) ?? '';
-        const link = linkByRecord.get(sourceRecordId);
-        // This computer shows each source with the favorites of the profile
-        // that owns it; favorites another profile keeps for it stay there.
-        if (link && record.profileId !== ownerOf(link)) continue;
-        const localProfileId = DEFAULT_PROFILE;
-        ops.push({
-            op: 'upsert-favorite',
-            recordId: record.id,
-            sourceRecordId,
-            localSourceId: link?.localId,
-            profileServerId: record.profileId,
-            localProfileId,
-            items,
-            rev: record.rev,
-        });
-        appliedFavoriteIds.add(record.id);
+        if (previous && previous.rev === record.rev && previous.sourceRid) continue;
         favoriteById.set(record.id, {
             id: record.id,
             rev: record.rev,
             localFp: favoriteFingerprint(items),
             keys: items.map((item) => favoriteItemKey(item)),
             items,
+            profileId: record.profileId,
+            sourceRid: sourceRecordId,
+        });
+        if (sourceRecordId) touchedSources.add(sourceRecordId);
+        appliedFavoriteIds.add(record.id);
+    }
+
+    state.favoriteProfileBySource ??= {};
+    for (const sourceRid of touchedSources) {
+        const link = linkByRecord.get(sourceRid);
+        const candidates = [...favoriteById.values()].filter(
+            (entry) => entry.sourceRid === sourceRid && entry.profileId
+        );
+        if (candidates.length === 0) continue;
+        const pick =
+            candidates.find((entry) => entry.profileId === state.activeProfileId) ??
+            candidates.find(
+                (entry) =>
+                    entry.profileId === state.favoriteProfileBySource?.[sourceRid]
+            ) ??
+            [...candidates].sort(
+                (a, b) =>
+                    b.keys.length - a.keys.length ||
+                    Number(b.profileId === ownerOf(link)) -
+                        Number(a.profileId === ownerOf(link))
+            )[0];
+        if (!pick?.profileId || pick.keys.length === 0 && candidates.some((c) => c.keys.length > 0)) {
+            continue;
+        }
+        state.favoriteProfileBySource[sourceRid] = pick.profileId;
+        stats.pulledFavorites += 1;
+        ops.push({
+            op: 'upsert-favorite',
+            recordId: pick.id,
+            sourceRecordId: sourceRid,
+            localSourceId: link?.localId,
+            profileServerId: pick.profileId,
+            localProfileId: DEFAULT_PROFILE,
+            items: asItems(pick.items) as FavoriteItem[],
+            rev: pick.rev,
         });
     }
 
@@ -564,7 +603,9 @@ export async function runSync(
         const sourceRid = sourceRecordByLocal.get(favorite.localSourceId);
         if (!sourceRid || appliedSourceIds.has(sourceRid)) continue;
         if (favorite.profileLocalId !== DEFAULT_PROFILE) continue;
-        const profileId = ownerOf(linkByRecord.get(sourceRid));
+        const profileId =
+            state.favoriteProfileBySource?.[sourceRid] ??
+            ownerOf(linkByRecord.get(sourceRid));
         const id = favoriteRecordId(profileId, sourceRid);
         if (appliedFavoriteIds.has(id)) continue;
         const agreed = favoriteById.get(id);
@@ -635,18 +676,23 @@ export async function runSync(
             localFp: favoriteFingerprint(serverItems),
             keys: serverItems.map((item) => favoriteItemKey(item)),
             items: serverItems,
+            profileId: conflict.server.profileId,
+            sourceRid: sourceRecordId,
         });
         pushedFavorites.delete(conflict.id);
         return null;
     }, (applied) => {
         const items = pushedFavorites.get(applied.id);
         if (!items) return;
+        const change = favoriteChanges.find((entry) => entry.id === applied.id);
         favoriteById.set(applied.id, {
             id: applied.id,
             rev: applied.rev,
             localFp: favoriteFingerprint(items),
             keys: items.map((item) => favoriteItemKey(item)),
             items,
+            profileId: change?.profileId,
+            sourceRid: clean((change?.data as { source?: unknown } | undefined)?.source) ?? undefined,
         });
     });
 

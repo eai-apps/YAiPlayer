@@ -1438,6 +1438,8 @@ const electronApi: ElectronBridgeApi = {
         return () => ipcRenderer.off('RECORDINGS_UPDATE_EVENT', handler);
     },
     yaiAccount: (command) => ipcRenderer.invoke('YAI_ACCOUNT', command),
+    yaiErrorJournal: (command) =>
+        ipcRenderer.invoke('YAI_ERROR_JOURNAL', command),
 };
 
 // Restore the app zoom level (issue #1109). Must be webFrame (temporary,

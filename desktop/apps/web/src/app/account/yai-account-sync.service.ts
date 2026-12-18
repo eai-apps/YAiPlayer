@@ -81,7 +81,28 @@ export class YaiAccountSyncService {
     start(): void {
         if (this.started || typeof window.electron?.yaiAccount !== 'function') return;
         this.started = true;
-        this.store.select(selectAllPlaylistsMeta).subscribe(() => this.schedule());
+        // Only a real change of the source list syncs: portals rewrite their
+        // session metadata all the time, which used to sync every few seconds.
+        let lastSourcesKey = '';
+        this.store.select(selectAllPlaylistsMeta).subscribe((playlists) => {
+            const key = playlists
+                .map((playlist) =>
+                    [
+                        playlist._id,
+                        playlist.title,
+                        playlist.url,
+                        playlist.portalUrl,
+                        playlist.macAddress,
+                        playlist.serverUrl,
+                        playlist.username,
+                    ].join('|')
+                )
+                .sort()
+                .join('\n');
+            if (key === lastSourcesKey) return;
+            lastSourcesKey = key;
+            this.schedule();
+        });
         onYaiAccountTouch(() => this.schedule());
         this.interval = setInterval(() => void this.sync(), SIX_HOURS);
         void this.sync();

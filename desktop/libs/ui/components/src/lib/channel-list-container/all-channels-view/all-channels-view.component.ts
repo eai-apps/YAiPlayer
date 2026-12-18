@@ -1,3 +1,7 @@
+import {
+    getM3uArchiveDays,
+    isM3uCatchupPlaybackSupported,
+} from '@iptvnator/shared/m3u-utils';
 import { ChannelScrollFocusDirective } from '../../channel-scroll-focus/channel-scroll-focus.directive';
 import {
     CdkVirtualScrollViewport,
@@ -247,6 +251,13 @@ export class AllChannelsViewComponent {
      * OnPush + virtual scroll only ~50 rows check at a time so direct calls are
      * cheaper than rebuilding a separate logo map per channels/iconMap change.
      */
+    /** Days of archive the channel plays back (0: none): the history badge. */
+    channelArchiveDays(channel: Channel | null | undefined): number {
+        return isM3uCatchupPlaybackSupported(channel ?? null)
+            ? getM3uArchiveDays(channel ?? null)
+            : 0;
+    }
+
     getLogoForChannel(channel: Channel): string {
         return resolveChannelLogo(
             channel,

@@ -132,6 +132,23 @@ export const SettingsStore = signalStore(
                             }
                         );
                     }
+                    void import('./settings-store.embedded-mpv')
+                        .then(({ applyYaiDesktopDefaults }) =>
+                            applyYaiDesktopDefaults(
+                                this.getSettings(),
+                                (patch) =>
+                                    this.updateSettings(
+                                        patch as Partial<Settings>
+                                    ),
+                                VideoPlayer.EmbeddedMpv
+                            )
+                        )
+                        .catch((error) =>
+                            logger.warn(
+                                'Could not apply YAiPlayer desktop defaults.',
+                                error
+                            )
+                        );
                     await epgSources
                         .synchronize(
                             this.getSettings().epgUrl,

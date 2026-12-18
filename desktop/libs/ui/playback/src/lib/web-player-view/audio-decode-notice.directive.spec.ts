@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
 import {
     NotificationService,
     type NotificationOptions,
@@ -61,7 +61,11 @@ describe('AudioDecodeNoticeDirective', () => {
         return notifications.info.mock.calls.at(-1)?.[2];
     }
 
+    // Off in the notice tests; the YAiPlayer default (on) is tested below.
+    let autoSwitch = false;
+
     beforeEach(() => {
+        autoSwitch = false;
         jest.useFakeTimers();
         media.currentSrc = EPISODE_URL;
         media.currentTime = 0;
@@ -84,6 +88,10 @@ describe('AudioDecodeNoticeDirective', () => {
                 { provide: NotificationService, useValue: notifications },
                 { provide: RuntimeCapabilitiesService, useValue: runtime },
                 {
+                    provide: SettingsStore,
+                    useValue: { embeddedMpvFallback: () => autoSwitch },
+                },
+                {
                     provide: WEB_PLAYER_EMBEDDED_MPV_MOVE,
                     useValue: embeddedMpvMove,
                 },
@@ -95,6 +103,15 @@ describe('AudioDecodeNoticeDirective', () => {
         fixture?.destroy();
         delete (window as unknown as { electron?: unknown }).electron;
         jest.useRealTimers();
+    });
+
+    it('moves to Embedded MPV at once when the auto switch is on', async () => {
+        autoSwitch = true;
+        mount();
+        await playSeconds(6);
+
+        expect(notifications.info).not.toHaveBeenCalled();
+        expect(embeddedMpvMove.move).toHaveBeenCalledTimes(1);
     });
 
     it('offers Embedded MPV when silent playback can switch to it', async () => {

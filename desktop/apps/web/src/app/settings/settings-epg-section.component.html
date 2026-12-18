@@ -411,6 +411,53 @@
                     <h3>{{ 'SETTINGS.DATA' | translate }}</h3>
                 </div>
                 <div class="settings-card">
+                    <div class="setting-item" data-setting-id="epg-days-ahead">
+                        <div class="setting-item__meta">
+                            <h4>{{ 'SETTINGS.EPG_DAYS_AHEAD' | translate }}</h4>
+                            <p>
+                                {{
+                                    'SETTINGS.EPG_DAYS_AHEAD_DESCRIPTION'
+                                        | translate
+                                }}
+                            </p>
+                        </div>
+                        <div class="setting-item__control">
+                            <div
+                                class="theme-switcher"
+                                role="radiogroup"
+                                data-test-id="select-epg-days-ahead"
+                            >
+                                @for (days of [3, 7]; track days) {
+                                    <button
+                                        type="button"
+                                        role="radio"
+                                        class="theme-switcher__option"
+                                        [class.theme-switcher__option--selected]="
+                                            (form().value.epgDaysAhead ?? 3) ===
+                                            days
+                                        "
+                                        [attr.aria-checked]="
+                                            (form().value.epgDaysAhead ?? 3) ===
+                                            days
+                                        "
+                                        (click)="
+                                            form()
+                                                .get('epgDaysAhead')
+                                                ?.setValue(days);
+                                            form()
+                                                .get('epgDaysAhead')
+                                                ?.markAsDirty()
+                                        "
+                                    >
+                                        <span>{{
+                                            'SETTINGS.EPG_DAYS_N'
+                                                | translate: { count: days }
+                                        }}</span>
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                    </div>
                     <div class="setting-item" data-setting-id="epg-clear-data">
                         <div class="setting-item__meta">
                             <h4>{{ 'SETTINGS.CLEAR_EPG_DATA' | translate }}</h4>
@@ -420,6 +467,19 @@
                                         | translate
                                 }}
                             </p>
+                            @if (epgBytes() !== null) {
+                                <p data-test-id="epg-size">
+                                    {{
+                                        'SETTINGS.EPG_SIZE'
+                                            | translate
+                                                : {
+                                                      size: formatBytes(
+                                                          epgBytes()!
+                                                      ),
+                                                  }
+                                    }}
+                                </p>
+                            }
                         </div>
                         <div class="setting-item__control">
                             <button

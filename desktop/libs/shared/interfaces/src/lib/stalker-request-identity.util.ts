@@ -11,6 +11,46 @@ import {
 export const STALKER_MAG_USER_AGENT =
     'Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG250';
 
+/**
+ * Portal language and timezone cookies. The portal localises film, series and
+ * category titles by `stb_lang` (the Android player sends the device
+ * language, so titles come in Russian/Ukrainian there); with `en` the same
+ * portal answered English originals. The timezone must be the device's own so
+ * the portal's guide days and archive day boundaries match ours.
+ */
+let stalkerPortalLanguage = 'ru';
+
+export function setStalkerPortalLanguage(language: string | null | undefined): void {
+    const code = String(language ?? '')
+        .trim()
+        .toLowerCase()
+        .slice(0, 2);
+    stalkerPortalLanguage = code === 'uk' ? 'uk' : 'ru';
+}
+
+export function getStalkerPortalLanguage(): string {
+    return stalkerPortalLanguage;
+}
+
+export function getStalkerPortalTimezone(): string {
+    try {
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (zone && /^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+)*$/.test(zone)) {
+            return zone;
+        }
+    } catch {
+        // fall through
+    }
+    return 'Europe/Berlin';
+}
+
+export function stalkerLocaleCookieParts(): string[] {
+    return [
+        `stb_lang=${stalkerPortalLanguage}`,
+        `timezone=${getStalkerPortalTimezone()}`,
+    ];
+}
+
 export interface StalkerIdentityRequestInput {
     macAddress: string;
     params: Record<string, string | number>;
@@ -51,7 +91,7 @@ export function buildStalkerIdentityRequestContext({
         'X-User-Agent': STALKER_MAG_USER_AGENT,
         Accept: '*/*',
         Connection: 'keep-alive',
-        'Accept-Language': 'en-US,en;q=0.9',
+        'Accept-Language': `${stalkerPortalLanguage},en;q=0.5`,
     };
 
     if (effectiveSerialNumber) {
@@ -116,8 +156,7 @@ function buildCookieString(
 ): string {
     const cookieParts = [
         `mac=${macAddress}`,
-        'stb_lang=en_US@rg=dezzzz',
-        'timezone=Europe/Berlin',
+        ...stalkerLocaleCookieParts(),
     ];
 
     if (effectiveSerialNumber) {

@@ -296,6 +296,10 @@ export interface Settings {
      * video in Embedded MPV inside the window. Saved player untouched.
      */
     embeddedMpvFallback?: boolean;
+    /** YAiPlayer desktop defaults applied once (see applyYaiDesktopDefaults). */
+    yaiDefaultsVersion?: number;
+    /** Days of programme guide kept ahead (3 or 7), like the Android player. */
+    epgDaysAhead?: number;
     /** Desktop Xtream/Stalker request cooldown. Default on; applies on Save. */
     portalConnectivityGuard?: boolean;
     /** Cover/poster sizing preset applied across grids and rails */

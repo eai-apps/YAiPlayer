@@ -61,6 +61,7 @@ import {
     selectActivePlaylist,
     selectActivePlaylistId,
     selectChannels,
+    selectEveryPlaylistMeta,
     selectFavorites,
     selectFavoritesReady,
 } from './selectors';
@@ -711,9 +712,41 @@ export class PlaylistEffects {
         );
     }
 
-    private fetchPlaylistScopedEpgForPlaylists(playlists: Playlist[]): void {
+    /**
+     * EPG of the playlist the user opens comes first (п.287): at startup only
+     * the playlist already open is refreshed, every other one when it is
+     * opened (`fetchActivePlaylistEpg$`). Downloading every playlist's guide
+     * at once kept the open one waiting behind guides nobody looked at.
+     */
+    fetchActivePlaylistEpg$ = createEffect(
+        () => {
+            return this.#actions$.pipe(
+                ofType(PlaylistActions.setActivePlaylist),
+                withLatestFrom(this.#store.select(selectEveryPlaylistMeta)),
+                tap(([action, playlists]) => {
+                    const playlist = playlists.find(
+                        (entry) => entry._id === action.playlistId
+                    );
+                    if (playlist) {
+                        this.fetchPlaylistScopedEpg(playlist as Playlist);
+                    }
+                })
+            );
+        },
+        { dispatch: false }
+    );
+
+    private fetchPlaylistScopedEpgForPlaylists(allPlaylists: Playlist[]): void {
         const epgUrls = new Set<string>();
         const globalEpgUrls = this.getGlobalEpgUrls();
+        let activeId: string | undefined;
+        this.#store
+            .select(selectActivePlaylistId)
+            .subscribe((id) => (activeId = id ?? undefined))
+            .unsubscribe();
+        const playlists = allPlaylists.filter(
+            (playlist) => playlist._id === activeId
+        );
 
         for (const playlist of playlists) {
             const plan = resolvePlaylistScopedEpgFetchPlan(

@@ -73,6 +73,7 @@ import {
     EpgTimelineComponent,
     getTodayEpgDateKey,
     shiftEpgDateKey,
+    type EpgProgramActivationEvent,
 } from '@iptvnator/ui/epg';
 import {
     AudioPlayerComponent,
@@ -109,6 +110,8 @@ import {
     StalkerItvChannel,
     normalizeStalkerEntityId,
     stalkerCategoryLabelText,
+    StalkerArchiveService,
+    stalkerChannelArchiveDays,
 } from '@iptvnator/portal/stalker/data-access';
 import {
     ACTIVE_EPG_FALLBACK_SIZE,
@@ -199,6 +202,13 @@ import { StalkerWorkspaceRouteSession } from '../stalker-workspace-route-session
 export class StalkerLiveStreamLayoutComponent
     implements OnDestroy, FullscreenChannelPanelHost
 {
+    /** Days of archive for the history badge next to the name. */
+    archiveDaysOf(channel: unknown): number {
+        return stalkerChannelArchiveDays(
+            channel as Record<string, unknown> | null
+        );
+    }
+
     readonly stalkerStore = inject(StalkerStore);
     private readonly parentalLock = inject(ParentalLockService);
     private readonly playlistService = inject(PlaylistsService);
@@ -211,6 +221,71 @@ export class StalkerLiveStreamLayoutComponent
     private readonly portalPlayer = inject(PORTAL_PLAYER);
     private readonly streamHeaders = inject(ElectronStreamHeadersService);
     private readonly notifications = inject(NotificationService);
+    private readonly archive = inject(StalkerArchiveService);
+    /** Days of archive of the selected channel (0: none). */
+    readonly stalkerArchiveDays = computed(() =>
+        this.stalkerStore.selectedContentType() === 'itv'
+            ? stalkerChannelArchiveDays(
+                  this.stalkerStore.selectedItem() as Record<string, unknown>
+              )
+            : 0
+    );
+    /** The past programme playing from the archive, null while live. */
+    readonly activeArchiveProgram = signal<EpgProgram | null>(null);
+
+    async onStalkerProgramActivated(
+        event: EpgProgramActivationEvent
+    ): Promise<void> {
+        const item = this.stalkerStore.selectedItem() as StalkerItvChannel | null;
+        if (!item?.id) return;
+        if (event.type === 'live') {
+            this.activeArchiveProgram.set(null);
+            void this.playChannel(item, true, 'preserve');
+            return;
+        }
+        if (event.type !== 'timeshift' || this.stalkerArchiveDays() <= 0) {
+            return;
+        }
+        const program = event.program;
+        const startMs =
+            Number(program.startTimestamp) > 0
+                ? Number(program.startTimestamp) * 1000
+                : Date.parse(program.start);
+        if (!Number.isFinite(startMs)) return;
+        const requestId = ++this.playbackRequestId;
+        try {
+            const playback = await this.archive.resolve(
+                this.stalkerStore.currentPlaylist(),
+                item,
+                startMs,
+                program.title || item.o_name || item.name || ''
+            );
+            if (requestId !== this.playbackRequestId) return;
+            this.activeArchiveProgram.set(program);
+            const sourceId = normalizeStalkerEntityId(
+                this.stalkerStore.currentPlaylist()?._id
+            );
+            const channelId = normalizeStalkerEntityId(item.id);
+            if (this.usesEmbeddedPlayer() && sourceId && channelId) {
+                this.setActivePlayback(playback, {
+                    sourceId,
+                    contentId: channelId,
+                    channel: item,
+                });
+            } else {
+                void this.portalPlayer.openResolvedPlayback(playback, true);
+            }
+        } catch (error) {
+            this.logger.error('Archive playback failed', error);
+            this.notifications.error('PORTALS.PLAYBACK_ERROR');
+        }
+    }
+
+    returnStalkerToLive(): void {
+        const item = this.stalkerStore.selectedItem() as StalkerItvChannel | null;
+        this.activeArchiveProgram.set(null);
+        if (item?.id) void this.playChannel(item, true, 'preserve');
+    }
     private readonly translate = inject(TranslateService);
     private readonly routeSession = inject(StalkerWorkspaceRouteSession, {
         optional: true,
@@ -1062,6 +1137,7 @@ export class StalkerLiveStreamLayoutComponent
         startPlayback = !this.settingsStore.openStreamOnDoubleClick(),
         navigationContext?: Signal<string> | 'preserve'
     ) {
+        this.activeArchiveProgram.set(null);
         const commitNavigation = this.navigation.prepare(
             item,
             navigationContext

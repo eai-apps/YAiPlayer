@@ -220,6 +220,15 @@ export class WebPlayerRecoveryController {
             this.clearDiagnostic();
             return;
         }
+        // YAiPlayer error journal: the diagnostic without stream URLs.
+        void window.electron
+            ?.yaiErrorJournal?.({
+                action: 'write',
+                level: 'warn',
+                scope: 'playback',
+                message: { code: issue.code },
+            })
+            .catch(() => undefined);
         const format = this.deps.tryFormatRecovery?.(issue, () =>
             this.handlePlaybackIssue(issue, binding)
         );

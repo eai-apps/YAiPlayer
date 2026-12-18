@@ -38,6 +38,9 @@ export function processItemUrls<T extends StalkerVodSource>(
  * Show the text only, never the tags.
  */
 export function cleanStalkerTitle<T>(value: T): T {
+    if (typeof value === 'string' && value.includes('&#') && !value.includes('<')) {
+        return decodeNumericEntities(value) as T;
+    }
     if (typeof value !== 'string' || !value.includes('<')) return value;
     const text = value
         .replace(/<[^>]*>/g, ' ')
@@ -48,6 +51,9 @@ export function cleanStalkerTitle<T>(value: T): T {
         .replace(/&gt;/gi, '>')
         .replace(/&quot;/gi, '"')
         .replace(/&#39;/g, "'")
+        .replace(/&#(x?[0-9a-f]+);/gi, (match, code: string) =>
+            numericEntity(match, code)
+        )
         .replace(/\s+/g, ' ')
         .trim();
     return (text || value) as T;
@@ -62,14 +68,22 @@ export function toStalkerContentItem(
         name?: unknown;
         o_name?: unknown;
     };
+    const name =
+        typeof named.name === 'string' ? cleanStalkerTitle(named.name) : '';
+    const original =
+        typeof named.o_name === 'string' ? cleanStalkerTitle(named.o_name) : '';
+    // `name` is the portal's title in the language we ask for (stb_lang),
+    // `o_name` the original one. Most views read `o_name` first, which put
+    // English originals on the screen; show the localized title everywhere
+    // and keep the original aside.
     return {
         ...processed,
-        ...(typeof named.name === 'string'
-            ? { name: cleanStalkerTitle(named.name) }
-            : {}),
-        ...(typeof named.o_name === 'string'
-            ? { o_name: cleanStalkerTitle(named.o_name) }
-            : {}),
+        ...(typeof named.name === 'string' ? { name } : {}),
+        ...(name
+            ? { o_name: name, ...(original ? { yai_original_title: original } : {}) }
+            : typeof named.o_name === 'string'
+              ? { o_name: original }
+              : {}),
         cover: processed.screenshot_uri,
     };
 }
@@ -127,4 +141,20 @@ export function toStalkerItvChannel(
                 : undefined,
         logo: typeof item.logo === 'string' ? item.logo : undefined,
     };
+}
+
+function numericEntity(match: string, code: string): string {
+    const value = code.toLowerCase().startsWith('x')
+        ? parseInt(code.slice(1), 16)
+        : parseInt(code, 10);
+    return Number.isFinite(value) && value > 0 && value < 0x110000
+        ? String.fromCodePoint(value)
+        : match;
+}
+
+/** "&#1055;&#1077;" → "Пе": some portals send names as numeric entities. */
+function decodeNumericEntities(value: string): string {
+    return value.replace(/&#(x?[0-9a-f]+);/gi, (match, code: string) =>
+        numericEntity(match, code)
+    );
 }

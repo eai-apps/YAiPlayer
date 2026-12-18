@@ -1,4 +1,8 @@
 import { Channel, EpgProgram } from '@iptvnator/shared/interfaces';
+import {
+    buildM3uCatchupUrl,
+    canBuildM3uCatchup,
+} from './catchup-template.utils';
 
 const XMLTV_TIMESTAMP_PATTERN =
     /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})\s*([+-]\d{2})(\d{2})$/;
@@ -13,7 +17,13 @@ export function getM3uArchiveDays(
         channel?.timeshift,
         channel?.tvg?.rec
     );
-    return Math.max(0, Number(value ?? 0) || 0);
+    const days = Math.max(0, Number(value ?? 0) || 0);
+    if (days > 0) return days;
+    // A `catchup` type or template without `catchup-days` still marks a
+    // channel with archive (Android player); assume the usual week.
+    return channel?.catchup?.type?.trim() || channel?.catchup?.source?.trim()
+        ? 7
+        : 0;
 }
 
 export function isM3uCatchupPlaybackSupported(
@@ -24,11 +34,11 @@ export function isM3uCatchupPlaybackSupported(
 
 export function resolveM3uCatchupUrl(
     channel: Channel | null | undefined,
-    program: Pick<EpgProgram, 'start' | 'startTimestamp'>,
+    program: Pick<EpgProgram, 'start' | 'startTimestamp'> &
+        Partial<Pick<EpgProgram, 'stop' | 'stopTimestamp'>>,
     nowTimestampSeconds = Math.floor(Date.now() / 1000)
 ): string | null {
-    const supportMode = getM3uCatchupSupportMode(channel);
-    if (supportMode === 'none') {
+    if (getM3uCatchupSupportMode(channel) === 'none' || !channel) {
         return null;
     }
 
@@ -39,24 +49,24 @@ export function resolveM3uCatchupUrl(
     if (startTimestamp === null) {
         return null;
     }
-
-    const playbackBaseUrl =
-        supportMode === 'source'
-            ? channel?.catchup?.source
-            : channel?.url;
-    if (!playbackBaseUrl?.trim()) {
-        return null;
-    }
+    const stopTimestamp = program.stop
+        ? getEpgProgramTimestampSeconds(program.stop, program.stopTimestamp)
+        : null;
 
     const normalizedNow =
         Number.isFinite(nowTimestampSeconds) && nowTimestampSeconds > 0
             ? Math.floor(nowTimestampSeconds)
             : Math.floor(Date.now() / 1000);
 
-    return setCatchupQueryParams(playbackBaseUrl, {
-        utc: startTimestamp,
-        lutc: normalizedNow,
-    });
+    const url = buildM3uCatchupUrl(
+        channel.url?.trim() ?? '',
+        channel.catchup?.type,
+        channel.catchup?.source,
+        startTimestamp * 1000,
+        (stopTimestamp ?? startTimestamp + 3600) * 1000,
+        normalizedNow * 1000
+    );
+    return url && isHttpUrl(url) ? url : null;
 }
 
 /**
@@ -83,23 +93,12 @@ function getM3uCatchupSupportMode(
     if (getM3uArchiveDays(channel) <= 0) {
         return 'none';
     }
-
-    const catchupSource = channel?.catchup?.source?.trim() ?? '';
-    if (isHttpUrl(catchupSource)) {
-        return 'source';
-    }
-
+    const source = channel?.catchup?.source?.trim() ?? '';
     const streamUrl = channel?.url?.trim() ?? '';
-    const catchupType = channel?.catchup?.type?.trim().toLowerCase() ?? '';
-    if (catchupType === 'shift' && isHttpUrl(streamUrl)) {
-        return 'shift';
+    if (!canBuildM3uCatchup(streamUrl, channel?.catchup?.type, source)) {
+        return 'none';
     }
-
-    if (!catchupType && isHttpUrl(streamUrl)) {
-        return 'shift';
-    }
-
-    return 'none';
+    return source ? 'source' : 'shift';
 }
 
 function getEpgProgramTimestampSeconds(
@@ -141,7 +140,7 @@ function getEpgProgramTimestampSeconds(
     return Math.floor((utcMillis - offsetTotalMinutes * 60_000) / 1000);
 }
 
-function setCatchupQueryParams(
+export function setCatchupQueryParams(
     rawUrl: string,
     params: Record<'utc' | 'lutc', number>
 ): string | null {

@@ -83,6 +83,8 @@ import {
     StalkerSelectedVodItem,
     StalkerEpisodeResolver,
     StalkerVodSource,
+    StalkerSeasonSiblingsService,
+    type StalkerGroupedSeason,
 } from '@iptvnator/portal/stalker/data-access';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import {
@@ -176,6 +178,42 @@ interface StalkerSeriesPlaybackRequestContext {
 })
 export class StalkerSeriesViewComponent implements OnDestroy {
     readonly stalkerStore = inject(StalkerStore);
+    private readonly seasonSiblings = inject(StalkerSeasonSiblingsService);
+    /** Seasons of the same show found on other catalogue pages. */
+    private readonly siblingSeasons = signal<StalkerGroupedSeason[]>([]);
+    private readonly loadSiblingSeasons = effect(() => {
+        const item = this.vodWithSeries();
+        const playlist = this.stalkerStore.currentPlaylist();
+        this.siblingSeasons.set([]);
+        if (!item || !playlist) return;
+        const key = String(item.id ?? '');
+        void this.seasonSiblings
+            .find(playlist, item)
+            .then((seasons) => {
+                if (String(this.vodWithSeries()?.id ?? '') === key) {
+                    this.siblingSeasons.set(seasons);
+                }
+            })
+            .catch(() => undefined);
+    });
+    /** The show with every known season (grouped rows + found siblings). */
+    private readonly seriesSource = computed(() => {
+        const item = this.vodWithSeries();
+        const found = this.siblingSeasons();
+        if (!item || found.length === 0) return item;
+        const byNumber = new Map<number, StalkerGroupedSeason>();
+        for (const season of [...(item.yai_seasons ?? []), ...found]) {
+            if (!byNumber.has(season.seasonNumber)) {
+                byNumber.set(season.seasonNumber, season);
+            }
+        }
+        const merged = [...byNumber.values()].sort(
+            (a, b) => a.seasonNumber - b.seasonNumber
+        );
+        return merged.length > (item.yai_seasons?.length ?? 0)
+            ? { ...item, yai_seasons: merged }
+            : item;
+    });
     private readonly settingsStore = inject(SettingsStore);
     private readonly autoplayStreak = inject(AutoplayStreakService);
     readonly heroPresenter = inject(StalkerSeriesHeroPresenter);
@@ -391,6 +429,16 @@ export class StalkerSeriesViewComponent implements OnDestroy {
      * Note: is_series can be true, 1, or "1" depending on the source
      */
     readonly isVodSeries = computed(() => {
+        // Rows that carry their own episode lists (embedded, or "[S01]"
+        // seasons grouped into one show) never go through movie_id: some
+        // portals answer it with the whole film catalogue.
+        const embedded = this.vodWithSeries();
+        if (
+            (embedded?.series?.length ?? 0) > 0 ||
+            (embedded?.yai_seasons?.length ?? 0) > 0
+        ) {
+            return false;
+        }
         return (
             this.stalkerStore.selectedContentType() === 'vod' &&
             isVodSeriesItem(this.displayItem())
@@ -701,7 +749,7 @@ export class StalkerSeriesViewComponent implements OnDestroy {
      */
     readonly regularSeasons = computed<StalkerSeriesSeasonVm[]>(() =>
         mapRegularSeriesSeasons(
-            this.vodWithSeries(),
+            this.seriesSource(),
             this.stalkerStore.getSerialSeasonsResource()
         )
     );

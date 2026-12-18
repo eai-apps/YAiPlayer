@@ -1064,7 +1064,12 @@
         "YAI_LINK_CHAT": "Chat und Hilfe",
         "YAI_LINK_BOT": "Apps für TV und Smartphone",
         "EMBEDDED_MPV_FALLBACK": "Automatisch zu Embedded MPV wechseln",
-        "EMBEDDED_MPV_FALLBACK_DESCRIPTION": "Wenn ein Sender im integrierten Player nicht läuft (etwa Ton in einem nicht unterstützten Format), läuft dasselbe Video automatisch in Embedded MPV im selben Fenster weiter."
+        "EMBEDDED_MPV_FALLBACK_DESCRIPTION": "Wenn ein Sender im integrierten Player nicht läuft (etwa Ton in einem nicht unterstützten Format), läuft dasselbe Video automatisch in Embedded MPV im selben Fenster weiter.",
+        "EPG_DAYS_AHEAD": "Programm im Voraus",
+        "EPG_DAYS_AHEAD_DESCRIPTION": "Wie viele Tage künftiges Programm gespeichert werden. Vergangenes bleibt 7 Tage für das Archiv, Älteres wird automatisch entfernt.",
+        "EPG_DAYS_N": "{{count}} Tage",
+        "EPG_SIZE": "Das Programm belegt derzeit {{size}}.",
+        "YAI_ERROR_JOURNAL": "Fehlerprotokoll"
     },
     "SERVER_STORAGE": {
         "WRITE_FAILED": "Speichern auf dem Server fehlgeschlagen. Prüfen Sie die Verbindung und versuchen Sie es erneut.",

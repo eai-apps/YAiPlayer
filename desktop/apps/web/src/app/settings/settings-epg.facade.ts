@@ -29,6 +29,17 @@ export class SettingsEpgFacade {
     private readonly translate = inject(TranslateService);
 
     readonly isClearing = signal(false);
+    /** Disk space the programme guide takes, null until measured. */
+    readonly epgBytes = signal<number | null>(null);
+
+    /** Measures the guide's share of the database (desktop only). */
+    async measureEpgSize(): Promise<void> {
+        const usage = await window.electron
+            ?.storageGetUsage?.()
+            .catch(() => null);
+        const part = usage?.parts?.find((entry) => entry.kind === 'epg');
+        this.epgBytes.set(part ? part.bytes : null);
+    }
 
     get supportsFilePicker(): boolean {
         return this.epgBridge.supportsFilePicker;
@@ -119,7 +130,12 @@ export class SettingsEpgFacade {
                     if (result && result.success === false) {
                         throw new Error('Clear EPG returned success=false');
                     }
+                    // Deleted rows leave free pages: give the space back.
+                    await window.electron
+                        ?.storageCompactDatabase?.()
+                        .catch(() => null);
                     this.settingsSnackbar.success('SETTINGS.EPG_DATA_CLEARED');
+                    void this.measureEpgSize();
                     this.refreshAll();
                 } catch (error) {
                     logger.error('Failed to clear EPG data:', error);

@@ -62,6 +62,7 @@ export const DEFAULT_SETTINGS = {
     embeddedMpvScreenResolution: false,
     embeddedMpvAutoReconnect: true,
     embeddedMpvFallback: true,
+    epgDaysAhead: 3,
     portalConnectivityGuard: true,
     coverSize: 'medium',
     showCoverTitles: true,

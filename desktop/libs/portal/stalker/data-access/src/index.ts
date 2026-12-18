@@ -33,3 +33,6 @@ export * from './lib/stalker-itv-genre-loader';
 
 export * from './lib/stalker-second-stream.service';
 export * from './lib/stalker-series-positions';
+export * from './lib/stalker-season-grouping';
+export * from './lib/stalker-season-siblings.service';
+export * from './lib/stalker-archive.service';

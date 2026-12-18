@@ -51,6 +51,13 @@ interface SettingsUpdateStatusChip {
 export class SettingsAboutSectionComponent {
     protected readonly appIcons = APP_ICONS;
     readonly isDesktop = input(false);
+
+    /** Shows the error journal file (logs/yaiplayer-errors.log) in Explorer/Finder. */
+    openErrorJournal(): void {
+        void window.electron
+            ?.yaiErrorJournal?.({ action: 'open' })
+            .catch(() => undefined);
+    }
     readonly version = input<string | undefined>();
     readonly buildCommit = input<string | undefined>();
     readonly updateMessage = input<string | undefined>();

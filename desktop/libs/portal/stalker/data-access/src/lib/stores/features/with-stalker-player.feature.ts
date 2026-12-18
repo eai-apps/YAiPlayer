@@ -42,6 +42,7 @@ import {
     hasStalkerLinkFlagEvidence,
     shouldResolveMovieFileId,
     resolveStalkerPlaybackLink,
+    resolveStalkerVodLinkWithFallbacks,
     type StalkerLinkFlagSource,
 } from '../utils';
 
@@ -199,6 +200,7 @@ export function withStalkerPlayer() {
                         throw new Error('nothing_to_play');
                     }
 
+                    const originalCmd = cmdToUse;
                     if (
                         !isStalkerSeriesFlag(item?.is_series) &&
                         shouldResolveMovieFileId(item, cmdToUse)
@@ -208,21 +210,25 @@ export function withStalkerPlayer() {
                             requestDeps,
                             playlist,
                             itemId
-                        );
+                        ).catch(() => null);
                         if (fileId) {
                             cmdToUse = `/media/file_${fileId}.mpg`;
                         }
                     }
 
                     const { streamUrl, requiresFreshStreamUrl } =
-                        await resolveStalkerPlaybackLink(requestDeps, {
-                            playlist,
-                            selectedContentType:
-                                storeState.selectedContentType(),
-                            cmd: cmdToUse,
-                            series: episodeNum,
-                            linkFlags: item,
-                        });
+                        await resolveStalkerVodLinkWithFallbacks(
+                            requestDeps,
+                            {
+                                playlist,
+                                selectedContentType:
+                                    storeState.selectedContentType(),
+                                cmd: cmdToUse,
+                                series: episodeNum,
+                                linkFlags: item,
+                            },
+                            originalCmd
+                        );
 
                     recordRecent(streamUrl, item, cmd, thumbnail, title);
 

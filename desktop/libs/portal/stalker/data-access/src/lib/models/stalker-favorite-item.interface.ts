@@ -1,3 +1,4 @@
+import type { StalkerGroupedSeason } from '../stalker-season-grouping';
 import {
     StalkerVodDetails,
     StalkerVodInfo,
@@ -43,6 +44,10 @@ export interface StalkerVodSource {
     rating_imdb?: string | number;
     rating_kinopoisk?: string | number;
     info?: Partial<StalkerVodInfo> | null;
+    /** Seasons of a show grouped from "[S01]" film rows (desktop). */
+    yai_seasons?: StalkerGroupedSeason[];
+    yai_base_title?: string;
+    yai_original_title?: string;
 }
 
 /**
@@ -50,6 +55,7 @@ export interface StalkerVodSource {
  */
 export interface StalkerSelectedVodItem extends StalkerVodDetails {
     series?: unknown[];
+    yai_seasons?: StalkerGroupedSeason[];
     has_files?: number;
     is_series?: true;
     video_id?: string;

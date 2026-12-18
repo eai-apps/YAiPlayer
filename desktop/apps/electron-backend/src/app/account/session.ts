@@ -82,6 +82,9 @@ export interface FavoriteState {
     keys: string[];
     /** Last agreed items, so an unloaded channel is not dropped on the next push. */
     items: unknown[];
+    /** Account profile and source record the favorites list belongs to. */
+    profileId?: string;
+    sourceRid?: string;
 }
 
 export interface ProfileLink {
@@ -114,6 +117,12 @@ export interface SessionData {
     activeProfileId?: string;
     /** Records handed to the app for creation, waiting for its local id (ack). */
     pendingSources?: Record<string, PendingSource>;
+    /**
+     * Per source record: the profile whose favorites this computer shows and
+     * edits. The TV keeps favorites per viewing profile, often not the
+     * source's owner; the list shown here is the one written back.
+     */
+    favoriteProfileBySource?: Record<string, string>;
     lastSync?: SyncReport;
     pair?: { pollTokenEnc?: string; code: string; url: string; expiresAt: number };
 }

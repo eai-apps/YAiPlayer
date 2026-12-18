@@ -114,6 +114,8 @@
                         ('CHANNELS.UNNAMED_CHANNEL' | translate)
                     "
                     [logo]="channel.logo"
+                    [catchupAvailable]="archiveDaysOf(channel) > 0"
+                    [catchupDays]="archiveDaysOf(channel)"
                     [showEpg]="showEpg()"
                     [epgProgram]="program"
                     [progressPercentage]="

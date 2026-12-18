@@ -25,6 +25,7 @@ import {
 import {
     StalkerItvChannel,
     StalkerItvLoadProgress,
+    stalkerChannelArchiveDays,
 } from '@iptvnator/portal/stalker/data-access';
 import { EpgProgram, foldSearchText } from '@iptvnator/shared/interfaces';
 import {
@@ -76,6 +77,13 @@ function restoreViewMode(): ViewMode {
     styleUrl: './stalker-itv-all-items.component.scss',
 })
 export class StalkerItvAllItemsComponent {
+    /** Days of archive for the history badge next to the name. */
+    archiveDaysOf(channel: unknown): number {
+        return stalkerChannelArchiveDays(
+            channel as Record<string, unknown> | null
+        );
+    }
+
     protected readonly settingsStore = inject(SettingsStore);
     readonly channels = input<StalkerItvChannel[]>([]);
     readonly loading = input(false);

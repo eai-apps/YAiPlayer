@@ -6,6 +6,7 @@ import {
     ElectronBridgeTrustOptions,
 } from '@iptvnator/shared/interfaces';
 import { parentPort, workerData } from 'worker_threads';
+import { createEpgImportWindowFilter } from './epg-import-window';
 import type { Readable } from 'node:stream';
 import {
     EpgDatabase,
@@ -132,12 +133,15 @@ async function fetchAndParseEpgStreaming(
             : true;
 
     try {
+        const keepInWindow = createEpgImportWindowFilter(
+            (workerData as { epgDaysAhead?: number } | null)?.epgDaysAhead
+        );
         decodedStream = await openEpgSourceStream(url, options);
         const staged = epgDb.createImport(url);
 
         const parser = new StreamingEpgParser(
             (channels) => staged.insertChannels(channels),
-            (programs) => staged.insertPrograms(programs),
+            (programs) => staged.insertPrograms(keepInWindow(programs)),
             (totalChannels, totalPrograms) => {
                 // Send progress to main thread (lightweight)
                 const response: WorkerResponse = {
