@@ -201,13 +201,13 @@ describe('Stalker category ownership', () => {
             request
                 .mockResolvedValueOnce({
                     js: {
-                        data: [{ id: 'one', category_id: '01' }],
+                        data: [{ id: 'one', category_id: '01', is_series: '1' }],
                         total_items: 2,
                     },
                 })
                 .mockResolvedValueOnce({
                     js: {
-                        data: [{ id: 'two', category_id: '02' }],
+                        data: [{ id: 'two', category_id: '02', is_series: '1' }],
                         total_items: 2,
                     },
                 });

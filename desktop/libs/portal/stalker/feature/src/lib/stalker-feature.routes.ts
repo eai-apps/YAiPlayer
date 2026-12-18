@@ -55,7 +55,7 @@ export function createStalkerRoutes(): Route[] {
             children: [
                 {
                     path: '',
-                    redirectTo: 'vod',
+                    redirectTo: 'itv',
                     pathMatch: 'full',
                 },
                 {

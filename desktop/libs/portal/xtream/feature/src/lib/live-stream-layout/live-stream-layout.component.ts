@@ -85,6 +85,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import {
     buildCatchupTimelineSegments,
     FULLSCREEN_CHANNEL_PANEL,
+    FULLSCREEN_PROGRAMME,
+    type FullscreenProgrammeContext,
     type FullscreenChannelPanelContext,
     type FullscreenChannelPanelHost,
     type PlaybackFallbackRequest,
@@ -169,6 +171,10 @@ interface LiveTune {
         // category's channel list (see the `fullscreenChannelPanel` template).
         {
             provide: FULLSCREEN_CHANNEL_PANEL,
+            useExisting: forwardRef(() => LiveStreamLayoutComponent),
+        },
+        {
+            provide: FULLSCREEN_PROGRAMME,
             useExisting: forwardRef(() => LiveStreamLayoutComponent),
         },
     ],
@@ -257,6 +263,15 @@ export class LiveStreamLayoutComponent
     private readonly fullscreenChannelPanelTemplate = viewChild<
         TemplateRef<FullscreenChannelPanelContext>
     >('fullscreenChannelPanel');
+    private readonly fullscreenProgrammeTemplate =
+        viewChild<TemplateRef<FullscreenProgrammeContext>>(
+            'fullscreenProgramme'
+        );
+    /** FULLSCREEN_PROGRAMME: programme list of the playing channel. */
+    readonly programmeTemplate = computed(
+        () => this.fullscreenProgrammeTemplate() ?? null
+    );
+    readonly programmeTitle = computed(() => this.activePlayback()?.title ?? '');
     /** FULLSCREEN_CHANNEL_PANEL: the current category's list, unless opted out. */
     readonly panelTemplate = computed(() =>
         this.settingsStore.fullscreenChannelPanel?.() === false

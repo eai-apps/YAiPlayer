@@ -36,17 +36,18 @@ import { SettingsStore } from '@iptvnator/services';
 
 /** Initial render window and per-`loadMore` growth over the cached list. */
 const RENDER_CHUNK = 50;
-const VIEW_MODE_KEY = 'stalker-itv-overview-view';
+const VIEW_MODE_KEY = 'stalker-itv-overview-view-v2';
 const VIEW_MODE = { grid: 'grid', list: 'list' } as const;
 type ViewMode = (typeof VIEW_MODE)[keyof typeof VIEW_MODE];
 
 function restoreViewMode(): ViewMode {
     try {
-        return localStorage.getItem(VIEW_MODE_KEY) === VIEW_MODE.list
-            ? VIEW_MODE.list
-            : VIEW_MODE.grid;
+        // List by default; a grid only when the user chose it.
+        return localStorage.getItem(VIEW_MODE_KEY) === VIEW_MODE.grid
+            ? VIEW_MODE.grid
+            : VIEW_MODE.list;
     } catch {
-        return VIEW_MODE.grid;
+        return VIEW_MODE.list;
     }
 }
 

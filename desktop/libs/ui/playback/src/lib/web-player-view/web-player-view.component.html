@@ -206,7 +206,8 @@
 />
 <app-fullscreen-programme-panel
     [stage]="fullscreenSurface"
-    [enabled]="channelPanelAvailable()"
+    [enabled]="true"
+    [buttonEnabled]="channelPanelAvailable()"
 />
 
 @let androidLinkStatus = recoveryActions.androidLinkStatus();

@@ -917,6 +917,9 @@ export class UnifiedFavoritesDataService {
                 stalkerMacAddress: playlist?.macAddress,
                 categoryId: fav.category_id,
                 stalkerItem: fav,
+                ...(ct === 'live' && !isRadio
+                    ? stalkerFavoriteArchive(fav)
+                    : {}),
                 addedAt:
                     normalizeStalkerDate(fav.added_at) ||
                     new Date(0).toISOString(),
@@ -1132,4 +1135,27 @@ export class UnifiedFavoritesDataService {
             ? window.electron
             : undefined;
     }
+}
+
+/**
+ * Catch-up of a saved Stalker channel, in days, from the portal's own fields
+ * (`enable_tv_archive` / `archive` / `tv_archive`; `tv_archive_duration` is
+ * in hours), so a favourite shows the archive mark like the channel list.
+ */
+function stalkerFavoriteArchive(
+    fav: unknown
+): { tvArchive: number; tvArchiveDuration: number } | Record<string, never> {
+    const row = (fav ?? {}) as Record<string, unknown>;
+    const flagged = ['enable_tv_archive', 'archive', 'tv_archive'].some(
+        (key) => (Number(row[key]) || 0) > 0
+    );
+    if (!flagged) return {};
+    const raw = Number(row['tv_archive_duration']);
+    const days =
+        !Number.isFinite(raw) || raw <= 0
+            ? 7
+            : raw < 24
+              ? Math.round(raw)
+              : Math.max(1, Math.floor(raw / 24));
+    return { tvArchive: 1, tvArchiveDuration: days };
 }

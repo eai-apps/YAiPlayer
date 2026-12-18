@@ -401,3 +401,25 @@
         />
     </div>
 </ng-template>
+
+<ng-template #fullscreenProgramme let-close="close">
+    <app-epg-list-view
+        [programs]="activeEpgPrograms()"
+        [offsetMinutes]="epgOffsetMinutes()"
+        [channelName]="controlledChannel()?.name ?? activePlaybackTitle()"
+        [channelLogo]="activePlaybackArtwork()"
+        [sourceLabel]="'WORKSPACE.SHELL.STALKER_PORTAL' | translate"
+        [archivePlaybackAvailable]="stalkerArchiveDays() > 0"
+        [archiveDays]="stalkerArchiveDays()"
+        [activeProgram]="activeArchiveProgram()"
+        [isLivePlayback]="!activeArchiveProgram()"
+        [loading]="isLoadingEpg()"
+        [emptyReason]="supportsProviderEpg ? 'none' : 'provider-no-epg'"
+        [selectedDate]="selectedLiveEpgDate()"
+        [collapsed]="false"
+        [summary]="liveEpgPanelSummary()"
+        (programActivated)="onStalkerProgramActivated($event); close()"
+        (returnToLive)="returnStalkerToLive(); close()"
+        (selectedDateChange)="onLiveEpgSelectedDateChange($event)"
+    />
+</ng-template>

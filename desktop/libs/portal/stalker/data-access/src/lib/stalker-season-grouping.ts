@@ -205,19 +205,70 @@ export function stalkerGroupedRowIds(row: StalkerSeasonRowLike): string[] {
  * Rows of a title search that are seasons of the same show as `title`.
  * Used to find the seasons that sit on other catalogue pages.
  */
+const SUBTITLE_STARTS = [':', ' -', ' –', ' —', '. '];
+const MIN_BASE = 3;
+
+function leftPart(key: string): string {
+    return key.split('/')[0].trim();
+}
+
+function looseKeys(a: string, b: string): boolean {
+    if (a === b) return true;
+    const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+    if (short.length < MIN_BASE || !long.startsWith(short)) return false;
+    const rest = long.slice(short.length);
+    return SUBTITLE_STARTS.some((start) => rest.startsWith(start));
+}
+
+/**
+ * The same show: equal titles, one title the other plus a season subtitle
+ * («Ужасов: Отель»), or equal first-language parts of bilingual titles
+ * («Укрытие / Бункер» and «Укрытие»), as on Android.
+ */
+export function isSameStalkerShow(a: string, b: string): boolean {
+    const x = a.trim().toLowerCase();
+    const y = b.trim().toLowerCase();
+    if (!x || !y) return false;
+    if (looseKeys(x, y)) return true;
+    const lx = leftPart(x);
+    const ly = leftPart(y);
+    return (
+        (lx !== x || ly !== y) &&
+        lx.length >= MIN_BASE &&
+        ly.length >= MIN_BASE &&
+        looseKeys(lx, ly)
+    );
+}
+
+/** Search texts for finding the other seasons: full title, then shorter forms. */
+export function stalkerSeasonSearchQueries(title: string): string[] {
+    const base = stalkerSeriesBaseTitle(title);
+    return Array.from(
+        new Set(
+            [
+                base,
+                leftPart(base),
+                leftPart(base).split(':')[0].trim(),
+            ].filter((query) => query.length >= 2)
+        )
+    );
+}
+
 export function siblingSeasonsFromRows(
     rows: readonly StalkerSeasonRowLike[],
     title: string
 ): StalkerGroupedSeason[] {
-    const wanted = stalkerSeriesBaseTitle(title).toLowerCase();
+    const wanted = stalkerSeriesBaseTitle(title);
     if (!wanted) return [];
     const seasons: StalkerGroupedSeason[] = [];
     for (const row of rows) {
         const base = stalkerSeriesBaseTitle(
             typeof row.name === 'string' && row.name ? row.name : row.o_name
-        ).toLowerCase();
-        const baseOriginal = stalkerSeriesBaseTitle(row.o_name).toLowerCase();
-        if (base !== wanted && baseOriginal !== wanted) continue;
+        );
+        const baseOriginal = stalkerSeriesBaseTitle(row.o_name);
+        if (!isSameStalkerShow(base, wanted) && !isSameStalkerShow(baseOriginal, wanted)) {
+            continue;
+        }
         const season = seasonOfRow(row);
         if (season) seasons.push(season);
     }

@@ -1440,6 +1440,20 @@ export class EmbeddedMpvNativeService {
         session.streamUrl = payload.streamUrl;
         session.updatedAt = payload.updatedAt;
         session.lastStatus = payload.status;
+        if (payload.status === 'error' && previousStatus !== 'error') {
+            // Written to the error journal so a "loading failed" report says
+            // why. Never the query (it holds the one-time access token).
+            let shown = '';
+            try {
+                const parsed = new URL(payload.streamUrl ?? '');
+                shown = `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
+            } catch {
+                shown = '(unreadable address)';
+            }
+            logger.error(
+                `session ${sessionId} playback error: ${payload.error ?? 'unknown'} (${snapshot.errorOrigin ?? 'playback'}) ${shown}`
+            );
+        }
         if (
             previousStatus !== payload.status &&
             isExternalPlayerTraceEnabled()

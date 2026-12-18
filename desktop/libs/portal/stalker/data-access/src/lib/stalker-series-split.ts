@@ -114,7 +114,12 @@ export function splitStalkerCatalogRows<T extends StalkerSeasonRowLike>(
     category: unknown = ''
 ): T[] {
     // Series section showing a film category: only the shows.
-    if (contentType === 'series' && fromVodSeriesCategoryId(category) !== null)
+    if (
+        contentType === 'series' &&
+        (fromVodSeriesCategoryId(category) !== null ||
+            (String(category) === '*' &&
+                getStalkerNativeSeries(portalKey) === false))
+    )
         return rows.filter(isStalkerSeriesLikeRow);
     // Films of a portal without a series section: the "[S01]" season rows
     // are shown under Series instead. Other series-like rows stay (some

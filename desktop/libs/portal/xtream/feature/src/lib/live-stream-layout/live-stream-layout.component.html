@@ -401,3 +401,27 @@
         (collapsedChange)="guide.setCollapsed($event)"
     />
 </ng-template>
+
+<ng-template #fullscreenProgramme let-close="close">
+    <app-epg-list-view
+        [guideAvailable]="false"
+        [programs]="controlledEpgPrograms()"
+        [offsetMinutes]="epgOffsetMinutes()"
+        [channelName]="activePlayback()?.title ?? ''"
+        [channelLogo]="activePlayback()?.thumbnail ?? ''"
+        [sourceLabel]="'WORKSPACE.SHELL.XTREAM_CODE' | translate"
+        [archiveContextKey]="archiveContextKey()"
+        [archivePlaybackAvailable]="archivePlaybackAvailable()"
+        [archiveDays]="controlledArchiveDays()"
+        [activeProgram]="activeCatchupProgram()"
+        [isLivePlayback]="!showReturnToLive()"
+        [loading]="isLoadingEpg()"
+        [selectedDate]="selectedLiveEpgDate()"
+        [collapsed]="false"
+        [summary]="liveEpgPanelSummary()"
+        [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
+        (programActivated)="onProgramActivated($event); close()"
+        (returnToLive)="returnToLivePlayback(); close()"
+        (selectedDateChange)="onLiveEpgSelectedDateChange($event)"
+    />
+</ng-template>

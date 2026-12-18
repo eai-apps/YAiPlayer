@@ -6,7 +6,9 @@ import {
 } from '@iptvnator/shared/interfaces';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
 import {
+    fromVodSeriesCategoryId,
     hasStalkerSeasonTag,
+    stalkerSeasonSearchQueries,
     siblingSeasonsFromRows,
     stalkerSeriesBaseTitle,
     type StalkerGroupedSeason,
@@ -44,27 +46,39 @@ export class StalkerSeasonSiblingsService {
             hasStalkerSeasonTag(item.o_name);
         const base = stalkerSeriesBaseTitle(rawTitle);
         if (!seasonal || !base) return [];
-        const category = String(item.category_id ?? '*') || '*';
+        const rawCategory = String(item.category_id ?? '*') || '*';
+        const category = fromVodSeriesCategoryId(rawCategory) ?? rawCategory;
         const rows: StalkerSeasonRowLike[] = [];
-        for (let page = 1; page <= MAX_PAGES; page += 1) {
-            const response = await executeStalkerRequest<{
-                js?: { data?: StalkerSeasonRowLike[]; total_items?: number };
-            }>(this.deps, playlist, {
-                action: StalkerPortalActions.GetOrderedList,
-                type: 'vod',
-                category,
-                genre: '0',
-                fav: '0',
-                sortby: 'added',
-                search: base,
-                p: String(page),
-                JsHttpRequest: '1-xml',
-            });
-            const data = response?.js?.data;
-            if (!Array.isArray(data) || data.length === 0) break;
-            rows.push(...data);
-            const total = Number(response?.js?.total_items ?? 0);
-            if (!total || rows.length >= total) break;
+        const seen = new Set<string>();
+        // Full title first, then shorter forms (bilingual titles, subtitles),
+        // as Android does; stop at the first query that finds other seasons.
+        for (const query of stalkerSeasonSearchQueries(rawTitle ?? base)) {
+            for (let page = 1; page <= MAX_PAGES; page += 1) {
+                const response = await executeStalkerRequest<{
+                    js?: { data?: StalkerSeasonRowLike[]; total_items?: number };
+                }>(this.deps, playlist, {
+                    action: StalkerPortalActions.GetOrderedList,
+                    type: 'vod',
+                    category,
+                    genre: '0',
+                    fav: '0',
+                    sortby: 'added',
+                    search: query,
+                    p: String(page),
+                    JsHttpRequest: '1-xml',
+                }).catch(() => null);
+                const data = response?.js?.data;
+                if (!Array.isArray(data) || data.length === 0) break;
+                for (const row of data) {
+                    const key = String(row.id ?? '');
+                    if (key && seen.has(key)) continue;
+                    seen.add(key);
+                    rows.push(row);
+                }
+                const total = Number(response?.js?.total_items ?? 0);
+                if (!total || data.length >= total) break;
+            }
+            if (siblingSeasonsFromRows(rows, base).length > 1) break;
         }
         return siblingSeasonsFromRows(rows, base);
     }

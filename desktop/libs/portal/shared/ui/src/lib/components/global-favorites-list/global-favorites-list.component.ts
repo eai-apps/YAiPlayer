@@ -222,7 +222,24 @@ export class GlobalFavoritesListComponent {
             getAddedAt: (ch) => ch.addedAt,
         });
 
-        return sorted.map((ch) => {
+        // Favourites mode: keep each source (portal / playlist) together so
+        // the list reads as sections instead of a mix; the order inside a
+        // section is the one the user chose. Stable, first-seen order.
+        let grouped = sorted;
+        if (this.mode() === 'favorites') {
+            const order = new Map<string, number>();
+            for (const ch of sorted) {
+                const key = ch.playlistName ?? '';
+                if (!order.has(key)) order.set(key, order.size);
+            }
+            grouped = [...sorted].sort(
+                (a, b) =>
+                    (order.get(a.playlistName ?? '') ?? 0) -
+                    (order.get(b.playlistName ?? '') ?? 0)
+            );
+        }
+
+        return grouped.map((ch) => {
             const epgKey = collectionEpgKey(ch);
             const currentEpgProgram = epgKey
                 ? (epgMap.get(epgKey) ?? null)
@@ -248,6 +265,19 @@ export class GlobalFavoritesListComponent {
         return getXtreamCatchupDays({
             tv_archive_duration: channel.tvArchiveDuration,
         });
+    }
+
+    /** Section title shown before the first row of each source. */
+    protected sectionTitle(
+        list: readonly UnifiedFavoriteChannel[],
+        index: number
+    ): string | null {
+        if (this.mode() !== 'favorites') return null;
+        const name = list[index]?.playlistName ?? '';
+        if (!name) return null;
+        return index === 0 || list[index - 1]?.playlistName !== name
+            ? name
+            : null;
     }
 
     readonly isUnavailable = isCatalogUnavailable;

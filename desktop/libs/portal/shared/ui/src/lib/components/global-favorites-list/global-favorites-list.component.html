@@ -55,6 +55,9 @@
     }
 
     @for (ch of enrichedChannels(); track trackByUid($index, ch)) {
+        @if (sectionTitle(enrichedChannels(), $index); as section) {
+            <div class="favorites-section-title">{{ section }}</div>
+        }
         @let showFolderActions =
             !folderView()?.selectionMode() && !!folderView()?.canFile(ch);
         <app-channel-list-item

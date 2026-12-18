@@ -81,6 +81,8 @@ import {
     AudioPlayerComponent,
     ElectronStreamHeadersService,
     FULLSCREEN_CHANNEL_PANEL,
+    FULLSCREEN_PROGRAMME,
+    type FullscreenProgrammeContext,
     type FullscreenChannelPanelContext,
     type FullscreenChannelPanelHost,
     type PlaybackFallbackRequest,
@@ -196,6 +198,12 @@ import { StalkerWorkspaceRouteSession } from '../stalker-workspace-route-session
         // category's channel list (see the `fullscreenChannelPanel` template).
         {
             provide: FULLSCREEN_CHANNEL_PANEL,
+            useExisting: forwardRef(() => StalkerLiveStreamLayoutComponent),
+        },
+        // Fullscreen «Программа» button + slide-in guide (see the
+        // `fullscreenProgramme` template).
+        {
+            provide: FULLSCREEN_PROGRAMME,
             useExisting: forwardRef(() => StalkerLiveStreamLayoutComponent),
         },
     ],
@@ -753,6 +761,18 @@ export class StalkerLiveStreamLayoutComponent
         TemplateRef<FullscreenChannelPanelContext>
     >('fullscreenChannelPanel');
     /** FULLSCREEN_CHANNEL_PANEL: the current category's list, unless opted out. */
+    private readonly fullscreenProgrammeTemplate =
+        viewChild<TemplateRef<FullscreenProgrammeContext>>(
+            'fullscreenProgramme'
+        );
+    /** FULLSCREEN_PROGRAMME: programme list of the playing portal channel. */
+    readonly programmeTemplate = computed(() =>
+        this.isRadioMode() ? null : (this.fullscreenProgrammeTemplate() ?? null)
+    );
+    readonly programmeTitle = computed(
+        () => this.controlledChannel()?.name ?? this.activePlaybackTitle() ?? ''
+    );
+
     readonly panelTemplate = computed(() =>
         this.settingsStore.fullscreenChannelPanel?.() === false
             ? null
@@ -1759,11 +1779,17 @@ export class StalkerLiveStreamLayoutComponent
             // The portal has no programme for the channel: the additional
             // (XMLTV) guides are read by channel name, and extra guides are
             // offered once the portal has had time to answer.
+            // A portal whose bulk guide fails (HTTP 500) gives only the
+            // 1–2 programmes of the short EPG: when that is thin, the
+            // additional guides give the full ±7 days and replace it.
             let guideItems = fallbackItems;
-            if (guideItems.length === 0) {
-                guideItems = await this.readXmltvGuideByName(item.name);
+            if (guideItems.length < 8) {
+                const xmltvItems = await this.readXmltvGuideByName(item.name);
                 if (!this.isCurrentEpgRequest(requestId, normalizedChannelId)) {
                     return;
+                }
+                if (xmltvItems.length > guideItems.length) {
+                    guideItems = xmltvItems;
                 }
             }
             const playlist = this.stalkerStore.currentPlaylist();
@@ -1810,7 +1836,9 @@ export class StalkerLiveStreamLayoutComponent
                 scheduleWindow: true,
             });
             const id = Object.values(ids).find((value) => !!value);
-            return id ? await this.xmltvFallback.getProgramsForChannel(id) : [];
+            return id
+                ? await this.xmltvFallback.getProgramsForChannel(id, 7)
+                : [];
         } catch {
             return [];
         }

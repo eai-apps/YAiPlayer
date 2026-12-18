@@ -39,6 +39,7 @@ import {
 } from '../../stalker-series-split';
 import {
     fromVodSeriesCategoryId,
+    getStalkerNativeSeries,
     stalkerGroupedRowIds,
 } from '../../stalker-season-grouping';
 import { stalkerChannelArchiveDays } from '../../stalker-archive.service';
@@ -889,8 +890,17 @@ export function withStalkerContent() {
                             ) {
                                 // Series kept in the film catalogue (portal
                                 // without a series section) are asked as vod.
+                                // "All" of the series section on a portal
+                                // without one is the film catalogue's shows.
                                 const filmCategory =
-                                    fromVodSeriesCategoryId(categoryParam);
+                                    fromVodSeriesCategoryId(categoryParam) ??
+                                    (params.contentType === 'series' &&
+                                    categoryParam === '*' &&
+                                    getStalkerNativeSeries(
+                                        paramsPlaylistKey ?? ''
+                                    ) === false
+                                        ? '*'
+                                        : null);
                                 if (filmCategory !== null) {
                                     queryParams['type'] = 'vod';
                                 }

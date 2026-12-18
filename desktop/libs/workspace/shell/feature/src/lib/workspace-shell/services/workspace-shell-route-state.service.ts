@@ -64,6 +64,11 @@ export class WorkspaceShellRouteStateService {
 
         const links: PortalRailLink[] = [];
 
+        const live = this.liveContextLink();
+        if (live) {
+            links.push(live);
+        }
+
         if (this.showDashboard()) {
             links.push({
                 icon: 'dashboard',
@@ -234,7 +239,7 @@ export class WorkspaceShellRouteStateService {
 
         return `rail-context-region rail-context-region--${context.provider}`;
     });
-    readonly primaryContextLinks = computed<PortalRailLink[]>(() => {
+    private readonly allPrimaryContextLinks = computed<PortalRailLink[]>(() => {
         this.languageTick();
 
         const context = this.railContext();
@@ -252,6 +257,17 @@ export class WorkspaceShellRouteStateService {
             context.provider,
             (key, params) => this.translateText(key, params)
         );
+    });
+    /** Live TV (portal) / all channels (playlist): kept above everything else. */
+    readonly liveContextLink = computed<PortalRailLink | null>(
+        () =>
+            this.allPrimaryContextLinks().find((link) =>
+                ['itv', 'live', 'all'].includes(link.section ?? '')
+            ) ?? null
+    );
+    readonly primaryContextLinks = computed<PortalRailLink[]>(() => {
+        const live = this.liveContextLink();
+        return this.allPrimaryContextLinks().filter((link) => link !== live);
     });
     readonly secondaryContextLinks = computed<PortalRailLink[]>(() => {
         this.languageTick();

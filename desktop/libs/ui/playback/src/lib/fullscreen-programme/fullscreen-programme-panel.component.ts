@@ -15,6 +15,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { EmbeddedMpvOverlayVisibilityService } from '../embedded-mpv-player/embedded-mpv-overlay-visibility.service';
+import { FullscreenProgrammeControl } from './fullscreen-programme-control.service';
 import { ControlsFullscreen } from '../player-controls/controls-fullscreen';
 import {
     FULLSCREEN_PROGRAMME,
@@ -48,7 +49,7 @@ const BUTTON_IDLE_MS = 2800;
                     aria-hidden="true"
                     (click)="hide()"
                 ></div>
-            } @else if (buttonVisible()) {
+            } @else if (buttonVisible() && buttonEnabled()) {
                 <button
                     type="button"
                     mat-icon-button
@@ -163,6 +164,10 @@ export class FullscreenProgrammePanelComponent implements OnDestroy {
 
     readonly stage = input<HTMLElement | null>(null);
     readonly enabled = input(true);
+    /** The corner button needs DOM space above the video: off for the
+     *  native-view MPV, which opens the guide from its own dock instead. */
+    readonly buttonEnabled = input(true);
+    private readonly control = inject(FullscreenProgrammeControl);
 
     readonly open = signal(false);
     private readonly mpvOverlay = inject(EmbeddedMpvOverlayVisibilityService);
@@ -181,7 +186,7 @@ export class FullscreenProgrammePanelComponent implements OnDestroy {
     readonly active = computed(
         () =>
             this.enabled() &&
-            this.fullscreen.isFullscreen() &&
+            (this.fullscreen.isFullscreen() || this.open()) &&
             this.template() !== null
     );
 
@@ -200,6 +205,13 @@ export class FullscreenProgrammePanelComponent implements OnDestroy {
     };
 
     constructor() {
+        let seenRequests = this.control.requests();
+        effect(() => {
+            const requests = this.control.requests();
+            if (requests === seenRequests) return;
+            seenRequests = requests;
+            if (this.enabled() && this.template() !== null) this.open.set(true);
+        });
         // The native-view MPV surface paints above DOM: while the guide is
         // open it is hidden (sound keeps playing) so the panel is visible.
         effect((onCleanup) => {

@@ -360,7 +360,7 @@ describe('PlaylistContextFacade', () => {
         ).toEqual(['workspace', 'xtreams', xtreamB._id]);
     });
 
-    it('returns null when switching from the workspace root before a provider route is selected', () => {
+    it('opens the playlist live section when switching from a workspace page without a provider', () => {
         const service = instantiateFacade();
 
         expect(
@@ -370,7 +370,7 @@ describe('PlaylistContextFacade', () => {
                 playlistId: null,
                 section: null,
             })
-        ).toBeNull();
+        ).toEqual(['workspace', 'playlists', m3uA._id, 'all']);
     });
 
     it('syncs section memory from router navigation events', () => {
