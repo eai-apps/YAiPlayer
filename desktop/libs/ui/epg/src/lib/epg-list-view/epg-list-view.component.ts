@@ -266,6 +266,37 @@ export class EpgListViewComponent {
         this.scroll.resetListScroll();
     }
 
+    private lastWheelStepAt = 0;
+
+    /**
+     * Wheel past the end of the list moves to the next day (forward = future),
+     * past the start to the previous one (back = archive).
+     */
+    onListWheel(event: WheelEvent): void {
+        const el = this.list()?.nativeElement;
+        if (!el || Math.abs(event.deltaY) < 4) return;
+        const atTop = el.scrollTop <= 0;
+        const atBottom =
+            el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+        const direction: EpgDateNavigationDirection | null =
+            event.deltaY > 0 && atBottom
+                ? 'next'
+                : event.deltaY < 0 && atTop
+                  ? 'prev'
+                  : null;
+        if (!direction) return;
+        const now = Date.now();
+        if (now - this.lastWheelStepAt < 450) return;
+        this.lastWheelStepAt = now;
+        this.stepDay(direction);
+        if (direction === 'prev') {
+            setTimeout(() => {
+                const list = this.list()?.nativeElement;
+                if (list) list.scrollTop = list.scrollHeight;
+            }, 60);
+        }
+    }
+
     jumpToNow(): void {
         this.commitDay(getTodayEpgDateKey());
         // Deferred: when jumping from another day, today's rows only exist

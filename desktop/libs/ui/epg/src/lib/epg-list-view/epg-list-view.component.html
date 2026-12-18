@@ -220,6 +220,7 @@
                         #list
                         class="g-list app-scrollbar"
                         (scroll)="onListScroll()"
+                        (wheel)="onListWheel($event)"
                     >
                         @for (row of rows(); track row.key) {
                             <app-epg-list-view-row

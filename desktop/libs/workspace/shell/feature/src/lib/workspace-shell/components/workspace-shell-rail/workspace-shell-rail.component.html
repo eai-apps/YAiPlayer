@@ -148,7 +148,7 @@
                     <mat-icon aria-hidden="true">cloud_sync</mat-icon>
                     <span>{{ 'WORKSPACE.SHELL.SYNC_FULL' | translate }}</span>
                 </button>
-                @if (canManageEpg()) {
+                @if (canClearEpg()) {
                     <button type="button" mat-menu-item (click)="clearEpg()">
                         <mat-icon aria-hidden="true">delete_sweep</mat-icon>
                         <span>{{ 'WORKSPACE.SHELL.SYNC_CLEAR_EPG' | translate }}</span>

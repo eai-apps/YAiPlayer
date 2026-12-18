@@ -14,6 +14,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
+import { EmbeddedMpvOverlayVisibilityService } from '../embedded-mpv-player/embedded-mpv-overlay-visibility.service';
 import { ControlsFullscreen } from '../player-controls/controls-fullscreen';
 import {
     FULLSCREEN_PROGRAMME,
@@ -164,6 +165,7 @@ export class FullscreenProgrammePanelComponent implements OnDestroy {
     readonly enabled = input(true);
 
     readonly open = signal(false);
+    private readonly mpvOverlay = inject(EmbeddedMpvOverlayVisibilityService);
     readonly buttonVisible = signal(false);
     private idleTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -198,6 +200,12 @@ export class FullscreenProgrammePanelComponent implements OnDestroy {
     };
 
     constructor() {
+        // The native-view MPV surface paints above DOM: while the guide is
+        // open it is hidden (sound keeps playing) so the panel is visible.
+        effect((onCleanup) => {
+            if (!this.open()) return;
+            onCleanup(this.mpvOverlay.acquireExternalModalSurface());
+        });
         effect((onCleanup) => {
             const stage = this.stage();
             if (!stage) return;

@@ -34,6 +34,11 @@ export class PlaylistEpgToolsService {
         );
     }
 
+    /** Wiping the stored guide is global, so every playlist type may do it. */
+    canClearEpg(playlist: PlaylistMeta | null | undefined): boolean {
+        return Boolean(playlist && this.epgBridge.supportsDataManagement);
+    }
+
     epgUrlsOf(playlist: PlaylistMeta | null | undefined): string[] {
         return (playlist?.epgUrls ?? [])
             .map((url) => url.trim())
@@ -73,11 +78,13 @@ export class PlaylistEpgToolsService {
      */
     async reloadAll(playlist: PlaylistMeta | null | undefined): Promise<void> {
         if (!playlist) return;
+        if (this.canClearEpg(playlist)) {
+            await this.epgBridge.clearEpgData();
+        }
         if (this.canManageEpg(playlist)) {
             for (const url of this.epgUrlsOf(playlist)) {
                 await this.epgBridge.clearEpgDataForSource(url);
             }
-            await this.epgBridge.clearEpgData();
         }
         this.refreshPlaylist(playlist);
     }

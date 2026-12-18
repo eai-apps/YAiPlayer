@@ -75,6 +75,9 @@ export class WorkspaceShellRailComponent {
     readonly canRefreshPlaylist = computed(
         () => !!this.epgTools?.canRefreshPlaylist(this.activePlaylist())
     );
+    readonly canClearEpg = computed(
+        () => !!this.epgTools?.canClearEpg(this.activePlaylist())
+    );
     readonly canManageEpg = computed(
         () => !!this.epgTools?.canManageEpg(this.activePlaylist())
     );
