@@ -862,8 +862,10 @@ private fun CategoryTiles(
     val openId = if (expandHere) expanded else null
     val opened by androidx.compose.runtime.produceState<Pair<List<ChannelEntity>, GuideSliceState>>(emptyList<ChannelEntity>() to GuideSliceState(), openId) {
         value = emptyList<ChannelEntity>() to GuideSliceState()
-        value = openId?.let { id -> loadChannels(id).take(120).let { it to loadGuide(it) } } ?: value
+        value = openId?.let { id -> loadChannels(id).let { it to loadGuide(it) } } ?: value
     }
+    // Owner 18.12 (parity with the TV): ten rows first, «Загрузить ещё» adds ten more; «Перейти в прямой эфир» opens Live TV.
+    var visibleRows by rememberSaveable(openId) { mutableStateOf(10) }
     val channels = opened.first
     val openGuide = opened.second
     Column {
@@ -914,7 +916,7 @@ private fun CategoryTiles(
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
             if (openId != null && pair.any { it.categoryId == openId }) {
-                channels.forEach { channel ->
+                channels.take(visibleRows).forEach { channel ->
                     val interaction = remember(channel.id) { MutableInteractionSource() }
                     Row(
                         Modifier
@@ -943,6 +945,27 @@ private fun CategoryTiles(
                             }
                         }
                     }
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (channels.size > visibleRows) {
+                        val more = remember { MutableInteractionSource() }
+                        Text(
+                            stringResource(tv.own.owntv.core.R.string.home_category_load_more),
+                            style = stageText(14f, 700), color = palette.ink, textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(StageRadii.Row)).background(palette.ink.copy(alpha = 0.08f))
+                                .stageClickable(more, { visibleRows += 10 }, null).padding(vertical = 12.dp),
+                        )
+                    }
+                    val live = remember { MutableInteractionSource() }
+                    Text(
+                        stringResource(tv.own.owntv.core.R.string.home_category_all_channels),
+                        style = stageText(14f, 700), color = palette.ink, textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(StageRadii.Row)).background(palette.ink.copy(alpha = 0.08f))
+                            .stageClickable(live, { onOpen(openId) }, null).padding(vertical = 12.dp),
+                    )
                 }
             }
         }

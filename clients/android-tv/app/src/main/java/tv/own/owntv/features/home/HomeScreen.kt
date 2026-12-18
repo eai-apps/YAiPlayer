@@ -43,6 +43,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -401,9 +404,26 @@ fun HomeScreen(
             tv.own.owntv.ui.YaiBadge(Modifier.align(Alignment.TopStart).padding(start = contentStart, top = 30.mpx), scale = 1.1f, extra = tv.own.owntv.ui.rememberProfileSourceLabel())
         }
         CompositionLocalProvider(LocalBringIntoViewSpec provides homeBringIntoViewSpec) {
+            // Owner 18.12 (п.239): scrolled content fades out under the status cluster instead of showing through it.
+            val scrolledUnderHeader by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(
+                        if (scrolledUnderHeader) Modifier
+                            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                                        0f to Color.Transparent, 0.5f to Color.Transparent, 1f to Color.Black,
+                                        startY = 0f, endY = 210.dp.toPx(),
+                                    ),
+                                    size = androidx.compose.ui.geometry.Size(size.width, 210.dp.toPx()),
+                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                                )
+                            } else Modifier,
+                    )
                     .onFocusChanged { if (it.hasFocus) onChildFocused() }
                     // ▶ out of the rail comes back to the card it left from (rail carry-over): every level
                     // of the list remembers its focused child.
@@ -443,7 +463,7 @@ fun HomeScreen(
                     // poster row, and they must stack as they do directly in the list.
                     val rowArea = remember { BringIntoViewRequester() }
                     Column(
-                        if (row == HomeRow.TRENDING || scrollsToTop) Modifier else Modifier
+                        if (row == HomeRow.TRENDING || row == HomeRow.LIVE_CATEGORIES || scrollsToTop) Modifier else Modifier
                             .bringIntoViewRequester(rowArea)
                             .onFocusChanged { if (it.hasFocus) homeScope.launch { rowArea.bringIntoView() } },
                     ) {

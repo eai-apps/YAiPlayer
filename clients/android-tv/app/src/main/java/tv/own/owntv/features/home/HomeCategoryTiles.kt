@@ -68,6 +68,7 @@ internal fun HomeCategoryTiles(
     var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
     // Turning the setting off while a category is open must not leave it open.
     val openId = if (expandHere) expanded else null
+    var visibleLines by rememberSaveable(openId) { mutableStateOf(FIRST_LINES) }
     // One load per opened category: the channels and what is on now. Until it lands a placeholder of the
     // row's own height is drawn, so the tiles below do not jump while the focus is on a tile above.
     val opened by produceState<Pair<List<ChannelEntity>, GuideSliceState>?>(null, openId) {
@@ -111,9 +112,10 @@ internal fun HomeCategoryTiles(
                 if (opened == null || list.isEmpty()) {
                     Spacer(Modifier.height(108.mpx + 16.mpx))
                 } else {
-                    // Owner 18.12: the channels go DOWN under the tile row, smaller cards, six across. A few hundred cards
-                    // are not composed at once: the first screens' worth, then «Ещё …» opens the category in Live TV.
-                    val shown = list.take(MAX_CHANNELS)
+                    // Owner 18.12: the channels go DOWN under the tile row, smaller cards, six across: three lines
+                    // first, then «Загрузить ещё» adds three more (so the page never builds hundreds of cards at once)
+                    // beside «Перейти в прямой эфир», which opens the category in Live TV.
+                    val shown = list.take(visibleLines * CHANNELS_PER_ROW)
                     shown.chunked(CHANNELS_PER_ROW).forEach { line ->
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(16.mpx),
@@ -134,16 +136,29 @@ internal fun HomeCategoryTiles(
                             }
                         }
                     }
-                    if (list.size > MAX_CHANNELS) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(16.mpx),
+                        modifier = Modifier.padding(start = start, end = 64.mpx, bottom = 14.mpx).focusGroup(),
+                    ) {
+                        if (list.size > shown.size) StageStill(
+                            title = androidx.compose.ui.res.stringResource(R.string.home_category_load_more),
+                            line = pluralStringResource(R.plurals.content_live_channel_count, list.size - shown.size, list.size - shown.size),
+                            onClick = { visibleLines += LINES_STEP },
+                            width = 246.mpx,
+                            height = 108.mpx,
+                            titleSize = 17,
+                            lineSize = 13,
+                            modifier = Modifier.onFocusChanged { if (it.hasFocus) onFocus() },
+                        ) { Box(Modifier.fillMaxSize().background(stageStillBack)) }
                         StageStill(
                             title = androidx.compose.ui.res.stringResource(R.string.home_category_all_channels),
-                            line = pluralStringResource(R.plurals.content_live_channel_count, list.size, list.size),
+                            line = null,
                             onClick = { onOpenCategory(openId) },
                             width = 246.mpx,
                             height = 108.mpx,
                             titleSize = 17,
                             lineSize = 13,
-                            modifier = Modifier.padding(start = start, bottom = 14.mpx).onFocusChanged { if (it.hasFocus) onFocus() },
+                            modifier = Modifier.onFocusChanged { if (it.hasFocus) onFocus() },
                         ) { Box(Modifier.fillMaxSize().background(stageStillBack)) }
                     }
                 }
@@ -154,7 +169,8 @@ internal fun HomeCategoryTiles(
 
 private const val TILES_PER_ROW = 5
 private const val CHANNELS_PER_ROW = 6
-private const val MAX_CHANNELS = 48
+private const val FIRST_LINES = 3
+private const val LINES_STEP = 3
 
 /** The still of a category card: a soft gradient (its hue follows the category, so neighbours differ) and the name. */
 @Composable
