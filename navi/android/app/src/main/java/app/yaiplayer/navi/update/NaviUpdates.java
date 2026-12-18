@@ -52,7 +52,7 @@ public final class NaviUpdates {
     }
 
     public static void check(Activity activity, boolean manual) {
-        if (activity == null || activity.isFinishing()) return;
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         long last = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("checkedAt", 0);
         if (!manual && System.currentTimeMillis() - last < NaviConfig.UPDATE_INTERVAL_MS) return;
         if (busy) {
@@ -73,7 +73,7 @@ public final class NaviUpdates {
                 }
                 MAIN.post(() -> {
                     busy = false;
-                    if (activity.isFinishing()) return;
+                    if (activity.isFinishing() || activity.isDestroyed()) return;
                     offer(activity, manifest);
                 });
             } catch (Exception e) {
@@ -103,7 +103,7 @@ public final class NaviUpdates {
             try {
                 downloadVerified(manifest, file);
                 MAIN.post(() -> {
-                    if (activity.isFinishing()) return;
+                    if (activity.isFinishing() || activity.isDestroyed()) return;
                     try {
                         install(activity, file);
                     } catch (Exception e) {
@@ -231,7 +231,7 @@ public final class NaviUpdates {
 
     private static void toast(Activity activity, String text) {
         MAIN.post(() -> {
-            if (!activity.isFinishing()) Toast.makeText(activity, text, Toast.LENGTH_LONG).show();
+            if (!activity.isFinishing() && !activity.isDestroyed()) Toast.makeText(activity, text, Toast.LENGTH_LONG).show();
         });
     }
 

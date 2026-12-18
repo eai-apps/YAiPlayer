@@ -61,17 +61,7 @@ final class NativePlaybackRequest {
         boolean dash = sourceType == C.CONTENT_TYPE_DASH;
         if (sourceType != C.CONTENT_TYPE_HLS && sourceType != C.CONTENT_TYPE_OTHER && !dash
             && !(sourceType == C.CONTENT_TYPE_SS && hls)) return null;
-        Bundle headers = new Bundle();
-        if (request.get("headers") instanceof Map<?, ?>) {
-            ((Map<?, ?>) request.get("headers")).forEach((key, value) -> {
-                String name = text(key).toLowerCase(Locale.ROOT);
-                String content = text(value).trim();
-                if (PROVIDER_HEADERS.contains(name) && !content.isEmpty()
-                    && content.length() <= 8192 && content.chars().allMatch(c -> c >= 32 && c < 127)) {
-                    headers.putString(name, content);
-                }
-            });
-        }
+        Bundle headers = providerHeaders(request.get("headers"));
         return new Intent(context, NativePlayerActivity.class)
             .putExtra("url", stream.toString())
             .putExtra("hls", hls)
@@ -83,6 +73,21 @@ final class NativePlaybackRequest {
             .putExtra("volume", volume(request.get("volume"), 1f))
             .putExtra("audibleVolume", volume(request.get("audibleVolume"), 0.5f))
             .putExtra("headers", headers);
+    }
+
+    /** Names the player is allowed to send with a stream. Anything else is dropped. */
+    static Bundle providerHeaders(Object raw) {
+        Bundle headers = new Bundle();
+        if (!(raw instanceof Map<?, ?>)) return headers;
+        ((Map<?, ?>) raw).forEach((key, value) -> {
+            String name = text(key).toLowerCase(Locale.ROOT);
+            String content = text(value).trim();
+            if (PROVIDER_HEADERS.contains(name) && !content.isEmpty()
+                && content.length() <= 8192 && content.chars().allMatch(c -> c >= 32 && c < 127)) {
+                headers.putString(name, content);
+            }
+        });
+        return headers;
     }
 
     static OkHttpClient client(HttpUrl stream, Bundle headers, TemporaryEntry entry) {

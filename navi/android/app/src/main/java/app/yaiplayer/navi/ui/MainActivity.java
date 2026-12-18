@@ -1024,7 +1024,8 @@ public class MainActivity extends ComponentActivity {
         Object start = request.get("startTime");
         if (start instanceof Number) resume = (long) (((Number) start).doubleValue() * 1000);
         return MpvPlayerActivity.intent(this, id, url, title instanceof String ? (String) title : "",
-            null, resume, Boolean.TRUE.equals(request.get("live")));
+            NativePlaybackRequest.providerHeaders(request.get("headers")), resume,
+            Boolean.TRUE.equals(request.get("live")));
     }
 
     void openMpv(String url, String title) {

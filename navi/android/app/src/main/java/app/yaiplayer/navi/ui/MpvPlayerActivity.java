@@ -10,7 +10,6 @@ import android.view.SurfaceView;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 
-import java.util.HashMap;
 import java.util.concurrent.atomic.AtomicReference;
 
 import app.yaiplayer.navi.R;
@@ -57,9 +56,12 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             MPVLib.create(this);
             MPVLib.setOptionString("force-window", "yes");
             MPVLib.setOptionString("hwdec", "auto");
-            MPVLib.setOptionString("user-agent", "YAiPlayer Navi");
+            Bundle headers = getIntent().getBundleExtra("headers");
+            String agent = headers == null ? null : headers.getString("user-agent");
+            MPVLib.setOptionString("user-agent", agent == null || agent.isEmpty() ? "YAiPlayer Navi" : agent);
             MPVLib.init();
             created = true;
+            applyHeaders(headers);
             MPVLib.addObserver(this);
             MPVLib.command(new String[] {"loadfile", url});
         } catch (Throwable error) {
@@ -84,6 +86,19 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
         if (created) MPVLib.setPropertyString("vo", "null");
+    }
+
+    private void applyHeaders(Bundle headers) {
+        if (headers == null) return;
+        for (String name : headers.keySet()) {
+            String value = headers.getString(name);
+            if (value == null || value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0) continue;
+            try {
+                MPVLib.command(new String[] {"change-list", "http-header-fields", "append", name + ": " + value});
+            } catch (Throwable ignored) {
+                // Playback still starts. A portal that requires the header will fail on its own.
+            }
+        }
     }
 
     private void attach(Surface surface) {
@@ -198,7 +213,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         return true;
     }
 
-    public static Intent intent(Activity activity, String id, String url, String title, HashMap<String, String> headers,
+    public static Intent intent(Activity activity, String id, String url, String title, Bundle headers,
                                 long resumeMs, boolean live) {
         return new Intent(activity, MpvPlayerActivity.class)
             .putExtra("requestId", id)
