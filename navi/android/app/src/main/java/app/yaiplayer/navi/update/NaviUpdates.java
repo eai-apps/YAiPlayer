@@ -253,6 +253,7 @@ public final class NaviUpdates {
             this.versionCode = versionCode;
             this.versionName = versionName;
             this.sha256 = sha256;
+            this.size = size;
             this.notes = notes;
             this.apkUrl = apkUrl;
         }
