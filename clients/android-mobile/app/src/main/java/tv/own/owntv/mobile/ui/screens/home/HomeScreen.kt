@@ -334,6 +334,7 @@ fun HomeScreen(
                         expandHere = state.config.categoryTap == tv.own.owntv.core.model.HomeCategoryTap.EXPAND_HERE,
                         loadChannels = { id -> vm.channelsOfCategory(id) },
                         loadGuide = { list -> vm.guideOfChannels(list) },
+                        onToggleTap = { expanding -> vm.setCategoryTap(if (expanding) tv.own.owntv.core.model.HomeCategoryTap.OPEN_LIVE else tv.own.owntv.core.model.HomeCategoryTap.EXPAND_HERE) },
                         onPlayChannel = onOpenChannel,
                     )
                 }
@@ -853,6 +854,7 @@ private fun CategoryTiles(
     expandHere: Boolean = false,
     loadChannels: suspend (Long) -> List<ChannelEntity> = { emptyList() },
     loadGuide: suspend (List<ChannelEntity>) -> GuideSliceState = { GuideSliceState() },
+    onToggleTap: (Boolean) -> Unit = {},
     onPlayChannel: (Long) -> Unit = {},
 ) {
     val palette = LocalStagePalette.current
@@ -869,7 +871,12 @@ private fun CategoryTiles(
     val channels = opened.first
     val openGuide = opened.second
     Column {
-        RowHeading(title, count = categories.size)
+        // Owner 18.12 (parity with the TV): a tappable label beside the heading switches what a tap on a category does.
+        RowHeading(
+            title, count = categories.size,
+            mode = stringResource(if (expandHere) tv.own.owntv.core.R.string.home_category_tap_expand else tv.own.owntv.core.R.string.home_category_tap_open),
+            onMode = { onToggleTap(expandHere) },
+        )
         categories.chunked(2).forEach { pair ->
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 10.dp),

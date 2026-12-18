@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -36,6 +37,8 @@ import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.home.ChannelRail
 import tv.own.owntv.core.home.GuideSliceState
 import tv.own.owntv.core.live.ProviderTags
+import tv.own.owntv.ui.components.OwnTVIcon
+import tv.own.owntv.ui.stage.StagePill
 import tv.own.owntv.ui.stage.StageStill
 import tv.own.owntv.ui.stage.stageStillBack
 import tv.own.owntv.ui.theme.mpx
@@ -62,6 +65,8 @@ internal fun HomeCategoryTiles(
     expandHere: Boolean = false,
     loadChannels: suspend (Long) -> List<ChannelEntity> = { emptyList() },
     loadGuide: suspend (List<ChannelEntity>) -> GuideSliceState = { GuideSliceState() },
+    /** The quick switch beside the heading; the argument is whether the tap currently expands (then it goes to Live TV). */
+    onToggleTap: (Boolean) -> Unit = {},
     onPlayChannel: (Long, List<ChannelEntity>) -> Unit = { _, _ -> },
 ) {
     if (categories.isEmpty()) return
@@ -79,7 +84,16 @@ internal fun HomeCategoryTiles(
         }
     }
     Column(modifier) {
-        HomeRowHeader(title, small = categories.size.toString(), start = start)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            HomeRowHeader(title, small = categories.size.toString(), start = start)
+            // Owner 18.12: a small switch right here — what a tap on a category does — so it need not be hunted for in Settings.
+            StagePill(
+                text = androidx.compose.ui.res.stringResource(if (expandHere) R.string.home_category_tap_expand else R.string.home_category_tap_open),
+                icon = if (expandHere) OwnTVIcon.EXPAND else OwnTVIcon.LIVE_TV,
+                onClick = { onToggleTap(expandHere) },
+                modifier = Modifier.padding(start = 24.mpx).onFocusChanged { if (it.hasFocus) onFocus() },
+            )
+        }
         categories.chunked(TILES_PER_ROW).forEachIndexed { rowIndex, chunk ->
             Row(
                 horizontalArrangement = Arrangement.spacedBy(20.mpx),
@@ -149,7 +163,7 @@ internal fun HomeCategoryTiles(
                             titleSize = 17,
                             lineSize = 13,
                             modifier = Modifier.onFocusChanged { if (it.hasFocus) onFocus() },
-                        ) { Box(Modifier.fillMaxSize().background(stageStillBack)) }
+                        ) { ArtworkIcon(OwnTVIcon.ADD) }
                         StageStill(
                             title = androidx.compose.ui.res.stringResource(R.string.home_category_all_channels),
                             line = null,
@@ -159,7 +173,7 @@ internal fun HomeCategoryTiles(
                             titleSize = 17,
                             lineSize = 13,
                             modifier = Modifier.onFocusChanged { if (it.hasFocus) onFocus() },
-                        ) { Box(Modifier.fillMaxSize().background(stageStillBack)) }
+                        ) { ArtworkIcon(OwnTVIcon.LIVE_TV) }
                     }
                 }
             }
@@ -171,6 +185,14 @@ private const val TILES_PER_ROW = 5
 private const val CHANNELS_PER_ROW = 6
 private const val FIRST_LINES = 3
 private const val LINES_STEP = 3
+
+/** A plain still with one glyph in the middle: the «Загрузить ещё» and «Перейти в прямой эфир» tiles. */
+@Composable
+private fun ArtworkIcon(icon: OwnTVIcon) {
+    Box(Modifier.fillMaxSize().background(stageStillBack), contentAlignment = Alignment.Center) {
+        OwnTVIcon(icon, tint = Color.White, modifier = Modifier.size(46.mpx))
+    }
+}
 
 /** The still of a category card: a soft gradient (its hue follows the category, so neighbours differ) and the name. */
 @Composable

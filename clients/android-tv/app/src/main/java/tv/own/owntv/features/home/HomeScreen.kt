@@ -682,6 +682,7 @@ fun HomeScreen(
                                 expandHere = state.config.categoryTap == tv.own.owntv.core.model.HomeCategoryTap.EXPAND_HERE,
                                 loadChannels = { id -> vm.channelsOfCategory(id) },
                                 loadGuide = { list -> vm.guideOfChannels(list) },
+                                onToggleTap = { vm.setCategoryTap(if (it) tv.own.owntv.core.model.HomeCategoryTap.OPEN_LIVE else tv.own.owntv.core.model.HomeCategoryTap.EXPAND_HERE) },
                                 onPlayChannel = onPlayChannel,
                             )
 

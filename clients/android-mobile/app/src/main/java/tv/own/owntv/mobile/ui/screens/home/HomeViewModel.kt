@@ -86,6 +86,14 @@ class HomeViewModel(
     suspend fun channelsOfCategory(categoryId: Long): List<tv.own.owntv.core.database.entity.ChannelEntity> =
         channelDao.channelsAfterCategory(categoryId, Int.MIN_VALUE, -1L, 400)
 
+    /** Owner 18.12 (parity with the TV): the quick switch beside the category heading. */
+    fun setCategoryTap(tap: tv.own.owntv.core.model.HomeCategoryTap) {
+        viewModelScope.launch {
+            val pid = profileId.value
+            if (pid >= 0) settings.updateHomeConfig(pid) { it.copy(categoryTap = tap) }
+        }
+    }
+
     /** The same channels with what is on now, for a category opened right on Home. */
     suspend fun guideOfChannels(channels: List<tv.own.owntv.core.database.entity.ChannelEntity>): GuideSliceState {
         val pid = profileId.value

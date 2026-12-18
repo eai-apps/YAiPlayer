@@ -158,6 +158,14 @@ class HomeViewModel(
     suspend fun channelsOfCategory(categoryId: Long): List<tv.own.owntv.core.database.entity.ChannelEntity> =
         channelDao.channelsAfterCategory(categoryId, Int.MIN_VALUE, -1L, 400)
 
+    /** Owner 18.12: the quick switch beside «Категории каналов» on Home — the same setting as in Settings → Layout → Home. */
+    fun setCategoryTap(tap: tv.own.owntv.core.model.HomeCategoryTap) {
+        viewModelScope.launch {
+            val pid = currentProfileId() ?: return@launch
+            settings.updateHomeConfig(pid) { it.copy(categoryTap = tap) }
+        }
+    }
+
     /** The same channels with their current programmes, so an opened category can say what is on now. */
     suspend fun guideOfChannels(channels: List<tv.own.owntv.core.database.entity.ChannelEntity>): tv.own.owntv.core.home.GuideSliceState {
         val pid = currentProfileId() ?: return tv.own.owntv.core.home.GuideSliceState()
