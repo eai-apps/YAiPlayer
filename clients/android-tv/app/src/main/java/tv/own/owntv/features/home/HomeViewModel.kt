@@ -158,6 +158,12 @@ class HomeViewModel(
     suspend fun channelsOfCategory(categoryId: Long): List<tv.own.owntv.core.database.entity.ChannelEntity> =
         channelDao.channelsAfterCategory(categoryId, Int.MIN_VALUE, -1L, 400)
 
+    /** The same channels with their current programmes, so an opened category can say what is on now. */
+    suspend fun guideOfChannels(channels: List<tv.own.owntv.core.database.entity.ChannelEntity>): tv.own.owntv.core.home.GuideSliceState {
+        val pid = currentProfileId() ?: return tv.own.owntv.core.home.GuideSliceState()
+        return feed.guideOf(pid, channels)
+    }
+
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 

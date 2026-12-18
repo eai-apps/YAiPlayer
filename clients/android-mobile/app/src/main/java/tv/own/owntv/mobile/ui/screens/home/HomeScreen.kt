@@ -333,6 +333,7 @@ fun HomeScreen(
                         onOpen = onOpenLiveCategory,
                         expandHere = state.config.categoryTap == tv.own.owntv.core.model.HomeCategoryTap.EXPAND_HERE,
                         loadChannels = { id -> vm.channelsOfCategory(id) },
+                        loadGuide = { list -> vm.guideOfChannels(list) },
                         onPlayChannel = onOpenChannel,
                     )
                 }
@@ -851,6 +852,7 @@ private fun CategoryTiles(
     onOpen: (Long) -> Unit,
     expandHere: Boolean = false,
     loadChannels: suspend (Long) -> List<ChannelEntity> = { emptyList() },
+    loadGuide: suspend (List<ChannelEntity>) -> GuideSliceState = { GuideSliceState() },
     onPlayChannel: (Long) -> Unit = {},
 ) {
     val palette = LocalStagePalette.current
@@ -858,10 +860,12 @@ private fun CategoryTiles(
     // on, a tap opens that category's channels under its row of tiles, and a second tap closes them.
     var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
     val openId = if (expandHere) expanded else null
-    val channels by androidx.compose.runtime.produceState(emptyList<ChannelEntity>(), openId) {
-        value = emptyList()
-        value = openId?.let { loadChannels(it) }.orEmpty()
+    val opened by androidx.compose.runtime.produceState<Pair<List<ChannelEntity>, GuideSliceState>>(emptyList<ChannelEntity>() to GuideSliceState(), openId) {
+        value = emptyList<ChannelEntity>() to GuideSliceState()
+        value = openId?.let { id -> loadChannels(id).take(120).let { it to loadGuide(it) } } ?: value
     }
+    val channels = opened.first
+    val openGuide = opened.second
     Column {
         RowHeading(title, count = categories.size)
         categories.chunked(2).forEach { pair ->
@@ -929,11 +933,15 @@ private fun CategoryTiles(
                             fallback = { StageIcon(MobileIcons.LiveTv, 20.dp, palette.dim) },
                             modifier = Modifier.size(46.dp, 34.dp),
                         )
-                        Text(
-                            tv.own.owntv.core.live.ProviderTags.parse(channel.name).name.ifBlank { channel.name },
-                            style = stageText(14f, 700), color = palette.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                tv.own.owntv.core.live.ProviderTags.parse(channel.name).name.ifBlank { channel.name },
+                                style = stageText(14f, 700), color = palette.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            openGuide.programmes[channel.id]?.firstOrNull { openGuide.now in it.startMs until it.stopMs }?.let { p ->
+                                Text(p.title, style = stageText(12f, 500), color = palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                     }
                 }
             }

@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -32,6 +36,7 @@ import androidx.tv.material3.Text
 import tv.own.owntv.R
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.home.ChannelRail
+import tv.own.owntv.core.home.GuideSliceState
 import tv.own.owntv.core.live.ProviderTags
 import tv.own.owntv.ui.stage.StageStill
 import tv.own.owntv.ui.stage.stageStillBack
@@ -58,15 +63,21 @@ internal fun HomeCategoryTiles(
     modifier: Modifier = Modifier,
     expandHere: Boolean = false,
     loadChannels: suspend (Long) -> List<ChannelEntity> = { emptyList() },
+    loadGuide: suspend (List<ChannelEntity>) -> GuideSliceState = { GuideSliceState() },
     onPlayChannel: (Long, List<ChannelEntity>) -> Unit = { _, _ -> },
 ) {
     if (categories.isEmpty()) return
     var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
     // Turning the setting off while a category is open must not leave it open.
     val openId = if (expandHere) expanded else null
-    val channels by produceState(emptyList<ChannelEntity>(), openId) {
-        value = emptyList()
-        value = openId?.let { loadChannels(it) }.orEmpty()
+    // One load per opened category: the channels and what is on now. Until it lands a placeholder of the
+    // row's own height is drawn, so the tiles below do not jump while the focus is on a tile above.
+    val opened by produceState<Pair<List<ChannelEntity>, GuideSliceState>?>(null, openId) {
+        value = null
+        value = openId?.let { id ->
+            val list = loadChannels(id)
+            list to loadGuide(list)
+        }
     }
     Column(modifier) {
         HomeRowHeader(title, small = categories.size.toString(), start = start)
@@ -97,18 +108,24 @@ internal fun HomeCategoryTiles(
                     }
                 }
             }
-            if (openId != null && chunk.any { it.categoryId == openId } && channels.isNotEmpty()) {
-                channels.chunked(CHANNELS_PER_ROW).forEach { line ->
-                    Row(
+            if (openId != null && chunk.any { it.categoryId == openId }) {
+                val (list, guide) = opened ?: (emptyList<ChannelEntity>() to GuideSliceState())
+                if (opened == null || list.isEmpty()) {
+                    Spacer(Modifier.height(132.mpx + 16.mpx))
+                } else {
+                    // One scrolling row, like every other rail: a few hundred channels are not all composed at once.
+                    LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(20.mpx),
-                        modifier = Modifier.padding(start = start, end = 64.mpx, bottom = 16.mpx).focusGroup(),
+                        contentPadding = PaddingValues(start = start, end = 64.mpx),
+                        modifier = Modifier.padding(bottom = 16.mpx).focusRestorer().focusGroup(),
                     ) {
-                        line.forEach { channel ->
+                        items(list, key = { it.id }) { channel ->
                             OnNowCard(
                                 channel = channel,
-                                programme = null,
-                                now = 0L,
-                                onClick = { onPlayChannel(channel.id, channels) },
+                                programme = guide.programmes[channel.id].orEmpty()
+                                    .lastOrNull { guide.now in it.startMs until it.stopMs },
+                                now = guide.now,
+                                onClick = { onPlayChannel(channel.id, list) },
                                 modifier = Modifier.onFocusChanged { if (it.hasFocus) onFocus() },
                             )
                         }
@@ -120,7 +137,6 @@ internal fun HomeCategoryTiles(
 }
 
 private const val TILES_PER_ROW = 5
-private const val CHANNELS_PER_ROW = 4
 
 /** The still of a category card: a soft gradient (its hue follows the category, so neighbours differ) and the name. */
 @Composable

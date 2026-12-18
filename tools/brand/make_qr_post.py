@@ -28,20 +28,20 @@ m = Image.new("L", (96, 96), 0); ImageDraw.Draw(m).rounded_rectangle((0, 0, 95, 
 bg.paste(logo, (80, 64), m)
 d.text((196, 80), "YAiPlayer", font=f(B, 40), fill="white")
 
-d.text((80, 216), "Плейлист в телевизор", font=f(B, 54), fill="white")
-d.text((80, 282), "за 2 секунды", font=f(B, 54), fill=(82, 219, 200))
-d.text((80, 396), "Наведите камеру телефона на QR-код.", font=f(M, 30), fill=(206, 220, 216))
-d.text((80, 440), "Ссылка на плейлист, портал или сам файл —", font=f(M, 30), fill=(206, 220, 216))
-d.text((80, 484), "без набора кнопками на пульте.", font=f(M, 30), fill=(206, 220, 216))
+d.text((80, 170), "Добавь плейлист", font=f(B, 54), fill="white")
+d.text((80, 234), "в телевизор", font=f(B, 54), fill="white")
+d.text((80, 298), "за 2 секунды", font=f(B, 54), fill=(82, 219, 200))
+for i, t in enumerate(("Не хочешь регистрироваться? В гостевом режиме",
+                       "наведи камеру на QR-код и добавь плейлист",
+                       "с телефона — без набора кнопками пульта.")):
+    d.text((80, 392 + i * 38), t, font=f(M, 27), fill=(206, 220, 216))
 
-def pill(x, y, text):
-    ft = f(M, 24); w = int(d.textlength(text, font=ft)) + 44
-    d.rounded_rectangle((x, y, x + w, y + 52), radius=26, fill=(255, 255, 255, 26), outline=(82, 219, 200, 140), width=2)
-    d.text((x + 22, y + 12), text, font=ft, fill="white")
-    return x + w + 14
-x = 80
-for t in ("Без регистрации", "Stalker-портал", "Файл с телефона"):
-    x = pill(x, 590, t)
+# recommendation band
+d.rounded_rectangle((80, 536, 960, 672), radius=24, fill=(82, 219, 200, 30), outline=(82, 219, 200, 170), width=2)
+d.text((108, 554), "Рекомендуем: создайте логин на сайте или в приложении", font=f(B, 25), fill=(82, 219, 200))
+for i, t in enumerate(("Плейлист вводится один раз — и сам появляется",
+                       "на телевизоре, телефоне и сайте. Больше ничего вводить не нужно.")):
+    d.text((108, 596 + i * 34), t, font=f(M, 23), fill="white")
 
 # TV with a QR on screen
 tx, ty, tw, th = 800, 110, 400, 270

@@ -661,6 +661,7 @@ fun HomeScreen(
                                 modifier = rowModifier,
                                 expandHere = state.config.categoryTap == tv.own.owntv.core.model.HomeCategoryTap.EXPAND_HERE,
                                 loadChannels = { id -> vm.channelsOfCategory(id) },
+                                loadGuide = { list -> vm.guideOfChannels(list) },
                                 onPlayChannel = onPlayChannel,
                             )
 

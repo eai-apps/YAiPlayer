@@ -672,6 +672,10 @@ class HomeFeedReader(
         return result
     }
 
+    /** Owner 18.12 (п.233): what is on now for the channels of a category opened right on Home. */
+    suspend fun guideOf(profileId: Long, channels: List<ChannelEntity>): GuideSliceState =
+        withContext(Dispatchers.IO) { liveGuide(profileId, emptySet(), channels) }
+
     /** A live rail in "On now" mode: six hours of guide for the channels it is about to draw. */
     private suspend fun liveGuide(
         profileId: Long,
