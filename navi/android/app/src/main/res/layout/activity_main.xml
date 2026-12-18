@@ -99,26 +99,16 @@
 
             <Button
                 android:id="@+id/error_retry"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/navi_error_primary"
-                android:fontFamily="@font/onest_semibold"
-                android:minHeight="48dp"
+                style="@style/NaviSettingsButton"
+                android:layout_marginTop="0dp"
+                android:background="@drawable/navi_glass_primary"
                 android:text="@string/retry"
-                android:textAllCaps="false"
                 android:textColor="@color/phone_settings_on_accent" />
 
             <Button
                 android:id="@+id/error_settings"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/navi_error_secondary"
-                android:fontFamily="@font/onest_semibold"
-                android:minHeight="48dp"
-                android:text="@string/settings_title"
-                android:textAllCaps="false"
-                android:textColor="@color/phone_settings_text" />
+                style="@style/NaviSettingsButton"
+                android:text="@string/settings_title" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

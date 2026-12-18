@@ -1,11 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_focused="true">
-        <shape>
-            <solid android:color="#16302B" />
-            <stroke android:width="3dp" android:color="#52DBC8" />
-            <corners android:radius="10dp" />
-        </shape>
-    </item>
-    <item android:drawable="@drawable/phone_settings_secondary" />
+    <item android:drawable="@drawable/navi_glass_button" />
 </selector>

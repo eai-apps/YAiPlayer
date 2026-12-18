@@ -1007,9 +1007,9 @@ public class MainActivity extends ComponentActivity {
 
     private Intent playbackIntent(String id, Object payload) {
         if (!prefs.nativePlayback() || !resumed || !pageReady || nativePlaybackId != null) return null;
+        // The default engine is ExoPlayer. MPV starts only when that engine is selected.
         if ("mpv".equals(prefs.playerEngine())) return mpvIntent(id, payload);
-        Intent exo = NativePlaybackRequest.toIntent(this, payload);
-        return exo != null ? exo : mpvIntent(id, payload);
+        return NativePlaybackRequest.toIntent(this, payload);
     }
 
     private Intent mpvIntent(String id, Object payload) {

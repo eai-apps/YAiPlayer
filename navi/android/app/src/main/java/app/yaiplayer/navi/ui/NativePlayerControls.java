@@ -47,7 +47,12 @@ final class NativePlayerControls {
             view.setPadding(padding + cutout.left, padding + cutout.top, padding + cutout.right, padding);
             return insets;
         });
-        activity.findViewById(R.id.native_back).setOnClickListener(button -> activity.finish());
+        View back = activity.findViewById(R.id.native_back);
+        back.setOnClickListener(button -> activity.finish());
+        int playId = androidx.media3.ui.R.id.exo_play_pause;
+        for (View control : new View[] { back, audio, subtitles, quality, picture, activity.findViewById(R.id.native_mute) }) {
+            control.setNextFocusDownId(playId);
+        }
         audio.setOnClickListener(button -> showTracks(C.TRACK_TYPE_AUDIO, R.string.native_playback_audio, audio));
         subtitles.setOnClickListener(button -> showTracks(C.TRACK_TYPE_TEXT, R.string.native_playback_subtitles, subtitles));
         quality.setOnClickListener(button -> showQuality());

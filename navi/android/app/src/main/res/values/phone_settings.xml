@@ -66,7 +66,10 @@
         <item name="android:paddingTop">8dp</item>
         <item name="android:paddingBottom">8dp</item>
         <item name="android:stateListAnimator">@null</item>
-        <item name="android:background">@drawable/phone_settings_secondary</item>
+        <item name="android:background">@drawable/navi_glass_button</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+        <item name="android:defaultFocusHighlightEnabled">false</item>
         <item name="android:fontFamily">@font/onest_semibold</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:letterSpacing">0</item>
@@ -75,15 +78,16 @@
     </style>
 
     <style name="PhoneSettingsButton.Primary">
-        <item name="android:background">@drawable/phone_settings_primary</item>
+        <item name="android:background">@drawable/navi_glass_primary</item>
         <item name="android:textColor">@color/phone_settings_on_accent</item>
     </style>
 
     <style name="PhoneSettingsButton.Row">
-        <item name="android:background">?android:attr/selectableItemBackground</item>
+        <item name="android:background">@drawable/navi_glass_row</item>
         <item name="android:gravity">start|center_vertical</item>
-        <item name="android:paddingStart">0dp</item>
-        <item name="android:paddingEnd">0dp</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:layout_marginTop">6dp</item>
         <item name="android:textColor">@color/phone_settings_accent</item>
     </style>
 
@@ -94,6 +98,7 @@
     </style>
 
     <style name="PhoneSettingsButton.Danger" parent="PhoneSettingsButton.Row">
+        <item name="android:background">@drawable/navi_glass_danger</item>
         <item name="android:textColor">@color/phone_settings_danger</item>
     </style>
 

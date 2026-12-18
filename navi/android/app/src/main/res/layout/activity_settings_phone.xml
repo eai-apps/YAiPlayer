@@ -99,9 +99,11 @@
                         android:minWidth="48dp"
                         android:minHeight="48dp"
                         android:padding="12dp"
-                        android:background="@drawable/phone_settings_secondary"
+                        android:background="@drawable/navi_glass_icon"
+                        android:clickable="true"
+                        android:focusable="true"
                         android:src="@drawable/ic_qr_code_scanner"
-                        android:tint="@color/phone_settings_button_text"
+                        android:tint="@color/navi_glass_icon_tint"
                         android:contentDescription="@string/scan_qr"
                         android:tooltipText="@string/scan_qr"
                         android:visibility="gone" />

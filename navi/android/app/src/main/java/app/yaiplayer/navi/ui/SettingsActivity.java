@@ -268,14 +268,8 @@ public class SettingsActivity extends Activity {
         heading.setPadding(0, (int) (16 * getResources().getDisplayMetrics().density), 0, 0);
         RadioGroup group = new RadioGroup(this);
         group.setOrientation(RadioGroup.VERTICAL);
-        RadioButton exo = new RadioButton(this);
-        RadioButton mpv = new RadioButton(this);
-        exo.setId(View.generateViewId());
-        mpv.setId(View.generateViewId());
-        exo.setText(R.string.player_engine_exo);
-        mpv.setText(R.string.player_engine_mpv);
-        exo.setTextColor(0xFFF5F5F7);
-        mpv.setTextColor(0xFFF5F5F7);
+        RadioButton exo = choice(R.string.player_engine_exo);
+        RadioButton mpv = choice(R.string.player_engine_mpv);
         int min = (int) (48 * getResources().getDisplayMetrics().density);
         exo.setMinHeight(min);
         mpv.setMinHeight(min);
@@ -291,21 +285,35 @@ public class SettingsActivity extends Activity {
         parent.addView(group, at + 1);
     }
 
+    private RadioButton choice(int label) {
+        return choice(getString(label));
+    }
+
+    private RadioButton choice(CharSequence label) {
+        RadioButton button = new RadioButton(this, null, 0, tvDevice ? R.style.SettingsRadio : R.style.PhoneSettingsChoice);
+        button.setId(View.generateViewId());
+        button.setText(label);
+        return button;
+    }
+
     private void addUpdateCheck() {
         Button button = new Button(this);
         button.setText(R.string.update_check);
         int min = (int) (48 * getResources().getDisplayMetrics().density);
         button.setMinHeight(min);
         button.setAllCaps(false);
-        if (!tvDevice) {
-            button.setBackgroundResource(R.drawable.phone_settings_primary);
-            button.setTextColor(0xFF04211C);
-            button.setTypeface(getResources().getFont(R.font.onest_semibold));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            params.topMargin = (int) (16 * getResources().getDisplayMetrics().density);
-            button.setLayoutParams(params);
-        }
+        button.setFocusable(true);
+        button.setClickable(true);
+        button.setStateListAnimator(null);
+        button.setBackgroundResource(tvDevice ? R.drawable.navi_glass_button : R.drawable.navi_glass_primary);
+        button.setTextColor(tvDevice
+            ? getColorStateList(R.color.navi_glass_text)
+            : android.content.res.ColorStateList.valueOf(getColor(R.color.phone_settings_on_accent)));
+        button.setTypeface(getResources().getFont(R.font.onest_semibold));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.topMargin = (int) (16 * getResources().getDisplayMetrics().density);
+        button.setLayoutParams(params);
         button.setOnClickListener(v -> NaviUpdates.check(this, true));
         LinearLayout content = findViewById(R.id.settings_content);
         View done = findViewById(R.id.done);
@@ -333,15 +341,13 @@ public class SettingsActivity extends Activity {
 
     private void setupTvPlayers(List<ExternalPlayer.Candidate> players) {
         final RadioGroup playerGroup = findViewById(R.id.player_group);
-        RadioButton chooser = new RadioButton(this);
-        chooser.setText(R.string.player_system_chooser);
+        RadioButton chooser = choice(R.string.player_system_chooser);
         chooser.setTag("");
         playerGroup.addView(chooser);
         String preferred = prefs.externalPlayerPackage();
         boolean matched = false;
         for (ExternalPlayer.Candidate candidate : players) {
-            RadioButton button = new RadioButton(this);
-            button.setText(candidate.label + "  (" + candidate.packageName + ")");
+            RadioButton button = choice(candidate.label + "  (" + candidate.packageName + ")");
             button.setTag(candidate.packageName);
             playerGroup.addView(button);
             if (candidate.packageName.equals(preferred)) {

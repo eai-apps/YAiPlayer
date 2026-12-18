@@ -2,13 +2,15 @@ package app.yaiplayer.navi.ui;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
-import android.view.View;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
+import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
@@ -35,6 +37,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     private boolean created;
     private boolean paused;
     private Button playButton;
+    private Surface pendingSurface;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -56,9 +59,20 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         surface.setId(surfaceId);
         root.addView(surface, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        root.addView(controlBar(surfaceId), new FrameLayout.LayoutParams(
+        LinearLayout bar = controlBar(surfaceId);
+        root.addView(bar, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         setContentView(root);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            getWindow().setDecorFitsSystemWindows(false);
+            int pad = Math.round(8 * getResources().getDisplayMetrics().density);
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
+                android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout());
+                bar.setPadding(pad + safe.left, pad, pad + safe.right, pad + safe.bottom);
+                return insets;
+            });
+        }
         surface.setNextFocusUpId(playButton.getId());
         surface.setFocusable(true);
         surface.getHolder().addCallback(this);
@@ -75,6 +89,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             MPVLib.init();
             created = true;
             applyHeaders(headers);
+            attach(pendingSurface);
             MPVLib.addObserver(this);
             MPVLib.command(new String[] {"loadfile", url});
         } catch (Throwable error) {
@@ -85,12 +100,14 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
 
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
-        attach(holder.getSurface());
+        pendingSurface = holder.getSurface();
+        attach(pendingSurface);
     }
 
     @Override
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-        attach(holder.getSurface());
+        pendingSurface = holder.getSurface();
+        attach(pendingSurface);
         if (created) {
             MPVLib.setPropertyString("android-surface-size", width + "x" + height);
         }
@@ -98,6 +115,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
 
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
+        pendingSurface = null;
         if (created) MPVLib.setPropertyString("vo", "null");
     }
 
@@ -106,13 +124,20 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(0xE6040E0B);
+        bar.setBackgroundResource(R.drawable.navi_glass_bar);
         bar.setPadding(pad, pad, pad, pad);
-        bar.addView(playerButton(R.string.mpv_back, surfaceId, v -> finish()));
+        bar.setFocusable(false);
+        Button back = playerButton(R.string.mpv_back, surfaceId, v -> finish());
         playButton = playerButton(R.string.mpv_pause, surfaceId, v -> togglePause());
-        bar.addView(playButton);
-        bar.addView(playerButton(R.string.mpv_rewind, surfaceId, v -> seek(-10)));
-        bar.addView(playerButton(R.string.mpv_forward, surfaceId, v -> seek(10)));
+        Button rewind = playerButton(R.string.mpv_rewind, surfaceId, v -> seek(-10));
+        Button forward = playerButton(R.string.mpv_forward, surfaceId, v -> seek(10));
+        Button[] row = { back, playButton, rewind, forward };
+        for (int i = 0; i < row.length; i++) {
+            row[i].setNextFocusLeftId(row[Math.max(0, i - 1)].getId());
+            row[i].setNextFocusRightId(row[Math.min(row.length - 1, i + 1)].getId());
+            row[i].setNextFocusUpId(row[i].getId());
+            bar.addView(row[i]);
+        }
         return bar;
     }
 
@@ -122,7 +147,15 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         button.setText(label);
         button.setNextFocusDownId(surfaceId);
         button.setAllCaps(false);
-        button.setMinHeight(Math.round(48 * getResources().getDisplayMetrics().density));
+        button.setFocusable(true);
+        button.setClickable(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) button.setDefaultFocusHighlightEnabled(false);
+        button.setTypeface(getResources().getFont(R.font.onest_semibold));
+        int min = Math.round(48 * getResources().getDisplayMetrics().density);
+        button.setMinHeight(min);
+        button.setMinimumHeight(min);
+        int side = Math.round(8 * getResources().getDisplayMetrics().density);
+        button.setPadding(side, 0, side, 0);
         button.setBackgroundResource(R.drawable.navi_player_button);
         button.setTextColor(getResources().getColorStateList(R.color.navi_player_button_text, getTheme()));
         button.setOnClickListener(action);

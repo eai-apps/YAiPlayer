@@ -158,7 +158,7 @@
         <item>4:3</item>
     </string-array>
     <string name="player_engine_title">Player</string>
-    <string name="player_engine_exo">Built-in player</string>
+    <string name="player_engine_exo">ExoPlayer</string>
     <string name="player_engine_mpv">MPV</string>
     <string name="update_check">Check for update</string>
     <string name="update_title">Version %1$s is available</string>

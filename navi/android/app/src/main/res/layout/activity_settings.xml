@@ -25,21 +25,15 @@
 
         <TextView style="@style/SettingsSection" android:text="@string/connection_title" />
         <TextView style="@style/SettingsHint" android:text="@string/connection_hint" />
-        <EditText android:id="@+id/host_address" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:singleLine="true"
-            android:inputType="textUri" android:hint="https://server.example" />
+        <EditText android:id="@+id/host_address" style="@style/NaviSettingsField"
+            android:singleLine="true" android:inputType="textUri" android:hint="https://server.example" />
         <TextView style="@style/SettingsHint" android:text="@string/approval_address_hint" />
-        <EditText android:id="@+id/approval_address" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:singleLine="true"
-            android:inputType="textUri" android:hint="https://server.example" />
-        <Button android:id="@+id/pair_host" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="@string/pair_host" />
-        <Button android:id="@+id/connect_host" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="@string/connect_host" />
-        <Button android:id="@+id/local_library" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="@string/local_library" />
-        <Button android:id="@+id/scan_tv" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="@string/scan_tv" />
+        <EditText android:id="@+id/approval_address" style="@style/NaviSettingsField"
+            android:singleLine="true" android:inputType="textUri" android:hint="https://server.example" />
+        <Button android:id="@+id/pair_host" style="@style/NaviSettingsButton" android:text="@string/pair_host" />
+        <Button android:id="@+id/connect_host" style="@style/NaviSettingsButton" android:text="@string/connect_host" />
+        <Button android:id="@+id/local_library" style="@style/NaviSettingsButton" android:text="@string/local_library" />
+        <Button android:id="@+id/scan_tv" style="@style/NaviSettingsButton" android:text="@string/scan_tv" />
         <TextView android:id="@+id/connection_status" style="@style/SettingsHint" />
 
         <TextView
@@ -141,9 +135,7 @@
 
         <Button
             android:id="@+id/reset_data"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            style="@style/NaviSettingsButton"
             android:text="@string/reset_title" />
 
         <TextView
@@ -157,10 +149,8 @@
 
         <Button
             android:id="@+id/done"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/NaviSettingsButton"
             android:layout_marginTop="32dp"
-            android:minWidth="200dp"
             android:text="@string/done" />
     </LinearLayout>
 </ScrollView>

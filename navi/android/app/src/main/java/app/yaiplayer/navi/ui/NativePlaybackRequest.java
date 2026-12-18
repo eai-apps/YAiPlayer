@@ -55,12 +55,12 @@ final class NativePlaybackRequest {
         Map<?, ?> request = (Map<?, ?>) payload;
         String url = text(request.get("url"));
         HttpUrl stream = HttpUrl.parse(url);
-        if (stream == null || !stream.username().isEmpty() || !stream.password().isEmpty()) return null;
-        boolean hls = Boolean.TRUE.equals(request.get("hls"));
+        if (stream == null) return null;
+        String scheme = stream.scheme();
+        if (!"https".equals(scheme) && !"http".equals(scheme)) return null;
         int sourceType = Util.inferContentType(Uri.parse(stream.toString()));
-        boolean dash = sourceType == C.CONTENT_TYPE_DASH;
-        if (sourceType != C.CONTENT_TYPE_HLS && sourceType != C.CONTENT_TYPE_OTHER && !dash
-            && !(sourceType == C.CONTENT_TYPE_SS && hls)) return null;
+        boolean dash = Boolean.TRUE.equals(request.get("dash")) || sourceType == C.CONTENT_TYPE_DASH;
+        boolean hls = !dash && (Boolean.TRUE.equals(request.get("hls")) || sourceType == C.CONTENT_TYPE_HLS);
         Bundle headers = providerHeaders(request.get("headers"));
         return new Intent(context, NativePlayerActivity.class)
             .putExtra("url", stream.toString())

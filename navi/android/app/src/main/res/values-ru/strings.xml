@@ -4,7 +4,7 @@
     <string name="settings_title">YAiPlayer Navi</string>
     <string name="loading">Загрузка YAiPlayer Navi…</string>
     <string name="player_engine_title">Плеер</string>
-    <string name="player_engine_exo">Встроенный плеер</string>
+    <string name="player_engine_exo">ExoPlayer</string>
     <string name="player_engine_mpv">MPV</string>
     <string name="update_check">Проверить обновление</string>
     <string name="update_title">Доступна версия %1$s</string>
