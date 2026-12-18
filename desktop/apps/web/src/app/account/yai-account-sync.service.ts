@@ -364,7 +364,12 @@ export class YaiAccountSyncService {
             return;
         }
         if (op.op === 'upsert-favorite' && op.items && op.localSourceId) {
-            await this.applyFavorites(op.localSourceId, op.items, op.recordId);
+            await this.applyFavorites(
+                op.localSourceId,
+                op.items,
+                op.recordId,
+                (op as { merge?: boolean }).merge === true
+            );
         }
         if (op.op === 'ensure-profile' && op.serverId && op.isMain === false && !op.localId) {
             try {
@@ -385,7 +390,8 @@ export class YaiAccountSyncService {
     private async applyFavorites(
         localId: string,
         items: FavoriteItem[],
-        recordId?: string
+        recordId?: string,
+        merge = false
     ): Promise<void> {
         const playlists = this.injector.get(PlaylistsService);
         const playlist = (await firstValueFrom(playlists.getPlaylist(localId)).catch(
@@ -401,7 +407,22 @@ export class YaiAccountSyncService {
             const database = this.injector.get(DatabaseService);
             const episodes = items.filter((item) => item.t === 'EPISODE');
             const ready = items.filter((item) => item.t !== 'EPISODE' && item.rid);
-            const snapshots: XtreamBackupFavoriteItem[] = ready.map((item) => ({
+            const haveXtream = merge
+                ? new Set(
+                      (await database.getFavorites(localId).catch(() => [])).map(
+                          (row) => `${row.type}:${row.xtream_id}`
+                      )
+                  )
+                : null;
+            const wanted = haveXtream
+                ? ready.filter(
+                      (item) =>
+                          !haveXtream.has(
+                              `${item.t === 'MOVIE' ? 'movie' : item.t === 'SERIES' ? 'series' : 'live'}:${item.rid}`
+                          )
+                  )
+                : ready;
+            const snapshots: XtreamBackupFavoriteItem[] = wanted.map((item) => ({
                 contentType: item.t === 'MOVIE' ? 'movie' : item.t === 'SERIES' ? 'series' : 'live',
                 xtreamId: Number(item.rid),
                 addedAt: new Date(item.at || Date.now()).toISOString(),
@@ -410,6 +431,7 @@ export class YaiAccountSyncService {
             if (snapshots.length) {
                 await database.restoreXtreamFavoriteSnapshots(localId, snapshots);
             }
+            if (merge) return;
             const current = await database.getFavorites(localId);
             const keep = new Set(ready.map((item) => item.rid));
             for (const row of current) {
@@ -443,6 +465,17 @@ export class YaiAccountSyncService {
                 else unresolved.push(item);
             }
             this.pending.set(localId, unresolved);
+            if (merge) {
+                const have = new Set(
+                    (playlist.favorites ?? []).filter(
+                        (entry): entry is string => typeof entry === 'string'
+                    )
+                );
+                const missing = urls.filter((url) => !have.has(url));
+                if (missing.length === 0) return;
+                urls.length = 0;
+                urls.push(...have, ...missing);
+            }
             this.store.dispatch(
                 PlaylistActions.updatePlaylistMeta({
                     playlist: { ...playlist, favorites: urls } as PlaylistMetaUpdate,
@@ -462,9 +495,21 @@ export class YaiAccountSyncService {
             localId,
             items.filter((item) => item.t === 'EPISODE')
         );
+        let nextItems: unknown[] = portalItems;
+        if (merge) {
+            const existing = (playlist.favorites ?? []) as unknown[];
+            const haveIds = new Set(
+                existing
+                    .filter((entry): entry is StalkerPortalItem => typeof entry === 'object' && entry !== null)
+                    .map((entry) => String(entry.id ?? entry.stream_id ?? entry.movie_id ?? entry.series_id ?? ''))
+            );
+            const missing = portalItems.filter((entry) => !haveIds.has(String(entry.id)));
+            if (missing.length === 0) return;
+            nextItems = [...existing, ...missing];
+        }
         this.store.dispatch(
             PlaylistActions.updatePlaylistMeta({
-                playlist: { ...playlist, favorites: portalItems } as PlaylistMetaUpdate,
+                playlist: { ...playlist, favorites: nextItems } as PlaylistMetaUpdate,
             })
         );
     }

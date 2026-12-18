@@ -63,6 +63,8 @@ export type ApplyOp =
           localProfileId?: string;
           items: FavoriteItem[];
           rev: number;
+          /** Add what is missing locally; never remove or replace. */
+          merge?: boolean;
       }
     | {
           op: 'delete-favorite';
@@ -593,6 +595,34 @@ export async function runSync(
             localProfileId: DEFAULT_PROFILE,
             items: asItems(pick.items) as FavoriteItem[],
             rev: pick.rev,
+        });
+    }
+
+    // Favourites already agreed with the server are offered to this
+    // computer again on every pass, merged into what is stored locally and
+    // only where something is missing: a pass that ran before the playlist's
+    // channels were loaded (or before a restart) left them waiting in memory
+    // only, and the server has nothing new to say, so they never came back.
+    for (const [sourceRid, profileId] of Object.entries(
+        state.favoriteProfileBySource ?? {}
+    )) {
+        if (touchedSources.has(sourceRid)) continue;
+        const link = linkByRecord.get(sourceRid);
+        if (!link?.localId) continue;
+        const entry = [...favoriteById.values()].find(
+            (item) => item.sourceRid === sourceRid && item.profileId === profileId
+        );
+        if (!entry || !entry.items?.length) continue;
+        ops.push({
+            op: 'upsert-favorite',
+            recordId: entry.id,
+            sourceRecordId: sourceRid,
+            localSourceId: link.localId,
+            profileServerId: profileId,
+            localProfileId: DEFAULT_PROFILE,
+            items: asItems(entry.items) as FavoriteItem[],
+            rev: entry.rev,
+            merge: true,
         });
     }
 
