@@ -178,7 +178,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
 
     @Override
     protected void onDestroy() {
-        if (CURRENT.get() == this) CURRENT.clear();
+        CURRENT.compareAndSet(this, null);
         if (created) {
             try {
                 MPVLib.removeObserver(this);

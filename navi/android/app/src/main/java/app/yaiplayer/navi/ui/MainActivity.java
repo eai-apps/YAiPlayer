@@ -952,7 +952,7 @@ public class MainActivity extends ComponentActivity {
         webView.evaluateJavascript(script, null);
     }
 
-    void reply(String script) {
+    public void reply(String script) {
         runOnUiThread(() -> js(script));
     }
 
