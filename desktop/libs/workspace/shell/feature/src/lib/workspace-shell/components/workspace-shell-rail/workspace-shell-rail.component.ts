@@ -8,7 +8,7 @@ import {
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
     PortalRailLink,
@@ -83,12 +83,12 @@ export class WorkspaceShellRailComponent {
     );
 
     /** YAiPlayer Radio (desktop): the site's radio in its own window. */
-    readonly radioAvailable =
-        typeof window !== 'undefined' &&
-        typeof window.electron?.yaiRadioOpen === 'function';
+    readonly radioAvailable = true;
+
+    private readonly router = inject(Router);
 
     openRadio(): void {
-        void window.electron?.yaiRadioOpen?.();
+        void this.router.navigate(['/workspace/radio']);
     }
 
     refreshPlaylist(): void {

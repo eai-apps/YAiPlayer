@@ -125,6 +125,13 @@ export const routes: Routes = [
             ),
         children: [
             {
+                path: 'radio',
+                loadComponent: () =>
+                    import('./radio/radio-page.component').then(
+                        (m) => m.RadioPageComponent
+                    ),
+            },
+            {
                 path: '',
                 pathMatch: 'full',
                 redirectTo: workspaceEntryRedirect,
