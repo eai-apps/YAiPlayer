@@ -29,6 +29,9 @@ export interface UnifiedFavoriteChannel {
     /** Human-readable playlist name */
     playlistName: string;
 
+    /** Category / genre the channel is filed under, when known. */
+    categoryName?: string;
+
     /** Direct stream URL (M3U channels only) */
     streamUrl?: string;
 

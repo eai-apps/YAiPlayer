@@ -73,6 +73,7 @@ export function toUnifiedFavoriteChannel(
         sourceType: item.sourceType,
         playlistId: item.playlistId,
         playlistName: item.playlistName,
+        categoryName: item.categoryName,
         streamUrl: item.streamUrl,
         m3uChannel: item.m3uChannel,
         radio: item.radio,

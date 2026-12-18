@@ -10,8 +10,11 @@ import {
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import { FAVORITES_PLAYLIST_BRIDGE } from '@iptvnator/services/favorites-events';
 import type { ElectronBridgeFavoriteReorderUpdate } from '@iptvnator/shared/interfaces';
-import { inject, Injectable } from '@angular/core';
-import { StalkerCollectionMetadataService } from '@iptvnator/portal/stalker/data-access';
+import { inject, Injectable, Injector } from '@angular/core';
+import {
+    StalkerCollectionMetadataService,
+    StalkerGenreNamesService,
+} from '@iptvnator/portal/stalker/data-access';
 import { normalizeXtreamContentTypes } from '@iptvnator/shared/interfaces';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
@@ -45,6 +48,7 @@ import {
     UnifiedCollectionItem,
     xtreamContentType,
     XtreamFavoriteRow,
+    resolveStalkerLiveGenreId,
 } from '@iptvnator/portal/shared/util';
 import {
     XTREAM_DATA_SOURCE,
@@ -73,6 +77,7 @@ type StalkerPortalFavoriteItem = StalkerPortalItem & {
 @Injectable({ providedIn: 'root' })
 export class UnifiedFavoritesDataService {
     private readonly stalkerMetadata = inject(StalkerCollectionMetadataService);
+    private readonly injector = inject(Injector);
     private readonly favoriteSync = inject(FAVORITES_PLAYLIST_BRIDGE);
     private readonly store = inject(Store);
     private readonly dbService = inject(DatabaseService);
@@ -850,6 +855,18 @@ export class UnifiedFavoritesDataService {
         return meta ? this.extractStalkerFavorites(meta, strict) : [];
     }
 
+    private async genreNames(
+        playlist: PlaylistMeta
+    ): Promise<Map<string, string>> {
+        try {
+            return await this.injector
+                .get(StalkerGenreNamesService)
+                .names(playlist);
+        } catch {
+            return new Map<string, string>();
+        }
+    }
+
     private async extractStalkerFavorites(
         meta: PlaylistMeta,
         strict = false
@@ -873,6 +890,10 @@ export class UnifiedFavoritesDataService {
             ? playlist.favorites.filter(isStalkerItem)
             : [];
         const shared = this.favoriteSync.active();
+        const genreNames =
+            playlist && favs.some((fav) => !isStalkerRadioItem(fav))
+                ? await this.genreNames(playlist)
+                : new Map<string, string>();
 
         return favs.map((fav, index) => {
             const { kind, providerId, rowId } = stalkerFavoriteRowIdentity(
@@ -917,6 +938,17 @@ export class UnifiedFavoritesDataService {
                 stalkerMacAddress: playlist?.macAddress,
                 categoryId: fav.category_id,
                 stalkerItem: fav,
+                categoryName:
+                    ct === 'live' && !isRadio
+                        ? genreNames.get(
+                              String(
+                                  resolveStalkerLiveGenreId({
+                                      stalkerItem: fav,
+                                      categoryId: fav.category_id,
+                                  }) ?? ''
+                              )
+                          )
+                        : undefined,
                 ...(ct === 'live' && !isRadio
                     ? stalkerFavoriteArchive(fav)
                     : {}),
