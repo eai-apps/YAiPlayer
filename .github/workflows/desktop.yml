@@ -115,11 +115,37 @@ jobs:
           set -euo pipefail
           test -n "${WINDOWS_RUNTIME_URL}" && test -n "${WINDOWS_RUNTIME_SHA256}"
           pnpm embedded-mpv:stage-runtime:windows-archive -- "${WINDOWS_RUNTIME_URL}" "${WINDOWS_RUNTIME_SHA256}"
+      # macOS arm64 (Apple Silicon): libmpv is built from pinned LGPL sources
+      # (tools/embedded-mpv/build-macos-runtime.mjs) and cached by the hash of
+      # the build scripts. The x64 (Intel) package is made without it for now.
+      - name: Restore macOS Embedded MPV runtime
+        if: runner.os == 'macOS'
+        id: macmpvcache
+        uses: actions/cache@v4
+        with:
+          path: |
+            desktop/vendor/embedded-mpv/darwin-arm64/include
+            desktop/vendor/embedded-mpv/darwin-arm64/lib
+            desktop/vendor/embedded-mpv/darwin-arm64/runtime-manifest.json
+          key: yai-embedded-mpv-darwin-arm64-v1-${{ hashFiles('desktop/tools/embedded-mpv/build-macos-runtime.mjs', 'desktop/tools/embedded-mpv/download-pinned-source.mjs', 'desktop/tools/embedded-mpv/macos-source-patches.mjs', 'desktop/tools/embedded-mpv/macos-runtime-symbols.mjs', 'desktop/tools/embedded-mpv/stage-macos-runtime.mjs', 'desktop/tools/embedded-mpv/stage-runtime.mjs', 'desktop/tools/embedded-mpv/patches/**') }}
+      - name: Build macOS Embedded MPV runtime
+        if: runner.os == 'macOS' && steps.macmpvcache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = "arm64"
+          env -u GH_TOKEN brew install meson ninja pkg-config nasm autoconf automake libtool xz || true
+          for tool in meson ninja pkg-config nasm; do command -v "$tool"; done
+          rm -rf vendor/embedded-mpv/darwin-arm64
+          RUNTIME_PREFIX="${RUNNER_TEMP}/embedded-mpv-runtime/arm64/prefix"
+          pnpm embedded-mpv:build-runtime -- arm64 "${RUNTIME_PREFIX}"
+          env -u GH_TOKEN pnpm embedded-mpv:stage-runtime -- darwin arm64 "${RUNTIME_PREFIX}"
       - name: Build frontend and backend
         env:
-          IPTVNATOR_EMBEDDED_MPV_PLATFORM: ${{ runner.os == 'Windows' && 'win32' || '' }}
-          IPTVNATOR_EMBEDDED_MPV_ARCH: ${{ runner.os == 'Windows' && 'x64' || '' }}
-          IPTVNATOR_REQUIRE_EMBEDDED_MPV: ${{ runner.os == 'Windows' && '1' || '0' }}
+          IPTVNATOR_EMBEDDED_MPV_PLATFORM: ${{ runner.os == 'Windows' && 'win32' || 'darwin' }}
+          IPTVNATOR_EMBEDDED_MPV_ARCH: ${{ runner.os == 'Windows' && 'x64' || 'arm64' }}
+          IPTVNATOR_REQUIRE_EMBEDDED_MPV: '1'
         run: |
           set -euo pipefail
           build() {
@@ -140,12 +166,19 @@ jobs:
             test -f dist/apps/electron-backend/native/embedded_mpv.node
             test -f dist/apps/electron-backend/native/embedded-mpv-runtime.json
             ls dist/apps/electron-backend/native/lib/ | grep -Eiq '^(lib)?mpv(-2)?\.dll$'
+          else
+            echo "::group::Embedded MPV native output (mac arm64)"
+            find dist/apps/electron-backend/native -maxdepth 2 -type f | sort
+            echo "::endgroup::"
+            test -f dist/apps/electron-backend/native/embedded_mpv.node
+            test -f dist/apps/electron-backend/native/embedded-mpv-runtime.json
+            ls dist/apps/electron-backend/native/lib/ | grep -Eq '^libmpv.*\.dylib$'
           fi
       - name: Package
         env:
-          IPTVNATOR_EMBEDDED_MPV_PLATFORM: ${{ runner.os == 'Windows' && 'win32' || '' }}
-          IPTVNATOR_EMBEDDED_MPV_ARCH: ${{ runner.os == 'Windows' && 'x64' || '' }}
-          IPTVNATOR_REQUIRE_EMBEDDED_MPV: ${{ runner.os == 'Windows' && '1' || '0' }}
+          IPTVNATOR_EMBEDDED_MPV_PLATFORM: ${{ runner.os == 'Windows' && 'win32' || 'darwin' }}
+          IPTVNATOR_EMBEDDED_MPV_ARCH: ${{ runner.os == 'Windows' && 'x64' || 'arm64' }}
+          IPTVNATOR_REQUIRE_EMBEDDED_MPV: '1'
         run: |
           set -euo pipefail
           # nx-electron:make packs dist/apps, where the built main.js lives.
@@ -162,7 +195,17 @@ jobs:
             if [ -f dist/executables/latest-mac.yml ]; then
               cp dist/executables/latest-mac.yml "$RUNNER_TEMP/yai-mac/arm64/latest-mac.yml"
             fi
-            pnpm exec nx run electron-backend:make --arch=x64 --publishPolicy=never || return 1
+            # The arm64 libmpv must not go into the Intel package: ship the
+            # "unavailable" marker there, the app then uses the web players.
+            if [ ! -d "$RUNNER_TEMP/yai-mac-native-arm64" ]; then
+              cp -a dist/apps/electron-backend/native "$RUNNER_TEMP/yai-mac-native-arm64"
+            fi
+            rm -rf dist/apps/electron-backend/native
+            mkdir -p dist/apps/electron-backend/native
+            echo "Embedded MPV is not bundled for macOS x64 builds yet." > dist/apps/electron-backend/native/embedded-mpv-unavailable.txt
+            IPTVNATOR_REQUIRE_EMBEDDED_MPV=0 pnpm exec nx run electron-backend:make --arch=x64 --publishPolicy=never --excludeTaskDependencies --skip-nx-cache || return 1
+            rm -rf dist/apps/electron-backend/native
+            cp -a "$RUNNER_TEMP/yai-mac-native-arm64" dist/apps/electron-backend/native
             mkdir -p "$RUNNER_TEMP/yai-mac/x64"
             cp -a dist/executables/*.dmg dist/executables/*.zip dist/executables/*.blockmap "$RUNNER_TEMP/yai-mac/x64/" || true
             if [ -f dist/executables/latest-mac.yml ]; then
