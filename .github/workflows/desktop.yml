@@ -1,0 +1,434 @@
+name: Desktop
+
+# Windows NSIS + portable and macOS DMG. No Apple ID, no notarization, no certificates.
+# working-directory is desktop/ so Android workflows are not part of this file.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'test/**'
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop.yml'
+
+defaults:
+  run:
+    working-directory: desktop
+    shell: bash
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    name: Unit tests
+    # A documentation commit can say [skip desktop] so it does not publish another beta.
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip desktop]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+          cache-dependency-path: desktop/pnpm-lock.yaml
+      - name: Install
+        run: |
+          set -euo pipefail
+          if ! pnpm install --frozen-lockfile; then
+            echo "install failed, retrying once"
+            sleep 20
+            pnpm install --frozen-lockfile
+          fi
+      - name: Web unit tests
+        run: pnpm exec nx test web --output-style=static
+      - name: Electron unit tests
+        run: pnpm exec nx test electron-backend --output-style=static
+      - name: Stalker identity unit tests
+        run: pnpm exec nx test shared-interfaces --testPathPatterns=yai-stalker-device --output-style=static
+
+  build:
+    name: Package ${{ matrix.os }}
+    needs: test
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip desktop]')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          # Each Mac architecture builds on its own runner, so its libmpv is
+          # built natively (Apple Silicon and Intel).
+          - os: macos-latest
+            mac_arch: arm64
+          - os: macos-15-intel
+            mac_arch: x64
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+          cache-dependency-path: desktop/pnpm-lock.yaml
+      - name: Install
+        run: |
+          set -euo pipefail
+          if ! pnpm install --frozen-lockfile; then
+            echo "install failed, retrying once"
+            sleep 20
+            pnpm install --frozen-lockfile
+          fi
+      # Embedded MPV (in-window libmpv): plays the IPTV codecs the Chromium
+      # players cannot. Windows uses the checksum-pinned LGPL build from
+      # tools/embedded-mpv/windows-runtime-pin.json; the staged runtime is
+      # cached by its SHA-256 so builds keep working after the upstream
+      # release expires (refresh the pin with update-windows-runtime-pin.mjs).
+      - name: Resolve pinned Windows Embedded MPV runtime
+        if: runner.os == 'Windows'
+        id: mpvpin
+        run: node tools/embedded-mpv/windows-runtime-pin.mjs --github-output
+      - name: Restore Windows Embedded MPV runtime
+        if: runner.os == 'Windows'
+        id: mpvcache
+        uses: actions/cache@v4
+        with:
+          path: |
+            desktop/vendor/embedded-mpv/win32-x64/include
+            desktop/vendor/embedded-mpv/win32-x64/lib
+            desktop/vendor/embedded-mpv/win32-x64/runtime-manifest.json
+          key: yai-embedded-mpv-win32-x64-${{ steps.mpvpin.outputs.sha256 }}
+      - name: Stage Windows Embedded MPV runtime
+        if: runner.os == 'Windows' && steps.mpvcache.outputs.cache-hit != 'true'
+        env:
+          WINDOWS_RUNTIME_URL: ${{ steps.mpvpin.outputs.url }}
+          WINDOWS_RUNTIME_SHA256: ${{ steps.mpvpin.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          test -n "${WINDOWS_RUNTIME_URL}" && test -n "${WINDOWS_RUNTIME_SHA256}"
+          pnpm embedded-mpv:stage-runtime:windows-archive -- "${WINDOWS_RUNTIME_URL}" "${WINDOWS_RUNTIME_SHA256}"
+      # macOS arm64 (Apple Silicon): libmpv is built from pinned LGPL sources
+      # (tools/embedded-mpv/build-macos-runtime.mjs) and cached by the hash of
+      # the build scripts. The x64 (Intel) package is made without it for now.
+      - name: Restore macOS Embedded MPV runtime
+        if: runner.os == 'macOS'
+        id: macmpvcache
+        uses: actions/cache@v4
+        with:
+          path: |
+            desktop/vendor/embedded-mpv/darwin-${{ matrix.mac_arch }}/include
+            desktop/vendor/embedded-mpv/darwin-${{ matrix.mac_arch }}/lib
+            desktop/vendor/embedded-mpv/darwin-${{ matrix.mac_arch }}/runtime-manifest.json
+          key: yai-embedded-mpv-darwin-${{ matrix.mac_arch }}-v1-${{ hashFiles('desktop/tools/embedded-mpv/build-macos-runtime.mjs', 'desktop/tools/embedded-mpv/download-pinned-source.mjs', 'desktop/tools/embedded-mpv/macos-source-patches.mjs', 'desktop/tools/embedded-mpv/macos-runtime-symbols.mjs', 'desktop/tools/embedded-mpv/stage-macos-runtime.mjs', 'desktop/tools/embedded-mpv/stage-runtime.mjs', 'desktop/tools/embedded-mpv/patches/**') }}
+      - name: Build macOS Embedded MPV runtime
+        if: runner.os == 'macOS' && steps.macmpvcache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAC_ARCH: ${{ matrix.mac_arch }}
+        run: |
+          set -euo pipefail
+          # On the Intel runner the Python meson needs collides with the
+          # preinstalled Python.framework links; install it with --overwrite.
+          meson_python="$(env -u GH_TOKEN brew deps meson | grep -E '^python@' || true)"
+          if [ -n "${meson_python}" ]; then
+            env -u GH_TOKEN brew install --overwrite ${meson_python} || true
+          fi
+          env -u GH_TOKEN brew install meson ninja pkg-config nasm autoconf automake libtool xz || true
+          for tool in meson ninja pkg-config nasm; do command -v "$tool"; done
+          rm -rf "vendor/embedded-mpv/darwin-${MAC_ARCH}"
+          RUNTIME_PREFIX="${RUNNER_TEMP}/embedded-mpv-runtime/${MAC_ARCH}/prefix"
+          pnpm embedded-mpv:build-runtime -- "${MAC_ARCH}" "${RUNTIME_PREFIX}"
+          env -u GH_TOKEN pnpm embedded-mpv:stage-runtime -- darwin "${MAC_ARCH}" "${RUNTIME_PREFIX}"
+      - name: Build frontend and backend
+        env:
+          IPTVNATOR_EMBEDDED_MPV_PLATFORM: ${{ runner.os == 'Windows' && 'win32' || 'darwin' }}
+          IPTVNATOR_EMBEDDED_MPV_ARCH: ${{ runner.os == 'Windows' && 'x64' || matrix.mac_arch }}
+          IPTVNATOR_REQUIRE_EMBEDDED_MPV: '1'
+        run: |
+          set -euo pipefail
+          build() {
+            pnpm exec nx run electron-backend:build --configuration=production
+            pnpm exec nx run electron-backend:generate-builder-metadata
+            pnpm exec nx run web-backend:build
+            pnpm exec nx run web:build-hosted
+          }
+          if ! build; then
+            echo "build failed, retrying once"
+            sleep 20
+            build
+          fi
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            echo "::group::Embedded MPV native output"
+            find dist/apps/electron-backend/native -maxdepth 2 -type f | sort
+            echo "::endgroup::"
+            test -f dist/apps/electron-backend/native/embedded_mpv.node
+            test -f dist/apps/electron-backend/native/embedded-mpv-runtime.json
+            ls dist/apps/electron-backend/native/lib/ | grep -Eiq '^(lib)?mpv(-2)?\.dll$'
+          else
+            echo "::group::Embedded MPV native output (mac ${{ matrix.mac_arch }})"
+            find dist/apps/electron-backend/native -maxdepth 2 -type f | sort
+            echo "::endgroup::"
+            test -f dist/apps/electron-backend/native/embedded_mpv.node
+            test -f dist/apps/electron-backend/native/embedded-mpv-runtime.json
+            ls dist/apps/electron-backend/native/lib/ | grep -Eq '^libmpv.*\.dylib$'
+          fi
+      - name: Package
+        env:
+          MAC_ARCH: ${{ matrix.mac_arch }}
+          IPTVNATOR_EMBEDDED_MPV_PLATFORM: ${{ runner.os == 'Windows' && 'win32' || 'darwin' }}
+          IPTVNATOR_EMBEDDED_MPV_ARCH: ${{ runner.os == 'Windows' && 'x64' || matrix.mac_arch }}
+          IPTVNATOR_REQUIRE_EMBEDDED_MPV: '1'
+        run: |
+          set -euo pipefail
+          # nx-electron:make packs dist/apps, where the built main.js lives.
+          # A direct electron-builder call looks at the source tree and ships an empty entry.
+          package_app() {
+            if [ "$RUNNER_OS" = "Windows" ]; then
+              pnpm exec nx run electron-backend:make --arch=x64 --publishPolicy=never || return 1
+              return 0
+            fi
+            pnpm exec nx run electron-backend:make --arch="${MAC_ARCH}" --publishPolicy=never || return 1
+            if [ -f dist/executables/latest-mac.yml ]; then
+              cp dist/executables/latest-mac.yml "dist/executables/latest-mac-${MAC_ARCH}.yml"
+            fi
+            rm -f dist/executables/latest-mac.yml
+          }
+          if ! package_app; then
+            echo "package failed, retrying once"
+            sleep 20
+            package_app
+          fi
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            desktop/dist/executables/YAiPlayer-Desktop-*.exe
+            desktop/dist/executables/YAiPlayer-Desktop-*.dmg
+            desktop/dist/executables/YAiPlayer-Desktop-*.zip
+            desktop/dist/executables/*.blockmap
+            desktop/dist/executables/*.yml
+
+  release:
+    name: Pre-release desktop-beta
+    needs: build
+    if: github.ref == 'refs/heads/test/desktop' && (github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, '[skip desktop]'))
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Next desktop-beta tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - << 'PY'
+          import json, os, re, subprocess
+          raw = subprocess.check_output(
+              ["gh", "release", "list", "--limit", "200", "--json", "tagName"],
+              text=True,
+          )
+          tags = [item["tagName"] for item in json.loads(raw or "[]")]
+          refs = subprocess.check_output(
+              ["gh", "api", "repos/${{ github.repository }}/git/matching-refs/tags/desktop-beta-"],
+              text=True,
+          )
+          for item in json.loads(refs or "[]"):
+              tags.append(item.get("ref", "").rsplit("/", 1)[-1])
+          nums = [
+              int(match.group(1))
+              for tag in tags
+              if (match := re.fullmatch(r"desktop-beta-(\d+)", tag))
+          ]
+          tag = f"desktop-beta-{max(nums, default=0) + 1}"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as handle:
+              handle.write(f"tag={tag}\n")
+          print(tag)
+          PY
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import json; print(json.load(open("desktop/package.json"))["version"])')
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          {
+            echo "YAiPlayer Desktop ${version}. Windows (NSIS, portable) и macOS (arm64, x64)."
+            echo
+            if [ -f desktop/release-notes.md ]; then cat desktop/release-notes.md; fi
+          } > "$NOTES"
+          names=(
+            "YAiPlayer-Desktop-${version}-win-x64.exe"
+            "YAiPlayer-Desktop-${version}-win-x64-portable.exe"
+            "YAiPlayer-Desktop-${version}-mac-arm64.dmg"
+            "YAiPlayer-Desktop-${version}-mac-x64.dmg"
+          )
+          files=()
+          missing=0
+          for name in "${names[@]}"; do
+            found=$(find artifacts -type f -name "$name" | head -n 1)
+            if [ -z "$found" ]; then
+              echo "missing installer: $name"
+              missing=1
+              continue
+            fi
+            files+=("$found")
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+          printf '%s\n' "${files[@]}"
+          if ! gh release create "$TAG" "${files[@]}" \
+            --target "${{ github.sha }}" \
+            --prerelease \
+            --title "$TAG" \
+            --notes-file "$NOTES"; then
+            echo "release create failed, retrying once"
+            sleep 20
+            gh release create "$TAG" "${files[@]}" \
+              --target "${{ github.sha }}" \
+              --prerelease \
+              --title "$TAG" \
+              --notes-file "$NOTES"
+          fi
+      - name: Publish permanent desktop-latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - << 'PY'
+          import os, pathlib, shutil
+          root = pathlib.Path("artifacts")
+          version = pathlib.Path("desktop/package.json").read_text(encoding="utf-8")
+          import json
+          version = json.loads(version)["version"]
+          token = f"-{version}-"
+          # This version's notes («Добавлено / Исправлено») go into the update
+          # feeds, so the app's update notice can show what is new.
+          notes_file = pathlib.Path("desktop/release-notes.md")
+          release_notes = notes_file.read_text(encoding="utf-8").strip() if notes_file.exists() else ""
+          def release_notes_lines():
+              if not release_notes:
+                  return []
+              return ["releaseNotes: |-"] + ["  " + line for line in release_notes.splitlines()]
+          stage = pathlib.Path("desktop-latest-stage")
+          if stage.exists():
+              shutil.rmtree(stage)
+          stage.mkdir()
+          wanted = []
+          for path in root.rglob("*"):
+              if not path.is_file():
+                  continue
+              name = path.name
+              if name.endswith(".dmg.blockmap"):
+                  continue
+              if name in {"latest.yml", "latest-mac-arm64.yml", "latest-mac-x64.yml"} or name.endswith((".exe", ".dmg", ".zip", ".blockmap")):
+                  wanted.append(path)
+          def versionless(name: str) -> str:
+              return name.replace(token, "-", 1)
+          copied = {}
+          for path in wanted:
+              if path.name.startswith("latest-mac"):
+                  continue
+              target_name = path.name if path.name == "latest.yml" else versionless(path.name)
+              dest = stage / target_name
+              if path.suffix == ".yml" or path.name.endswith(".yml"):
+                  text = path.read_text(encoding="utf-8").replace(token, "-")
+                  dest.write_text(text, encoding="utf-8")
+              else:
+                  shutil.copy2(path, dest)
+              copied[dest.name] = dest
+          mac_zips = sorted(stage.glob("YAiPlayer-Desktop-mac-*.zip"))
+          if mac_zips:
+              import base64, hashlib
+              lines = [f"version: {version}", "files:"]
+              first = None
+              for zip_path in mac_zips:
+                  digest = base64.b64encode(
+                      hashlib.sha512(zip_path.read_bytes()).digest()
+                  ).decode("ascii")
+                  if first is None or "arm64" in zip_path.name:
+                      first = (zip_path.name, digest)
+                  lines.extend(
+                      [
+                          f"  - url: {zip_path.name}",
+                          f"    sha512: {digest}",
+                          f"    size: {zip_path.stat().st_size}",
+                      ]
+                  )
+              lines.extend([f"path: {first[0]}", f"sha512: {first[1]}"])
+              lines.extend(release_notes_lines())
+              (stage / "latest-mac.yml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          nsis = stage / "YAiPlayer-Desktop-win-x64.exe"
+          win_feed = stage / "latest.yml"
+          if nsis.exists():
+              import base64, hashlib, re
+              digest = base64.b64encode(hashlib.sha512(nsis.read_bytes()).digest()).decode("ascii")
+              release_date = ""
+              if win_feed.exists():
+                  match = re.search(r"^releaseDate:\s*(.+)$", win_feed.read_text(encoding="utf-8"), re.M)
+                  if match:
+                      release_date = match.group(1).strip()
+              lines = [
+                  f"version: {version}",
+                  "files:",
+                  "  - url: YAiPlayer-Desktop-win-x64.exe",
+                  f"    sha512: {digest}",
+                  f"    size: {nsis.stat().st_size}",
+                  "path: YAiPlayer-Desktop-win-x64.exe",
+                  f"sha512: {digest}",
+              ]
+              if release_date:
+                  lines.append(f"releaseDate: {release_date}")
+              lines.extend(release_notes_lines())
+              win_feed.write_text("\n".join(lines) + "\n", encoding="utf-8")
+          names = sorted(p.name for p in stage.iterdir())
+          print("desktop-latest files:", *names, sep="\n")
+          required = [
+              "YAiPlayer-Desktop-win-x64.exe",
+              "YAiPlayer-Desktop-win-x64-portable.exe",
+              "YAiPlayer-Desktop-mac-arm64.dmg",
+              "YAiPlayer-Desktop-mac-x64.dmg",
+              "latest.yml",
+              "latest-mac.yml",
+          ]
+          required.extend(
+              [
+                  "YAiPlayer-Desktop-mac-arm64.zip",
+                  "YAiPlayer-Desktop-mac-x64.zip",
+                  "YAiPlayer-Desktop-win-x64.exe.blockmap",
+              ]
+          )
+          missing = [name for name in required if name not in names]
+          if missing:
+              raise SystemExit("missing desktop-latest files: " + ", ".join(missing))
+          PY
+          gh release delete desktop-latest --yes --cleanup-tag || true
+          gh release create desktop-latest desktop-latest-stage/* \
+            --target "${{ github.sha }}" \
+            --prerelease \
+            --title "YAiPlayer Desktop" \
+            --notes "Постоянная сборка YAiPlayer Desktop. Имена файлов не меняются между версиями."

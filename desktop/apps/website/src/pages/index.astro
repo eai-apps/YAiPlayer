@@ -1,0 +1,144 @@
+---
+import { getCollection } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Hero from '../components/Hero.astro';
+import ChannelSection from '../components/ChannelSection.astro';
+import GuidesSection from '../components/GuidesSection.astro';
+import FeatureGrid from '../components/FeatureGrid.astro';
+import ScreenshotShowcase from '../components/ScreenshotShowcase.astro';
+import DownloadCTA from '../components/DownloadCTA.astro';
+import SupportSection from '../components/SupportSection.astro';
+import FeaturedBlogPost from '../components/FeaturedBlogPost.astro';
+import BlogPostCard from '../components/BlogPostCard.astro';
+import { getLatestRelease } from '../lib/downloads';
+import { getGitHubStats } from '../lib/github-stats';
+
+const [release, stats] = await Promise.all([getLatestRelease(), getGitHubStats()]);
+const includeDrafts = import.meta.env.DEV || import.meta.env.PUBLIC_INCLUDE_DRAFTS === 'true';
+
+const allPosts = (await getCollection('blog'))
+  .filter((post) => includeDrafts || !post.data.draft)
+  .sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+
+const featuredPost = allPosts.find((post) => post.data.featured) ?? allPosts[0];
+// One featured post plus a full three-column row of cards below it.
+const otherPosts = featuredPost ? allPosts.filter((post) => post.id !== featuredPost.id).slice(0, 3) : [];
+const posts = featuredPost ? [featuredPost, ...otherPosts] : allPosts.slice(0, 4);
+
+const homeSchema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'YAiPlayer',
+    url: 'https://4gray.github.io/iptvnator/',
+    description:
+      'A cross-platform IPTV player supporting M3U/M3U8 playlists, Xtream Codes API, and Stalker portals.',
+    inLanguage: 'en',
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'YAiPlayer',
+    applicationCategory: 'MultimediaApplication',
+    operatingSystem: 'Windows, macOS, Linux, Web',
+    softwareVersion: release.version,
+    url: 'https://4gray.github.io/iptvnator/',
+    downloadUrl: 'https://github.com/4gray/iptvnator/releases/latest',
+    author: {
+      '@type': 'Person',
+      name: '4gray',
+      url: 'https://github.com/4gray',
+    },
+    sameAs: [
+      'https://github.com/4gray/iptvnator',
+      'https://t.me/iptvnator',
+      'https://ko-fi.com/4gray',
+    ],
+    description:
+      'Open-source IPTV player with M3U/M3U8, Xtream Codes API, and Stalker portal support.',
+  },
+];
+---
+
+<BaseLayout
+  title="YAiPlayer - Open Source IPTV Player"
+  description="A cross-platform IPTV player supporting M3U/M3U8 playlists, Xtream Codes API, and Stalker portals. Available as a desktop app and PWA."
+  keywords={['IPTV player', 'M3U', 'M3U8', 'Xtream Codes', 'Stalker portal', 'EPG', 'XMLTV', 'open-source']}
+  jsonLd={homeSchema}
+>
+  <Hero release={release} stats={stats} />
+  <ChannelSection
+    id="live-tv"
+    links={[
+      { label: 'TV guide (EPG)', href: '/iptvnator/features/epg/' },
+      { label: 'M3U playlist player', href: '/iptvnator/features/m3u-player/' },
+    ]}
+  />
+  <ChannelSection
+    id="movies"
+    side="left"
+    links={[
+      { label: 'Xtream Codes player', href: '/iptvnator/features/xtream-codes-player/' },
+      { label: 'Offline downloads', href: '/iptvnator/blog/offline-downloads-guide/' },
+    ]}
+  />
+  <ChannelSection id="multiview" links={[{ label: 'Multiview guide', href: '/iptvnator/blog/multiview-guide/' }]} />
+  <ChannelSection
+    id="tv"
+    side="left"
+    links={[
+      { label: 'TV builds', href: '/iptvnator/download/#tv' },
+      { label: 'Use it without a home server', href: '/iptvnator/blog/tv-without-server-guide/' },
+      { label: 'Phone remote', href: '/iptvnator/features/remote-control/' },
+    ]}
+  />
+  <FeatureGrid />
+  <ScreenshotShowcase />
+  <GuidesSection />
+  <DownloadCTA release={release} />
+  <SupportSection />
+
+  <!-- Recent Blog Posts -->
+  {
+    posts.length > 0 && (
+      <section class="py-14 sm:py-20">
+        <div class="wrap">
+          <div class="flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
+            <h2 class="font-display text-4xl font-extrabold text-surface-50 sm:text-5xl">Latest updates</h2>
+            <a href="/iptvnator/blog/" class="text-link inline-flex min-h-11 items-center">View all posts</a>
+          </div>
+
+          {/* Featured post */}
+          {featuredPost && (
+            <div class="mt-12">
+              <FeaturedBlogPost
+                title={featuredPost.data.title}
+                description={featuredPost.data.description}
+                pubDate={featuredPost.data.pubDate}
+                slug={featuredPost.id}
+                tags={featuredPost.data.tags}
+                heroImage={featuredPost.data.heroImage}
+              />
+            </div>
+          )}
+
+          {/* Other posts grid */}
+          {otherPosts.length > 0 && (
+            <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {otherPosts.map((post) => (
+                <BlogPostCard
+                  title={post.data.title}
+                  description={post.data.description}
+                  pubDate={post.data.pubDate}
+                  slug={post.id}
+                  tags={post.data.tags}
+                  heroImage={post.data.heroImage}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    )
+  }
+</BaseLayout>

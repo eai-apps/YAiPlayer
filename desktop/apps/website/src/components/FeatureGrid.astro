@@ -1,0 +1,216 @@
+---
+/**
+ * Features as a bento of small interface fragments. Each cell shows the piece
+ * of the app it talks about — EPG rows with progress, posters with a resume
+ * bar, a download queue with a REC dot — instead of an icon metaphor. Every
+ * channel, program and title below is fictional demo content.
+ */
+const sources = [
+  { label: 'M3U / M3U8', href: '/iptvnator/features/m3u-player/' },
+  { label: 'Xtream Codes', href: '/iptvnator/features/xtream-codes-player/' },
+  { label: 'Stalker portal', href: '/iptvnator/features/stalker-portal-player/' },
+];
+
+const guide = [
+  { badge: 'AUR', channel: 'Aurora News', program: 'Evening edition', progress: 26, ends: '19:30' },
+  { badge: 'FSS', channel: 'Fieldside Sports', program: 'Late Kickoff · match of the day', progress: 71, ends: '22:15' },
+  { badge: 'KLB', channel: 'Kitchen Lab', program: 'Sourdough, second attempt', progress: 44, ends: '20:00' },
+];
+
+const posters = [
+  { title: 'Signal Lost', progress: 62, tint: 'linear-gradient(160deg, #1d4f52, #0c1a1c)' },
+  { title: 'Night Desk', progress: 18, tint: 'linear-gradient(160deg, #5a3a24, #1a120c)' },
+  { title: 'Harbor Lights', progress: 0, tint: 'linear-gradient(160deg, #3b2f6b, #12101c)' },
+];
+
+const players = ['Built-in', 'Embedded MPV', 'MPV', 'VLC'];
+const platforms = [
+  { name: 'macOS', detail: 'Intel · Apple Silicon' },
+  { name: 'Windows', detail: 'installer · portable' },
+  { name: 'Linux', detail: 'AppImage · deb · rpm · Snap · Flatpak' },
+  { name: 'Web', detail: 'Docker · PWA' },
+];
+
+const cellClass = 'relative flex flex-col gap-3 overflow-hidden rounded-xl bg-surface-900 p-6 sm:p-7';
+const linkCellClass = `${cellClass} transition-colors duration-200 hover:bg-surface-850`;
+---
+
+<section id="features" class="py-14 sm:py-20">
+  <div class="wrap">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <h2 class="max-w-2xl font-display text-4xl font-extrabold text-surface-50 sm:text-5xl">
+        Built like a TV app, not a file browser
+      </h2>
+      <p class="max-w-sm text-lg text-surface-200">
+        Everything a living-room player needs, on a desktop and in the browser.
+      </p>
+    </div>
+
+    <div class="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12">
+      <!-- Sources -->
+      <div class={`${cellClass} sm:col-span-2 lg:col-span-7`}>
+        <h3 class="font-display text-2xl font-bold text-surface-50">Three kinds of sources, one library</h3>
+        <p class="max-w-md text-base leading-relaxed text-surface-300">
+          Add an M3U file or URL, an Xtream Codes account or a Stalker portal. Paste the message your provider
+          sent and YAiPlayer fills in the form.
+        </p>
+        <div class="mt-auto pt-2">
+          <div class="flex flex-wrap gap-2">
+            {
+              sources.map((source) => (
+                <a
+                  href={source.href}
+                  class="inline-flex min-h-11 items-center rounded-lg bg-surface-700 px-4 text-sm font-semibold text-surface-50 transition-colors hover:bg-surface-600"
+                >
+                  {source.label}
+                </a>
+              ))
+            }
+          </div>
+          <div class="mt-3 flex items-center gap-3 rounded-lg bg-surface-950 px-4 py-3 font-mono text-sm" aria-hidden="true">
+            <span class="text-surface-300">URL</span>
+            <span class="truncate text-surface-200">https://example.tv/get.php?type=m3u_plus</span>
+            <span class="ml-auto shrink-0 text-accent-400">Add →</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Program guide -->
+      <a href="/iptvnator/features/epg/" class={`${linkCellClass} lg:col-span-5`}>
+        <h3 class="font-display text-2xl font-bold text-surface-50">A program guide that follows you</h3>
+        <p class="text-base leading-relaxed text-surface-300">
+          XMLTV or provider EPG: the current program in every list, a timeline under the player.
+        </p>
+        <ul class="mt-auto grid gap-2.5 pt-2" aria-hidden="true">
+          {
+            guide.map((row) => (
+              <li class="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3">
+                <span class="grid h-8 w-8 place-items-center rounded-md bg-surface-700 text-xs font-semibold text-surface-100">{row.badge}</span>
+                <span class="min-w-0">
+                  <span class="block truncate text-sm font-medium text-surface-100">{row.channel}</span>
+                  <span class="block truncate text-xs text-surface-300">{row.program}</span>
+                  <span class="mt-1.5 block h-[3px] overflow-hidden rounded-full bg-surface-800">
+                    <span class="block h-full bg-accent-500" style={`width: ${row.progress}%`} />
+                  </span>
+                </span>
+                <span class="font-mono text-sm tabular-nums text-surface-300">{row.ends}</span>
+              </li>
+            ))
+          }
+        </ul>
+      </a>
+
+      <!-- Movies and series -->
+      <a href="/iptvnator/features/xtream-codes-player/" class={`${linkCellClass} lg:col-span-4`}>
+        <h3 class="font-display text-2xl font-bold text-surface-50">Movies and series</h3>
+        <p class="text-base leading-relaxed text-surface-300">Posters, seasons, resume where you stopped, TMDB details when you want them.</p>
+        <div class="mt-auto flex gap-2 pt-2" aria-hidden="true">
+          {
+            posters.map((poster) => (
+              <div class="relative aspect-[2/3] flex-1 overflow-hidden rounded-md" style={`background: ${poster.tint}`}>
+                <span class="absolute inset-x-2 bottom-2 font-display text-xs font-bold leading-tight text-white [text-shadow:0_1px_8px_rgba(0,0,0,0.7)]">{poster.title}</span>
+                <span class="absolute inset-x-0 bottom-0 h-[3px] bg-white/15">
+                  <span class="block h-full bg-accent-500" style={`width: ${poster.progress}%`} />
+                </span>
+              </div>
+            ))
+          }
+        </div>
+      </a>
+
+      <!-- Downloads and recordings -->
+      <a href="/iptvnator/blog/v0-23-release-notes/" class={`${linkCellClass} lg:col-span-4`}>
+        <h3 class="font-display text-2xl font-bold text-surface-50">Downloads and recordings</h3>
+        <p class="text-base leading-relaxed text-surface-300">Keep movies offline, record live TV, watch later from the same library.</p>
+        <div class="mt-auto grid gap-2.5 pt-2 text-sm" aria-hidden="true">
+          <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+            <span class="min-w-0">
+              <span class="block truncate text-surface-100">Signal Lost (2019)</span>
+              <span class="block font-mono text-xs text-surface-300">1.62 GB · 64%</span>
+            </span>
+            <span class="text-sm text-surface-300">Paused</span>
+            <span class="col-span-2 block h-[3px] overflow-hidden rounded-full bg-surface-800">
+              <span class="block h-full w-[64%] bg-accent-500" />
+            </span>
+          </div>
+          <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+            <span class="min-w-0">
+              <span class="block truncate text-surface-100">Aurora News</span>
+              <span class="block font-mono text-xs text-surface-300">Recording · 00:12:41</span>
+            </span>
+            <span class="flex items-center gap-1.5 text-sm font-semibold text-live">
+              <span class="rec-dot h-1.5 w-1.5 rounded-full bg-live" />
+              REC
+            </span>
+          </div>
+        </div>
+      </a>
+
+      <!-- Remote control -->
+      <a href="/iptvnator/features/remote-control/" class={`${linkCellClass} lg:col-span-4`}>
+        <h3 class="font-display text-2xl font-bold text-surface-50">A remote in your pocket</h3>
+        <p class="text-base leading-relaxed text-surface-300">
+          The desktop app serves a web remote to any phone on your network: channels, volume, now playing.
+        </p>
+        <div class="mt-auto flex items-center gap-4 pt-2" aria-hidden="true">
+          <div class="grid grid-cols-3 gap-1">
+            {
+              ['', '▲', '', '◀', 'OK', '▶', '', '▼', ''].map((key) => (
+                <span
+                  class:list={[
+                    'grid h-9 w-9 place-items-center rounded-md text-xs font-semibold',
+                    key === 'OK' ? 'bg-accent-500 text-accent-950' : key && 'bg-surface-700 text-surface-100',
+                  ]}
+                >
+                  {key}
+                </span>
+              ))
+            }
+          </div>
+          <div class="grid gap-1 text-sm text-surface-300">
+            <span>CH <span class="text-surface-200">+</span> / <span class="text-surface-200">−</span></span>
+            <span>VOL <span class="text-surface-200">+</span> / <span class="text-surface-200">−</span></span>
+            <span>Direct <span class="text-surface-200">12</span></span>
+          </div>
+        </div>
+      </a>
+
+      <!-- Runs everywhere / player of your choice -->
+      <div class={`${cellClass} sm:col-span-2 lg:col-span-12 lg:flex-row lg:items-center lg:gap-10`}>
+        <div class="lg:w-56 lg:shrink-0">
+          <h3 class="font-display text-2xl font-bold text-surface-50">Runs where you are</h3>
+          <p class="mt-1 text-sm text-surface-300">Same app, same library, every screen.</p>
+        </div>
+        <dl class="flex flex-wrap gap-x-7 gap-y-3 text-sm">
+          {
+            platforms.map((platform) => (
+              <div class="flex items-baseline gap-2">
+                <dt class="font-medium text-surface-100">{platform.name}</dt>
+                <dd class="text-surface-300">{platform.detail}</dd>
+              </div>
+            ))
+          }
+        </dl>
+        <p class="text-base text-surface-300 lg:ml-auto">
+          Plays in: <span class="text-surface-100">{players.join(', ')}</span>
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .rec-dot {
+    animation: rec-pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes rec-pulse {
+    50% {
+      opacity: 0.35;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rec-dot {
+      animation: none;
+    }
+  }
+</style>

@@ -1,0 +1,494 @@
+// YAiPlayer account: neon glass, same language as the «О YAiPlayer» card.
+:host {
+    --yai-accent: #52dbc8;
+    --yai-accent-soft: rgba(82, 219, 200, 0.14);
+    --yai-accent-line: rgba(82, 219, 200, 0.45);
+    --yai-glass-bg: linear-gradient(145deg, rgba(14, 21, 19, 0.92), rgba(4, 14, 11, 0.78));
+    --yai-glass-border: rgba(82, 219, 200, 0.22);
+    --yai-muted: var(--settings-muted, rgba(220, 235, 231, 0.66));
+    --yai-danger: #ff7a7a;
+    display: block;
+}
+
+.yai-acc {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 760px;
+}
+
+.yai-acc__head h4 {
+    margin: 0 0 4px;
+}
+
+.yai-acc__head p {
+    margin: 0;
+    color: var(--yai-muted);
+}
+
+.yai-glass {
+    position: relative;
+    padding: 18px;
+    border-radius: 16px;
+    background: var(--yai-glass-bg);
+    border: 1px solid var(--yai-glass-border);
+    box-shadow:
+        0 0 0 1px rgba(82, 219, 200, 0.04) inset,
+        0 10px 30px rgba(0, 0, 0, 0.35),
+        0 0 24px rgba(82, 219, 200, 0.06);
+    backdrop-filter: blur(14px);
+}
+
+.yai-glass--warn {
+    border-color: rgba(255, 196, 92, 0.5);
+}
+
+.yai-glass__title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-weight: 600;
+    font-size: var(--app-text-md, 15px);
+
+    mat-icon {
+        color: var(--yai-accent);
+    }
+}
+
+.yai-acc__hint {
+    margin: 0 0 12px;
+    color: var(--yai-muted);
+    font-size: var(--app-text-sm, 13px);
+    line-height: 1.5;
+}
+
+.yai-acc__help {
+    margin: 14px 0 0;
+
+    a {
+        color: var(--yai-accent);
+    }
+}
+
+.yai-acc__warn {
+    margin: 10px 0 0;
+    color: #ffc45c;
+    font-size: var(--app-text-sm, 13px);
+}
+
+.yai-acc__bad {
+    color: var(--yai-danger);
+}
+
+.yai-acc__message {
+    margin: 0;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(255, 122, 122, 0.08);
+    border: 1px solid rgba(255, 122, 122, 0.35);
+    color: #ffb3b3;
+}
+
+.yai-acc__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.yai-acc__row--end {
+    justify-content: flex-end;
+}
+
+// ─── Buttons ───────────────────────────────────────────────────────────────
+.yai-btn {
+    --mdc-outlined-button-container-shape: 999px;
+    --mdc-filled-button-container-shape: 999px;
+    --mat-button-outlined-label-text-color: var(--yai-accent);
+    --mdc-outlined-button-label-text-color: var(--yai-accent);
+    border-radius: 999px !important;
+    border-color: var(--yai-accent-line) !important;
+    transition: box-shadow 0.2s ease, background 0.2s ease;
+
+    &:not([disabled]):hover {
+        background: var(--yai-accent-soft);
+        box-shadow: 0 0 16px rgba(82, 219, 200, 0.25);
+    }
+
+    mat-icon {
+        margin-right: 4px;
+    }
+
+    mat-spinner {
+        display: inline-block;
+        margin-right: 8px;
+    }
+}
+
+.yai-btn--main {
+    --mdc-filled-button-container-color: var(--yai-accent);
+    --mdc-filled-button-label-text-color: #04201b;
+    --mat-button-filled-container-color: var(--yai-accent);
+    --mat-button-filled-label-text-color: #04201b;
+    background: var(--yai-accent) !important;
+    color: #04201b !important;
+    font-weight: 700;
+    box-shadow: 0 0 18px rgba(82, 219, 200, 0.3);
+}
+
+.yai-btn--wide {
+    width: 100%;
+    height: 44px;
+}
+
+.yai-btn--danger {
+    --mdc-outlined-button-label-text-color: var(--yai-danger);
+    --mat-button-outlined-label-text-color: var(--yai-danger);
+    border-color: rgba(255, 122, 122, 0.45) !important;
+}
+
+// ─── Form ──────────────────────────────────────────────────────────────────
+.yai-acc__form {
+    max-width: 440px;
+}
+
+.yai-acc__fields {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.yai-seg {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--yai-glass-border);
+
+    button {
+        padding: 8px 6px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--yai-muted);
+        font: inherit;
+        font-size: var(--app-text-sm, 13px);
+        cursor: pointer;
+        transition: background 0.2s ease, color 0.2s ease;
+
+        &:hover {
+            color: inherit;
+        }
+    }
+
+    .yai-seg--on {
+        background: var(--yai-accent-soft);
+        color: var(--yai-accent);
+        box-shadow: 0 0 0 1px var(--yai-accent-line) inset;
+    }
+}
+
+.yai-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 46px;
+    padding: 0 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    box-sizing: border-box;
+    flex: none;
+
+    > mat-icon {
+        color: var(--yai-muted);
+        flex: none;
+    }
+
+    input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: inherit;
+        font: inherit;
+    }
+
+    &:focus-within {
+        border-color: var(--yai-accent);
+        box-shadow: 0 0 0 3px rgba(82, 219, 200, 0.15), 0 0 16px rgba(82, 219, 200, 0.2);
+
+        > mat-icon {
+            color: var(--yai-accent);
+        }
+    }
+}
+
+.yai-field__eye {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--yai-muted);
+    cursor: pointer;
+}
+
+.yai-acc__or {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0;
+    color: var(--yai-muted);
+    font-size: var(--app-text-xs, 12px);
+
+    &::before,
+    &::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: rgba(255, 255, 255, 0.1);
+    }
+}
+
+.yai-acc__add {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-top: 12px;
+
+    .yai-field {
+        flex: 1;
+    }
+}
+
+// ─── Signed in ─────────────────────────────────────────────────────────────
+.yai-acc__me {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+}
+
+.yai-acc__avatar,
+.yai-profile__avatar {
+    display: grid;
+    place-items: center;
+    flex: none;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, rgba(82, 219, 200, 0.45), rgba(82, 219, 200, 0.12));
+    border: 1px solid var(--yai-accent-line);
+    color: var(--yai-accent);
+    font-family: Unbounded, inherit;
+    font-weight: 700;
+}
+
+.yai-acc__avatar {
+    width: 46px;
+    height: 46px;
+    font-size: 20px;
+    box-shadow: 0 0 18px rgba(82, 219, 200, 0.25);
+}
+
+.yai-acc__who {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 200px;
+
+    span {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--yai-muted);
+        font-size: var(--app-text-sm, 13px);
+    }
+}
+
+.yai-acc__profiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 10px;
+}
+
+.yai-profile {
+    position: relative;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+
+    &:hover {
+        border-color: var(--yai-accent-line);
+        transform: translateY(-1px);
+    }
+}
+
+.yai-profile--active {
+    border-color: var(--yai-accent);
+    background: var(--yai-accent-soft);
+    box-shadow: 0 0 20px rgba(82, 219, 200, 0.22);
+}
+
+.yai-profile__pick {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 16px 10px 14px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: center;
+    cursor: pointer;
+}
+
+.yai-profile__avatar {
+    width: 52px;
+    height: 52px;
+    font-size: 22px;
+}
+
+.yai-profile__name {
+    font-weight: 600;
+    word-break: break-word;
+}
+
+.yai-profile__meta {
+    color: var(--yai-muted);
+    font-size: var(--app-text-xs, 12px);
+}
+
+.yai-profile__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--yai-accent);
+    color: #04201b;
+    font-size: 11px;
+    font-weight: 700;
+
+    mat-icon {
+        width: 14px;
+        height: 14px;
+        font-size: 14px;
+    }
+}
+
+.yai-profile__delete {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    opacity: 0.55;
+
+    &:hover {
+        opacity: 1;
+    }
+}
+
+.yai-profile__delete--armed {
+    opacity: 1;
+    color: var(--yai-danger);
+}
+
+.yai-acc__sources {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.yai-source {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.03);
+}
+
+.yai-source__title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.yai-select {
+    min-width: 160px;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--yai-accent-line);
+    color: inherit;
+    font: inherit;
+
+    option {
+        background: #0e1513;
+    }
+}
+
+// ─── Pairing / recovery ────────────────────────────────────────────────────
+.yai-acc__pair {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    align-items: center;
+
+    img {
+        border-radius: 12px;
+        background: #fff;
+        padding: 8px;
+    }
+}
+
+.yai-acc__code {
+    margin: 6px 0 8px;
+    font-family: Unbounded, monospace;
+    font-size: 22px;
+    letter-spacing: 0.12em;
+    color: var(--yai-accent);
+    word-break: break-all;
+}
+
+.yai-acc__wait {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--yai-muted);
+}
+
+.yai-acc--compact {
+    gap: 10px;
+
+    .yai-glass {
+        padding: 14px;
+    }
+}
+
+.yai-profile__share {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 0 10px 12px;
+    color: var(--yai-muted);
+    font-size: 11px;
+    cursor: pointer;
+
+    input {
+        accent-color: var(--yai-accent);
+    }
+}

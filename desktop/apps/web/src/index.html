@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <title>YAiPlayer</title>
+        <base href="/" />
+
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-src https://www.youtube-nocookie.com; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' http: https: file: data: blob: iptvnator-artwork:; font-src 'self' data:; media-src 'self' http: https: file: data: blob:; connect-src 'self' http: https: ws: wss: blob: data:; worker-src 'self' blob:"
+        />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content="YAiPlayer" />
+        <meta property="og:description" content="Современный IPTV-плеер" />
+        <link rel="manifest" href="manifest.webmanifest" />
+        <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+        <link rel="icon" type="image/x-icon" href="assets/icons/favicon.ico" />
+        <script src="assets/app-config.js" defer></script>
+        <style>
+            /* Asset-free splash while bundles load; main.ts removes it after bootstrap. */
+            @font-face {
+                font-family: 'Unbounded';
+                font-style: normal;
+                font-weight: 700;
+                src: url('assets/fonts/Unbounded-Bold.ttf') format('truetype');
+            }
+            #initial-splash {
+                position: fixed;
+                inset: 0;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 18px;
+                background: #040e0b;
+                color: #f2f7f5;
+                font-family: 'Unbounded', 'Onest', system-ui, sans-serif;
+                z-index: 99999;
+            }
+            #initial-splash .splash-mark {
+                font-family: 'Unbounded', system-ui, sans-serif;
+                font-size: 22px;
+                font-weight: 700;
+                letter-spacing: 0.02em;
+            }
+            #initial-splash .splash-spinner {
+                width: 28px;
+                height: 28px;
+                border: 3px solid rgba(82, 219, 200, 0.2);
+                border-top-color: #52dbc8;
+                border-radius: 50%;
+                animation: initial-splash-spin 0.9s linear infinite;
+            }
+            @keyframes initial-splash-spin {
+                to {
+                    transform: rotate(360deg);
+                }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                #initial-splash .splash-spinner {
+                    animation: none;
+                    opacity: 0.6;
+                }
+            }
+        </style>
+    </head>
+    <body class="mat-app-background">
+        <div id="initial-splash" role="status" aria-label="Loading YAiPlayer">
+            <img src="assets/icons/icon-64.png" width="64" height="64" alt="" />
+            <span class="splash-mark">YAiPlayer</span>
+            <span class="splash-spinner" aria-hidden="true"></span>
+        </div>
+        <app-root></app-root>
+    </body>
+</html>

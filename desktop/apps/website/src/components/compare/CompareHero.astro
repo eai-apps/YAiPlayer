@@ -1,0 +1,30 @@
+---
+import Breadcrumbs from '../Breadcrumbs.astro';
+import type { ComparisonEntry } from '../../lib/comparisons';
+import { COMPARE_HUB_HREF } from '../../lib/comparisons';
+
+interface Props {
+  comparison: ComparisonEntry;
+  titleLead: string;
+  titleAccent: string;
+  lede: string;
+  /** The short answer, stated before the detail. */
+  verdict: string;
+}
+
+const { comparison, titleLead, titleAccent, lede, verdict } = Astro.props;
+---
+
+<section class="wrap pb-6 pt-24 lg:pt-28">
+  <Breadcrumbs items={[{ label: 'Compare', href: COMPARE_HUB_HREF }, { label: comparison.label }]} />
+  <div class="mt-6 grid gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-16">
+    <div>
+      <h1 class="font-display text-5xl font-extrabold text-surface-50 sm:text-6xl">{titleLead} {titleAccent}</h1>
+      <p class="mt-6 max-w-[62ch] text-lg leading-relaxed text-surface-200">{lede}</p>
+    </div>
+    <div class="self-end rounded-xl bg-surface-800 p-6 sm:p-7">
+      <h2 class="font-display text-2xl font-bold text-surface-50">Short answer</h2>
+      <p class="mt-3 text-lg leading-relaxed text-surface-100">{verdict}</p>
+    </div>
+  </div>
+</section>

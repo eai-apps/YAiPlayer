@@ -1,0 +1,20 @@
+---
+interface Props {
+  type?: 'new' | 'fixed' | 'improved' | 'breaking' | 'beta';
+  label?: string;
+}
+
+const { type = 'new', label } = Astro.props;
+
+const styles = {
+  new: 'bg-violet/20 text-violet',
+  fixed: 'bg-emerald-500/20 text-emerald-200',
+  improved: 'bg-accent-500/20 text-accent-200',
+  breaking: 'bg-rose-500/20 text-rose-200',
+  beta: 'bg-amber-500/20 text-amber-200',
+} as const;
+---
+
+<span class={`not-prose inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${styles[type]}`}>
+  {label ?? type}
+</span>

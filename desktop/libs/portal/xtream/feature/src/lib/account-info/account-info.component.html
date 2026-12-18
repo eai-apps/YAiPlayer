@@ -1,0 +1,12 @@
+<app-account-info-dialog
+    headingKey="XTREAM.ACCOUNT_INFO.TITLE"
+    [subtitle]="playlistLabel()"
+    [loadState]="loadState()"
+    [requestsPaused]="requestsPaused()"
+    [pills]="pills()"
+    [eyebrow]="eyebrow()"
+    [message]="message()"
+    [stats]="heroStats()"
+    [panels]="panels()"
+    (retry)="reload()"
+/>

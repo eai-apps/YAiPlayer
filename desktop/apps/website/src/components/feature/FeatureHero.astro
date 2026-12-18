@@ -1,0 +1,29 @@
+---
+import ScreenHero, { type Screenshot } from '../ScreenHero.astro';
+import type { FeatureEntry } from '../../lib/features';
+import { FEATURES_HUB_HREF } from '../../lib/features';
+
+interface Props {
+  feature: FeatureEntry;
+  titleLead: string;
+  titleAccent: string;
+  lede: string;
+  facts: string[];
+  screenshot: Screenshot;
+}
+
+const { feature, titleLead, titleAccent, lede, facts, screenshot } = Astro.props;
+---
+
+<ScreenHero
+  trail={[{ label: 'Features', href: FEATURES_HUB_HREF }, { label: feature.label }]}
+  title={`${titleLead} ${titleAccent}`}
+  lede={lede}
+  facts={facts}
+  screenshot={screenshot}
+>
+  <div slot="actions" class="flex flex-wrap gap-3">
+    <a href="/iptvnator/download/" class="btn-primary">Download YAiPlayer</a>
+    <a href={feature.guide.href} class="btn-secondary">{feature.guide.label}</a>
+  </div>
+</ScreenHero>

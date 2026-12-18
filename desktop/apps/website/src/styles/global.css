@@ -1,0 +1,119 @@
+@tailwind base;
+
+/*
+ * Archivo carries its own width axis: headings run condensed, like a channel
+ * ident. Kept out of @layer because Tailwind would otherwise expand these
+ * selectors into the `prose-headings:font-display` variant and emit broken CSS.
+ */
+.font-display,
+.prose :where(h2, h3, h4) {
+  font-family: theme('fontFamily.display');
+  font-stretch: 84%;
+}
+h1.font-display {
+  font-stretch: 80%;
+}
+h1.font-display,
+h2.font-display {
+  text-wrap: balance;
+}
+p {
+  text-wrap: pretty;
+}
+
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --ch: theme('colors.accent.500');
+    --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+    color-scheme: dark;
+  }
+
+  html {
+    @apply scroll-smooth;
+    scroll-padding-top: 5.5rem;
+  }
+
+  body {
+    @apply bg-surface-950 font-body text-surface-200 antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid theme('colors.accent.300');
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    @apply bg-accent-500 text-accent-950;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+}
+
+@layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-7xl px-5 sm:px-8;
+  }
+
+  /* Buttons: flat fills. The primary one takes the colour of its channel. */
+  .btn {
+    @apply inline-flex min-h-12 items-center justify-center gap-2.5 rounded-lg px-5 py-3 text-base font-semibold transition-colors duration-200;
+  }
+  .btn-primary {
+    @apply btn text-accent-950;
+    background: var(--ch);
+  }
+  .btn-primary:hover {
+    background: color-mix(in srgb, var(--ch) 82%, white);
+  }
+  .btn-secondary {
+    @apply btn bg-surface-700 text-surface-50 hover:bg-surface-600;
+  }
+
+  .text-link {
+    @apply text-accent-400 underline decoration-accent-700 underline-offset-4 transition-colors hover:text-accent-200 hover:decoration-accent-400;
+  }
+
+  /* Panel: one tone above the page. Tone and space do the separating, not a line. */
+  .card-panel {
+    @apply rounded-xl bg-surface-900 p-6 transition-colors duration-200;
+  }
+  a.card-panel:hover,
+  .card-panel:has(.card-link:hover) {
+    @apply bg-surface-800;
+  }
+
+  /* Editorial row: a whole line is the target, the tone marks the hover. */
+  .row-link {
+    @apply -mx-4 block rounded-xl px-4 py-5 transition-colors duration-200 hover:bg-surface-850;
+  }
+
+  /* Number of a channel, set like an on-screen display. */
+  .channel-digit {
+    @apply font-extrabold leading-none tabular-nums;
+    font-family: theme('fontFamily.display');
+    font-stretch: 66%;
+    color: var(--ch);
+  }
+
+  /* Static over a screen for the length of a channel change; drawn by lib/static-noise. */
+  .tv-static {
+    @apply pointer-events-none absolute inset-0 h-full w-full opacity-0;
+    image-rendering: pixelated;
+  }
+}
+
+@layer utilities {
+  .skip-link {
+    @apply fixed left-4 top-3 z-[100] -translate-y-20 rounded-lg bg-accent-500 px-4 py-3 font-semibold text-accent-950;
+  }
+  .skip-link:focus {
+    @apply translate-y-0;
+  }
+}

@@ -1,0 +1,28 @@
+---
+interface Props {
+  command: string;
+  title?: string;
+}
+
+const { command, title = 'Command' } = Astro.props;
+---
+
+<div class="not-prose my-6 rounded-xl bg-surface-900 p-4">
+  <div class="mb-2 flex items-center justify-between gap-4">
+    <span class="text-sm font-semibold text-surface-100">{title}</span>
+    <button
+      type="button"
+      class="copy-command-btn min-h-11 rounded-lg px-3 text-sm font-semibold text-accent-400 transition-colors hover:bg-surface-800"
+      data-command={command}
+      aria-label={`Copy the ${title} command`}
+    >
+      Copy
+    </button>
+  </div>
+  <code class="block overflow-x-auto rounded-lg bg-surface-950 px-3 py-2.5 font-mono text-sm text-accent-200">{command}</code>
+</div>
+
+<script>
+  import { bindCopyButtons } from '../../lib/copy-command';
+  bindCopyButtons('.copy-command-btn');
+</script>

@@ -1,0 +1,89 @@
+import { signal, type Signal } from '@angular/core';
+import {
+    VideoPlayer,
+    type ResolvedPortalPlayback,
+} from '@iptvnator/shared/interfaces';
+import type { PlaybackDiagnostic } from '@iptvnator/playback/util';
+
+/** Support is asked once per app run; every web player view reads the answer. */
+const supported = signal<boolean | null>(null);
+let asked = false;
+
+function askSupport(): void {
+    if (asked || typeof window === 'undefined') return;
+    const electron = window.electron;
+    if (!electron?.getEmbeddedMpvSupport) return;
+    asked = true;
+    electron
+        .getEmbeddedMpvSupport()
+        .then((answer) => {
+            if (answer?.inconclusive) {
+                asked = false;
+                return;
+            }
+            supported.set(!!answer?.supported);
+        })
+        .catch(() => {
+            asked = false;
+        });
+}
+
+/**
+ * Failures a different engine can fix: formats Chromium cannot decode, and
+ * browser-only access limits. A dead source (network) or DRM stays with the
+ * diagnostic panel.
+ */
+const MOVABLE = new Set<string>([
+    'unsupported-container',
+    'unsupported-codec',
+    'media-decode-error',
+    'unknown-playback-error',
+    'browser-access-error',
+]);
+
+export interface WebPlayerEmbeddedMpvFallbackDeps {
+    readonly player: Signal<VideoPlayer>;
+    readonly playback: Signal<ResolvedPortalPlayback>;
+    readonly sessionKey: Signal<string>;
+    readonly enabled: () => boolean;
+    readonly canMove: () => boolean;
+    readonly move: (positionSeconds: number) => void;
+    readonly position: () => number;
+}
+
+/**
+ * YAiPlayer desktop: the built-in web players start fastest, so they stay
+ * first; a stream they cannot decode continues in Embedded MPV in the same
+ * window, once per video, without a click.
+ */
+export class WebPlayerEmbeddedMpvFallback {
+    private readonly movedKeys = new Set<string>();
+
+    constructor(private readonly deps: WebPlayerEmbeddedMpvFallbackDeps) {
+        askSupport();
+    }
+
+    tryMove(issue: PlaybackDiagnostic): boolean {
+        const player = this.deps.player();
+        if (
+            player === VideoPlayer.EmbeddedMpv ||
+            player === VideoPlayer.MPV ||
+            player === VideoPlayer.VLC
+        ) {
+            return false;
+        }
+        if (!this.deps.enabled() || supported() !== true) return false;
+        if (!MOVABLE.has(String(issue.code))) return false;
+        const key = this.deps.sessionKey();
+        if (this.movedKeys.has(key) || !this.deps.canMove()) return false;
+        this.movedKeys.add(key);
+        this.deps.move(this.deps.position());
+        return true;
+    }
+}
+
+/** Tests only. */
+export function resetEmbeddedMpvFallbackSupport(value: boolean | null): void {
+    supported.set(value);
+    asked = value !== null;
+}
