@@ -2938,6 +2938,7 @@
 1	json	core/src/main/java/tv/own/owntv/core/metadata/TmdbTrendingParser.kt	total_pages
 1	json	core/src/main/java/tv/own/owntv/core/metadata/TmdbTrendingParser.kt	vote_average
 1	technical	core/src/main/java/tv/own/owntv/core/metadata/TrailerKeys.kt	,
+2	json	core/src/main/java/tv/own/owntv/core/model/HomeRow.kt	categoryTap
 2	preference-key	core/src/main/java/tv/own/owntv/core/model/HomeRow.kt	favoriteLiveMode
 1	technical	core/src/main/java/tv/own/owntv/core/model/HomeRow.kt	heroIncludeLive
 1	technical	core/src/main/java/tv/own/owntv/core/model/HomeRow.kt	heroIncludeMovies
@@ -5597,9 +5598,12 @@
 1	log	core/src/main/java/tv/own/owntv/core/sync/M3uSyncer.kt	dbUpdated=${upsert.updated} dbSkipped=${upsert.skippedUnchanged} processed=$moviesProcessed
 1	log	core/src/main/java/tv/own/owntv/core/sync/M3uSyncer.kt	dbUpdated=${upsert.updated} dbSkipped=${upsert.skippedUnchanged} processed=$processed
 1	url	core/src/main/java/tv/own/owntv/core/sync/M3uSyncer.kt	file://
+1	technical	core/src/main/java/tv/own/owntv/core/sync/M3uSyncer.kt	m3u_adopted_guide
 1	technical	core/src/main/java/tv/own/owntv/core/sync/M3uSyncer.kt	movies
 2	log	core/src/main/java/tv/own/owntv/core/sync/M3uSyncer.kt	ms=${SystemClock.elapsedRealtime() - start}
+1	log	core/src/main/java/tv/own/owntv/core/sync/M3uSyncer.kt	playlist guide address changed sourceId=${s.id}: replacing the stored one
 1	technical	core/src/main/java/tv/own/owntv/core/sync/M3uSyncer.kt	series
+1	technical	core/src/main/java/tv/own/owntv/core/sync/M3uSyncer.kt	src
 1	log	core/src/main/java/tv/own/owntv/core/sync/M3uSyncer.kt	totalShows=$seriesProcessed ms=${SystemClock.elapsedRealtime() - start}
 1	sql	core/src/main/java/tv/own/owntv/core/sync/M3uVodResort.kt	%.$it%
 1	log	core/src/main/java/tv/own/owntv/core/sync/M3uVodResort.kt	M3uVodResort
@@ -5920,6 +5924,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	contentTypes=$contentTypes effective=$effective baseItemCount=$baseItemCount forcePrune=$forcePrune
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	forcePrune
 1	technical	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	fresh_sync
+1	log	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	guide after sync: could not read the new address
 1	protocol	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	includeGuide
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	live
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	liveActive

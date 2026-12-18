@@ -659,6 +659,9 @@ fun HomeScreen(
                                 start = contentStart,
                                 track = track,
                                 modifier = rowModifier,
+                                expandHere = state.config.categoryTap == tv.own.owntv.core.model.HomeCategoryTap.EXPAND_HERE,
+                                loadChannels = { id -> vm.channelsOfCategory(id) },
+                                onPlayChannel = onPlayChannel,
                             )
 
                             HomeRow.ALL_CHANNELS -> HomeLiveRow(

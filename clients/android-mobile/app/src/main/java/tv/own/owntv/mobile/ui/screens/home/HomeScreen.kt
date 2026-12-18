@@ -331,6 +331,9 @@ fun HomeScreen(
                         title = stringResource(tv.own.owntv.core.R.string.home_row_live_categories),
                         categories = state.liveCategoryRails,
                         onOpen = onOpenLiveCategory,
+                        expandHere = state.config.categoryTap == tv.own.owntv.core.model.HomeCategoryTap.EXPAND_HERE,
+                        loadChannels = { id -> vm.channelsOfCategory(id) },
+                        onPlayChannel = onOpenChannel,
                     )
                 }
                 return@forEach
@@ -846,41 +849,92 @@ private fun CategoryTiles(
     title: String,
     categories: List<tv.own.owntv.core.home.ChannelRail>,
     onOpen: (Long) -> Unit,
+    expandHere: Boolean = false,
+    loadChannels: suspend (Long) -> List<ChannelEntity> = { emptyList() },
+    onPlayChannel: (Long) -> Unit = {},
 ) {
     val palette = LocalStagePalette.current
+    // Owner 18.12 (п.232–233, parity with the TV): a grid that scrolls down with the page, two across; with «Expand here»
+    // on, a tap opens that category's channels under its row of tiles, and a second tap closes them.
+    var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
+    val openId = if (expandHere) expanded else null
+    val channels by androidx.compose.runtime.produceState(emptyList<ChannelEntity>(), openId) {
+        value = emptyList()
+        value = openId?.let { loadChannels(it) }.orEmpty()
+    }
     Column {
         RowHeading(title, count = categories.size)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 18.dp)) {
-            items(categories, key = { it.categoryId }) { rail ->
-                val interaction = remember { MutableInteractionSource() }
-                val name = tv.own.owntv.core.live.ProviderTags.parse(rail.title).name.ifBlank { rail.title }
-                val hue = ((rail.categoryId * 47L) % 360L).toFloat().let { if (it < 0f) it + 360f else it }
-                Column(Modifier.width(190.dp).stageClickable(interaction, { onOpen(rail.categoryId) }, null)) {
-                    StageStill(imageUrl = null) {
-                        Box(
-                            Modifier.matchParentSize().background(
-                                androidx.compose.ui.graphics.Brush.linearGradient(
-                                    listOf(Color.hsv(hue, 0.55f, 0.46f), Color.hsv((hue + 40f) % 360f, 0.6f, 0.2f), palette.cardSolid),
+        categories.chunked(2).forEach { pair ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                pair.forEach { rail ->
+                    val interaction = remember { MutableInteractionSource() }
+                    val name = tv.own.owntv.core.live.ProviderTags.parse(rail.title).name.ifBlank { rail.title }
+                    val hue = ((rail.categoryId * 47L) % 360L).toFloat().let { if (it < 0f) it + 360f else it }
+                    Column(
+                        Modifier.weight(1f).stageClickable(
+                            interaction,
+                            { if (expandHere) expanded = if (expanded == rail.categoryId) null else rail.categoryId else onOpen(rail.categoryId) },
+                            null,
+                        ),
+                    ) {
+                        StageStill(imageUrl = null) {
+                            Box(
+                                Modifier.matchParentSize().background(
+                                    androidx.compose.ui.graphics.Brush.linearGradient(
+                                        listOf(Color.hsv(hue, 0.55f, 0.46f), Color.hsv((hue + 40f) % 360f, 0.6f, 0.2f), palette.cardSolid),
+                                    ),
                                 ),
-                            ),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                name,
-                                style = stageText(19f, 800),
-                                color = Color.White,
-                                textAlign = TextAlign.Center,
-                                maxLines = 3,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                            )
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    name,
+                                    style = stageText(19f, 800),
+                                    color = Color.White,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                )
+                            }
                         }
+                        if (rail.count > 0) Text(
+                            pluralStringResource(R.plurals.content_live_channel_count, rail.count, rail.count),
+                            style = stageText(11f, 500), color = palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
                     }
-                    if (rail.count > 0) Text(
-                        pluralStringResource(R.plurals.content_live_channel_count, rail.count, rail.count),
-                        style = stageText(11f, 500), color = palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 6.dp),
-                    )
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+            if (openId != null && pair.any { it.categoryId == openId }) {
+                channels.forEach { channel ->
+                    val interaction = remember(channel.id) { MutableInteractionSource() }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp)
+                            .padding(bottom = 6.dp)
+                            .clip(RoundedCornerShape(StageRadii.Row))
+                            .background(palette.ink.copy(alpha = 0.045f))
+                            .stageClickable(interaction, { onPlayChannel(channel.id) }, null)
+                            .padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ChannelLogoImage(
+                            url = channel.displayLogoUrl,
+                            fallback = { StageIcon(MobileIcons.LiveTv, 20.dp, palette.dim) },
+                            modifier = Modifier.size(46.dp, 34.dp),
+                        )
+                        Text(
+                            tv.own.owntv.core.live.ProviderTags.parse(channel.name).name.ifBlank { channel.name },
+                            style = stageText(14f, 700), color = palette.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
         }

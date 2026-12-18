@@ -131,8 +131,11 @@ class QuickActionsSync(
     @Volatile private var guideOnEnterStarted = false
 
     private suspend fun selectedGuideSources(source: SourceEntity): List<tv.own.owntv.core.epg.EpgSource> {
-        val allEpg = epgSourceStore.getAll()
+        // Owner 18.12 (п.235): a guide address that changed (the playlist names a new one) had no entry in the list, so
+        // the match below found nothing and only the built-in guide was refreshed. Register it first.
         val urls = epgRepository.guideUrls(source).toSet()
+        urls.forEach { url -> runCatching { epgSourceStore.ensure(source.name, url, source.userAgent) } }
+        val allEpg = epgSourceStore.getAll()
         val stalkerUrl = EpgRepository.stalkerGuideUrl(source.id)
         val matched = allEpg.filter { it.url in urls || (source.type == SourceType.STALKER && it.url == stalkerUrl) }
         return matched.ifEmpty { allEpg.firstOrNull { it.builtin }?.let { listOf(it) }.orEmpty() }

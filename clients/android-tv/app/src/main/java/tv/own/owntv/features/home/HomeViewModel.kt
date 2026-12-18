@@ -154,6 +154,10 @@ class HomeViewModel(
     private val customize: CustomizationStore,
     private val libraryLoading: LibraryLoading,
 ) : ViewModel() {
+    /** Owner 18.12 (п.233): the channels of one category, for a category opened right on Home (the first 400). */
+    suspend fun channelsOfCategory(categoryId: Long): List<tv.own.owntv.core.database.entity.ChannelEntity> =
+        channelDao.channelsAfterCategory(categoryId, Int.MIN_VALUE, -1L, 400)
+
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 

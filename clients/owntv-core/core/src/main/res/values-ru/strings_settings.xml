@@ -1841,4 +1841,8 @@
     <string name="settings_epg_builtin_feed_extra_desc">Дополнительный резерв для плейлистов: только если своё ЭПГ плейлиста и резерв 1 не дали программу каналу. Для портала не используется.</string>
     <string name="account_route_direct">Связь с сервером: напрямую</string>
     <string name="account_route_relay">Связь с сервером: через ретранслятор (сервер %1$d) ✓</string>
+    <string name="home_category_tap">Нажатие на категорию</string>
+    <string name="home_category_tap_open">Открыть «Каналы»</string>
+    <string name="home_category_tap_expand">Раскрыть здесь</string>
+    <string name="settings_line_category_tap">Что делает нажатие на плитку категории на главной</string>
 </resources>

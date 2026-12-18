@@ -81,6 +81,10 @@ class HomeViewModel(
     libraryLoading: LibraryLoading,
 ) : ViewModel() {
 
+    /** Owner 18.12 (п.233): the channels of one category, for a category opened right on Home (the first 400). */
+    suspend fun channelsOfCategory(categoryId: Long): List<tv.own.owntv.core.database.entity.ChannelEntity> =
+        channelDao.channelsAfterCategory(categoryId, Int.MIN_VALUE, -1L, 400)
+
     /** Titles stored so far while one of this profile's playlists still loads after setup; 0 once none does. */
     val libraryLoadingTitles: StateFlow<Int> = libraryLoading.titles
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)

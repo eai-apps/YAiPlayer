@@ -1761,4 +1761,8 @@
     <string name="settings_epg_builtin_feed_extra_desc">Zusätzliche Reserve für Playlists: nur wenn der eigene Programmführer der Playlist und Reserve 1 einem Sender kein Programm liefern. Nie für Portale.</string>
     <string name="account_route_direct">Verbindung zum Server: direkt</string>
     <string name="account_route_relay">Verbindung zum Server: über Relay (Server %1$d) ✓</string>
+    <string name="home_category_tap">Tippen auf eine Kategorie</string>
+    <string name="home_category_tap_open">In „Sender“ öffnen</string>
+    <string name="home_category_tap_expand">Hier aufklappen</string>
+    <string name="settings_line_category_tap">Was das Tippen auf eine Kategoriekachel auf der Startseite tut</string>
 </resources>

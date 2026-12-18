@@ -83,7 +83,7 @@ class CatalogSyncWorker(
         if (!effective.hasAny) {
             progressPublisher.flush()
             Log.i(TAG, "Sync no-op empty effective sourceId=${source.id} reason=$reason")
-            enqueueRequestedGuide()
+            enqueueRequestedGuide(source.id)
             return Result.success()
         }
 
@@ -152,7 +152,7 @@ class CatalogSyncWorker(
                     catalogSyncScheduler.enqueueTrendingRefresh(source.id)
                     Log.i(TAG, "Trending refresh enqueued sourceId=${source.id}")
                 }
-                enqueueRequestedGuide()
+                enqueueRequestedGuide(source.id)
                 Result.success()
             }
             is SyncResult.Failed -> {
@@ -170,8 +170,20 @@ class CatalogSyncWorker(
         }
     }
 
-    private fun enqueueRequestedGuide() {
-        (inputData.getLongArray(KEY_AFTER_EPG_IDS) ?: longArrayOf()).distinct().forEach { id ->
+    private suspend fun enqueueRequestedGuide(sourceId: Long) {
+        val requested = (inputData.getLongArray(KEY_AFTER_EPG_IDS) ?: longArrayOf()).distinct()
+        if (requested.isEmpty()) return
+        val ids = LinkedHashSet<Long>(requested)
+        // Owner 18.12 (п.235): the ids above were chosen BEFORE the sync, from the old guide address. The sync may have
+        // taken a new one from the playlist, so the guide(s) the source names NOW are loaded as well.
+        runCatching {
+            val fresh = sourceDao.getById(sourceId)
+            if (fresh != null) {
+                val store = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.epg.EpgSourceStore>()
+                epgRepository.guideUrls(fresh).forEach { url -> ids += store.ensure(fresh.name, url, fresh.userAgent).id }
+            }
+        }.onFailure { Log.w(TAG, "guide after sync: could not read the new address", it) }
+        ids.forEach { id ->
             epgSyncScheduler.enqueueSync(id, "manual_resync", policy = androidx.work.ExistingWorkPolicy.KEEP)
         }
     }
