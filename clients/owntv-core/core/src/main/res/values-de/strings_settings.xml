@@ -1770,4 +1770,5 @@
     <string name="companion_epg_name">Name (optional)</string>
     <string name="companion_text_title">Eingabe vom Smartphone</string>
     <string name="companion_text_description">Fügen Sie die Adresse hier ein oder tippen Sie sie – sie landet sofort im Feld auf dem Fernseher.</string>
+    <string name="home_category_all_channels">Alle Kanäle der Kategorie</string>
 </resources>

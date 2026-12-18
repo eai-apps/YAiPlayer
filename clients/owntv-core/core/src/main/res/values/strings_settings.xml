@@ -3298,4 +3298,5 @@
     <string name="companion_epg_name">Name (optional)</string>
     <string name="companion_text_title">Send text from your phone</string>
     <string name="companion_text_description">Paste or type the address here — it goes straight into the field on the TV.</string>
+    <string name="home_category_all_channels">All channels of the category</string>
 </resources>

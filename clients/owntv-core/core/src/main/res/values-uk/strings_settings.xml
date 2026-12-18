@@ -1850,4 +1850,5 @@
     <string name="companion_epg_name">Назва (необов’язково)</string>
     <string name="companion_text_title">Введення з телефона</string>
     <string name="companion_text_description">Вставте або надрукуйте адресу тут — вона одразу потрапить у поле на телевізорі.</string>
+    <string name="home_category_all_channels">Усі канали категорії</string>
 </resources>

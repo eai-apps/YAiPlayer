@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -111,24 +109,42 @@ internal fun HomeCategoryTiles(
             if (openId != null && chunk.any { it.categoryId == openId }) {
                 val (list, guide) = opened ?: (emptyList<ChannelEntity>() to GuideSliceState())
                 if (opened == null || list.isEmpty()) {
-                    Spacer(Modifier.height(132.mpx + 16.mpx))
+                    Spacer(Modifier.height(108.mpx + 16.mpx))
                 } else {
-                    // One scrolling row, like every other rail: a few hundred channels are not all composed at once.
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(20.mpx),
-                        contentPadding = PaddingValues(start = start, end = 64.mpx),
-                        modifier = Modifier.padding(bottom = 16.mpx).focusRestorer().focusGroup(),
-                    ) {
-                        items(list, key = { it.id }) { channel ->
-                            OnNowCard(
-                                channel = channel,
-                                programme = guide.programmes[channel.id].orEmpty()
-                                    .lastOrNull { guide.now in it.startMs until it.stopMs },
-                                now = guide.now,
-                                onClick = { onPlayChannel(channel.id, list) },
-                                modifier = Modifier.onFocusChanged { if (it.hasFocus) onFocus() },
-                            )
+                    // Owner 18.12: the channels go DOWN under the tile row, smaller cards, six across. A few hundred cards
+                    // are not composed at once: the first screens' worth, then «Ещё …» opens the category in Live TV.
+                    val shown = list.take(MAX_CHANNELS)
+                    shown.chunked(CHANNELS_PER_ROW).forEach { line ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(16.mpx),
+                            modifier = Modifier.padding(start = start, end = 64.mpx, bottom = 14.mpx).focusGroup(),
+                        ) {
+                            line.forEach { channel ->
+                                OnNowCard(
+                                    channel = channel,
+                                    programme = guide.programmes[channel.id].orEmpty()
+                                        .lastOrNull { guide.now in it.startMs until it.stopMs },
+                                    now = guide.now,
+                                    onClick = { onPlayChannel(channel.id, list) },
+                                    width = 246.mpx,
+                                    height = 108.mpx,
+                                    oneLine = true,
+                                    modifier = Modifier.onFocusChanged { if (it.hasFocus) onFocus() },
+                                )
+                            }
                         }
+                    }
+                    if (list.size > MAX_CHANNELS) {
+                        StageStill(
+                            title = androidx.compose.ui.res.stringResource(R.string.home_category_all_channels),
+                            line = pluralStringResource(R.plurals.content_live_channel_count, list.size, list.size),
+                            onClick = { onOpenCategory(openId) },
+                            width = 246.mpx,
+                            height = 108.mpx,
+                            titleSize = 17,
+                            lineSize = 13,
+                            modifier = Modifier.padding(start = start, bottom = 14.mpx).onFocusChanged { if (it.hasFocus) onFocus() },
+                        ) { Box(Modifier.fillMaxSize().background(stageStillBack)) }
                     }
                 }
             }
@@ -137,6 +153,8 @@ internal fun HomeCategoryTiles(
 }
 
 private const val TILES_PER_ROW = 5
+private const val CHANNELS_PER_ROW = 6
+private const val MAX_CHANNELS = 48
 
 /** The still of a category card: a soft gradient (its hue follows the category, so neighbours differ) and the name. */
 @Composable

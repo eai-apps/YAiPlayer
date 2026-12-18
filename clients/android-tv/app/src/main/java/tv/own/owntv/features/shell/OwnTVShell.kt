@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
@@ -1771,6 +1772,21 @@ fun OwnTVShell(
                 }
             }
           }
+            // Owner 18.12 (п.239): the status cluster (last channel, playlist, update stamps, clock) is drawn over the
+            // page; tiles scrolling up under it were unreadable together with it. A soft scrim under the cluster only.
+            if (classicMode && selectedSection == MainSection.HOME) Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .fillMaxWidth(0.78f)
+                    .height(190.dp)
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            0f to androidx.compose.ui.graphics.Color(0xF2040E0B),
+                            0.55f to androidx.compose.ui.graphics.Color(0xB3040E0B),
+                            1f to androidx.compose.ui.graphics.Color.Transparent,
+                        ),
+                    ),
+            )
             if (classicMode) tv.own.owntv.features.shell.components.StageStatusCluster(
                 stampLines = homeLines,
                 continuePill = continueTarget?.let { target ->
