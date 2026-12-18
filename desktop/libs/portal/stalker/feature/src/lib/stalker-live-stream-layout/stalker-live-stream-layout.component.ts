@@ -50,6 +50,8 @@ import {
     SettingsStore,
     injectTranslationTick,
 } from '@iptvnator/services';
+import { PlaylistEpgToolsService } from '@iptvnator/playlist/shared/ui';
+import { XtreamXmltvFallbackService } from '@iptvnator/portal/xtream/data-access';
 import { isStalkerPlaybackRequestLockCurrent } from './stalker-live-lock-guard';
 import {
     foldSearchText,
@@ -1754,9 +1756,31 @@ export class StalkerLiveStreamLayoutComponent
                 return;
             }
 
+            // The portal has no programme for the channel: the additional
+            // (XMLTV) guides are read by channel name, and extra guides are
+            // offered once the portal has had time to answer.
+            let guideItems = fallbackItems;
+            if (guideItems.length === 0) {
+                guideItems = await this.readXmltvGuideByName(item.name);
+                if (!this.isCurrentEpgRequest(requestId, normalizedChannelId)) {
+                    return;
+                }
+            }
+            const playlist = this.stalkerStore.currentPlaylist();
+            if (guideItems.length === 0 && playlist) {
+                this.cancelReserveOffer?.();
+                this.cancelReserveOffer = this.epgTools.offerReserveGuide(
+                    playlist as never,
+                    () =>
+                        !!this.findCurrentProgram(
+                            this.stalkerStore.selectedItvEpgPrograms()
+                        ) || this.fallbackEpgPrograms()?.programs.length !== 0
+                );
+            }
+
             this.fallbackEpgPrograms.set({
                 channelId: normalizedChannelId,
-                programs: fallbackItems.map((epgItem) =>
+                programs: guideItems.map((epgItem) =>
                     this.toProgram(epgItem, normalizedChannelId)
                 ),
             });
@@ -1769,6 +1793,26 @@ export class StalkerLiveStreamLayoutComponent
             if (this.isCurrentEpgRequest(requestId, normalizedChannelId)) {
                 this.isLoadingFallbackEpg.set(false);
             }
+        }
+    }
+
+    private readonly epgTools = inject(PlaylistEpgToolsService);
+    private readonly xmltvFallback = inject(XtreamXmltvFallbackService);
+    private cancelReserveOffer: (() => void) | null = null;
+
+    private async readXmltvGuideByName(
+        name: string | null | undefined
+    ): Promise<EpgItem[]> {
+        const clean = (name ?? '').trim();
+        if (!clean) return [];
+        try {
+            const ids = await this.xmltvFallback.findChannelIdsByName([clean], {
+                scheduleWindow: true,
+            });
+            const id = Object.values(ids).find((value) => !!value);
+            return id ? await this.xmltvFallback.getProgramsForChannel(id) : [];
+        } catch {
+            return [];
         }
     }
 

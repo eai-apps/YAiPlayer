@@ -220,10 +220,6 @@ export class WorkspaceSyncDialogComponent {
                     hint: 'SYNC.EPG_RESERVE_AUTO_HINT',
                     run: () => {
                         this.tools.setReserveEnabled(pl, !this.tools.hasReserve(pl));
-                        this.data.playlist = {
-                            ...pl,
-                            epgUrls: this.tools.hasReserve(pl) ? [] : pl.epgUrls,
-                        };
                         close();
                     },
                 },
@@ -270,7 +266,9 @@ export class WorkspaceSyncDialogComponent {
                     key: 'SYNC.ALL',
                     run: () => {
                         this.tools.refreshPlaylist(pl);
-                        void this.tools.refreshEpg(pl);
+                        if (this.tools.epgUrlsOf(pl).length > 0) {
+                            void this.tools.refreshEpg(pl);
+                        }
                         close();
                     },
                 },

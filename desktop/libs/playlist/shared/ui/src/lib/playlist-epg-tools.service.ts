@@ -1,5 +1,7 @@
 import { Injectable, Injector, inject } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { Store } from '@ngrx/store';
+import { TranslateService } from '@ngx-translate/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
 import { resolvePlaylistEpgSourceState } from '@iptvnator/shared/m3u-utils';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
@@ -13,6 +15,9 @@ export const RESERVE_EPG_URLS: readonly string[] = [
     'https://epgx.net/epg.xml.gz',
     'http://ru.epg.one/epg.xml.gz',
 ];
+
+/** How long the provider's own guide gets before extra guides are offered. */
+export const RESERVE_OFFER_DELAY_MS = 150_000;
 
 export type EpgRefreshTarget = 'playlist' | 'reserve1' | 'reserve2' | 'all';
 
@@ -37,12 +42,12 @@ export class PlaylistEpgToolsService {
     }
 
     canManageEpg(playlist: PlaylistMeta | null | undefined): boolean {
-        return Boolean(
-            playlist &&
-                this.epgBridge.supportsDataManagement &&
-                !playlist.serverUrl &&
-                !playlist.macAddress
-        );
+        return Boolean(playlist && this.epgBridge.supportsDataManagement);
+    }
+
+    /** M3U keeps extra guides on the playlist; Xtream/Stalker use the global guide list. */
+    private isPortal(playlist: PlaylistMeta | null | undefined): boolean {
+        return Boolean(playlist && (playlist.serverUrl || playlist.macAddress));
     }
 
     /** Wiping the stored guide is global, so every playlist type may do it. */
@@ -51,7 +56,10 @@ export class PlaylistEpgToolsService {
     }
 
     epgUrlsOf(playlist: PlaylistMeta | null | undefined): string[] {
-        return (playlist?.epgUrls ?? [])
+        const source = this.isPortal(playlist)
+            ? (this.settingsStore.epgUrl?.() ?? [])
+            : (playlist?.epgUrls ?? []);
+        return source
             .map((url) => url.trim())
             .filter((url) => url.length > 0);
     }
@@ -116,6 +124,15 @@ export class PlaylistEpgToolsService {
 
     private setReserve(playlist: PlaylistMeta, urls: readonly string[], on: boolean): PlaylistMeta {
         const reserve = new Set(RESERVE_EPG_URLS);
+        if (this.isPortal(playlist)) {
+            const current = (this.settingsStore.epgUrl?.() ?? []).filter(
+                (u: string) => !reserve.has(u)
+            );
+            void this.settingsStore.updateSettings({
+                epgUrl: on ? [...current, ...urls] : current,
+            });
+            return playlist;
+        }
         const manual = (playlist.manualEpgUrls ?? []).filter((u) => !reserve.has(u));
         const wanted = on ? [...manual, ...urls] : manual;
         const state = resolvePlaylistEpgSourceState({
@@ -147,6 +164,11 @@ export class PlaylistEpgToolsService {
         target: EpgRefreshTarget
     ): Promise<void> {
         if (!playlist || !this.canManageEpg(playlist)) return;
+        if (this.isPortal(playlist) && target === 'playlist') {
+            // A portal's own guide comes from the portal itself.
+            this.refreshPlaylist(playlist);
+            return;
+        }
         const reserveUrls =
             target === 'reserve1'
                 ? [RESERVE_EPG_URLS[0]]
@@ -175,7 +197,7 @@ export class PlaylistEpgToolsService {
                 ? this.epgUrlsOf(playlist).filter(
                       (u) => !RESERVE_EPG_URLS.includes(u)
                   )
-                : target === 'all'
+                : target === 'all' && !this.isPortal(playlist)
                   ? this.epgUrlsOf(current)
                   : reserveUrls;
         if (urls.length === 0) {
@@ -198,5 +220,48 @@ export class PlaylistEpgToolsService {
     setReserveEnabled(playlist: PlaylistMeta | null | undefined, on: boolean): void {
         if (!playlist || !this.canManageEpg(playlist)) return;
         this.setReserve(playlist, RESERVE_EPG_URLS, on);
+    }
+
+    private readonly firstSeenAt = new Map<string, number>();
+    private readonly offered = new Set<string>();
+
+    /**
+     * Offers the extra guides once per playlist, and only after the provider's
+     * own guide has had time to load: the check runs `RESERVE_OFFER_DELAY_MS`
+     * after the playlist was first seen and only if the channel still has no
+     * programme. `hasPrograms` is re-read when the timer fires.
+     */
+    offerReserveGuide(
+        playlist: PlaylistMeta | null | undefined,
+        hasPrograms: () => boolean
+    ): () => void {
+        if (
+            !playlist ||
+            !this.canManageEpg(playlist) ||
+            this.offered.has(playlist._id) ||
+            this.hasReserve(playlist)
+        ) {
+            return () => undefined;
+        }
+        const first = this.firstSeenAt.get(playlist._id) ?? Date.now();
+        this.firstSeenAt.set(playlist._id, first);
+        const wait = Math.max(1000, first + RESERVE_OFFER_DELAY_MS - Date.now());
+        const timer = setTimeout(() => {
+            if (hasPrograms() || this.offered.has(playlist._id)) return;
+            this.offered.add(playlist._id);
+            const translate = this.injector.get(TranslateService);
+            this.injector
+                .get(MatSnackBar)
+                .open(
+                    translate.instant('SYNC.RESERVE_OFFER'),
+                    translate.instant('SYNC.RESERVE_ACTION'),
+                    { duration: 30_000 }
+                )
+                .onAction()
+                .subscribe(() => {
+                    void this.refreshEpgFrom(playlist, 'all');
+                });
+        }, wait);
+        return () => clearTimeout(timer);
     }
 }

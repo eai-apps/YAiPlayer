@@ -68,7 +68,7 @@ export class DailySyncService {
         const run = () => {
             write(LAST_KEY, today);
             if (tools.canRefreshPlaylist(playlist)) tools.refreshPlaylist(playlist);
-            if (mode !== 'channels') {
+            if (mode !== 'channels' && tools.epgUrlsOf(playlist).length > 0) {
                 void tools.refreshEpg(playlist);
             }
         };

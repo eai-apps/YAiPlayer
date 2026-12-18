@@ -39,8 +39,6 @@ import {
 } from '@iptvnator/shared/m3u-utils';
 import { PlaylistEpgToolsService } from '@iptvnator/playlist/shared/ui';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { TranslateService } from '@ngx-translate/core';
 import {
     EpgArchiveCopyService,
     EPG_GUIDE_SOURCE,
@@ -855,18 +853,13 @@ export class VideoPlayerComponent
         computation: () => readStoredVolume(),
     });
 
-    private readonly reserveSnack = inject(MatSnackBar, { optional: true });
-    private readonly reserveTranslate = inject(TranslateService, {
-        optional: true,
-    });
     private readonly reserveTools = inject(PlaylistEpgToolsService, {
         optional: true,
     });
-    private readonly reserveOffered = new Set<string>();
 
     /**
-     * No programme for the channel after a few seconds: offer the additional
-     * guide sources once per playlist (the Android player's backup guide).
+     * No programme for the channel: once the provider's own guide has had a
+     * few minutes to load, offer the additional guide sources (once).
      */
     private offerReserveGuideWhenEmpty(): void {
         effect((onCleanup) => {
@@ -878,30 +871,15 @@ export class VideoPlayerComponent
                 channel.radio === 'true' ||
                 !this.supportsEpg ||
                 !playlist ||
-                programs.length > 0 ||
-                this.reserveOffered.has(playlist._id) ||
-                !this.reserveTools?.canManageEpg(playlist) ||
-                this.reserveTools.hasReserve(playlist)
+                programs.length > 0
             ) {
                 return;
             }
-            const timer = setTimeout(() => {
-                if (this.epgPrograms().length > 0) return;
-                this.reserveOffered.add(playlist._id);
-                this.reserveSnack
-                    ?.open(
-                        this.reserveTranslate?.instant('SYNC.RESERVE_OFFER') ??
-                            '',
-                        this.reserveTranslate?.instant('SYNC.RESERVE_ACTION') ??
-                            'OK',
-                        { duration: 20_000 }
-                    )
-                    .onAction()
-                    .subscribe(() => {
-                        void this.reserveTools?.refreshEpgFrom(playlist, 'all');
-                    });
-            }, 8000);
-            onCleanup(() => clearTimeout(timer));
+            const cancel = this.reserveTools?.offerReserveGuide(
+                playlist,
+                () => this.epgPrograms().length > 0
+            );
+            onCleanup(() => cancel?.());
         });
     }
 

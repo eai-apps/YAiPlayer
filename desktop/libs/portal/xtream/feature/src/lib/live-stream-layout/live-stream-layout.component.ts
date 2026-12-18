@@ -24,6 +24,7 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
+import { PlaylistEpgToolsService } from '@iptvnator/playlist/shared/ui';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
@@ -673,7 +674,27 @@ export class LiveStreamLayoutComponent
         return program ? toSharedEpgProgram(program) : null;
     });
 
+    private readonly epgTools = inject(PlaylistEpgToolsService);
+
+    /** No programme for the open channel: offer the extra guides after the portal had time to load its own. */
+    private offerReserveGuideWhenEmpty(): void {
+        effect((onCleanup) => {
+            const playlist = this.xtreamStore.currentPlaylist();
+            const item = this.remoteLiveItem();
+            if (!playlist || !item || this.epgItems().length > 0) return;
+            const cancel = this.epgTools.offerReserveGuide(
+                {
+                    _id: playlist.id,
+                    serverUrl: playlist.serverUrl,
+                } as never,
+                () => this.epgItems().length > 0
+            );
+            onCleanup(cancel);
+        });
+    }
+
     constructor() {
+        this.offerReserveGuideWhenEmpty();
         this.externalGuide.bind({
             enabled: () => !this.usesEmbeddedPlayer(),
             cancelPendingRequest: () => this.tuneRequests.invalidate(),
