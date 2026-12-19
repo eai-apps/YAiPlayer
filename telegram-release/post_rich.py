@@ -32,13 +32,24 @@ BUTTONS = {
     "site": [[{"text": "🌐 Открыть сайт", "url": SITE}], [{"text": "🔐 Зарегистрироваться", "url": SITE + "#/register"}, {"text": "📥 Скачать", "url": BOT}]],
     # The ad post is forwarded to other channels: everything a newcomer needs is in its own buttons.
     "ad": [[{"text": "📥 Скачать YAiPlayer", "url": BOT}], [{"text": "🌐 Сайт", "url": SITE}, {"text": "🔔 Канал", "url": CHANNEL}, {"text": "💬 Чат", "url": CHAT}]],
+    # Desktop (owner 19.12): Windows and macOS are downloaded from the same bot; weekly on Saturday.
+    "desktop": [[{"text": "⬇️ Windows в боте", "url": BOT}, {"text": "⬇️ macOS в боте", "url": BOT}],
+                [{"text": "🌐 Наш сайт", "url": SITE + "#/download"}, {"text": "📻 YAiPlay Radio", "url": "https://yaiplay-radio.pages.dev/"}]],
 }
 FALLBACK_TITLE = {
     "tv": "📺 <b>YAiPlayer на приставке</b>",
     "phone": "📱 <b>YAiPlayer на телефоне</b>",
     "site": "🌐 <b>Новый сайт YAiPlayer</b>",
     "ad": "📺 <b>YAiPlayer — всё ваше ТВ в одном плеере</b>",
+    "desktop": "🖥 <b>YAiPlayer на компьютере: Windows и macOS</b>",
 }
+# The weekly desktop post changes its heading and lead each week (owner 19.12: not the same text every time).
+DESKTOP_HEADS = [
+    ("🖥 YAiPlayer теперь на компьютере: Windows и macOS", "<b>Наконец-то!</b> По многочисленным заявкам — полноценная версия для ПК и Mac. Тот же быстрый, красивый и чёткий плеер, только на большом экране. Листайте скриншоты 👆"),
+    ("💻 Любимые каналы — теперь и на ПК и Mac", "Смотрите телевидение на большом экране: <b>YAiPlayer для Windows и macOS</b> — быстро, красиво и без лишнего. Листайте скриншоты 👆"),
+    ("🔄 Приставка, телефон, компьютер — всё синхронно", "Добавили канал в избранное на приставке — он уже на компьютере. <b>YAiPlayer для Windows и macOS</b> держит всё в одном аккаунте. Листайте скриншоты 👆"),
+    ("📺 YAiPlayer для Windows и macOS: ставится один раз", "Установили — и дальше обновления приходят «по воздуху». Современный плеер для вашего компьютера. Листайте скриншоты 👆"),
+]
 
 
 def page(kind: str) -> tuple[list[str], str]:
@@ -69,6 +80,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args(argv)
     slides, html_text = page(a.kind)
+    if a.kind == "desktop":
+        import datetime
+        head, lead = DESKTOP_HEADS[datetime.date.today().isocalendar()[1] % len(DESKTOP_HEADS)]
+        import re
+        html_text = re.sub(r"<h2>.*?</h2>", f"<h2>{head}</h2>", html_text, count=1)
+        html_text = re.sub(r"<p><b>Наконец-то!</b>.*?</p>", f"<p>{lead}</p>", html_text, count=1)
     buttons = BUTTONS[a.kind]
     if a.dry_run:
         print(f"{a.kind}: {len(slides)} слайдов, {len(html_text)} знаков HTML")

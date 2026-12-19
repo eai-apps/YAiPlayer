@@ -1,11 +1,13 @@
 // YAiPlayer bot v0.3 — Cloudflare Worker (Telegram webhook + cron).
 // Secrets: BOT_TOKEN, WEBHOOK_SECRET.  Vars: CHANNEL, CHAT, ADMIN_ID.  KV binding: DB.
 // Everything in the menu is editable by the admin with buttons (no commands): see the "🛠 Админка" button.
-const VERSION = "0.3.1";
+const VERSION = "0.3.2";
 const SUPPORT_URL = "https://t.me/YAiPlayer?direct"; // the channel's own direct messages = tech support
 const REPO = "eai-apps/YAiPlayer";
 const DL = (f) => `https://github.com/${REPO}/releases/latest/download/${f}`;
 // Owner 17.11: the beta too — a separate app installed NEXT TO the normal one (own icon «Beta»), always the newest test build.
+// Owner 19.12: desktop player for Windows and macOS (pre-release tag desktop-latest, updated by desktop.yml).
+const DL_DESK = (f) => `https://github.com/${REPO}/releases/download/desktop-latest/${f}`;
 const DL_BETA = (f) => `https://github.com/${REPO}/releases/download/beta/${f}`;
 // Owner 17.11: our radio YAiPlay Radio — site and Android APK (no RuStore yet).
 const RADIO_SITE = "https://yaiplay-radio.pages.dev/";
@@ -152,10 +154,13 @@ async function onCheck(env, q) {
   if (res.every(Boolean)) {
     await ack(env, q);
     await bump(env, "stat:downloads");
-    return show(env, q, "✅ Спасибо! Вот последняя версия:\n\n🧪 Бета — тестовая версия с самыми новыми функциями. Ставится рядом с обычной (отдельный значок «Beta»), обычную удалять не нужно. Может работать с ошибками.\n\n🎧 YAiPlay Radio — наше радио со всего мира: слушайте на сайте или скачайте приложение для Android.\n🇷🇺 Не открывается в России? Зеркало: https://yaiplay-radio.duckdns.org:8444/", {
+    return show(env, q, "✅ Спасибо! Вот последняя версия:\n\n🧪 Бета — тестовая версия с самыми новыми функциями. Ставится рядом с обычной (отдельный значок «Beta»), обычную удалять не нужно. Может работать с ошибками.\n\n🖥 Для компьютера: Windows 10/11 (64-бит) и macOS 12+. При первом запуске система спросит, доверяете ли вы программе: Windows — «Подробнее» → «Выполнить в любом случае»; Mac — «Системные настройки» → «Конфиденциальность и безопасность» → «Всё равно открыть».\n\n🎧 YAiPlay Radio — наше радио со всего мира: слушайте на сайте или скачайте приложение для Android.\n🇷🇺 Не открывается в России? Зеркало: https://yaiplay-radio.duckdns.org:8444/", {
       inline_keyboard: [
         [{ text: "📺 Скачать для ТВ", url: DL("YAiPlayer-TV.apk") }],
         [{ text: "📱 Скачать для телефона", url: DL("YAiPlayer-Mobile.apk") }],
+        [{ text: "🖥 Windows", url: DL_DESK("YAiPlayer-Desktop-win-x64.exe") }],
+        [{ text: "🍎 macOS (Apple Silicon M1–M4)", url: DL_DESK("YAiPlayer-Desktop-mac-arm64.dmg") }],
+        [{ text: "🍎 macOS (Intel)", url: DL_DESK("YAiPlayer-Desktop-mac-x64.dmg") }],
         [{ text: "🧪 Бета для ТВ", url: DL_BETA("YAiPlayer-TV-beta.apk") }],
         [{ text: "🧪 Бета для телефона", url: DL_BETA("YAiPlayer-Mobile-beta.apk") }],
         [{ text: "🎧 Радио — слушать на сайте", url: RADIO_SITE }],

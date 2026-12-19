@@ -5,7 +5,7 @@ name: Weekly posts to Telegram
 #   Ср 18:30 — большой рекламный пост для пересылки (docs/posts/ad)
 #   Чт 16:00 — приставка
 #   Пт 11:30 — техподдержка · 16:00 — телефон
-#   Сб 12:40 — сайт (docs/posts/site) · 18:30 — рекламный пост
+#   Сб 12:40 — сайт (docs/posts/site) · 15:30 — компьютер Windows/macOS (docs/posts/desktop, заголовок меняется по неделям) · 18:30 — рекламный пост
 #   Вс — без витрин (ежедневные «А вы знали?» и радио идут своим расписанием, daily-posts.yml)
 # Если GitHub пропустил запуск — пост выходит при следующем в тот же день. Что вышло — state/weekly-done.json
 # в ветке bot-state. Тексты: docs/posts/<вид>/post.html, слайды — tools/brand/make_posts.py.
@@ -18,7 +18,7 @@ on:
       kind:
         description: "Что опубликовать сейчас (auto — по расписанию)"
         type: choice
-        options: [auto, tv, phone, site, ad, support]
+        options: [auto, tv, phone, site, desktop, ad, support]
         default: auto
       send:
         description: "Отправить в канал (выключено — только проверка)"
@@ -56,7 +56,7 @@ jobs:
               2: [(18, 30, "ad")],
               3: [(16, 0, "tv")],
               4: [(11, 30, "support"), (16, 0, "phone")],
-              5: [(12, 40, "site"), (18, 30, "ad")],
+              5: [(12, 40, "site"), (15, 30, "desktop"), (18, 30, "ad")],
               6: [],
           }[now.weekday()]
           due = [k for h, mi, k in plan if (h, mi) <= (now.hour, now.minute) and k not in done]
