@@ -131,6 +131,11 @@ export async function resolveStalkerPlaybackLink(
             cmd: options.cmd,
             type: options.series ? 'vod' : contentType,
             disable_ad: '0',
+            // Android sends it on every create_link; some portals mint the
+            // film token only with it.
+            ...(contentType === 'vod' || options.series
+                ? { forced_storage: '0' }
+                : {}),
             download: '0',
             JsHttpRequest: '1-xml',
             ...(options.series ? { series: String(options.series) } : {}),
@@ -324,6 +329,10 @@ export async function resolveStalkerVodLinkWithFallbacks(
             return result;
         } catch (error) {
             lastError = error;
+            console.warn(
+                '[stalker] create_link failed for a film/episode:',
+                error instanceof Error ? error.message : String(error)
+            );
         }
     }
 
