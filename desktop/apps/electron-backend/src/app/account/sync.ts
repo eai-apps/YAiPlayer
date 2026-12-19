@@ -639,9 +639,23 @@ export async function runSync(
     const favoriteChanges: SyncChange[] = [];
     const pushedFavorites = new Map<string, FavoriteItem[]>();
     for (const favorite of snapshot.favorites) {
-        if (!favorite.catalogLoaded) continue;
+        if (!favorite.catalogLoaded) {
+            if (favorite.items.length > 0) {
+                log(`favorites push: source ${favorite.localSourceId} skipped, channel list not loaded`);
+            }
+            continue;
+        }
         const sourceRid = sourceRecordByLocal.get(favorite.localSourceId);
-        if (!sourceRid || appliedSourceIds.has(sourceRid)) continue;
+        if (!sourceRid) {
+            if (favorite.items.length > 0) {
+                log(
+                    `favorites push: source ${favorite.localSourceId} has ${favorite.items.length} favorites ` +
+                        'but is not linked to the account'
+                );
+            }
+            continue;
+        }
+        if (appliedSourceIds.has(sourceRid)) continue;
         if (favorite.profileLocalId !== DEFAULT_PROFILE) continue;
         const profileId =
             state.favoriteProfileBySource?.[sourceRid] ??
