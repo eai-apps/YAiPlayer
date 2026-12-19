@@ -123,48 +123,73 @@ export async function resolveStalkerPlaybackLink(
 
     const contentType =
         options.forcedContentType ?? options.selectedContentType;
-    const response = await executeStalkerRequest<StalkerPlayerResponse>(
-        deps,
-        options.playlist,
-        {
-            action: StalkerContentTypes[contentType].getLink,
-            cmd: options.cmd,
-            type: options.series ? 'vod' : contentType,
-            disable_ad: '0',
-            // Android sends it on every create_link; some portals mint the
-            // film token only with it.
-            ...(contentType === 'vod' || options.series
-                ? { forced_storage: '0' }
-                : {}),
-            download: '0',
-            JsHttpRequest: '1-xml',
-            ...(options.series ? { series: String(options.series) } : {}),
+    const isVodLink = contentType === 'vod' || Boolean(options.series);
+
+    // Attempt 1: the full parameter set. Attempt 2 (only when the portal
+    // answered with no `cmd`): the token is dropped and renegotiated, and the
+    // request carries exactly the parameters the Android client sends —
+    // some portals answer an empty `cmd` to a stale token or to the extra
+    // `download` flag, and Android treats an empty answer as "token expired".
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+        if (attempt === 1) {
+            deps.stalkerSession.clearCachedToken(options.playlist._id);
         }
-    );
+        const response = await executeStalkerRequest<StalkerPlayerResponse>(
+            deps,
+            options.playlist,
+            {
+                action: StalkerContentTypes[contentType].getLink,
+                cmd: options.cmd,
+                type: options.series ? 'vod' : contentType,
+                disable_ad: '0',
+                // Android sends it on every create_link; some portals mint
+                // the film token only with it.
+                ...(isVodLink ? { forced_storage: '0' } : {}),
+                ...(attempt === 0 ? { download: '0' } : {}),
+                JsHttpRequest: '1-xml',
+                ...(options.series ? { series: String(options.series) } : {}),
+            }
+        );
 
-    if (response.js?.error) {
-        throw new Error(response.js.error);
+        if (response.js?.error) {
+            throw new Error(response.js.error);
+        }
+
+        // Applied AFTER the request on purpose: a lazy repair may have moved
+        // the endpoint during this very call, and a relative `js.cmd`
+        // (`/media/...`) must resolve against the endpoint that actually
+        // answered — not the activation-time snapshot in options.playlist.
+        const effectivePlaylist = deps.portalRepair
+            ? deps.portalRepair.applyOverride(options.playlist)
+            : options.playlist;
+
+        const streamUrl = resolveStalkerPlaybackUrl(
+            effectivePlaylist.portalUrl ?? '',
+            options.cmd,
+            response.js?.cmd ?? ''
+        );
+
+        if (streamUrl) {
+            return { streamUrl, requiresFreshStreamUrl: true };
+        }
+
+        // What the portal really answered goes to the log (secrets masked),
+        // so a refusal can be read instead of guessed.
+        try {
+            const shape = JSON.stringify(response ?? null)
+                .replace(/(token|password|pass|mac)(["=:\s]+)[^"&,}]*/gi, '$1$2***')
+                .slice(0, 400);
+            console.warn(
+                `[stalker] create_link attempt ${attempt + 1} gave no link; type=${
+                    options.series ? 'vod' : contentType
+                } cmdKind=${/^https?:/i.test(options.cmd) ? 'url' : options.cmd.slice(0, 12)} answer=${shape}`
+            );
+        } catch {
+            /* logging only */
+        }
     }
 
-    // Applied AFTER the request on purpose: a lazy repair may have moved
-    // the endpoint during this very call, and a relative `js.cmd`
-    // (`/media/...`) must resolve against the endpoint that actually
-    // answered — not the activation-time snapshot in options.playlist.
-    const effectivePlaylist = deps.portalRepair
-        ? deps.portalRepair.applyOverride(options.playlist)
-        : options.playlist;
-
-    const streamUrl = resolveStalkerPlaybackUrl(
-        effectivePlaylist.portalUrl ?? '',
-        options.cmd,
-        response.js?.cmd ?? ''
-    );
-
-    if (!streamUrl) {
-        throw new Error('nothing_to_play');
-    }
-
-    return { streamUrl, requiresFreshStreamUrl: true };
+    throw new Error('nothing_to_play');
 }
 
 export async function fetchStalkerMovieFileId(

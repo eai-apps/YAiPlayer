@@ -102,8 +102,21 @@ async function afterLoginShellPathIfProbing<T>(check: () => T): Promise<T> {
     return check();
 }
 
+let supportLogged = '';
 handleEmbeddedMpv(EMBEDDED_MPV_SUPPORT, () =>
-    afterLoginShellPathIfProbing(() => getService().getSupport())
+    afterLoginShellPathIfProbing(() => {
+        const support = getService().getSupport();
+        // One line per distinct answer: on a machine where the fallback to
+        // MPV never happens, this says whether the engine was even usable.
+        const line = `supported=${support.supported} platform=${
+            support.platform ?? process.platform
+        } arch=${process.arch}${support.reason ? ` reason=${support.reason}` : ''}`;
+        if (line !== supportLogged) {
+            supportLogged = line;
+            console.warn(`[Embedded MPV] support check: ${line}`);
+        }
+        return support;
+    })
 );
 
 handleEmbeddedMpv(EMBEDDED_MPV_PREPARE, () =>

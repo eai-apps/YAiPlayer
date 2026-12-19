@@ -45,7 +45,12 @@ export class StalkerSeasonSiblingsService {
             hasStalkerSeasonTag(item.name) ||
             hasStalkerSeasonTag(item.o_name);
         const base = stalkerSeriesBaseTitle(rawTitle);
-        if (!seasonal || !base) return [];
+        if (!seasonal || !base) {
+            console.warn(
+                `[stalker] seasons: not searched (tagged=${seasonal} base="${base}") title="${String(rawTitle ?? '').slice(0, 80)}" category=${String(item.category_id ?? '')}`
+            );
+            return [];
+        }
         const rawCategory = String(item.category_id ?? '*') || '*';
         const category = fromVodSeriesCategoryId(rawCategory) ?? rawCategory;
         const rows: StalkerSeasonRowLike[] = [];
@@ -80,6 +85,13 @@ export class StalkerSeasonSiblingsService {
             }
             if (siblingSeasonsFromRows(rows, base).length > 1) break;
         }
-        return siblingSeasonsFromRows(rows, base);
+        const found = siblingSeasonsFromRows(rows, base);
+        console.warn(
+            `[stalker] seasons: base="${base.slice(0, 60)}" category=${category} rows=${rows.length} seasons=${found.length} titles=${rows
+                .slice(0, 6)
+                .map((row) => String(row.name ?? '').slice(0, 50))
+                .join(' | ')}`
+        );
+        return found;
     }
 }

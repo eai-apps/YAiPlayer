@@ -78,11 +78,30 @@ export class WebPlayerEmbeddedMpvFallback {
         ) {
             return false;
         }
-        if (!this.deps.enabled() || supported() !== true) return false;
         if (!MOVABLE.has(String(issue.code))) return false;
+        // The reason a stream did NOT move goes to the log: on a machine
+        // where it never moves, this is the only trace of why.
+        if (!this.deps.enabled() || supported() !== true) {
+            console.warn(
+                `[mpv-fallback] not moved (${issue.code}): ` +
+                    (!this.deps.enabled()
+                        ? 'fallback disabled in settings'
+                        : `embedded MPV support = ${String(supported())}`)
+            );
+            return false;
+        }
         const key = this.deps.sessionKey();
-        if (this.movedKeys.has(key) || !this.deps.canMove()) return false;
+        if (this.movedKeys.has(key) || !this.deps.canMove()) {
+            console.warn(
+                `[mpv-fallback] not moved (${issue.code}): ` +
+                    (this.movedKeys.has(key)
+                        ? 'already moved once for this video'
+                        : 'view cannot move right now')
+            );
+            return false;
+        }
         this.movedKeys.add(key);
+        console.warn(`[mpv-fallback] moving to embedded MPV (${issue.code})`);
         this.deps.move(this.deps.position());
         return true;
     }

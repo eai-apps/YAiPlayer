@@ -659,6 +659,25 @@ export async function runSync(
         }
         const items = normalizeFavoriteItems(merged);
         const fingerprint = favoriteFingerprint(items);
+        // The profile the owner is signed into on this computer also gets the
+        // list. Favorites are kept per profile, and a TV or phone looking at
+        // that profile never read the record that happened to hold the
+        // source's favorites first — what was added here stayed invisible
+        // there.
+        if (homeProfile && homeProfile !== profileId && items.length > 0) {
+            const mirrorId = favoriteRecordId(homeProfile, sourceRid);
+            const mirrored = favoriteById.get(mirrorId);
+            if (!mirrored || mirrored.localFp !== fingerprint) {
+                favoriteChanges.push({
+                    id: mirrorId,
+                    profileId: homeProfile,
+                    kind: 'favorite',
+                    baseRev: mirrored?.rev ?? 0,
+                    data: { source: sourceRid, items },
+                });
+                pushedFavorites.set(mirrorId, items);
+            }
+        }
         if (agreed && agreed.localFp === fingerprint) continue;
         if (!agreed && items.length === 0) continue;
         // An empty list never replaces a non-empty one automatically: it is far

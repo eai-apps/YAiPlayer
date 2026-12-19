@@ -16,11 +16,59 @@ export { makeAbsoluteUrl } from '../../stalker-artwork.utils';
 /**
  * Post-process stalker items to convert relative URLs to absolute
  */
+const LOGO_FIELDS = ['logo_url', 'icon', 'icon_url', 'logo_big', 'img', 'image'];
+
+function firstLogoField(item: Record<string, unknown>): string | undefined {
+    for (const key of LOGO_FIELDS) {
+        const value = item[key];
+        if (typeof value === 'string' && value.trim()) return value;
+    }
+    return undefined;
+}
+
+/**
+ * Address of a channel logo. A full address stays; "/x.png" is taken from the
+ * portal host; "dir/x.png" from the portal root; a bare "x.png" lives in the
+ * portal's `misc/logos/320` folder (same rules as the Android player).
+ */
+export function absoluteStalkerLogo(portalUrl: string, logo: string): string {
+    const raw = logo.trim();
+    if (!raw) return '';
+    if (/^https?:\/\//i.test(raw)) return raw;
+    try {
+        const url = new URL(portalUrl);
+        if (raw.startsWith('//')) return `${url.protocol}${raw}`;
+        if (raw.startsWith('/')) return `${url.origin}${raw}`;
+        const root =
+            url.origin +
+            url.pathname
+                .replace(/\/(?:server\/load\.php|portal\.php|[^/]*\.php)$/i, '')
+                .replace(/\/c\/?$/i, '')
+                .replace(/\/+$/, '');
+        return raw.includes('/')
+            ? `${root}/${raw}`
+            : `${root}/misc/logos/320/${raw}`;
+    } catch {
+        return raw;
+    }
+}
+
 export function processItemUrls<T extends StalkerVodSource>(
     item: T,
     portalUrl: string
 ): T {
     const processed = { ...item };
+
+    // A channel logo is usually a bare file name ("212.png") that lives in
+    // the portal's logo folder; the Android player expands it the same way.
+    const withLogo = processed as T & { logo?: unknown };
+    const logoSource =
+        typeof withLogo.logo === 'string' && withLogo.logo.trim()
+            ? withLogo.logo
+            : firstLogoField(item as unknown as Record<string, unknown>);
+    if (logoSource) {
+        withLogo.logo = absoluteStalkerLogo(portalUrl, logoSource);
+    }
 
     // Convert screenshot_uri to absolute URL
     if (processed.screenshot_uri) {

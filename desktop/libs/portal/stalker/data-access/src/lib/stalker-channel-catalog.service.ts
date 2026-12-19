@@ -4,6 +4,7 @@ import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { StalkerPortalRepairService } from './stalker-portal-repair.service';
 import { StalkerSessionService } from './stalker-session.service';
 import { executeStalkerRequest, StalkerRequestDeps } from './stores/utils';
+import { absoluteStalkerLogo } from './stores/utils/stalker-content-mappers';
 
 /** The catalogue fields a favourite from another device does not carry. */
 export interface StalkerChannelRow {
@@ -17,6 +18,18 @@ export interface StalkerChannelRow {
     tv_archive_duration?: unknown;
     xmltv_id?: string;
     logo?: string;
+    name?: string;
+}
+
+/** Key under which a row is also found by its (normalised) channel name. */
+export function stalkerCatalogNameKey(name: unknown): string {
+    return (
+        'name:' +
+        String(name ?? '')
+            .toLowerCase()
+            .replace(/\s+/g, ' ')
+            .trim()
+    );
 }
 
 const FIELDS: (keyof StalkerChannelRow)[] = [
@@ -103,8 +116,21 @@ export class StalkerChannelCatalogService {
             for (const row of rows) {
                 const r = row as StalkerChannelRow | null;
                 const id = String(r?.id ?? '').trim();
-                if (r && id) map.set(id, r);
+                if (!r || !id) continue;
+                if (typeof r.logo === 'string' && r.logo.trim()) {
+                    r.logo = absoluteStalkerLogo(
+                        playlist.portalUrl ?? '',
+                        r.logo
+                    );
+                }
+                map.set(id, r);
+                const nameKey = stalkerCatalogNameKey(r.name);
+                if (nameKey !== 'name:' && !map.has(nameKey))
+                    map.set(nameKey, r);
             }
+            console.warn(
+                `[stalker] channel catalog: ${rows.length} rows for favorites`
+            );
         } catch {
             // Decoration only: favourites still show without it.
         }

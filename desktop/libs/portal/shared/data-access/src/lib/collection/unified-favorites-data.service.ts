@@ -14,6 +14,7 @@ import { inject, Injectable, Injector } from '@angular/core';
 import {
     StalkerCollectionMetadataService,
     StalkerChannelCatalogService,
+    stalkerCatalogNameKey,
     StalkerGenreNamesService,
 } from '@iptvnator/portal/stalker/data-access';
 import { normalizeXtreamContentTypes } from '@iptvnator/shared/interfaces';
@@ -912,6 +913,7 @@ export class UnifiedFavoritesDataService {
                     .get(StalkerChannelCatalogService)
                     .channels(playlist);
                 if (catalog.size) {
+                    let matched = 0;
                     favs = favs.map((fav) => {
                         if (isStalkerRadioItem(fav)) return fav;
                         const id = String(
@@ -919,11 +921,24 @@ export class UnifiedFavoritesDataService {
                                 fav.id ??
                                 ''
                         );
+                        const row =
+                            catalog.get(id) ??
+                            catalog.get(
+                                stalkerCatalogNameKey(extractStalkerItemTitle(fav))
+                            );
+                        if (row) matched += 1;
                         return StalkerChannelCatalogService.fill(
                             fav as unknown as Record<string, unknown>,
-                            catalog.get(id)
+                            row
                         ) as unknown as typeof fav;
                     });
+                    console.warn(
+                        `[stalker] favorites matched in catalog: ${matched}/${favs.length}`
+                    );
+                } else {
+                    console.warn(
+                        '[stalker] favorites: portal channel catalog is empty'
+                    );
                 }
             } catch {
                 /* decoration only */
