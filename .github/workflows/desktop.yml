@@ -211,6 +211,32 @@ jobs:
             sleep 20
             package_app
           fi
+      # electron-builder.json lists both mac arches, so every mac job packs
+      # arm64 AND x64. Only the job's own arch carries a natively built
+      # embedded_mpv.node/libmpv; the other copy of each dmg/zip holds the wrong
+      # architecture (the Intel runner's arm64 dmg shipped an x86_64 addon and
+      # embedded MPV never loaded on Apple Silicon). Keep only this job's arch
+      # and fail the job if the addon inside is not that arch.
+      - name: Keep only this Mac architecture and verify the MPV addon
+        if: runner.os == 'macOS'
+        env:
+          MAC_ARCH: ${{ matrix.mac_arch }}
+        run: |
+          set -euo pipefail
+          cd dist/executables
+          if [ "$MAC_ARCH" = "arm64" ]; then OTHER=x64; WANT=arm64; APPDIR=mac-arm64; else OTHER=arm64; WANT=x86_64; APPDIR=mac; fi
+          rm -f YAiPlayer-Desktop-*-mac-${OTHER}.* latest-mac-${OTHER}.yml
+          ls -la
+          NODE_FILE="$(find "$APPDIR" -name embedded_mpv.node -print -quit)"
+          test -n "$NODE_FILE"
+          GOT="$(lipo -archs "$NODE_FILE")"
+          echo "embedded_mpv.node archs: $GOT (want $WANT)"
+          test "$GOT" = "$WANT"
+          LIB_FILE="$(find "$APPDIR" -name 'libmpv*.dylib' -print -quit)"
+          test -n "$LIB_FILE"
+          GOTLIB="$(lipo -archs "$LIB_FILE")"
+          echo "libmpv archs: $GOTLIB (want $WANT)"
+          test "$GOTLIB" = "$WANT"
       - name: Upload installers
         uses: actions/upload-artifact@v4
         with:
