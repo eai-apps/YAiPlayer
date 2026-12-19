@@ -145,14 +145,26 @@ export async function resolveStalkerPlaybackLink(
                 // Android sends it on every create_link; some portals mint
                 // the film token only with it.
                 ...(isVodLink ? { forced_storage: '0' } : {}),
-                ...(attempt === 0 ? { download: '0' } : {}),
+                // Android never sends `download`; a portal that answers
+                // `nothing_to_play` to it (operator's film portal) plays the
+                // same film without it. Live keeps its first-attempt flag.
+                ...(attempt === 0 && !isVodLink ? { download: '0' } : {}),
                 JsHttpRequest: '1-xml',
                 ...(options.series ? { series: String(options.series) } : {}),
             }
         );
 
         if (response.js?.error) {
-            throw new Error(response.js.error);
+            // The portal itself refused (e.g. `nothing_to_play`). The second
+            // attempt renegotiates the token before giving up, as Android
+            // does on an empty answer.
+            console.warn(
+                `[stalker] create_link attempt ${attempt + 1} refused by the portal: ${String(response.js.error).slice(0, 120)}; type=${
+                    options.series ? 'vod' : contentType
+                } cmdKind=${/^https?:/i.test(options.cmd) ? 'url' : options.cmd.slice(0, 12)}`
+            );
+            if (attempt === 1) throw new Error(response.js.error);
+            continue;
         }
 
         // Applied AFTER the request on purpose: a lazy repair may have moved

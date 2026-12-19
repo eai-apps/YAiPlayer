@@ -902,10 +902,24 @@ export class UnifiedFavoritesDataService {
                 (fav) =>
                     !isStalkerRadioItem(fav) &&
                     stalkerFavoriteRowIdentity(fav, false).kind === 'live' &&
-                    !resolveStalkerLiveGenreId({
+                    // A favourite from an Android box may carry its genre yet
+                    // no archive flag: it still needs the portal's own row.
+                    (!resolveStalkerLiveGenreId({
                         stalkerItem: fav,
                         categoryId: fav.category_id,
-                    })
+                    }) ||
+                        ['enable_tv_archive', 'tv_archive', 'archive'].every(
+                            (key) => {
+                                const value = (
+                                    fav as unknown as Record<string, unknown>
+                                )[key];
+                                return (
+                                    value === undefined ||
+                                    value === null ||
+                                    value === ''
+                                );
+                            }
+                        ))
             )
         ) {
             try {

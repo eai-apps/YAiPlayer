@@ -132,7 +132,7 @@ describe('stalker-player-request.utils', () => {
                     cmd: '/media/source.mpg',
                     type: 'vod',
                     series: '3',
-                    download: '0',
+                    forced_storage: '0',
                     disable_ad: '0',
                     JsHttpRequest: '1-xml',
                 }),

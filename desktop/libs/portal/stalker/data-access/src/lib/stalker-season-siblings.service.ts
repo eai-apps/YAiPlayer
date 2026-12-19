@@ -37,6 +37,17 @@ export class StalkerSeasonSiblingsService {
         item: StalkerSeasonRowLike | null | undefined
     ): Promise<StalkerGroupedSeason[]> {
         if (!playlist?.portalUrl || !item) return [];
+        // The series card hands over a detail object whose titles live in
+        // `info` (name/o_name), not on the row itself.
+        const info = (item as { info?: { name?: unknown; o_name?: unknown } })
+            .info;
+        if (info) {
+            item = {
+                ...item,
+                name: item.name || info.name,
+                o_name: item.o_name || info.o_name,
+            };
+        }
         const rawTitle = [item.yai_base_title, item.name, item.o_name].find(
             (value): value is string => typeof value === 'string' && !!value
         );
