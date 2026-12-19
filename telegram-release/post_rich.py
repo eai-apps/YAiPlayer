@@ -82,7 +82,7 @@ def main(argv: list[str] | None = None) -> int:
     slides, html_text = page(a.kind)
     if a.kind == "desktop":
         import datetime
-        head, lead = DESKTOP_HEADS[datetime.date.today().isocalendar()[1] % len(DESKTOP_HEADS)]
+        head, lead = DESKTOP_HEADS[((datetime.date.today() - datetime.date(2026, 12, 19)).days // 7) % len(DESKTOP_HEADS)]
         import re
         html_text = re.sub(r"<h2>.*?</h2>", f"<h2>{head}</h2>", html_text, count=1)
         html_text = re.sub(r"<p><b>Наконец-то!</b>.*?</p>", f"<p>{lead}</p>", html_text, count=1)
