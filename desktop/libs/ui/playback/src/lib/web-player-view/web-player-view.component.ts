@@ -274,6 +274,7 @@ export class WebPlayerViewComponent implements OnDestroy {
                     this.playbackApplicationToken()
                 ),
             reload: () => this.reloadToken.update((value) => value + 1),
+            freshLive: () => this.resolveFreshLivePlayback(),
         });
     private readonly applicationState = createWebPlayerApplicationState({
         playback: this.recoveryActions.webPlayback,

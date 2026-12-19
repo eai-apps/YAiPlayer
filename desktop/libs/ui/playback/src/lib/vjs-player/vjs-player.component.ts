@@ -102,6 +102,8 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
     readonly playbackStarted = output<void>();
     readonly retryRequested = output<void>();
     readonly hlsWait = new VjsHlsWaitState();
+    /** YAiPlayer desktop: silent retries (with a fresh link) before the user sees a button. */
+    private hlsAutoRetries = 0;
     readonly previousEpisodeRequested = output<void>();
     readonly nextEpisodeRequested = output<void>();
 
@@ -142,6 +144,21 @@ export class VjsPlayerComponent implements OnInit, OnChanges, OnDestroy {
     private destroyed = false;
 
     ngOnInit(): void {
+        this.hlsWait.onShown = () => {
+            // A live stream that went silent usually has an expired token:
+            // ask for a fresh link by itself, twice, before showing the button.
+            if (this.options().isLive === false || this.hlsAutoRetries >= 2) {
+                return;
+            }
+            this.hlsAutoRetries += 1;
+            console.warn(
+                `[vjs] no data for 15 s, automatic retry ${this.hlsAutoRetries}/2`
+            );
+            this.retryRequested.emit();
+        };
+        this.hlsWait.onPlaying = () => {
+            this.hlsAutoRetries = 0;
+        };
         this.desiredSource = this.options().sources?.[0] ?? null;
         this.seriesNavigationSignal.set(this.seriesNavigation());
         if (this.sharedControls) {
