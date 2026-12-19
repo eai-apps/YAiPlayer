@@ -1,5 +1,5 @@
 import { app, ipcMain, type IpcMain } from 'electron';
-import { appendFileSync, renameSync, statSync } from 'node:fs';
+import { appendFileSync, mkdirSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import * as QRCode from 'qrcode';
 import { createAccountApi } from './client';
@@ -13,7 +13,10 @@ let service: AccountService | undefined;
 /** account.log in the app data folder: counts and codes only, never secrets. */
 function accountLog(line: string): void {
     try {
-        const file = join(app.getPath('userData'), 'account.log');
+        // Next to the error journal, so every log is in one folder (logs/).
+        const dir = join(app.getPath('userData'), 'logs');
+        mkdirSync(dir, { recursive: true });
+        const file = join(dir, 'account.log');
         try {
             if (statSync(file).size > 512 * 1024) renameSync(file, `${file}.1`);
         } catch {

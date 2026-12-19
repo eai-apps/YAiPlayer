@@ -569,21 +569,31 @@ export async function runSync(
             (entry) => entry.sourceRid === sourceRid && entry.profileId
         );
         if (candidates.length === 0) continue;
+        // A profile whose list is empty never hides another profile's
+        // non-empty list (a TV's favorites arrived under its own profile
+        // while this computer's active profile still held an empty record).
+        const filled = candidates.filter((entry) => entry.keys.length > 0);
+        const pool = filled.length > 0 ? filled : candidates;
         const pick =
-            candidates.find((entry) => entry.profileId === state.activeProfileId) ??
-            candidates.find(
+            pool.find((entry) => entry.profileId === state.activeProfileId) ??
+            pool.find(
                 (entry) =>
                     entry.profileId === state.favoriteProfileBySource?.[sourceRid]
             ) ??
-            [...candidates].sort(
+            [...pool].sort(
                 (a, b) =>
                     b.keys.length - a.keys.length ||
                     Number(b.profileId === ownerOf(link)) -
                         Number(a.profileId === ownerOf(link))
             )[0];
-        if (!pick?.profileId || pick.keys.length === 0 && candidates.some((c) => c.keys.length > 0)) {
+        if (!pick?.profileId) {
+            log(`favorites of source ${sourceRid}: no profile to take them from`);
             continue;
         }
+        log(
+            `favorites of source ${sourceRid}: took ${pick.keys.length} from profile ` +
+                `${pick.profileId} (${candidates.length} candidates, linked here: ${link?.localId ? 'yes' : 'NO'})`
+        );
         state.favoriteProfileBySource[sourceRid] = pick.profileId;
         stats.pulledFavorites += 1;
         ops.push({
