@@ -37,3 +37,4 @@ export * from './lib/stalker-season-grouping';
 export * from './lib/stalker-season-siblings.service';
 export * from './lib/stalker-archive.service';
 export * from './lib/stalker-genre-names.service';
+export * from './lib/stalker-channel-catalog.service';

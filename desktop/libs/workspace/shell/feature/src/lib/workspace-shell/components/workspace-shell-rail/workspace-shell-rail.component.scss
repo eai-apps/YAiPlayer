@@ -404,3 +404,11 @@
         }
     }
 }
+
+// Desktop: the link groups sit in the middle of the side bar, the settings
+// footer stays at the bottom. (On the phone the rail is a top bar.)
+@media (min-width: 641px) {
+    .app-rail > app-workspace-shell-rail-links:first-child {
+        margin-top: auto;
+    }
+}

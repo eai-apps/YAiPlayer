@@ -4,6 +4,7 @@ import {
     type ResolvedPortalPlayback,
 } from '@iptvnator/shared/interfaces';
 import { inject, WritableSignal } from '@angular/core';
+import { XtreamXmltvFallbackService } from '@iptvnator/portal/xtream/data-access';
 import {
     ResolvedLiveCollectionDetail,
     StreamResolverService,
@@ -86,6 +87,7 @@ export function createUnifiedLiveSelection(options: {
     const streamHeaders = inject(ElectronStreamHeadersService);
     const portalPlayer = inject(PORTAL_PLAYER);
     const historyGate = inject(PlaybackHistoryGate);
+    const xmltvFallback = inject(XtreamXmltvFallbackService, { optional: true });
 
     /** Stream URL of the radio playback whose header override this configured. */
     let radioHeaderScopeUrl: string | null = null;
@@ -128,6 +130,32 @@ export function createUnifiedLiveSelection(options: {
                               ),
                       }
                     : { epgItems: await streamResolver.loadEpgItems(item) };
+            // A portal that gives only a couple of programmes (the favourites
+            // list is where this showed): the additional guides hold the whole
+            // week back and forward, so they replace the short list.
+            if (
+                item.sourceType === 'stalker' &&
+                'epgItems' in guide &&
+                (guide.epgItems?.length ?? 0) < 8 &&
+                xmltvFallback &&
+                item.name
+            ) {
+                try {
+                    const ids = await xmltvFallback.findChannelIdsByName(
+                        [item.name.trim()],
+                        { scheduleWindow: true }
+                    );
+                    const id = Object.values(ids).find((value) => !!value);
+                    const longer = id
+                        ? await xmltvFallback.getProgramsForChannel(id, 7)
+                        : [];
+                    if (longer.length > (guide.epgItems?.length ?? 0)) {
+                        guide.epgItems = longer;
+                    }
+                } catch {
+                    /* the short list stays */
+                }
+            }
             if (guideOwner !== owner || !preferences.enabled()) return;
             options.activeDetail.update((current) =>
                 current === detail ? { ...current, ...guide } : current

@@ -13,6 +13,7 @@ import type { ElectronBridgeFavoriteReorderUpdate } from '@iptvnator/shared/inte
 import { inject, Injectable, Injector } from '@angular/core';
 import {
     StalkerCollectionMetadataService,
+    StalkerChannelCatalogService,
     StalkerGenreNamesService,
 } from '@iptvnator/portal/stalker/data-access';
 import { normalizeXtreamContentTypes } from '@iptvnator/shared/interfaces';
@@ -649,6 +650,7 @@ export class UnifiedFavoritesDataService {
                     channelId: channel.id,
                     radio: channel.radio,
                     m3uChannel: channel,
+                    categoryName: channel.group?.title?.trim() || undefined,
                     tvgId: channel.tvg?.id || channel.tvg?.name || channel.name,
                     addedAt: new Date(0).toISOString(),
                     position: index,
@@ -886,9 +888,47 @@ export class UnifiedFavoritesDataService {
             throw new Error('Favorite source is unavailable');
         if (playlist) playlist = await this.favoriteSync.project(playlist);
         if (playlist) playlist = this.stalkerMetadata.project(playlist);
-        const favs = Array.isArray(playlist?.favorites)
+        let favs = Array.isArray(playlist?.favorites)
             ? playlist.favorites.filter(isStalkerItem)
             : [];
+        // Favourites that came from the set-top boxes hold only an id and a
+        // name. Their genre, archive flag and command come from the portal's
+        // own channel list, so they sort into categories and show the archive
+        // mark like the same channel added here.
+        if (
+            playlist &&
+            favs.some(
+                (fav) =>
+                    !isStalkerRadioItem(fav) &&
+                    stalkerFavoriteRowIdentity(fav, false).kind === 'live' &&
+                    !resolveStalkerLiveGenreId({
+                        stalkerItem: fav,
+                        categoryId: fav.category_id,
+                    })
+            )
+        ) {
+            try {
+                const catalog = await this.injector
+                    .get(StalkerChannelCatalogService)
+                    .channels(playlist);
+                if (catalog.size) {
+                    favs = favs.map((fav) => {
+                        if (isStalkerRadioItem(fav)) return fav;
+                        const id = String(
+                            stalkerFavoriteRowIdentity(fav, false).providerId ??
+                                fav.id ??
+                                ''
+                        );
+                        return StalkerChannelCatalogService.fill(
+                            fav as unknown as Record<string, unknown>,
+                            catalog.get(id)
+                        ) as unknown as typeof fav;
+                    });
+                }
+            } catch {
+                /* decoration only */
+            }
+        }
         const shared = this.favoriteSync.active();
         const genreNames =
             playlist && favs.some((fav) => !isStalkerRadioItem(fav))

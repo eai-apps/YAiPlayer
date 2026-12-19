@@ -72,6 +72,7 @@ import {
     shouldAutoLaunchExternalPlayer,
 } from './external-player-payload.util';
 import { resolvePlaylistScopedEpgFetchPlan } from './playlist-scoped-epg-fetch.util';
+import { isEpgFetchFresh, markEpgFetched } from './epg-fetch-freshness';
 import { resolveActiveEpgProgramAction } from './resolve-active-epg-program.util';
 import { persistPlaylistUpdate } from './playlist-update.effect-handler';
 import { createLogger } from '@iptvnator/shared/logging';
@@ -700,6 +701,7 @@ export class PlaylistEffects {
             return;
         }
 
+        plan.urls.forEach((url) => markEpgFetched(url));
         this.fetchPlaylistEpg(plan.urls);
     }
 
@@ -765,8 +767,12 @@ export class PlaylistEffects {
             }
         }
 
-        if (epgUrls.size > 0) {
-            this.fetchPlaylistEpg(Array.from(epgUrls));
+        // The guide is downloaded once a day, not on every start or every
+        // switch between playlists; a manual refresh still fetches at once.
+        const due = Array.from(epgUrls).filter((url) => !isEpgFetchFresh(url));
+        if (due.length > 0) {
+            due.forEach((url) => markEpgFetched(url));
+            this.fetchPlaylistEpg(due);
         }
     }
 
