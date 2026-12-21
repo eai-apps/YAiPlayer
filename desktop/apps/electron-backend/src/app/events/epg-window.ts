@@ -79,6 +79,6 @@ export function registerEpgWindow(): void {
             daysAhead: resolveEpgDaysAhead(),
         };
     });
-    // Not during startup: two minutes later, when the app is idle.
-    setTimeout(() => void weeklyCleanup(), 2 * 60 * 1000).unref?.();
+    // Not during startup: fifteen minutes later, when the app is idle.
+    setTimeout(() => void weeklyCleanup(), 15 * 60 * 1000).unref?.();
 }

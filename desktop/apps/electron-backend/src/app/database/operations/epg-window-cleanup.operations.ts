@@ -1,6 +1,5 @@
 import type Database from 'better-sqlite3';
 import type { CompactDatabaseResult } from '@iptvnator/shared/interfaces';
-import { compactDatabase } from './storage-usage.operations';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -51,27 +50,32 @@ export function cleanupEpgWindow(
             // Busy or no table: try again next run.
         }
     }
+    // In small batches, each its own transaction: an EPG import or a playlist
+    // load running at the same time gets the database in between instead of
+    // "database is locked". A busy database just stops the run; the next
+    // daily run continues.
+    const batch = sqlite.prepare(
+        `DELETE FROM epg_programs WHERE id IN (
+             SELECT id FROM epg_programs
+             WHERE start LIKE '____-__-__T%'
+               AND (start > ? OR (stop LIKE '____-__-__T%' AND stop < ?))
+             LIMIT 20000)`
+    );
     try {
-        const result = sqlite
-            .prepare(
-                `DELETE FROM epg_programs
-                 WHERE start LIKE '____-__-__T%'
-                   AND (start > ? OR (stop LIKE '____-__-__T%' AND stop < ?))`
-            )
-            .run(latest, earliest);
-        deleted = result.changes;
+        for (let i = 0; i < 500; i += 1) {
+            const changes = batch.run(latest, earliest).changes;
+            deleted += changes;
+            if (changes < 20000) break;
+        }
     } catch {
-        // No guide table yet: nothing to clean.
+        // No guide table yet, or the database is busy: continue next run.
     }
-    // A daily run must not rewrite a multi-gigabyte file for nothing.
-    const pages = Number(Object.values((sqlite.pragma('page_count') as Record<string, unknown>[])[0] ?? {})[0] ?? 0);
-    const free = Number(Object.values((sqlite.pragma('freelist_count') as Record<string, unknown>[])[0] ?? {})[0] ?? 0);
-    const worthCompacting = droppedIndexes > 0 || (pages > 0 && free / pages > 0.1);
-    if (!worthCompacting) {
-        return {
-            deleted,
-            compact: { status: 'compacted', beforeBytes: 0, afterBytes: 0 } satisfies CompactDatabaseResult,
-        };
-    }
-    return { deleted, compact: compactDatabase(sqlite, filePath) };
+    // No automatic VACUUM: rewriting a multi-gigabyte file locks the whole
+    // database for minutes and froze playlists and EPG imports. Freed pages
+    // are reused by the next import; "Настройки → Хранилище → Сжать базу"
+    // returns the space to the disk on demand.
+    return {
+        deleted,
+        compact: { status: 'compacted', beforeBytes: 0, afterBytes: 0 } satisfies CompactDatabaseResult,
+    };
 }
