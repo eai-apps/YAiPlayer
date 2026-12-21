@@ -6,13 +6,14 @@ name: Weekly posts to Telegram
 #   Чт 12:00 — «Плейлист по QR-коду» (docs/posts/qr) · 16:00 — приставка
 #   Пт 11:30 — техподдержка · 16:00 — телефон
 #   Сб 12:40 — сайт (docs/posts/site) · 18:30 — рекламный пост
-#   Вс — без витрин (ежедневные «А вы знали?» и радио идут своим расписанием, daily-posts.yml)
+#   Вс ~22:00 — «установка по коду Downloader» (docs/posts/downloader); остальных витрин нет (ежедневные «А вы знали?» и радио идут своим расписанием, daily-posts.yml)
 # Если GitHub пропустил запуск — пост выходит при следующем в тот же день. Что вышло — state/weekly-done.json
 # в ветке bot-state. Тексты: docs/posts/<вид>/post.html, слайды — tools/brand/make_posts.py.
 # Остановить: Actions → Weekly posts to Telegram → «…» → Disable workflow.
 on:
   schedule:
     - cron: "7,37 9-18 * * *"
+    - cron: "7,37 20,21 * * 0"  # Sunday evening: the Downloader post (owner 21.12)
   workflow_dispatch:
     inputs:
       kind:
@@ -57,7 +58,7 @@ jobs:
               3: [(12, 0, "qr"), (16, 0, "tv")],
               4: [(11, 30, "support"), (16, 0, "phone")],
               5: [(12, 40, "site"), (18, 30, "ad")],
-              6: [],
+              6: [(21, 45, "downloader")],
           }[now.weekday()]
           due = [k for h, mi, k in plan if (h, mi) <= (now.hour, now.minute) and k not in done]
           print(due[0] if due else "none")
