@@ -1,7 +1,7 @@
 // YAiPlayer bot v0.3 — Cloudflare Worker (Telegram webhook + cron).
 // Secrets: BOT_TOKEN, WEBHOOK_SECRET.  Vars: CHANNEL, CHAT, ADMIN_ID.  KV binding: DB.
 // Everything in the menu is editable by the admin with buttons (no commands): see the "🛠 Админка" button.
-const VERSION = "0.3.4";
+const VERSION = "0.3.5";
 const SUPPORT_URL = "https://t.me/YAiPlayer?direct"; // the channel's own direct messages = tech support
 const REPO = "eai-apps/YAiPlayer";
 const DL = (f) => `https://github.com/${REPO}/releases/latest/download/${f}`;
@@ -9,11 +9,31 @@ const DL = (f) => `https://github.com/${REPO}/releases/latest/download/${f}`;
 // Owner 19.12: desktop player for Windows and macOS (pre-release tag desktop-latest, updated by desktop.yml).
 const DL_DESK = (f) => `https://github.com/${REPO}/releases/download/desktop-latest/${f}`;
 const DL_BETA = (f) => `https://github.com/${REPO}/releases/download/beta/${f}`;
-// Owner 21.12: every link also as text (tap to copy) for another downloader. Short addresses = site/public/_redirects in yai-cloud.
+// Owner 21.12: a press on a download button sends the next message: link as text (tap to copy), the code for the
+// Downloader app with instructions, then the direct download button. Short addresses = site/public/_redirects in yai-cloud.
+// Codes are made at go.aftvnews.com (each points at the short address, so it always gives the newest file).
 const SHORT = "https://yaiplayer.pages.dev/";
-const COPY_LINKS = "\n\n📋 <b>Ссылки для копирования</b> (нажмите на ссылку — она скопируется; можно вставить в любой загрузчик, например Downloader):\n" +
-  [["📺 Android ТВ", "tv"], ["📱 Android телефон", "phone"], ["🧪 Бета ТВ", "tvbeta"], ["🧪 Бета телефон", "phonebeta"], ["🖥 Windows", "win"], ["🍎 Mac M1–M4", "mac"], ["🍎 Mac Intel", "macintel"]]
-    .map(([name, path]) => `${name}:\n<code>${SHORT}${path}</code>`).join("\n");
+const FILES = {
+  tv: { btn: "📺 Скачать для Android ТВ", title: "📺 YAiPlayer для Android ТВ", url: () => DL("YAiPlayer-TV.apk"), code: "7952927", dev: "tv" },
+  phone: { btn: "📱 Скачать для Android телефона", title: "📱 YAiPlayer для Android телефона", url: () => DL("YAiPlayer-Mobile.apk"), code: "", dev: "phone" },
+  win: { btn: "🖥 Windows", title: "🖥 YAiPlayer для Windows 10/11", url: () => DL_DESK("YAiPlayer-Desktop-win-x64.exe") },
+  mac: { btn: "🍎 macOS (Apple Silicon M1–M4)", title: "🍎 YAiPlayer для Mac (M1–M4)", url: () => DL_DESK("YAiPlayer-Desktop-mac-arm64.dmg") },
+  macintel: { btn: "🍎 macOS (Intel)", title: "🍎 YAiPlayer для Mac (Intel)", url: () => DL_DESK("YAiPlayer-Desktop-mac-x64.dmg") },
+  tvbeta: { btn: "🧪 Бета для Android ТВ", title: "🧪 Бета YAiPlayer для Android ТВ", url: () => DL_BETA("YAiPlayer-TV-beta.apk"), code: "6866233", dev: "tv" },
+  phonebeta: { btn: "🧪 Бета для Android телефона", title: "🧪 Бета YAiPlayer для Android телефона", url: () => DL_BETA("YAiPlayer-Mobile-beta.apk"), code: "", dev: "phone" },
+};
+const fileRow = (k) => [{ text: FILES[k].btn, callback_data: `dl:${k}` }];
+function fileText(k) {
+  const f = FILES[k];
+  let t = `<b>${f.title}</b>\n\n📋 Ссылка (нажмите на неё — скопируется):\n<code>${SHORT}${k}</code>`;
+  if (f.dev) {
+    if (f.code) t += `\n\n🔢 Код для приложения Downloader:\n<code>${f.code}</code>`;
+    const where = f.dev === "tv" ? "на телевизоре или приставке" : "на телефоне";
+    t += `\n\n<b>Как скачать через Downloader</b>\n1. ${where[0].toUpperCase() + where.slice(1)} откройте Google Play (Play Маркет).\n2. В поиске введите <b>Downloader</b> и установите приложение <b>Downloader by AFTVnews</b> (оранжевый значок).\n3. Откройте его. В строке адреса введите ${f.code ? "код или ссылку" : "ссылку"} и нажмите <b>Go</b>.\n4. Когда файл скачается, нажмите <b>Install</b>. Если система спросит — разрешите Downloader устанавливать приложения.`;
+  }
+  return t + "\n\n⬇️ Или скачайте сразу кнопкой ниже.";
+}
+const sendFile = (env, chat, k) => send(env, chat, fileText(k), { inline_keyboard: [[{ text: "⬇️ Скачать сразу", url: FILES[k].url() }]] });
 // Owner 17.11: our radio YAiPlay Radio — site and Android APK (no RuStore yet).
 const RADIO_SITE = "https://yaiplay-radio.pages.dev/";
 const RADIO_RU_MIRROR = "https://yaiplay-radio.duckdns.org:8444/"; // owner 18.11: mirror without Cloudflare
@@ -159,15 +179,15 @@ async function onCheck(env, q) {
   if (res.every(Boolean)) {
     await ack(env, q);
     await bump(env, "stat:downloads");
-    return show(env, q, "✅ Спасибо! Вот последняя версия:\n\n🧪 Бета — тестовая версия с самыми новыми функциями. Ставится рядом с обычной (отдельный значок «Beta»), обычную удалять не нужно. Может работать с ошибками.\n\n🖥 Для компьютера: Windows 10/11 (64-бит) и macOS 12+. При первом запуске система спросит, доверяете ли вы программе: Windows — «Подробнее» → «Выполнить в любом случае»; Mac — «Системные настройки» → «Конфиденциальность и безопасность» → «Всё равно открыть».\n\n🎧 YAiPlay Radio — наше радио со всего мира: слушайте на сайте или скачайте приложение для Android.\n🇷🇺 Не открывается в России? Зеркало: https://yaiplay-radio.duckdns.org:8444/" + COPY_LINKS, {
+    return show(env, q, "✅ Спасибо! Вот последняя версия:\n\n🧪 Бета — тестовая версия с самыми новыми функциями. Ставится рядом с обычной (отдельный значок «Beta»), обычную удалять не нужно. Может работать с ошибками.\n\n🖥 Для компьютера: Windows 10/11 (64-бит) и macOS 12+. При первом запуске система спросит, доверяете ли вы программе: Windows — «Подробнее» → «Выполнить в любом случае»; Mac — «Системные настройки» → «Конфиденциальность и безопасность» → «Всё равно открыть».\n\n🎧 YAiPlay Radio — наше радио со всего мира: слушайте на сайте или скачайте приложение для Android.\n🇷🇺 Не открывается в России? Зеркало: https://yaiplay-radio.duckdns.org:8444/\n\n👇 Нажмите нужную версию — пришлю ссылку и код для загрузчика.", {
       inline_keyboard: [
-        [{ text: "📺 Скачать для Android ТВ", url: DL("YAiPlayer-TV.apk") }],
-        [{ text: "📱 Скачать для Android телефона", url: DL("YAiPlayer-Mobile.apk") }],
-        [{ text: "🖥 Windows", url: DL_DESK("YAiPlayer-Desktop-win-x64.exe") }],
-        [{ text: "🍎 macOS (Apple Silicon M1–M4)", url: DL_DESK("YAiPlayer-Desktop-mac-arm64.dmg") }],
-        [{ text: "🍎 macOS (Intel)", url: DL_DESK("YAiPlayer-Desktop-mac-x64.dmg") }],
-        [{ text: "🧪 Бета для Android ТВ", url: DL_BETA("YAiPlayer-TV-beta.apk") }],
-        [{ text: "🧪 Бета для Android телефона", url: DL_BETA("YAiPlayer-Mobile-beta.apk") }],
+        fileRow("tv"),
+        fileRow("phone"),
+        fileRow("win"),
+        fileRow("mac"),
+        fileRow("macintel"),
+        fileRow("tvbeta"),
+        fileRow("phonebeta"),
         [{ text: "🎧 Радио — слушать на сайте", url: RADIO_SITE }],
         [{ text: "📻 Радио для Android", url: RADIO_APK }],
         [{ text: "🇷🇺 Радио: зеркало для России", url: RADIO_RU_MIRROR }],
@@ -413,6 +433,7 @@ async function onCallback(env, q) {
   if (d.startsWith("a:")) { if (!isAdmin(env, q.from.id)) return ack(env, q); return onAdminCb(env, q, d); }
   if (d.startsWith("n:")) { await ack(env, q); return showNode(env, q, chat, q.from.id, d.slice(2)); }
   if (d === "check") return onCheck(env, q);
+  if (d.startsWith("dl:")) { await ack(env, q); return FILES[d.slice(3)] ? sendFile(env, chat, d.slice(3)) : null; }
   if (d.startsWith("star:")) {
     const n = Number(d.slice(5));
     await ack(env, q);
