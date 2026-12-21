@@ -16,6 +16,8 @@ import {
     STALKER_REQUEST,
     buildStalkerIdentityRequestContext,
     buildStalkerRequestUrl,
+    STALKER_MAG_USER_AGENT,
+    stalkerLocaleCookieParts,
 } from '@iptvnator/shared/interfaces';
 import { rememberStalkerPlaybackContext } from '../services/stalker-playback-context.service';
 import { emitPortalDebugEvent } from './portal-debug.events';
@@ -92,13 +94,47 @@ ipcMain.handle(
         try {
             const { url, macAddress, params, token, serialNumber, requestId } =
                 payload;
-            const { requestParams, headers, effectiveSerialNumber } =
-                buildStalkerIdentityRequestContext({
-                    macAddress,
-                    params,
-                    token,
-                    serialNumber,
-                });
+            const identityContext = buildStalkerIdentityRequestContext({
+                macAddress,
+                params,
+                token,
+                serialNumber,
+            });
+            const { requestParams, effectiveSerialNumber } = identityContext;
+            let headers = identityContext.headers;
+
+            // Second `create_link` attempt for a film: the request exactly as
+            // the Android client sends it (no SN / __cfduid / Accept-Language,
+            // a Referer of `<api>/c/`, the cmd percent-encoded in full). The
+            // operator's portal answers `nothing_to_play` to the desktop
+            // identity but mints the link for Android's.
+            if (requestParams['androidIdentity'] === '1') {
+                delete requestParams['androidIdentity'];
+                const referer = `${url.split('?')[0].replace(/\/+$/, '')}/c/`;
+                headers = {
+                    Cookie: [
+                        `mac=${encodeURIComponent(macAddress)}`,
+                        ...stalkerLocaleCookieParts(),
+                    ].join('; '),
+                    'User-Agent': STALKER_MAG_USER_AGENT,
+                    'X-User-Agent': 'Model: MAG250; Link: WiFi',
+                    Referer: referer,
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                };
+                if (typeof requestParams['cmd'] === 'string') {
+                    // Android's URLEncoder: everything but A-Za-z0-9.-*_ is
+                    // escaped (space as "+"), `%` too.
+                    requestParams['cmd'] = encodeURIComponent(
+                        requestParams['cmd']
+                    )
+                        .replace(
+                            /[!'()~]/g,
+                            (c) =>
+                                `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+                        )
+                        .replace(/%20/g, '+');
+                }
+            }
 
             // SSRF/LFI guard: block non-http(s)/credentialed portal URLs.
             // Private/LAN targets remain allowed (users run local Stalker servers).

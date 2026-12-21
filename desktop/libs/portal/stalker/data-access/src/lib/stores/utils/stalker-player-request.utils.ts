@@ -151,6 +151,9 @@ export async function resolveStalkerPlaybackLink(
                 ...(attempt === 0 && !isVodLink ? { download: '0' } : {}),
                 JsHttpRequest: '1-xml',
                 ...(options.series ? { series: String(options.series) } : {}),
+                // Second try of a film/episode: the request as Android sends
+                // it (headers and cmd encoding), see stalker.events.ts.
+                ...(attempt === 1 && isVodLink ? { androidIdentity: '1' } : {}),
             }
         );
 
@@ -159,7 +162,7 @@ export async function resolveStalkerPlaybackLink(
             // attempt renegotiates the token before giving up, as Android
             // does on an empty answer.
             console.warn(
-                `[stalker] create_link attempt ${attempt + 1} refused by the portal: ${String(response.js.error).slice(0, 120)}; type=${
+                `[stalker] create_link attempt ${attempt + 1}${attempt === 1 && isVodLink ? ' (android identity)' : ''} refused by the portal: ${String(response.js.error).slice(0, 120)}; type=${
                     options.series ? 'vod' : contentType
                 } cmdKind=${/^https?:/i.test(options.cmd) ? 'url' : options.cmd.slice(0, 12)}`
             );

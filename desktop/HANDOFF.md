@@ -258,3 +258,4 @@ pnpm exec nx test electron-backend --output-style=static
 369. ОТКРЫТО: «Хранилище» считает размер дольше минуты во время импорта EPG.
 370. Очистка EPG без VACUUM, порциями (0.2.19) — 0.2.18 блокировала базу.
 371. ОТКРЫТО: Stalker ТВ показывает категории фильмов; проверить ответ портала itv/get_genres.
+372. 21.12 Stalker фильмы/сериалы (п.368): по логу портал отвечает nothing_to_play на create_link (type=vod, cmd — голый URL), файловый сервер на голый URL отвечает 403 (probe). Android с тем же порталом работает → в 0.2.20 вторая попытка create_link для фильма идёт «как у Android» (флаг androidIdentity: Cookie mac/stb_lang/timezone, X-User-Agent, Referer <api>/c/, без SN/__cfduid/Accept-Language, cmd кодируется целиком). ОТКРЫТО до проверки на ПК пользователя.
