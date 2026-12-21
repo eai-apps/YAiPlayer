@@ -1453,6 +1453,30 @@ export class EmbeddedMpvNativeService {
             logger.error(
                 `session ${sessionId} playback error: ${payload.error ?? 'unknown'} (${snapshot.errorOrigin ?? 'playback'}) ${shown}`
             );
+            // What does the file server itself answer to a plain player request?
+            // One line in the journal (status/type/size, never the query).
+            if (/^https?:/i.test(payload.streamUrl ?? '')) {
+                const probeUrl = payload.streamUrl as string;
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 8000);
+                void fetch(probeUrl, {
+                    headers: {
+                        'User-Agent': 'VLC/3.0.20 LibVLC/3.0.20',
+                        Range: 'bytes=0-0',
+                    },
+                    signal: controller.signal,
+                })
+                    .then((response) => {
+                        logger.warn(
+                            `probe of ${shown}: HTTP ${response.status} type=${response.headers.get('content-type') ?? '-'} range=${response.headers.get('content-range') ?? '-'} length=${response.headers.get('content-length') ?? '-'}`
+                        );
+                        void response.body?.cancel();
+                    })
+                    .catch((error: unknown) => {
+                        logger.warn(`probe of ${shown}: ${String(error).slice(0, 160)}`);
+                    })
+                    .finally(() => clearTimeout(timer));
+            }
         }
         if (
             previousStatus !== payload.status &&

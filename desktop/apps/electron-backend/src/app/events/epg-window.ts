@@ -10,14 +10,14 @@ import { journal } from '../services/error-journal';
  *   channels report, up to 14 days); channels without archive → 3 days.
  *   The user can fix it to 3 / 7 / 14 in Settings → EPG ("Авто" by default).
  * - ahead: 7 days by default, or 3.
- * Once a week the guide outside that window is removed and the database is
+ * Once a day the guide outside that window is removed and the database is
  * compacted.
  */
 const EPG_DAYS_BACK = 'EPG_DAYS_BACK';
 const EPG_AUTO_DAYS_BACK = 'EPG_AUTO_DAYS_BACK';
 const EPG_DAYS_AHEAD = 'EPG_DAYS_AHEAD';
 const EPG_LAST_CLEANUP = 'EPG_LAST_CLEANUP';
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+const WEEK_MS = 24 * 60 * 60 * 1000; // cleaned daily (the name stays from the weekly version)
 
 type Store = { get(key: string): unknown; set(key: string, value: unknown): void };
 const conf = store as unknown as Store;

@@ -61,7 +61,7 @@ describe('path-utils', () => {
         expect(getIptvnatorDataRoot()).toBe(dataDir);
         expect(existsSync(dataDir)).toBe(true);
         expect(getIptvnatorDatabasePath()).toBe(
-            join(dataDir, 'databases', 'iptvnator.db')
+            join(dataDir, 'databases', 'yaiplayer.db')
         );
     });
 
@@ -71,10 +71,10 @@ describe('path-utils', () => {
         process.env['IPTVNATOR_SOURCE_PROFILE'] = profile;
         process.env[IPTVNATOR_DATA_DIR_ENV] = tempRoot;
         try {
-            expect(getIptvnatorDatabasePath()).toBe(join(tempRoot, 'server-profiles', profile, 'databases', 'iptvnator.db'));
+            expect(getIptvnatorDatabasePath()).toBe(join(tempRoot, 'server-profiles', profile, 'databases', 'yaiplayer.db'));
             expect(getIptvnatorDataRoot()).toBe(tempRoot);
             process.env['IPTVNATOR_SOURCE_PROFILE'] = '../outside';
-            expect(getIptvnatorDatabasePath()).toBe(join(tempRoot, 'databases', 'iptvnator.db'));
+            expect(getIptvnatorDatabasePath()).toBe(join(tempRoot, 'databases', 'yaiplayer.db'));
         } finally {
             if (previous === undefined) delete process.env['IPTVNATOR_SOURCE_PROFILE'];
             else process.env['IPTVNATOR_SOURCE_PROFILE'] = previous;
@@ -123,7 +123,7 @@ describe('path-utils', () => {
         expect(databaseDirectory).toBe(join(e2eDataDir, 'databases'));
         expect(existsSync(databaseDirectory)).toBe(true);
         expect(getIptvnatorDatabasePath()).toBe(
-            join(e2eDataDir, 'databases', 'iptvnator.db')
+            join(e2eDataDir, 'databases', 'yaiplayer.db')
         );
     });
 

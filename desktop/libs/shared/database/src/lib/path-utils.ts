@@ -3,6 +3,7 @@ import {
     existsSync,
     mkdirSync,
     readdirSync,
+    renameSync,
     rmSync,
     statSync,
     writeFileSync,
@@ -136,8 +137,49 @@ export function getIptvnatorDatabaseDirectory(): string {
     return ensureDirectory(join(getIptvnatorDataRoot(), 'databases'));
 }
 
+const DB_FILE = 'yaiplayer.db';
+const LEGACY_DB_FILE = 'iptvnator.db';
+
+/** Own file name; the inherited `iptvnator.db` is used only until the startup rename ran. */
 export function getIptvnatorDatabasePath(): string {
-    return join(getIptvnatorDatabaseDirectory(), 'iptvnator.db');
+    const directory = getIptvnatorDatabaseDirectory();
+    const fresh = join(directory, DB_FILE);
+    const legacy = join(directory, LEGACY_DB_FILE);
+    return !existsSync(fresh) && existsSync(legacy) ? legacy : fresh;
+}
+
+/**
+ * Once, at startup before any database opens: renames `iptvnator.db` (and its
+ * -wal/-shm) to `yaiplayer.db` in the same folder. A rename moves no data; if
+ * any step fails everything is put back and the old name keeps working.
+ */
+export function renameLegacyDatabaseFile(log: (line: string) => void = () => undefined): void {
+    try {
+        const directory = getIptvnatorDatabaseDirectory();
+        const fresh = join(directory, DB_FILE);
+        const legacy = join(directory, LEGACY_DB_FILE);
+        if (existsSync(fresh) || !existsSync(legacy)) return;
+        const done: string[] = [];
+        try {
+            for (const suffix of ['-wal', '-shm', '']) {
+                if (!existsSync(legacy + suffix)) continue;
+                renameSync(legacy + suffix, fresh + suffix);
+                done.push(suffix);
+            }
+            log(`database file renamed to ${DB_FILE}`);
+        } catch (error) {
+            for (const suffix of done.reverse()) {
+                try {
+                    renameSync(fresh + suffix, legacy + suffix);
+                } catch {
+                    /* best effort: the old name is still tried first */
+                }
+            }
+            log(`database rename failed, keeping ${LEGACY_DB_FILE} (${String(error).slice(0, 160)})`);
+        }
+    } catch {
+        /* keep the old name */
+    }
 }
 
 export function getElectronUserDataPath(): string | null {
