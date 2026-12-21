@@ -1,0 +1,35 @@
+{
+  "headline": "YAiPlayer",
+  "menu": [
+    {
+      "icon": "play-circle-outline",
+      "label": "YAiPlayer",
+      "data": {
+        "type": "pages",
+        "template": {
+          "type": "separate",
+          "layout": "0,0,4,6",
+          "icon": "msx-white-soft:play-circle-outline",
+          "color": "msx-glass"
+        },
+        "items": [
+          {
+            "title": "YAiPlayer",
+            "image": "https://__MSX_HOST__/msx/msx-logo.png",
+            "action": "link:https://__WEB_HOST__/tv/"
+          },
+          {
+            "title": "Диагностика",
+            "icon": "msx-white-soft:settings",
+            "action": "link:https://__WEB_HOST__/tv/#/diag"
+          },
+          {
+            "title": "Сбросить кэш",
+            "icon": "msx-white-soft:delete",
+            "action": "cleaning"
+          }
+        ]
+      }
+    }
+  ]
+}

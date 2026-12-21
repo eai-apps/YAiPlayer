@@ -1,0 +1,33 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const babel = require("@babel/core");
+
+const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "assets");
+if (!fs.existsSync(dist)) {
+  console.error("dist/assets missing");
+  process.exit(1);
+}
+
+const files = fs.readdirSync(dist).filter((n) => n.endsWith(".js") && /legacy/i.test(n));
+for (const name of files) {
+  const file = path.join(dist, name);
+  const input = fs.readFileSync(file, "utf8");
+  const out = babel.transformSync(input, {
+    filename: file,
+    babelrc: false,
+    configFile: false,
+    compact: true,
+    comments: false,
+    presets: [[require.resolve("@babel/preset-env"), { targets: { ie: "11" }, modules: false }]]
+  });
+  if (!out || !out.code) {
+    console.error("babel failed", name);
+    process.exit(1);
+  }
+  fs.writeFileSync(file, out.code);
+  console.log("es5", name, out.code.length);
+}

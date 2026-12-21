@@ -1,0 +1,11 @@
+#EXTM3U url-tvg="http://epg.example/xmltv.xml"
+#EXTINF:-1 tvg-id="one" tvg-name="One" tvg-logo="http://logo.example/1.png" group-title="News" tvg-chno="1",Channel One
+http://stream.example/one.ts
+
+#EXTINF:-1 tvg-id="two" group-title="",
+#EXTGRP:Movies
+http://stream.example/two.ts
+#EXTINF:-1 tvg-id="one" tvg-name="One" group-title="News",Channel One
+http://stream.example/one.ts
+#EXTINF:-1,No Attrs
+http://stream.example/three.ts

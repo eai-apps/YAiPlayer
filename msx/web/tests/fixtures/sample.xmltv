@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tv>
+  <channel id="one"><display-name>One</display-name></channel>
+  <programme start="20261221100000 +0000" stop="20261221110000 +0000" channel="one">
+    <title>Morning News</title>
+    <desc>Headlines</desc>
+  </programme>
+  <programme start="20261221110000 +0000" stop="20261221120000 +0000" channel="one">
+    <title>Weather</title>
+  </programme>
+</tv>

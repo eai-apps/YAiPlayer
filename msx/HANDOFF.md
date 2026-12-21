@@ -1,17 +1,40 @@
 # MSX HANDOFF (проект «YAiPlayer на MSX»)
 Ветка: test/msx, папка msx/. Работаем только с аккаунтом eai-apps.
 
-## Доступы (проверено 2026-12-20)
-- GitHub eai-apps: eai-apps/YAiPlayer (чтение+запись, клон есть), eai-apps/yai-cloud (в списке, can_push) — есть
-- Cloudflare YAiPlayer (yai.media.player@gmail.com): подключение есть (whoami ок); Pages/Workers/KV/D1 вызовами ещё не проверены
-- Windows-ПК пользователя: подключён, папка G:\evvant; папки AppData\Roaming\YAiPlayer и TempCode\msx отдельно не запрошены (нужны будут для заданий помощникам)
-- MacBook: не подключён к этому чату
-- msx.benzac.de: из облачной среды 403 на wiki; читается через встроенный браузер на ПК пользователя
-- Помощники (Cursor/Codex/Antigravity): доступ проверяют сами по тексту задания
-- desktop/HANDOFF.md в этом клоне (ветка main) отсутствует; корневой HANDOFF.md есть
+## Доступы (проверено 2026-12-21)
+- GitHub eai-apps: eai-apps/YAiPlayer чтение и запись в test/msx — есть
+- Cloudflare / деплой / секреты: не трогались (делает координатор)
+- Клон: папка уже была, выполнено переключение на test/msx
 
 ## Реестр
-- [ ] Лицензия MSX: автор не поддерживает IPTV; пользователь велел делать «как Лампа» (20.12). Идём вариантом «плеер для своих плейлистов», MSX в публичных текстах не упоминаем без отдельного слова пользователя
 - [x] 20.12 решение пользователя: реализовать как Лампа (link: на наш веб-клиент)
-- [x] FEASIBILITY.md первая версия (нужна проверка на реальных ТВ)
-- [ ] Задания B–G
+- [x] FEASIBILITY.md первая версия
+- [x] Задание B: каркас веб-клиента Vite+TS в msx/web
+- [x] start.json / menu.json / иконка / CORS _headers
+- [x] Роутер, i18n ru/en/de, фокус D-pad, карта клавиш, Back
+- [x] Диагностика /tv/#/diag
+- [x] Вход, гость, профили, PIN, локальное хранение токена
+- [x] Источники M3U/Xtream/Stalker-клиент, мок, QR/PIN страница /pair
+- [x] Live, EPG, VOD, series, favorites, search, settings, player
+- [x] Unit-тесты 16/16, e2e 5/5 клавиатурой, check:es5, workflow msx-web.yml
+- [x] Скриншоты экранов 1920 и 1280 в msx/web/docs/screens (заглушки, без логотипов каналов)
+- [ ] Проверка на реальных Samsung/LG/Fire/Android TV
+- [ ] Живой воркер Stalker/прокси (контракт в STALKER_CONTRACT.md)
+- [ ] Полный ECDH pair как на Android (WebCrypto P-256 на старых ТВ)
+- [ ] Почтовый ящик PIN между телефоном и ТВ на воркере (сейчас localStorage и мок)
+
+## Решения
+- Свой веб-клиент, MSX только дверь через link:
+- Код clients/web и android не копировался
+- Публичные тексты без запрещённых формулировок
+- Pair с телефона: компаньон msx/web/public/pair (на сайте /pair открывается лендинг)
+- Домен в JSON через __MSX_HOST__ / __WEB_HOST__
+- start.json parameter: content:https://__MSX_HOST__/msx/start.json
+- Бандл index-legacy gzip около 135 КБ
+
+## Риски
+- Старые Tizen/webOS: ES5, MSE, TS, mixed content
+- QR pair между телефоном и ТВ без общего сервера работает только в одном браузере; для боя нужен endpoint воркера
+- Account sync на реальном API зависит от CORS Worker
+- На реальном ТВ hls.js/mpegts.js не проверены
+- Список 10 000 каналов открывается виртуализацией (~12 видимых строк), на слабом ТВ ещё не мерили память
