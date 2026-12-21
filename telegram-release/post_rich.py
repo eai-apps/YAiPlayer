@@ -31,6 +31,7 @@ BUTTONS = {
     "phone": [[{"text": "📥 Скачать YAiPlayer", "url": BOT}], [{"text": "🌐 Сайт", "url": SITE}, {"text": "💬 Чат", "url": CHAT}]],
     "site": [[{"text": "🌐 Открыть сайт", "url": SITE}], [{"text": "🔐 Зарегистрироваться", "url": SITE + "#/register"}, {"text": "📥 Скачать", "url": BOT}]],
     # The ad post is forwarded to other channels: everything a newcomer needs is in its own buttons.
+    "downloader": [[{"text": "🔢 Получить код и ссылку", "url": BOT}], [{"text": "🌐 Сайт", "url": SITE}, {"text": "📻 Радио", "url": "https://yaiplay-radio.pages.dev/"}], [{"text": "🔔 Канал", "url": CHANNEL}, {"text": "💬 Чат", "url": CHAT}]],
     "ad": [[{"text": "📥 Скачать YAiPlayer", "url": BOT}], [{"text": "🌐 Сайт", "url": SITE}, {"text": "🔔 Канал", "url": CHANNEL}, {"text": "💬 Чат", "url": CHAT}]],
     # Desktop (owner 19.12): Windows and macOS are downloaded from the same bot; weekly on Saturday.
     "desktop": [[{"text": "⬇️ Windows в боте", "url": BOT}, {"text": "⬇️ macOS в боте", "url": BOT}],
@@ -41,6 +42,7 @@ FALLBACK_TITLE = {
     "phone": "📱 <b>YAiPlayer на телефоне</b>",
     "site": "🌐 <b>Новый сайт YAiPlayer</b>",
     "ad": "📺 <b>YAiPlayer — всё ваше ТВ в одном плеере</b>",
+    "downloader": "🚀 <b>Установить YAiPlayer стало ещё проще</b>",
     "desktop": "🖥 <b>YAiPlayer на компьютере: Windows и macOS</b>",
 }
 # The weekly desktop post changes its heading and lead each week (owner 19.12: not the same text every time).
