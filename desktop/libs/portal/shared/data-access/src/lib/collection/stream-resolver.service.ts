@@ -50,6 +50,7 @@ import {
     StalkerSessionService,
     StalkerFavoritePlaybackResolver,
     type StalkerLinkFlagSource,
+    StalkerDayEpgService,
 } from '@iptvnator/portal/stalker/data-access';
 import {
     UnifiedCollectionItem,
@@ -139,6 +140,7 @@ export class StreamResolverService {
     }
     private readonly stalkerSession = inject(StalkerSessionService);
     private readonly portalRepair = inject(StalkerPortalRepairService);
+    private readonly stalkerDayEpg = inject(StalkerDayEpgService);
     private readonly logger = createLogger('StreamResolver');
     private readonly m3uEpgTimeoutMs = 3000;
     private readonly portalEpgTimeoutMs = 10000;
@@ -892,6 +894,46 @@ export class StreamResolverService {
         } catch {
             return [];
         }
+    }
+
+    /**
+     * The portal's whole guide for one channel, day by day. `publish` gets
+     * the growing list. A manually mapped guide is left alone.
+     */
+    async loadStalkerDayItems(
+        item: UnifiedCollectionItem,
+        publish: (items: EpgItem[]) => void
+    ): Promise<void> {
+        if (
+            item.sourceType !== 'stalker' ||
+            item.radio === 'true' ||
+            !this.supportsProviderEpg ||
+            !this.epgPreferences.enabled()
+        ) {
+            return;
+        }
+        const playlist = (await firstValueFrom(
+            this.playlistsService.getPlaylistById(item.playlistId)
+        )) as Playlist | undefined;
+        const channelId = String(
+            item.stalkerId ??
+                (item.stalkerItem as Record<string, unknown> | undefined)?.[
+                    'id'
+                ] ??
+                ''
+        ).trim();
+        if (!playlist || !channelId) return;
+        if (this.supportsProgramLookup) {
+            const mapping = await this.epgBridge
+                .getEpgMapping(
+                    buildStalkerEpgMappingKey(item.playlistId, channelId)
+                )
+                .catch(() => null);
+            if (mapping?.epgChannelId) return;
+        }
+        await this.stalkerDayEpg.load(playlist as never, channelId, (rows) =>
+            publish(this.mapProgramsToEpgItems(rows))
+        );
     }
 
     private async loadStalkerEpgItems(

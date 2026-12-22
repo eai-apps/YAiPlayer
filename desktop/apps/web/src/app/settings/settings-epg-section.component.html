@@ -450,8 +450,10 @@
                                         "
                                     >
                                         <span>{{
-                                            'SETTINGS.EPG_DAYS_N'
-                                                | translate: { count: days }
+                                            (days === 3
+                                                ? 'SETTINGS.EPG_DAYS_N'
+                                                : 'SETTINGS.EPG_DAYS_ALL'
+                                            ) | translate: { count: days }
                                         }}</span>
                                     </button>
                                 }

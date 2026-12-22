@@ -1744,9 +1744,6 @@ export class StalkerLiveStreamLayoutComponent
             return;
         }
         const channelId = normalizeStalkerEntityId(selectedId as string);
-        const channel = this.channels().find(
-            (item) => normalizeStalkerEntityId(item.id) === channelId
-        );
         const isCurrent = () =>
             this.stalkerStore.currentPlaylist()?._id === playlistId &&
             normalizeStalkerEntityId(this.selectedChannelId() ?? '') ===
@@ -1754,7 +1751,6 @@ export class StalkerLiveStreamLayoutComponent
         await this.dayEpg.load(
             playlist as never,
             channelId,
-            stalkerChannelArchiveDays(channel),
             (programs) => {
                 if (isCurrent()) {
                     this.dayEpgPrograms.set({ channelId, programs });

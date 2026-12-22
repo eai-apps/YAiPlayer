@@ -157,9 +157,21 @@ export function createUnifiedLiveSelection(options: {
                 }
             }
             if (guideOwner !== owner || !preferences.enabled()) return;
+            let shown = detail;
             options.activeDetail.update((current) =>
-                current === detail ? { ...current, ...guide } : current
+                current === detail ? (shown = { ...current, ...guide }) : current
             );
+            if (item.sourceType !== 'stalker') return;
+            await streamResolver.loadStalkerDayItems(item, (epgItems) => {
+                if (guideOwner !== owner || !preferences.enabled()) return;
+                options.activeDetail.update((current) =>
+                    current === shown &&
+                    'epgItems' in current &&
+                    epgItems.length >= (current.epgItems?.length ?? 0)
+                        ? (shown = { ...current, epgItems })
+                        : current
+                );
+            });
         } catch {
             // A missing background guide must never interrupt the mounted stream.
         }

@@ -3,13 +3,14 @@ import { getDatabase } from '../database/connection';
 import { databaseWorkerClient } from '../services/database-worker-client';
 import { store } from '../services/store.service';
 import { journal } from '../services/error-journal';
+import { normalizeEpgDaysAhead } from '../workers/epg-import-window';
 
 /**
  * How much programme guide YAiPlayer keeps (like the Android player):
  * - back: as deep as the provider's archive (the deepest catch-up the loaded
  *   channels report, up to 14 days); channels without archive → 3 days.
  *   The user can fix it to 3 / 7 / 14 in Settings → EPG ("Авто" by default).
- * - ahead: 7 days by default, or 3.
+ * - ahead: everything the provider sends (up to three weeks), or 3 days.
  * Once a day the guide outside that window is removed and the database is
  * compacted.
  */
@@ -30,7 +31,7 @@ export function resolveEpgDaysBack(): number {
 }
 
 export function resolveEpgDaysAhead(): number {
-    return Number(conf.get(EPG_DAYS_AHEAD)) === 3 ? 3 : 7;
+    return normalizeEpgDaysAhead(conf.get(EPG_DAYS_AHEAD));
 }
 
 export function persistEpgWindowSettings(arg: {

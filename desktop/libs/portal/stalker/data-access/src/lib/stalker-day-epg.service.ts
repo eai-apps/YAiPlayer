@@ -21,14 +21,12 @@ interface DayPage {
 }
 
 const MAX_PAGES = 12;
-const PARALLEL_DAYS = 3;
+/** A guard, not a window: reading stops where the portal's guide ends. */
+const MAX_DAYS_EACH_WAY = 30;
+const DAYS_PER_ROUND = 2;
+/** This many days in a row with nothing new end a direction. */
+const EMPTY_DAYS_END = 2;
 const CACHE_MS = 10 * 60 * 1000;
-
-/** Calendar days to read: today first, then the near ones. */
-export function stalkerGuideDays(archiveDays: number): number[] {
-    const back = Math.min(7, Math.max(3, archiveDays));
-    return [0, 1, -1, 2, ...Array.from({ length: back - 1 }, (_, i) => -2 - i)];
-}
 
 function dayName(offset: number): string {
     const date = new Date();
@@ -55,56 +53,84 @@ export class StalkerDayEpgService {
     >();
     /** Bumped by a guide refresh, so the open channel is read again. */
     readonly revision = signal(0);
+    /** Only the channel opened last is still being read. */
+    private latest = '';
 
     clear(): void {
         this.cache.clear();
         this.revision.update((value) => value + 1);
     }
 
-    /** `publish` gets the growing list, so today shows up first. */
+    /**
+     * Reads everything the portal has for the channel, forward and back.
+     * `publish` gets the growing list, so today shows up first.
+     */
     async load(
         playlist: PlaylistMeta,
         channelId: string,
-        archiveDays: number,
         publish: (programs: EpgProgram[]) => void
     ): Promise<void> {
         const key = `${playlist._id}|${channelId}`;
+        this.latest = key;
         const cached = this.cache.get(key);
         if (cached && Date.now() - cached.at < CACHE_MS) {
             publish(cached.programs);
             return;
         }
         const revision = this.revision();
+        const stale = () => revision !== this.revision() || this.latest !== key;
         const byStart = new Map<number, EpgProgram>();
         const sorted = () =>
             [...byStart.entries()]
                 .sort(([a], [b]) => a - b)
                 .map(([, program]) => program);
-        const days = stalkerGuideDays(archiveDays);
         let failed = false;
-        for (let i = 0; i < days.length; i += i ? PARALLEL_DAYS : 1) {
-            const group = days.slice(i, i + (i ? PARALLEL_DAYS : 1));
-            await Promise.all(
-                group.map(async (offset) => {
-                    try {
-                        for (const row of await this.day(
-                            playlist,
-                            channelId,
-                            dayName(offset)
-                        )) {
-                            const program = toProgram(row, channelId);
-                            if (program) {
-                                byStart.set(program.startTimestamp ?? 0, program);
-                            }
-                        }
-                    } catch {
-                        failed = true;
+        /** How many programmes the day added. */
+        const read = async (offset: number): Promise<number> => {
+            const before = byStart.size;
+            try {
+                for (const row of await this.day(
+                    playlist,
+                    channelId,
+                    dayName(offset)
+                )) {
+                    const program = toProgram(row, channelId);
+                    if (program) {
+                        byStart.set(program.startTimestamp ?? 0, program);
                     }
-                })
-            );
-            if (revision !== this.revision()) return;
-            // Today came back empty or failed: the portal has no day tables.
-            if (i === 0 && byStart.size === 0) return;
+                }
+            } catch {
+                failed = true;
+            }
+            return byStart.size - before;
+        };
+
+        // Today empty or failed: the portal has no day tables.
+        if ((await read(0)) === 0 || stale()) return;
+        publish(sorted());
+
+        const directions = [1, -1].map((step) => ({
+            step,
+            next: 1,
+            empty: 0,
+        }));
+        const open = (direction: (typeof directions)[number]) =>
+            direction.empty < EMPTY_DAYS_END &&
+            direction.next <= MAX_DAYS_EACH_WAY;
+        while (directions.some(open)) {
+            // One day at a time within a direction keeps the count of
+            // empty days in calendar order; the two directions run together.
+            for (let i = 0; i < DAYS_PER_ROUND; i++) {
+                await Promise.all(
+                    directions.filter(open).map(async (direction) => {
+                        const added = await read(
+                            direction.step * direction.next++
+                        );
+                        direction.empty = added ? 0 : direction.empty + 1;
+                    })
+                );
+                if (stale()) return;
+            }
             publish(sorted());
         }
         if (!failed) {
