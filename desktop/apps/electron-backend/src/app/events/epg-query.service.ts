@@ -94,7 +94,9 @@ export class EpgQueryService {
 
     async getChannelPrograms(
         channelId: string,
-        options: ElectronBridgeEpgLookupOptions = {}
+        options: ElectronBridgeEpgLookupOptions = {},
+        /** The on-screen list: hide rows a newer schedule has replaced. */
+        view: { dropStale?: boolean } = {}
     ): Promise<EpgProgram[]> {
         try {
             const db = await this.getDb();
@@ -115,7 +117,7 @@ export class EpgQueryService {
 
             const now = this.toAiringInstantIso(options.nowMs);
             const archiveDays = options.archiveDays ?? 0;
-            const selectSchedule = async (id: string) => {
+            const readSchedule = async (id: string) => {
                 const programs = await this.selectChannelScheduleWindow(
                     db,
                     id,
@@ -132,6 +134,13 @@ export class EpgQueryService {
                     now,
                     { archiveDays, legacyOnly: true }
                 );
+            };
+
+            const selectSchedule = async (id: string) => {
+                const rows = await readSchedule(id);
+                return view.dropStale
+                    ? this.withoutStaleOverlaps(db, id, rows)
+                    : rows;
             };
 
             let results = await selectSchedule(trimmedChannelId);
@@ -639,10 +648,9 @@ export class EpgQueryService {
         // window available for the airing and upcoming programmes.
         const upcomingSlots =
             CHANNEL_SCHEDULE_LIMIT - Math.min(past.length, pastLimit);
-        const merged = [...past, ...upcoming.slice(0, upcomingSlots)].sort(
+        return [...past, ...upcoming.slice(0, upcomingSlots)].sort(
             (a, b) => Date.parse(a.start) - Date.parse(b.start)
         );
-        return this.withoutStaleOverlaps(db, channelId, merged);
     }
 
     private async withoutStaleOverlaps(
