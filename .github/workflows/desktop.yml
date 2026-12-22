@@ -68,7 +68,7 @@ jobs:
           - os: windows-latest
           # Each Mac architecture builds on its own runner, so its libmpv is
           # built natively (Apple Silicon and Intel).
-          - os: macos-latest
+          - os: macos-15
             mac_arch: arm64
           - os: macos-15-intel
             mac_arch: x64
