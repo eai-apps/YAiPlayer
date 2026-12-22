@@ -3,7 +3,10 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import { PlaylistActions } from '@iptvnator/m3u-state';
-import { StalkerSessionService } from '@iptvnator/portal/stalker/data-access';
+import {
+    StalkerDayEpgService,
+    StalkerSessionService,
+} from '@iptvnator/portal/stalker/data-access';
 import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 
@@ -22,6 +25,7 @@ export class StalkerSyncService {
     private readonly store = inject(StalkerStore);
     private readonly session = inject(StalkerSessionService);
     private readonly appStore = inject(Store);
+    private readonly dayEpg = inject(StalkerDayEpgService);
     private readonly snackBar = inject(MatSnackBar);
     private readonly translate = inject(TranslateService);
     private running = false;
@@ -105,6 +109,7 @@ export class StalkerSyncService {
 
     private async loadGuide(): Promise<number> {
         this.store.clearBulkItvEpgCache();
+        this.dayEpg.clear();
         await this.store.ensureBulkItvEpg(168);
         // The channel screen may have started the same download first.
         for (let i = 0; i < 120 && this.store.isLoadingBulkItvEpg(); i++) {

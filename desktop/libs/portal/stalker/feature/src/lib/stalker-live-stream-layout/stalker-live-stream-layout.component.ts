@@ -115,6 +115,7 @@ import {
     normalizeStalkerEntityId,
     stalkerCategoryLabelText,
     StalkerArchiveService,
+    StalkerDayEpgService,
     stalkerChannelArchiveDays,
 } from '@iptvnator/portal/stalker/data-access';
 import {
@@ -232,6 +233,12 @@ export class StalkerLiveStreamLayoutComponent
     private readonly streamHeaders = inject(ElectronStreamHeadersService);
     private readonly notifications = inject(NotificationService);
     private readonly archive = inject(StalkerArchiveService);
+    private readonly dayEpg = inject(StalkerDayEpgService);
+    /** Whole days of the open channel, straight from the portal. */
+    private readonly dayEpgPrograms = signal<{
+        channelId: string;
+        programs: EpgProgram[];
+    } | null>(null);
     /** Days of archive of the selected channel (0: none). */
     readonly stalkerArchiveDays = computed(() =>
         this.stalkerStore.selectedContentType() === 'itv'
@@ -548,6 +555,16 @@ export class StalkerLiveStreamLayoutComponent
     readonly activeEpgPrograms = computed(() => {
         const fallback = this.fallbackEpgPrograms();
         const selectedId = this.selectedChannelId();
+        const days = this.dayEpgPrograms();
+        if (
+            selectedId &&
+            days?.channelId === normalizeStalkerEntityId(selectedId) &&
+            !this.stalkerStore.hasItvEpgMappingOverride(selectedId)
+        ) {
+            // The day tables are complete; merging the bulk rows in would
+            // only double programmes the portal has since moved.
+            return days.programs;
+        }
         const fallbackPrograms =
             fallback &&
             selectedId &&
@@ -819,6 +836,12 @@ export class StalkerLiveStreamLayoutComponent
     favoritesReady = false;
 
     constructor() {
+        effect(() => {
+            const selectedId = this.selectedChannelId();
+            this.dayEpg.revision();
+            const playlistId = this.stalkerStore.currentPlaylist()?._id;
+            untracked(() => void this.loadDayEpg(playlistId, selectedId));
+        });
         void this.folderStore.load().catch(() => undefined);
         this.epgClockTimer = setInterval(
             () => this.epgClockTick.update((tick) => tick + 1),
@@ -1701,6 +1724,42 @@ export class StalkerLiveStreamLayoutComponent
         // the playing channel's mapping override.
         await this.stalkerStore.applyMappedItvEpg(
             this.channels().map((item) => item.id)
+        );
+    }
+
+    private async loadDayEpg(
+        playlistId: string | undefined,
+        selectedId: unknown
+    ): Promise<void> {
+        this.dayEpgPrograms.set(null);
+        const playlist = this.stalkerStore.currentPlaylist();
+        if (
+            !playlist ||
+            !playlistId ||
+            !selectedId ||
+            this.isRadioMode() ||
+            !this.supportsProviderEpg ||
+            !this.epgPreferences.enabled()
+        ) {
+            return;
+        }
+        const channelId = normalizeStalkerEntityId(selectedId as string);
+        const channel = this.channels().find(
+            (item) => normalizeStalkerEntityId(item.id) === channelId
+        );
+        const isCurrent = () =>
+            this.stalkerStore.currentPlaylist()?._id === playlistId &&
+            normalizeStalkerEntityId(this.selectedChannelId() ?? '') ===
+                channelId;
+        await this.dayEpg.load(
+            playlist as never,
+            channelId,
+            stalkerChannelArchiveDays(channel),
+            (programs) => {
+                if (isCurrent()) {
+                    this.dayEpgPrograms.set({ channelId, programs });
+                }
+            }
         );
     }
 

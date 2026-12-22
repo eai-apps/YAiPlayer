@@ -10,6 +10,7 @@ export * from './lib/stalker-response-classification';
 export * from './lib/stalker-search-page';
 export * from './lib/stalker-session-store';
 export * from './lib/stalker-watchdog.controller';
+export * from './lib/stalker-day-epg.service';
 export * from './lib/stalker-itv-cache.service';
 export * from './lib/stalker-live-playback.utils';
 export * from './lib/stalker-portal-discovery.service';
