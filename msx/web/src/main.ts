@@ -2,7 +2,7 @@ import "./app/polyfills";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import { parseHash, go } from "./app/router";
-import { loadState, saveState, ensureDemo, defaultState } from "./app/state";
+import { loadState, saveState, ensureDemo, defaultState, isDemo } from "./app/state";
 import { FocusEngine } from "./input/focus-engine";
 import { BackStack } from "./input/back-stack";
 import { mapKey } from "./input/keymap";
@@ -116,7 +116,7 @@ async function boot() {
       }
     }
   }
-  await bootEpgDemo();
+  if (isDemo()) await bootEpgDemo();
   if (config.mock || /[?&]mock=1/.test(location.search) || /[?&]e2e=1/.test(location.search)) {
     ensureDemo(ctx.state);
   }

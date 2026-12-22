@@ -37,7 +37,7 @@ for (const file of targets) {
 if (bad) process.exit(1);
 const zlib = require("node:zlib");
 let gzipTotal = 0;
-const assets = path.join(dist, "assets");
+const assets = path.join(dist, "tv", "assets");
 if (fs.existsSync(assets)) {
   for (const name of fs.readdirSync(assets)) {
     if (!name.endsWith(".js")) continue;

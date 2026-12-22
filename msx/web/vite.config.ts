@@ -12,7 +12,7 @@ export default defineConfig({
     })
   ],
   build: {
-    outDir: "dist",
+    outDir: "dist/tv",
     emptyOutDir: true,
     cssTarget: "chrome47",
     assetsInlineLimit: 0,

@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const babel = require("@babel/core");
 
-const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "assets");
+const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "dist", "tv", "assets");
 if (!fs.existsSync(dist)) {
   console.error("dist/assets missing");
   process.exit(1);

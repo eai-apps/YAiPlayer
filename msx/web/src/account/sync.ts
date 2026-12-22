@@ -1,7 +1,7 @@
 import { apiCall, AccountApiError } from "./api";
-import { decryptSecret, encryptSecret, unb64u } from "./crypto";
-import { fromRecord, toRecord, LocalSource } from "./records";
-import { FavItem, mergeFavorites } from "./favorites";
+import { decryptSecret, unb64u } from "./crypto";
+import { fromRecord, LocalSource } from "./records";
+import { FavItem } from "./favorites";
 
 export interface SyncSide {
   id: string;
@@ -51,40 +51,13 @@ export async function applyRemoteSources(records: any[], dataKeyB64: string | nu
   return out;
 }
 
-export async function pushSources(token: string, profileId: string, sources: LocalSource[], dataKeyB64: string | null): Promise<void> {
-  var dk = dataKeyB64 ? unb64u(dataKeyB64) : null;
-  var changes: any[] = [];
-  for (var i = 0; i < sources.length; i++) {
-    var rec = toRecord(sources[i]);
-    if (!rec) continue;
-    var change: any = { id: sources[i].id, profileId: profileId, kind: "source", data: rec.data, baseRev: 0 };
-    var hasSecret = !!(rec.secret.url || rec.secret.username || rec.secret.password || rec.secret.mac);
-    if (hasSecret && !dk) continue;
-    if (hasSecret && dk) change.secret = await encryptSecret(dk, JSON.stringify(rec.secret));
-    changes.push(change);
-  }
-  if (!changes.length) return;
-  await apiCall("POST", "/v1/sync", { changes: changes }, token);
-}
-
-export async function syncAccount(token: string, profileId: string, sources: LocalSource[], favorites: FavItem[], dataKeyB64: string | null): Promise<{ sources: LocalSource[]; favorites: FavItem[] }> {
+// Read-only on purpose: the push side does not match the Android client yet (server profile ids, record rev,
+// deletions, favorites as one record per profile+source). Writing now could damage a real account.
+export async function syncAccount(token: string, _profileId: string, sources: LocalSource[], favorites: FavItem[], dataKeyB64: string | null): Promise<{ sources: LocalSource[]; favorites: FavItem[] }> {
   try {
     var records = await pullSync(token);
     var nextSources = await applyRemoteSources(records, dataKeyB64, sources);
-    var remoteFav: FavItem[] = [];
-    for (var i = 0; i < records.length; i++) {
-      if (records[i] && records[i].kind === "favorite" && records[i].data) {
-        remoteFav.push({
-          t: records[i].data.t || "LIVE",
-          name: records[i].data.name || "",
-          at: records[i].updatedAt || Date.now(),
-          rid: records[i].data.rid,
-          srid: records[i].data.source
-        });
-      }
-    }
-    await pushSources(token, profileId, nextSources, dataKeyB64);
-    return { sources: nextSources, favorites: mergeFavorites(favorites, remoteFav) };
+    return { sources: nextSources, favorites: favorites };
   } catch (e) {
     if (e instanceof AccountApiError && e.status === 401) throw e;
     return { sources: sources, favorites: favorites };
