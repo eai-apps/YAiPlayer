@@ -1,9 +1,8 @@
 {
   "name": "YAiPlayer",
-  "version": "0.1.0",
-  "parameter": "content:https://__MSX_HOST__/msx/start.json",
+  "version": "0.1.1",
+  "parameter": "menu:https://__MSX_HOST__/msx/menu.json",
   "note": "YAiPlayer",
-  "action": "menu:https://__MSX_HOST__/msx/menu.json",
   "welcome": "none",
   "launcher": {
     "icon": "blank",
