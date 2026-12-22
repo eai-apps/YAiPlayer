@@ -17,6 +17,7 @@ import {
 import { SettingsStore } from '@iptvnator/services';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { DailySyncMode, DailySyncService } from './daily-sync.service';
+import { portalGuideDateKey } from './stalker-sync.service';
 
 export interface WorkspaceSyncDialogData {
     playlist: PlaylistMeta;
@@ -135,7 +136,10 @@ interface Row {
         <h2>{{ title() | translate }}</h2>
         <div class="sub">
             <b>{{ data.playlist.title }}</b>
-            @if (data.playlist.updateDate) {
+            @if (data.isStalker && screen() === 'epg') {
+                {{ 'SYNC.EPG_DATE' | translate }}:
+                {{ (guideDate | date: 'dd.MM.yyyy HH:mm') ?? '—' }}
+            } @else if (data.playlist.updateDate) {
                 {{ 'SYNC.CHANNELS' | translate }}:
                 {{ data.playlist.updateDate | date: 'dd.MM.yyyy HH:mm' }}
             }
@@ -174,6 +178,10 @@ export class WorkspaceSyncDialogComponent {
     private readonly injector = inject(Injector);
 
     readonly screen = signal<Screen>('main');
+    readonly guideDate =
+        Number(
+            localStorage.getItem(portalGuideDateKey(this.data.playlist._id))
+        ) || null;
     private readonly tick = signal(0);
 
     readonly title = computed(

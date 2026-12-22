@@ -3164,6 +3164,7 @@
         }
     },
     "SYNC": {
+        "EPG_DATE": "Programm",
         "TITLE": "Sync channels and guide",
         "CHANNELS": "Channels",
         "CANCEL": "Cancel",
