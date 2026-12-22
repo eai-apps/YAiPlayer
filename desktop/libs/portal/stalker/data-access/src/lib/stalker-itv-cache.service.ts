@@ -136,6 +136,12 @@ export class StalkerItvCacheService {
         await (this.inflight.get(key) ?? this.runLoad(key, playlist));
     }
 
+    /** Whether the last load of this portal's list ended in an error. */
+    lastLoadFailed(playlist: PlaylistMeta | undefined): boolean {
+        const key = this.keyFor(playlist);
+        return key !== null && this.errorCooldownUntil.has(key);
+    }
+
     /** Reloads the list while keeping the current cache served in the meantime. */
     async refresh(playlist: PlaylistMeta | undefined): Promise<void> {
         const key = this.keyFor(playlist);

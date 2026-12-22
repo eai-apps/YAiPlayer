@@ -3,13 +3,16 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { PlaylistEpgToolsService } from '@iptvnator/playlist/shared/ui';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { StalkerSyncService } from './stalker-sync.service';
 
-export type DailySyncMode = 'off' | 'all' | 'channels' | 'ask';
+export type DailySyncMode = 'off' | 'all' | 'channels' | 'ask' | 'startup';
 
 const MODE_KEY = 'yai.dailySync.mode';
 const LAST_KEY = 'yai.dailySync.last';
 const START_HOUR = 6;
 const CHECK_MS = 10 * 60 * 1000;
+/** «При запуске»: a minute later, so the app and its playlist open first. */
+const STARTUP_DELAY_MS = 60_000;
 
 function read(key: string): string | null {
     try {
@@ -29,7 +32,8 @@ function write(key: string, value: string): void {
 
 /**
  * «Ежедневное обновление»: once a day, from 06:00 and while the app is open,
- * refreshes the open playlist (and its guide), or asks first.
+ * refreshes the open playlist (and its guide), or asks first. The «startup»
+ * mode does the same once per app launch.
  */
 @Injectable({ providedIn: 'root' })
 export class DailySyncService {
@@ -52,26 +56,25 @@ export class DailySyncService {
         this.getPlaylist = getPlaylist;
         if (this.timer) return;
         setTimeout(() => this.check(), 15_000);
+        setTimeout(() => this.checkStartup(), STARTUP_DELAY_MS);
         this.timer = setInterval(() => this.check(), CHECK_MS);
+    }
+
+    private checkStartup(): void {
+        if (this.mode() !== 'startup') return;
+        const playlist = this.getPlaylist();
+        if (playlist) this.run(playlist, 'all');
     }
 
     private check(): void {
         const mode = this.mode();
-        if (mode === 'off') return;
+        if (mode === 'off' || mode === 'startup') return;
         const now = new Date();
         if (now.getHours() < START_HOUR) return;
         const today = now.toDateString();
         if (read(LAST_KEY) === today) return;
         const playlist = this.getPlaylist();
         if (!playlist) return;
-        const tools = this.injector.get(PlaylistEpgToolsService);
-        const run = () => {
-            write(LAST_KEY, today);
-            if (tools.canRefreshPlaylist(playlist)) tools.refreshPlaylist(playlist);
-            if (mode !== 'channels' && tools.epgUrlsOf(playlist).length > 0) {
-                void tools.refreshEpg(playlist);
-            }
-        };
         if (mode === 'ask') {
             write(LAST_KEY, today);
             this.snackBar
@@ -81,9 +84,25 @@ export class DailySyncService {
                     { duration: 20_000 }
                 )
                 .onAction()
-                .subscribe(() => run());
+                .subscribe(() => this.run(playlist, 'all'));
             return;
         }
-        run();
+        write(LAST_KEY, today);
+        this.run(playlist, mode === 'channels' ? 'channels' : 'all');
+    }
+
+    private run(playlist: PlaylistMeta, scope: 'all' | 'channels'): void {
+        // A Stalker portal has no playlist file: it is read from the portal.
+        if (playlist.macAddress) {
+            void this.injector
+                .get(StalkerSyncService)
+                .sync(playlist, scope === 'all' ? 'portal' : 'live');
+            return;
+        }
+        const tools = this.injector.get(PlaylistEpgToolsService);
+        if (tools.canRefreshPlaylist(playlist)) tools.refreshPlaylist(playlist);
+        if (scope === 'all' && tools.epgUrlsOf(playlist).length > 0) {
+            void tools.refreshEpg(playlist);
+        }
     }
 }

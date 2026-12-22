@@ -23,6 +23,8 @@ export interface WorkspaceSyncDialogData {
     isStalker: boolean;
     /** Stalker only: portal / live playlists / video library. */
     stalkerSync?: (what: 'portal' | 'live' | 'library') => void;
+    /** Stalker only: the portal's own guide. */
+    stalkerGuide?: () => void;
     deletePlaylist?: () => void;
 }
 
@@ -198,7 +200,16 @@ export class WorkspaceSyncDialogComponent {
                 close();
             };
             return [
-                { icon: 'event_repeat', key: 'SYNC.EPG_PLAYLIST', run: fetch('playlist') },
+                this.data.isStalker
+                    ? {
+                          icon: 'event_repeat',
+                          key: 'SYNC.EPG_PROVIDER',
+                          run: () => {
+                              this.data.stalkerGuide?.();
+                              close();
+                          },
+                      }
+                    : { icon: 'event_repeat', key: 'SYNC.EPG_PLAYLIST', run: fetch('playlist') },
                 { icon: 'event_repeat', key: 'SYNC.EPG_RESERVE_1', run: fetch('reserve1') },
                 { icon: 'event_repeat', key: 'SYNC.EPG_RESERVE_2', run: fetch('reserve2') },
                 {
@@ -244,6 +255,7 @@ export class WorkspaceSyncDialogComponent {
             return [
                 { icon: 'event_repeat', key: 'SYNC.DAILY_ALL', value: mark('all'), run: set('all') },
                 { icon: 'sync', key: 'SYNC.DAILY_CHANNELS', value: mark('channels'), run: set('channels') },
+                { icon: 'rocket_launch', key: 'SYNC.DAILY_STARTUP', value: mark('startup'), run: set('startup') },
                 { icon: 'notifications_active', key: 'SYNC.DAILY_ASK', value: mark('ask'), run: set('ask') },
                 { icon: 'block', key: 'SYNC.DAILY_OFF', value: mark('off'), run: set('off') },
             ];

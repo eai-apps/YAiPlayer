@@ -60,10 +60,13 @@ export interface WebPlayerEmbeddedMpvFallbackDeps {
 /**
  * YAiPlayer desktop: the built-in web players start fastest, so they stay
  * first; a stream they cannot decode continues in Embedded MPV in the same
- * window, once per video, without a click.
+ * window, without a click. A repeated failure right after the move is ignored
+ * (no loop), a later visit of the same channel moves again.
  */
+export const MPV_MOVE_AGAIN_AFTER_MS = 8_000;
+
 export class WebPlayerEmbeddedMpvFallback {
-    private readonly movedKeys = new Set<string>();
+    private readonly movedAt = new Map<string, number>();
 
     constructor(private readonly deps: WebPlayerEmbeddedMpvFallbackDeps) {
         askSupport();
@@ -91,16 +94,20 @@ export class WebPlayerEmbeddedMpvFallback {
             return false;
         }
         const key = this.deps.sessionKey();
-        if (this.movedKeys.has(key) || !this.deps.canMove()) {
+        const movedAt = this.movedAt.get(key);
+        const justMoved =
+            movedAt !== undefined &&
+            Date.now() - movedAt < MPV_MOVE_AGAIN_AFTER_MS;
+        if (justMoved || !this.deps.canMove()) {
             console.warn(
                 `[mpv-fallback] not moved (${issue.code}): ` +
-                    (this.movedKeys.has(key)
-                        ? 'already moved once for this video'
+                    (justMoved
+                        ? 'just moved'
                         : 'view cannot move right now')
             );
             return false;
         }
-        this.movedKeys.add(key);
+        this.movedAt.set(key, Date.now());
         console.warn(`[mpv-fallback] moving to embedded MPV (${issue.code})`);
         this.deps.move(this.deps.position());
         return true;

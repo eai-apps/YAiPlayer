@@ -1520,8 +1520,11 @@ export function withStalkerContent() {
                         patchState(store, { isContentRetrying: false });
                     }
                 },
-                async refreshItvChannels(): Promise<void> {
-                    await itvCache.refresh(storeContext.currentPlaylist());
+                /** False when the portal did not deliver the list. */
+                async refreshItvChannels(): Promise<boolean> {
+                    const playlist = storeContext.currentPlaylist();
+                    await itvCache.refresh(playlist);
+                    return !itvCache.lastLoadFailed(playlist);
                 },
                 setCategories(
                     type: StalkerContentType,

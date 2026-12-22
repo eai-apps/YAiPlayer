@@ -46,6 +46,15 @@ describe('YAiPlayer Embedded MPV fallback', () => {
         expect(fallback.tryMove(issue('unknown-playback-error'))).toBe(true);
     });
 
+    it('moves the same channel again on a later visit', () => {
+        const now = jest.spyOn(Date, 'now').mockReturnValue(1_000);
+        const fallback = create();
+        expect(fallback.tryMove(issue('media-decode-error'))).toBe(true);
+        now.mockReturnValue(60_000);
+        expect(fallback.tryMove(issue('media-decode-error'))).toBe(true);
+        now.mockRestore();
+    });
+
     it('leaves dead sources and DRM to the diagnostic panel', () => {
         const fallback = create();
         expect(fallback.tryMove(issue('network-error'))).toBe(false);

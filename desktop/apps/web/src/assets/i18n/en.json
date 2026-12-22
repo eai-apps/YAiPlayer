@@ -3196,6 +3196,14 @@
         "DAILY_ASK_TEXT": "Update channels and guide now?",
         "DAILY_ASK_ACTION": "Update",
         "RESERVE_OFFER": "No guide for this channel. Download it from an additional source?",
-        "RESERVE_ACTION": "Download"
+        "RESERVE_ACTION": "Download",
+        "EPG_PROVIDER": "Update the guide from the provider",
+        "DAILY_STARTUP": "On every app launch: channels and guide",
+        "STALKER_UPDATING": "Updating the Stalker portal…",
+        "STALKER_DONE": "Stalker portal updated",
+        "STALKER_FAILED": "Could not update the portal",
+        "EPG_PROVIDER_LOADING": "Loading the provider's guide…",
+        "EPG_PROVIDER_DONE": "Guide updated",
+        "EPG_PROVIDER_EMPTY": "The portal sent no guide"
     }
 }

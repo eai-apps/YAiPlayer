@@ -26,14 +26,16 @@ import {
     PlaylistEpgToolsService,
     SourceRemovalService,
 } from '@iptvnator/playlist/shared/ui';
-import { StalkerSessionService } from '@iptvnator/portal/stalker/data-access';
-import { StalkerStore } from '@iptvnator/portal/stalker/data-access/store';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { DailySyncService } from './daily-sync.service';
 import {
     WorkspaceSyncDialogComponent,
     type WorkspaceSyncDialogData,
 } from './workspace-sync-dialog.component';
+import {
+    StalkerSyncService,
+    type StalkerSyncTarget,
+} from './stalker-sync.service';
 import { WorkspaceShellRouteStateService } from '../../services/workspace-shell-route-state.service';
 import { WorkspaceShellRailLinksComponent } from '../workspace-shell-rail-links/workspace-shell-rail-links.component';
 
@@ -132,6 +134,10 @@ export class WorkspaceShellRailComponent {
                     playlist,
                     isStalker,
                     stalkerSync: (what) => this.syncStalker(playlist, what),
+                    stalkerGuide: () =>
+                        void this.injector
+                            .get(StalkerSyncService)
+                            .refreshGuide(playlist),
                     deletePlaylist: () =>
                         this.injector.get(SourceRemovalService).remove(playlist),
                 },
@@ -141,22 +147,8 @@ export class WorkspaceShellRailComponent {
         );
     }
 
-    /** Stalker: forget the session and read the portal / live list / video library again. */
-    private syncStalker(
-        playlist: PlaylistMeta,
-        what: 'portal' | 'live' | 'library'
-    ): void {
-        const store = this.injector.get(StalkerStore);
-        const session = this.injector.get(StalkerSessionService);
-        const previous = store.selectedContentType();
-        if (what === 'portal') session.clearCachedToken(playlist._id);
-        if (what === 'live') store.setSelectedContentType('itv');
-        if (what === 'library') store.setSelectedContentType('vod');
-        store.resetCategories();
-        store.reloadCategories();
-        if (what !== 'portal' && previous !== store.selectedContentType()) {
-            store.setSelectedContentType(previous);
-        }
+    private syncStalker(playlist: PlaylistMeta, what: StalkerSyncTarget): void {
+        void this.injector.get(StalkerSyncService).sync(playlist, what);
     }
 }
 
