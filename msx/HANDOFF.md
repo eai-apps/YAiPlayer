@@ -47,3 +47,12 @@
 - [ ] переписать отправку по AccountService.kt / AccountFavorites.kt (профили из /v1/profiles, rev, удаления, избранное)
 - [ ] читать избранное в формате data.items[] (сейчас не читается)
 - [ ] вход по аккаунту не работает с домена MSX: CORS у yaiplayer-api разрешает только yaiplayer.pages.dev (менять воркер после бэкапа и согласия владельца)
+
+## Выкладка 22.12 (версия 0.1.1)
+- [x] Cloudflare Pages `yai-msx` (GitHub eai-apps/YAiPlayer, ветка test/msx, root msx/web, сборка сама при push в msx/*); переменные MSX_HOST, WEB_HOST = yai-msx.pages.dev
+- [x] исправлен «Start Error»: start.json ссылается на menu.json; убран двойной заголовок CORS в _headers
+- [x] проверено в веб-версии MSX: меню → плитка YAiPlayer → Continue → экран входа
+- [ ] проверить на телевизоре: Settings → Start Parameter → Setup → `yai-msx.pages.dev`
+- [ ] экран входа: поля «Логин/Пароль» выглядят задвоенными, вид не как в Android-плеере
+- [ ] плитка «Сбросить кэш» (action cleaning) не проверена
+- [ ] поправить docs/DEPLOY.md под фактическую выкладку
