@@ -50,6 +50,7 @@ interface EpgProgramSelectRow {
     iconUrl: string | null;
     rating: string | null;
     episodeNum: string | null;
+    sourceUrl: string | null;
 }
 
 type EpgDatabase = AppDatabase;
