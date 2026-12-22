@@ -1,6 +1,6 @@
 {
     "name": "yaiplayer",
-    "version": "0.2.21",
+    "version": "0.2.22",
     "engines": {
         "node": "^22.23.4 || ^24.22.1"
     },

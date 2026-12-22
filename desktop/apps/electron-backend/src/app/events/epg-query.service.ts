@@ -21,6 +21,7 @@ import type { AppDatabase } from '../database/database.types';
 import { isEpgBatchFastPathEnabled } from '../database/operations/epg-mapping.operations';
 import { chunkValues } from '../database/operations/operation-control';
 import * as schema from '../database/schema';
+import { dropStaleOverlaps } from './epg-overlap';
 import {
     indexEpgChannelCandidates,
     resolveEpgChannelCandidate,
@@ -638,9 +639,41 @@ export class EpgQueryService {
         // window available for the airing and upcoming programmes.
         const upcomingSlots =
             CHANNEL_SCHEDULE_LIMIT - Math.min(past.length, pastLimit);
-        return [...past, ...upcoming.slice(0, upcomingSlots)].sort(
+        const merged = [...past, ...upcoming.slice(0, upcomingSlots)].sort(
             (a, b) => Date.parse(a.start) - Date.parse(b.start)
         );
+        return this.withoutStaleOverlaps(db, channelId, merged);
+    }
+
+    private async withoutStaleOverlaps(
+        db: EpgDatabase,
+        channelId: string,
+        rows: EpgProgramSelectRow[]
+    ): Promise<EpgProgramSelectRow[]> {
+        const filtered = dropStaleOverlaps(rows);
+        if (
+            filtered.length === rows.length ||
+            new Set(rows.map((row) => row.sourceUrl)).size < 2
+        ) {
+            return filtered;
+        }
+        try {
+            const sources = await db
+                .select()
+                .from(schema.epgChannelSources)
+                .where(eq(schema.epgChannelSources.channelId, channelId));
+            return dropStaleOverlaps(
+                rows,
+                new Map(
+                    sources.map((source) => [
+                        source.sourceUrl,
+                        String(source.updatedAt ?? ''),
+                    ])
+                )
+            );
+        } catch {
+            return filtered;
+        }
     }
 
     private async selectCurrentProgramsForChannelIds(

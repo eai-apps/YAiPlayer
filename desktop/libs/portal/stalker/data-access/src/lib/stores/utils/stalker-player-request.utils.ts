@@ -157,7 +157,23 @@ export async function resolveStalkerPlaybackLink(
             }
         );
 
-        if (response.js?.error) {
+        // Some portals add `error: nothing_to_play` to an answer that still
+        // carries the tokenised link; Android reads only `cmd` and plays it.
+        const answeredCmd = String(response.js?.cmd ?? '');
+        const answeredWithLink =
+            isVodLink && /[?&]\w*token=[^&\s]+/i.test(answeredCmd);
+
+        if (response.js?.error && !answeredWithLink) {
+            console.warn(
+                `[stalker] create_link refused answer: ${JSON.stringify(
+                    response.js
+                )
+                    .replace(
+                        /(token|password|pass|mac)(["=:\s]+)[^"&,}]*/gi,
+                        '$1$2***'
+                    )
+                    .slice(0, 300)}`
+            );
             // The portal itself refused (e.g. `nothing_to_play`). The second
             // attempt renegotiates the token before giving up, as Android
             // does on an empty answer.
@@ -192,7 +208,10 @@ export async function resolveStalkerPlaybackLink(
         // so a refusal can be read instead of guessed.
         try {
             const shape = JSON.stringify(response ?? null)
-                .replace(/(token|password|pass|mac)(["=:\s]+)[^"&,}]*/gi, '$1$2***')
+                .replace(
+                    /(token|password|pass|mac)(["=:\s]+)[^"&,}]*/gi,
+                    '$1$2***'
+                )
                 .slice(0, 400);
             console.warn(
                 `[stalker] create_link attempt ${attempt + 1} gave no link; type=${
