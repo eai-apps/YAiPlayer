@@ -304,7 +304,7 @@ jobs:
           {
             echo "YAiPlayer Desktop ${version}. Windows (NSIS, portable) и macOS (arm64, x64)."
             echo
-            if [ -f desktop/release-notes.md ]; then cat desktop/release-notes.md; fi
+            if [ -f desktop/release-notes.md ]; then cat desktop/release-notes.md; fi  
           } > "$NOTES"
           names=(
             "YAiPlayer-Desktop-${version}-win-x64.exe"
@@ -356,10 +356,10 @@ jobs:
           # feeds, so the app's update notice can show what is new.
           notes_file = pathlib.Path("desktop/release-notes.md")
           release_notes = notes_file.read_text(encoding="utf-8").strip() if notes_file.exists() else ""
-          def release_notes_lines():
+          def release_notes_lines(other):
               if not release_notes:
                   return []
-              return ["releaseNotes: |-"] + ["  " + line for line in release_notes.splitlines()]
+              return ["releaseNotes: |-"] + ["  " + line for line in release_notes.splitlines() if not line.startswith(other)]
           stage = pathlib.Path("desktop-latest-stage")
           if stage.exists():
               shutil.rmtree(stage)
@@ -406,7 +406,7 @@ jobs:
                       ]
                   )
               lines.extend([f"path: {first[0]}", f"sha512: {first[1]}"])
-              lines.extend(release_notes_lines())
+              lines.extend(release_notes_lines("- Windows"))
               (stage / "latest-mac.yml").write_text("\n".join(lines) + "\n", encoding="utf-8")
           nsis = stage / "YAiPlayer-Desktop-win-x64.exe"
           win_feed = stage / "latest.yml"
@@ -429,7 +429,7 @@ jobs:
               ]
               if release_date:
                   lines.append(f"releaseDate: {release_date}")
-              lines.extend(release_notes_lines())
+              lines.extend(release_notes_lines("- macOS"))
               win_feed.write_text("\n".join(lines) + "\n", encoding="utf-8")
           names = sorted(p.name for p in stage.iterdir())
           print("desktop-latest files:", *names, sep="\n")

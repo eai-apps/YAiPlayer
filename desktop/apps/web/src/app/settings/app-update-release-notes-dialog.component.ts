@@ -105,6 +105,11 @@ function decorateReleaseNotesHtml(html: string): string {
                         class="app-dialog__ghost-icon"
                         type="button"
                         [disabled]="loading() || !notes()?.hasPrevious"
+                        [style.visibility]="
+                            notes()?.hasPrevious || notes()?.hasNext
+                                ? 'visible'
+                                : 'hidden'
+                        "
                         [attr.aria-label]="
                             'SETTINGS.APP_UPDATE_RELEASE_NOTES_OLDER'
                                 | translate
@@ -129,6 +134,11 @@ function decorateReleaseNotesHtml(html: string): string {
                         class="app-dialog__ghost-icon"
                         type="button"
                         [disabled]="loading() || !notes()?.hasNext"
+                        [style.visibility]="
+                            notes()?.hasPrevious || notes()?.hasNext
+                                ? 'visible'
+                                : 'hidden'
+                        "
                         [attr.aria-label]="
                             'SETTINGS.APP_UPDATE_RELEASE_NOTES_NEWER'
                                 | translate
