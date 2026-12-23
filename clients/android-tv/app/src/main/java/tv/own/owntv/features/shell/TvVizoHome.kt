@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.yai.shells.vizo.R as VizoR
 import app.yai.shells.vizo.VizoAction
 import app.yai.shells.vizo.VizoCategory
+import app.yai.shells.vizo.VizoCategoryKind
 import app.yai.shells.vizo.VizoHome
 import app.yai.shells.vizo.VizoPalette
 import app.yai.shells.vizo.VizoSource
@@ -26,7 +27,7 @@ internal fun tvVizoPalette(): VizoPalette {
     val accent = stageAccent
     return VizoPalette(
         stage.page, stage.ink.copy(alpha = 0.085f).compositeOver(stage.page),
-        stage.text, stage.muted, accent.accent, accent.focus,
+        stage.text, stage.muted, accent.accent, accent.focus, tv.own.owntv.ui.theme.LocalMainFontFamily.current,
     )
 }
 
@@ -35,6 +36,7 @@ internal fun TvVizoHome(
     live: LiveViewModel,
     hasSources: Boolean,
     canContinue: Boolean,
+    available: Set<VizoAction>,
     firstFocus: FocusRequester,
     onAppearance: () -> Unit,
     onCategory: (LiveKey) -> Unit,
@@ -52,7 +54,14 @@ internal fun TvVizoHome(
             LiveKey.Catchup -> stringResource(VizoR.string.vizo_archive)
             else -> group.title
         } ?: return@mapNotNull null
-        VizoCategory(group.key.serialize(), title, counts[group.key])
+        val kind = when (group.key) {
+            LiveKey.All -> VizoCategoryKind.ALL
+            LiveKey.History -> VizoCategoryKind.HISTORY
+            LiveKey.Favorites -> VizoCategoryKind.FAVORITES
+            LiveKey.Catchup -> VizoCategoryKind.ARCHIVE
+            else -> VizoCategoryKind.GROUP
+        }
+        VizoCategory(group.key.serialize(), title, counts[group.key], kind)
     }
     VizoHome(
         palette = tvVizoPalette(),
@@ -60,6 +69,7 @@ internal fun TvVizoHome(
         categories = categories,
         hasSources = hasSources,
         canContinue = canContinue,
+        available = available,
         onAppearance = onAppearance,
         onCategory = { id -> groups.firstOrNull { !it.sealed && it.key.serialize() == id }?.let { onCategory(it.key) } },
         onAction = onAction,

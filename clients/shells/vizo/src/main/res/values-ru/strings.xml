@@ -26,4 +26,21 @@
     <string name="vizo_on_now">Сейчас</string>
     <string name="shell_appearance">Тема оформления</string>
     <string name="shell_check_updates">Проверить обновления</string>
+    <string name="vizo_menu">Меню</string>
+    <string name="vizo_movies">Фильмы</string>
+    <string name="vizo_series">Сериалы</string>
+    <string name="vizo_radio">Радио</string>
+    <string name="vizo_sport">Спорт</string>
+    <string name="vizo_downloads">Записи и загрузки</string>
+    <string name="vizo_sync">Обновить каналы и программу</string>
+    <string name="vizo_split_hint">▶ или OK — на весь экран · ◀ — программа и архив · ▲▼ — каналы</string>
+    <string name="shell_categories_view">Вид категорий</string>
+    <string name="shell_channels_view">Вид каналов</string>
+    <string name="shell_frames">Рамки плиток</string>
+    <string name="shell_on">Вкл.</string>
+    <string name="shell_off">Выкл.</string>
+    <string name="shell_view_list">Список</string>
+    <string name="shell_view_tile">Плитка</string>
+    <string name="shell_view_grid">Сетка</string>
+    <string name="shell_view_poster">Плакат</string>
 </resources>

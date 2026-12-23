@@ -79,6 +79,9 @@ fun MobileNavHost(
     scrollToTop: SharedFlow<String>,
     onSwitchProfile: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The sections Vizo's menu offers, and its way to the radio (owner 23.12, п.241). */
+    vizoSections: Set<app.yai.shells.vizo.VizoAction> = emptySet(),
+    onRadio: () -> Unit = {},
 ) {
     // One layout around the whole graph: it is what lets a poster tile on one screen and the header
     // image on the next be understood as the same picture rather than two pictures crossfading.
@@ -149,6 +152,7 @@ fun MobileNavHost(
                         MobileVizoHome(
                             navController, koinViewModel(viewModelStoreOwner = vizoOwner),
                             onSwitchProfile, modes::openAppearance,
+                            available = vizoSections, onRadio = onRadio,
                         )
                     } else Column {
                         // Owner 13.12 23:31 (п.204, parity): no «Настройки» button above Home.

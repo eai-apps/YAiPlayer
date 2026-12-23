@@ -604,7 +604,8 @@ fun MobileShell(
                             stringResource(ShellR.string.vizo_back),
                             mobileVizoPalette(),
                             { navController.popBackStack() },
-                            Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                            Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                            icon = app.yai.shells.vizo.VizoIcon.BACK,
                         )
                     }
                 } else StagePageHeader(
@@ -714,6 +715,19 @@ fun MobileShell(
                             navController = navController,
                             scrollToTop = shellViewModel.scrollToTop,
                             onSwitchProfile = { choosingProfile = true },
+                            vizoSections = remember(destinations) {
+                                buildSet {
+                                    add(app.yai.shells.vizo.VizoAction.REMOTE)
+                                    add(app.yai.shells.vizo.VizoAction.FAVORITES)
+                                    add(app.yai.shells.vizo.VizoAction.DOWNLOADS)
+                                    if (tv.own.owntv.extras.radio.RadioFeature.AVAILABLE) add(app.yai.shells.vizo.VizoAction.RADIO)
+                                    val shown = destinations.flatMapTo(HashSet()) { it.sections }
+                                    if (tv.own.owntv.core.nav.MainSection.MOVIES in shown) add(app.yai.shells.vizo.VizoAction.MOVIES)
+                                    if (tv.own.owntv.core.nav.MainSection.SERIES in shown) add(app.yai.shells.vizo.VizoAction.SERIES)
+                                    if (tv.own.owntv.core.nav.MainSection.SPORTS in shown) add(app.yai.shells.vizo.VizoAction.SPORTS)
+                                }
+                            },
+                            onRadio = { radioOpen = true },
                         )
                     }
                     // Low over the page, under the mini player: a sync running while the user browses is

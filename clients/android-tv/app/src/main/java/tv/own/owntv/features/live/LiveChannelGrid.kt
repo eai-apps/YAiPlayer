@@ -1,7 +1,6 @@
 // Copyright (C) 2026 YAiPlayer authors. Original code, written for YAiPlayer.
 package tv.own.owntv.features.live
 
-import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,9 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -35,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.itemKey
 import androidx.tv.material3.Text
+import app.yai.shells.vizo.vizoGlass
 import tv.own.owntv.core.R as CoreR
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.epg.displayLogoUrl
@@ -48,26 +46,18 @@ import tv.own.owntv.ui.theme.stageText
 
 /**
  * Owner 13.12 (п.195, п.199): like Televizo — the channel list can be shown as a list, tiles, a grid or posters.
- * Chosen from the «Вид» button in the Vizo theme; kept in the same preferences file as the theme itself.
+ * Chosen from the «Вид» button in the Vizo theme; kept by the theme (ShellModes.liveView).
+ * The grid takes the whole width: no preview beside it.
  */
 internal enum class LiveViewMode(val key: String, @StringRes val label: Int, val columns: Int) {
     LIST("list", CoreR.string.live_view_list, 1),
-    TILE("tile", CoreR.string.live_view_tile, 3),
-    GRID("grid", CoreR.string.live_view_grid, 6),
-    POSTER("poster", CoreR.string.live_view_poster, 4),
+    TILE("tile", CoreR.string.live_view_tile, 4),
+    GRID("grid", CoreR.string.live_view_grid, 7),
+    POSTER("poster", CoreR.string.live_view_poster, 5),
     ;
 
     companion object {
         fun of(key: String?): LiveViewMode = entries.firstOrNull { it.key == key } ?: LIST
-    }
-}
-
-internal object LiveViewPrefs {
-    private const val FILE = "yai_shell_appearance"
-    private const val KEY = "live_view"
-    fun get(ctx: Context): LiveViewMode = LiveViewMode.of(ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY, null))
-    fun set(ctx: Context, mode: LiveViewMode) {
-        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(KEY, mode.key).apply()
     }
 }
 
@@ -89,31 +79,34 @@ internal fun LiveChannelGrid(
     mode: LiveViewMode,
     nowProgrammes: Map<Long, XtEpgEntry>,
     nowTitles: Map<Long, String>,
-    firstItemFocus: FocusRequester,
+    state: androidx.compose.foundation.lazy.grid.LazyGridState,
+    /** The focus requesters of a cell (current / long-pressed / first / by position), as the list's rows carry. */
+    cellFocus: (Int, ChannelEntity) -> Modifier,
     onFocus: (ChannelEntity) -> Unit,
     onClick: (ChannelEntity) -> Unit,
     onLongClick: (ChannelEntity) -> Unit,
     onLeft: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val state = rememberLazyGridState()
+    val glass = tv.own.owntv.features.shell.tvVizoPalette()
+    val frames = app.yai.shells.vizo.LocalShellModes.current.frames
     val cardHeight = when (mode) {
-        LiveViewMode.TILE -> 110.mpx
-        LiveViewMode.GRID -> 168.mpx
-        else -> 232.mpx
+        LiveViewMode.TILE -> 124.mpx
+        LiveViewMode.GRID -> 190.mpx
+        else -> 264.mpx
     }
     LazyVerticalGrid(
         columns = GridCells.Fixed(mode.columns),
         state = state,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 8.mpx, end = 8.mpx, top = 8.mpx, bottom = 24.mpx),
-        horizontalArrangement = Arrangement.spacedBy(14.mpx),
-        verticalArrangement = Arrangement.spacedBy(14.mpx),
+        contentPadding = PaddingValues(start = 18.mpx, end = 18.mpx, top = 20.mpx, bottom = 40.mpx),
+        horizontalArrangement = Arrangement.spacedBy(20.mpx),
+        verticalArrangement = Arrangement.spacedBy(20.mpx),
     ) {
         items(count = channels.itemCount, key = channels.itemKey { it.id }) { index ->
             val channel = channels[index] ?: return@items
             val title = nowProgrammes[channel.id]?.title ?: nowTitles[channel.id]
-            val name = ProviderTags.parse(channel.name).name
+            val name = androidx.compose.runtime.remember(channel.name) { ProviderTags.parse(channel.name).name }
             val edge = Modifier.onPreviewKeyEvent { e ->
                 // ◀ from the first column opens the categories, as from a list row.
                 if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft && index % mode.columns == 0) { onLeft(); true } else false
@@ -123,10 +116,11 @@ internal fun LiveChannelGrid(
                 onLongClick = { onLongClick(channel) },
                 radius = 22.mpx,
                 focusStyle = StageFocus.FX,
+                idle = Modifier.vizoGlass(glass, 22.mpx, frame = frames),
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxWidth().height(cardHeight)
-                    .then(if (index == 0) Modifier.focusRequester(firstItemFocus) else Modifier)
+                    .then(cellFocus(index, channel))
                     .then(edge)
                     .onFocusChanged { if (it.hasFocus) onFocus(channel) },
             ) { focused ->
@@ -170,7 +164,6 @@ internal fun LiveChannelGrid(
             }
         }
     }
-    LaunchedEffect(mode) { runCatching { firstItemFocus.requestFocus() } }
 }
 
 /**
@@ -186,13 +179,16 @@ internal fun VizoCategoryGrid(
     onLongSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val glass = tv.own.owntv.features.shell.tvVizoPalette()
+    val frames = app.yai.shells.vizo.LocalShellModes.current.frames
     val focusAt = selectedIndex.coerceIn(0, (entries.size - 1).coerceAtLeast(0))
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
         columns = GridCells.Fixed(4),
         modifier = modifier,
-        contentPadding = PaddingValues(bottom = 24.mpx),
-        horizontalArrangement = Arrangement.spacedBy(14.mpx),
-        verticalArrangement = Arrangement.spacedBy(14.mpx),
+        state = androidx.compose.foundation.lazy.grid.rememberLazyGridState(initialFirstVisibleItemIndex = focusAt),
+        contentPadding = PaddingValues(start = 18.mpx, end = 18.mpx, top = 20.mpx, bottom = 40.mpx),
+        horizontalArrangement = Arrangement.spacedBy(20.mpx),
+        verticalArrangement = Arrangement.spacedBy(20.mpx),
     ) {
         items(count = entries.size, key = { entries[it].item.key.hashCode() * 31 + it }) { index ->
             val e = entries[index]
@@ -200,8 +196,9 @@ internal fun VizoCategoryGrid(
             StageSurface(
                 onClick = { onSelect(index) },
                 onLongClick = { onLongSelect(index) },
-                radius = 18.mpx,
+                radius = 22.mpx,
                 focusStyle = StageFocus.FX,
+                idle = Modifier.vizoGlass(glass, 22.mpx, selected = chosen, frame = frames),
                 modifier = Modifier
                     .fillMaxWidth().height(120.mpx)
                     .then(if (index == focusAt) Modifier.focusRequester(focusRequester) else Modifier),

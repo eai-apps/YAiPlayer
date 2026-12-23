@@ -1,5 +1,6 @@
 package tv.own.owntv.features.live
 
+import app.yai.shells.vizo.vizoBackdrop
 import tv.own.owntv.core.parser.XtEpgEntry
 import tv.own.owntv.ui.components.onDpadLeft
 import tv.own.owntv.core.epg.displayLogoUrl
@@ -184,7 +185,13 @@ fun LiveScreen(
         }
     }
     // Preview runs only when the player isn't busy (previewEnabled) AND the user hasn't turned it off.
-    val effectivePreview = previewEnabled && livePreviewSetting
+    // Owner 23.12: tiles, grid and posters take the whole width, so there is no window for a preview — and none may
+    // go on sounding behind them (after full screen the channel would otherwise continue as a preview).
+    val noPreviewPane = !mateLayout && app.yai.shells.vizo.LocalShellModes.current.let {
+        it.selected == app.yai.shells.vizo.ShellMode.VIZO && LiveViewMode.of(it.liveView) != LiveViewMode.LIST
+    }
+    val effectivePreview = previewEnabled && livePreviewSetting && !noPreviewPane
+    LaunchedEffect(noPreviewPane, previewEnabled) { if (noPreviewPane && previewEnabled) vm.silencePreview() }
 
     // NOTE: do NOT stop the player when LiveScreen leaves composition — going fullscreen disposes
     // this screen, and stopping here would abort the stream that was just started. Playback is
@@ -217,8 +224,9 @@ fun LiveScreen(
     val firstItemFocus = remember { FocusRequester() }
     // Owner 13.12 (п.195/199): in the Vizo theme the list can be a list, tiles, a grid or posters (like Televizo).
     val vizoTheme = app.yai.shells.vizo.LocalShellModes.current.selected == app.yai.shells.vizo.ShellMode.VIZO
-    val viewCtx = androidx.compose.ui.platform.LocalContext.current
-    var viewMode by remember { mutableStateOf(LiveViewPrefs.get(viewCtx)) }
+    val shellModes = app.yai.shells.vizo.LocalShellModes.current
+    val viewMode = LiveViewMode.of(shellModes.liveView)
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     var viewMenu by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
     val gridView = vizoTheme && !mateLayout && viewMode != LiveViewMode.LIST
@@ -245,20 +253,20 @@ fun LiveScreen(
     LaunchedEffect(selectedKey, rememberLive) {
         if (!rememberLive) runCatching { listState.scrollToItem(0) }
     }
-    LaunchedEffect(effectiveListState, channels) {
+    LaunchedEffect(effectiveListState, channels, gridView) {
       androidx.compose.runtime.snapshotFlow {
           listOf(
-              effectiveListState.firstVisibleItemIndex.toLong(),
-              effectiveListState.firstVisibleItemScrollOffset.toLong(),
+              (if (gridView) gridState.firstVisibleItemIndex else effectiveListState.firstVisibleItemIndex).toLong(),
+              (if (gridView) gridState.firstVisibleItemScrollOffset else effectiveListState.firstVisibleItemScrollOffset).toLong(),
               previewChannel?.id ?: -1L,
               channels.itemCount.toLong(),
           )
       }.collectLatest {
         kotlinx.coroutines.delay(400)
-        val info = effectiveListState.layoutInfo.visibleItemsInfo
+        val info = if (gridView) gridState.layoutInfo.visibleItemsInfo.map { it.index } else effectiveListState.layoutInfo.visibleItemsInfo.map { it.index }
         if (info.isEmpty() || channels.itemCount <= 0) return@collectLatest
         val window = tv.own.owntv.extras.epg.VisibleEpgPrefetcher.visibleWindow(
-            visibleIndices = info.map { it.index },
+            visibleIndices = info,
             totalCount = channels.itemCount,
             buffer = 3,
         )
@@ -323,7 +331,17 @@ fun LiveScreen(
     LaunchedEffect(moveState) { if (moveState != null) enteringMoveMode = false }
     // Bring row [idx] on screen only when it is not already fully there: returning focus to a row
     // that is visible must not yank the list so that row jumps to the top.
+    suspend fun jumpTo(idx: Int) {
+        runCatching { if (gridView) gridState.scrollToItem(idx) else effectiveListState.scrollToItem(idx) }
+    }
     suspend fun revealRow(idx: Int) {
+        if (gridView) {
+            val grid = gridState.layoutInfo
+            val cell = grid.visibleItemsInfo.firstOrNull { it.index == idx }
+            val shown = cell != null && cell.offset.y >= 0 && cell.offset.y + cell.size.height <= grid.viewportEndOffset
+            if (!shown) jumpTo(idx)
+            return
+        }
         val info = effectiveListState.layoutInfo
         val row = info.visibleItemsInfo.firstOrNull { it.index == idx }
         val fullyVisible = row != null && row.offset >= info.viewportStartOffset && row.offset + row.size <= info.viewportEndOffset
@@ -516,6 +534,9 @@ fun LiveScreen(
                 focused = runCatching { selFocus.requestFocus() }.getOrDefault(false) ||
                     runCatching { rowFocus(idx).requestFocus() }.getOrDefault(false)
                 if (focused) break
+            } else if (!askedReveal && vm.positionInSelected(ch.id) == null) {
+                // The channel is not in this category at all (another one was just opened): its first row, at once.
+                break
             } else if (!askedReveal) {
                 // Not among the rows loaded yet (deep in a long category): find its place and scroll there.
                 askedReveal = true
@@ -544,7 +565,7 @@ fun LiveScreen(
                 val idx = channels.itemSnapshotList.indexOfFirst { it?.id == ch.id }
                 if (idx >= 0) { revealRow(idx); return@LaunchedEffect }
                 val pos = vm.positionInSelected(ch.id) ?: return@LaunchedEffect
-                runCatching { effectiveListState.scrollToItem(pos.coerceAtMost(channels.itemCount - 1)) }
+                jumpTo(pos.coerceAtMost(channels.itemCount - 1))
             }
             delay(100)
         }
@@ -569,7 +590,7 @@ fun LiveScreen(
                     // A short hold only (was 8 tries): longer, it fought the remote.
                     if (found && attempt >= 3) break
                 } else {
-                    runCatching { effectiveListState.scrollToItem(r.position.coerceAtMost(channels.itemCount - 1)) }
+                    jumpTo(r.position.coerceAtMost(channels.itemCount - 1))
                 }
             }
             delay(100)
@@ -695,7 +716,7 @@ fun LiveScreen(
         fun fx(px: Int) = screenW * (px / 1920f)
         val margin = fx(if (mateLayout) 45 else 64)
         val row = screenW - margin * 2
-        val previewShown = if (separate) panelShares?.preview != 0 else stageWidths?.preview != 0
+        val previewShown = !gridView && if (separate) panelShares?.preview != 0 else stageWidths?.preview != 0
         val liveHints = listOf(
             stringResource(R.string.common_ok) to stringResource(R.string.content_key_watch),
             "◀" to stringResource(R.string.content_category_browser_title),
@@ -795,7 +816,7 @@ fun LiveScreen(
                         onJumpToIndex = { idx ->
                             val target = channels.itemSnapshotList.items.getOrNull(idx)?.id
                             scope.launch {
-                                runCatching { effectiveListState.scrollToItem(idx) }
+                                jumpTo(idx)
                                 withFrameNanos { }
                                 if (target != null) {
                                     val item = channels.itemSnapshotList.items.firstOrNull { it.id == target }
@@ -854,14 +875,15 @@ fun LiveScreen(
                     tv.own.owntv.ui.stage.StageTool(
                         text = null,
                         icon = OwnTVIcon.SORT,
-                        value = when (sortMode) {
+                        value = if (mateLayout) null else when (sortMode) {
                             tv.own.owntv.core.settings.SettingsRepository.SortMode.ALPHA -> stringResource(R.string.settings_sort_alpha)
                             tv.own.owntv.core.settings.SettingsRepository.SortMode.ALPHA_DESC -> stringResource(R.string.live_sort_desc)
                             tv.own.owntv.core.settings.SettingsRepository.SortMode.WATCHED -> stringResource(R.string.live_sort_watched)
                             tv.own.owntv.core.settings.SettingsRepository.SortMode.NUMBER -> stringResource(R.string.live_sort_number)
                             else -> stringResource(R.string.content_epg_sort_provider)
                         },
-                        onClick = if (vizoTheme && !mateLayout) ({ sortMenu = true }) else vm::toggleSort,
+                        // Mate's list is narrow: icons only there, so nothing runs past its edge.
+                        onClick = if (vizoTheme || mateLayout) ({ sortMenu = true }) else vm::toggleSort,
                     )
                     if (vizoTheme && !mateLayout) {
                         tv.own.owntv.ui.stage.StageTool(
@@ -872,12 +894,13 @@ fun LiveScreen(
                         )
                     }
                     tv.own.owntv.ui.stage.StageTool(
-                        text = stringResource(if (archiveOnly) R.string.content_archive_only_on else R.string.content_archive_only),
+                        text = if (mateLayout) null else stringResource(if (archiveOnly) R.string.content_archive_only_on else R.string.content_archive_only),
                         icon = OwnTVIcon.REWIND,
+                        boxed = mateLayout && archiveOnly,
                         onClick = vm::toggleArchiveOnly,
                     )
                     tv.own.owntv.ui.stage.StageTool(
-                        text = stringResource(R.string.content_live_guide_view),
+                        text = if (mateLayout) null else stringResource(R.string.content_live_guide_view),
                         icon = OwnTVIcon.GRID,
                         onClick = onOpenGuide,
                     )
@@ -901,12 +924,21 @@ fun LiveScreen(
                     // default pins focus a third of the way down, so each ▼ moved the highlight a row
                     // and then slid the whole list back under it — a double step.
                     if (gridView) {
+                        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides edgeScrollSpec) {
                         LiveChannelGrid(
                             channels = channels,
                             mode = viewMode,
                             nowProgrammes = nowProgrammes,
                             nowTitles = nowPlaying,
-                            firstItemFocus = firstItemFocus,
+                            state = gridState,
+                            cellFocus = { index, channel ->
+                                Modifier.gridFocusTarget(
+                                    itemId = channel.id, index = index,
+                                    contextId = contextChannelId, contextFocus = contextFocus,
+                                    selectedId = targetChannelId, selectedFocus = selFocus,
+                                    firstItemFocus = firstItemFocus,
+                                ).focusRequester(rowFocus(index))
+                            },
                             onFocus = { channel ->
                                 vm.onChannelFocused(channel)
                                 if (rememberLive) perCategoryChannelIds[selectedKey] = channel.id
@@ -919,6 +951,7 @@ fun LiveScreen(
                             onLeft = { if (lockedKey == null) openCategories() },
                             modifier = Modifier.weight(1f),
                         )
+                        }
                     } else
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides edgeScrollSpec) {
                     LazyColumn(
@@ -1062,14 +1095,14 @@ fun LiveScreen(
         }
 
         if (categoriesOpen && vizoTheme && !mateLayout) {
-            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.55f))) {
+            Box(Modifier.fillMaxSize().vizoBackdrop(tv.own.owntv.features.shell.tvVizoPalette())) {
                 VizoCategoryGrid(
                     entries = categoryEntries,
                     selectedIndex = selectedIndex,
                     focusRequester = railFocus,
                     onSelect = onCategorySelect,
                     onLongSelect = onCategoryLongSelect,
-                    modifier = Modifier.fillMaxSize().padding(start = fx(64), end = fx(64), top = 72.mpx),
+                    modifier = categoriesModifier.fillMaxSize().padding(start = fx(46), end = fx(46), top = 40.mpx),
                 )
             }
         } else if (categoriesOpen) {
@@ -1226,7 +1259,7 @@ fun LiveScreen(
                 tv.own.owntv.ui.stage.StagePopupOption(
                     title = stringResource(label),
                     chosen = m == sortMode,
-                    onClick = { vm.setSort(m); sortMenu = false },
+                    onClick = { vm.setSort(m); sortMenu = false; scope.launch { delay(250); focusChannelList() } },
                     modifier = if (m == sortMode) Modifier.focusRequester(sFocus) else Modifier,
                 )
             }
@@ -1245,7 +1278,12 @@ fun LiveScreen(
                 tv.own.owntv.ui.stage.StagePopupOption(
                     title = stringResource(m.label),
                     chosen = m == viewMode,
-                    onClick = { viewMode = m; LiveViewPrefs.set(viewCtx, m); viewMenu = false },
+                    onClick = {
+                        shellModes.pickLiveView(m.key)
+                        viewMenu = false
+                        // The new view keeps the cursor on the same channel.
+                        scope.launch { delay(150); focusChannelList() }
+                    },
                     modifier = if (m == viewMode) Modifier.focusRequester(vFocus) else Modifier,
                 )
             }

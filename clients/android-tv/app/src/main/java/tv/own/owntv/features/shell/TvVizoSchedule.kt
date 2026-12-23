@@ -24,6 +24,9 @@ internal fun TvVizoSchedule(
     modifier: Modifier = Modifier,
     firstFocus: FocusRequester,
     onReplayStarted: (() -> Unit)? = null,
+    /** ◀ in the list: the cursor goes back to the picture. */
+    onLeave: (() -> Unit)? = null,
+    hint: String? = null,
 ) {
     val playing by live.nowNext.collectAsStateWithLifecycle()
     val schedule by produceState(emptyList<EpgProgrammeEntity>(), channel, playing?.now?.startMs) {
@@ -50,6 +53,7 @@ internal fun TvVizoSchedule(
             time = if (day == today) times else stringResource(VizoR.string.vizo_dated_time, day, times),
             onNow = programme.startMs <= clock && programme.stopMs > clock,
             canReplay = programme.id in archives && programme.stopMs <= clock,
+            progress = (clock - programme.startMs).toFloat() / (programme.stopMs - programme.startMs).coerceAtLeast(1L),
         )
     }
     VizoSchedule(
@@ -62,6 +66,8 @@ internal fun TvVizoSchedule(
         },
         modifier = modifier,
         firstFocus = firstFocus,
+        onLeave = onLeave,
+        hint = hint,
     )
 }
 

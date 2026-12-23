@@ -31,4 +31,21 @@
     <string name="shell_classic" translatable="false">YAiPlayer Classic</string>
     <string name="shell_mate" translatable="false">YAiPlayer Mate</string>
     <string name="shell_check_updates">Check for updates</string>
+    <string name="vizo_menu">Menu</string>
+    <string name="vizo_movies">Movies</string>
+    <string name="vizo_series">Series</string>
+    <string name="vizo_radio">Radio</string>
+    <string name="vizo_sport">Sport</string>
+    <string name="vizo_downloads">Recordings and downloads</string>
+    <string name="vizo_sync">Refresh channels and guide</string>
+    <string name="vizo_split_hint">▶ or OK — full screen · ◀ — programme and archive · ▲▼ — channels</string>
+    <string name="shell_categories_view">Categories</string>
+    <string name="shell_channels_view">Channel list</string>
+    <string name="shell_frames">Tile frames</string>
+    <string name="shell_on">On</string>
+    <string name="shell_off">Off</string>
+    <string name="shell_view_list">List</string>
+    <string name="shell_view_tile">Tiles</string>
+    <string name="shell_view_grid">Grid</string>
+    <string name="shell_view_poster">Posters</string>
 </resources>

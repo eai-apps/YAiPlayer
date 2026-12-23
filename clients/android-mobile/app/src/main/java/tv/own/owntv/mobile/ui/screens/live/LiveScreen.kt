@@ -124,8 +124,10 @@ fun LiveScreen(
     val sort by vm.sort.collectAsStateWithLifecycle()
     // Owner 13.12 (п.195/199): in the Vizo theme — a sort menu and a list / tile / grid / poster view (parity with the TV).
     val vizoTheme = app.yai.shells.vizo.LocalShellModes.current.selected == app.yai.shells.vizo.ShellMode.VIZO
-    val viewCtx = androidx.compose.ui.platform.LocalContext.current
-    var viewMode by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(LiveViewPrefs.get(viewCtx)) }
+    val shellModes = app.yai.shells.vizo.LocalShellModes.current
+    val viewMode = LiveViewMode.of(shellModes.liveView)
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val gridView = vizoTheme && viewMode != LiveViewMode.LIST
     var sortMenu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val archiveOnly by vm.archiveOnly.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
@@ -195,16 +197,16 @@ fun LiveScreen(
 
     // The guide is read for what is actually on screen. Watching the visible range rather than each
     // row means one batched query per scroll settle instead of one per row appearing.
-    LaunchedEffect(listState, channels) {
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.index } }
+    LaunchedEffect(listState, channels, gridView) {
+        snapshotFlow { if (gridView) gridState.layoutInfo.visibleItemsInfo.map { it.index } else listState.layoutInfo.visibleItemsInfo.map { it.index } }
             .distinctUntilChanged()
             .collect { indices ->
                 vm.loadNowPlaying(indices.mapNotNull { channels.peek(it) })
             }
     }
 
-    LaunchedEffect(listState, channels) {
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.index } }
+    LaunchedEffect(listState, channels, gridView) {
+        snapshotFlow { if (gridView) gridState.layoutInfo.visibleItemsInfo.map { it.index } else listState.layoutInfo.visibleItemsInfo.map { it.index } }
             .distinctUntilChanged()
             .collectLatest { indices ->
                 delay(400)
@@ -225,11 +227,11 @@ fun LiveScreen(
     val nowMs by rememberClockTick()
     // Each clock tick re-reads the rows whose programme has just ended.
     LaunchedEffect(nowMs) {
-        vm.loadNowPlaying(listState.layoutInfo.visibleItemsInfo.mapNotNull { channels.peek(it.index) })
+        vm.loadNowPlaying((if (gridView) gridState.layoutInfo.visibleItemsInfo.map { it.index } else listState.layoutInfo.visibleItemsInfo.map { it.index }).mapNotNull { if (it < channels.itemCount) channels.peek(it) else null })
     }
 
     // Changing category scrolls back to the top: the position of the old list means nothing in the new one.
-    LaunchedEffect(selected) { listState.scrollToItem(0) }
+    LaunchedEffect(selected) { listState.scrollToItem(0); gridState.scrollToItem(0) }
 
     // "Start on: Last channel · Live TV": its category, the channel in the preview, its row scrolled to
     // once loaded. With Live preview off it is only shown, not played — opening Live TV is not watching.
@@ -238,7 +240,7 @@ fun LiveScreen(
         if (settings.livePreviewEnabled.first()) tuner.preview(channel.id)
         withTimeoutOrNull(STARTUP_ROW_WAIT_MS) {
             snapshotFlow { channels.itemSnapshotList.items.indexOfFirst { it.id == channel.id } }.first { it >= 0 }
-        }?.let { listState.scrollToItem(it) }
+        }?.let { if (gridView) gridState.scrollToItem(it) else listState.scrollToItem(it) }
     }
 
     // The guide grid of Guide view reads through the TV Guide's own view model (its rows, its order).
@@ -307,7 +309,7 @@ fun LiveScreen(
                 }
                 if (vizoTheme) {
                     StageTool(
-                        onClick = { viewMode = viewMode.next(); LiveViewPrefs.set(viewCtx, viewMode) },
+                        onClick = shellModes::nextLiveView,
                         icon = MobileIcons.Guide,
                         label = stringResource(viewMode.label),
                     )
@@ -350,11 +352,12 @@ fun LiveScreen(
                 )
             } else if (channels.itemCount == 0) {
                 EmptyChannels(query)
-            } else if (vizoTheme && viewMode != LiveViewMode.LIST) {
+            } else if (gridView) {
                 androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                     columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(viewMode.columns),
+                    state = gridState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

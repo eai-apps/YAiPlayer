@@ -39,6 +39,28 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     internal var transition by mutableIntStateOf(0)
         private set
 
+    // Owner 23.12 (п.243): the switches of the Vizo / Mate look. Compose state, so every screen follows at once.
+    /** «Рамки»: a thin edge around idle tiles and rows, or none. */
+    var frames by mutableStateOf(preferences.getBoolean("frames", true))
+        private set
+    /** Vizo's categories as a list instead of tiles. */
+    var categoryList by mutableStateOf(preferences.getBoolean("category_list", !television))
+        private set
+    /** How Live TV shows channels: `list`, `tile`, `grid` or `poster` (the app's LiveViewMode keys). */
+    var liveView by mutableStateOf(preferences.getString("live_view", null) ?: LIVE_VIEWS.first())
+        private set
+
+    fun toggleFrames() { frames = !frames; preferences.edit().putBoolean("frames", frames).apply() }
+    fun toggleCategoryList() { categoryList = !categoryList; preferences.edit().putBoolean("category_list", categoryList).apply() }
+    fun pickLiveView(key: String) { liveView = key; preferences.edit().putString("live_view", key).apply() }
+    fun nextLiveView() = pickLiveView(LIVE_VIEWS[(LIVE_VIEWS.indexOf(liveView) + 1) % LIVE_VIEWS.size])
+
+    /** Where the person was, for the way back: the category opened last, its place in the list, Mate's menu. */
+    var lastCategory by mutableStateOf<String?>(null)
+    var homeScroll = 0
+    var mateMenuOpen by mutableStateOf(false)
+    var matePage by mutableIntStateOf(0)
+
     fun openSettings() { page = DialogPage.SETTINGS }
     fun openAppearance() { appearanceFromSettings = false; page = DialogPage.APPEARANCE }
     internal fun openAppearanceFromSettings() { appearanceFromSettings = true; page = DialogPage.APPEARANCE }
@@ -47,11 +69,23 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     internal fun select(mode: ShellMode) {
         if (mode !in available) return
         page = null
+        mateMenuOpen = false
+        matePage = 0
         if (selected == mode) return
         preferences.edit().putString("mode", mode.name).apply()
         selected = mode
         transition++
     }
+}
+
+internal val LIVE_VIEWS = listOf("list", "tile", "grid", "poster")
+
+/** The name of a [ShellModes.liveView] value. */
+internal fun liveViewLabel(key: String): Int = when (key) {
+    "tile" -> R.string.shell_view_tile
+    "grid" -> R.string.shell_view_grid
+    "poster" -> R.string.shell_view_poster
+    else -> R.string.shell_view_list
 }
 
 internal enum class DialogPage { SETTINGS, APPEARANCE, UPDATE }
@@ -85,7 +119,7 @@ fun ShellModeHost(
             flash.animateTo(0f, tween(230))
         } else flash.snapTo(0f)
     }
-    CompositionLocalProvider(LocalShellModes provides modes) {
+    CompositionLocalProvider(LocalShellModes provides modes, LocalShellNeon provides (modes.selected != ShellMode.CLASSIC)) {
         Box(Modifier.fillMaxSize()) {
             content()
             if (flash.value > 0f) Box(
@@ -93,7 +127,7 @@ fun ShellModeHost(
                     .background(palette.background.copy(alpha = 0.82f)),
                 contentAlignment = Alignment.Center,
             ) {
-                VizoText(stringResource(modes.selected.title), palette.text, size = if (television) 28 else 22, strong = true)
+                VizoText(stringResource(modes.selected.title), palette.text, size = if (television) 28 else 22, strong = true, font = palette.font)
             }
         }
         val page = modes.page
@@ -123,7 +157,7 @@ private fun ShellModeDialog(modes: ShellModes, page: DialogPage, palette: VizoPa
     Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.padding(24.dp).widthIn(max = if (modes.television) 420.dp else 360.dp)
-                .fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(palette.background)
+                .fillMaxWidth().clip(RoundedCornerShape(24.dp)).vizoBackdrop(palette)
                 .verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp),
         ) {

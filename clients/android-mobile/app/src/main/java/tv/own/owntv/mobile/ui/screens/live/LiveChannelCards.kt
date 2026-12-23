@@ -1,7 +1,6 @@
 // Copyright (C) 2026 YAiPlayer authors. Original code, written for YAiPlayer.
 package tv.own.owntv.mobile.ui.screens.live
 
-import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -25,6 +24,8 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import app.yai.shells.vizo.vizoGlass
 import tv.own.owntv.core.R as CoreR
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.epg.displayLogoUrl
@@ -58,19 +59,8 @@ internal enum class LiveViewMode(val key: String, @StringRes val label: Int, val
     POSTER("poster", CoreR.string.live_view_poster, 2),
     ;
 
-    fun next(): LiveViewMode = entries[(ordinal + 1) % entries.size]
-
     companion object {
         fun of(key: String?): LiveViewMode = entries.firstOrNull { it.key == key } ?: LIST
-    }
-}
-
-internal object LiveViewPrefs {
-    private const val FILE = "yai_shell_appearance"
-    private const val KEY = "live_view"
-    fun get(ctx: Context): LiveViewMode = LiveViewMode.of(ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY, null))
-    fun set(ctx: Context, mode: LiveViewMode) {
-        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(KEY, mode.key).apply()
     }
 }
 
@@ -85,18 +75,19 @@ internal fun LiveChannelCard(
     onLongClick: () -> Unit,
 ) {
     val palette = LocalStagePalette.current
-    val accent = stageAccent.accent
-    val name = ProviderTags.parse(channel.name).name
-    val shape = RoundedCornerShape(16.dp)
+    val name = androidx.compose.runtime.remember(channel.name) { ProviderTags.parse(channel.name).name }
+    val glass = tv.own.owntv.mobile.ui.nav.mobileVizoPalette()
+    val interaction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed = interaction.collectIsPressedAsState().value
     val height = when (mode) {
         LiveViewMode.TILE -> 72.dp
         LiveViewMode.GRID -> 104.dp
         else -> 150.dp
     }
     Box(
-        Modifier.fillMaxWidth().height(height).clip(shape)
-            .background(if (current) accent.copy(alpha = 0.18f) else palette.text.copy(alpha = 0.07f))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+        Modifier.fillMaxWidth().height(height)
+            .vizoGlass(glass, 16.dp, lit = pressed, selected = current, frame = app.yai.shells.vizo.LocalShellModes.current.frames)
+            .combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, onLongClick = onLongClick)
             .padding(8.dp),
     ) {
         when (mode) {

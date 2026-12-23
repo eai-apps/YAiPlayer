@@ -1,0 +1,65 @@
+name: Theme shots
+# Owner 23.12 (п.241-246): the Vizo / Mate screens are drawn and clicked through by CI before a beta goes out.
+# Pictures go to the branch `ci-shots` (theme-*.png); on work/** the apps are also compiled, without publishing anything.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['work/**', 'test/account-login']
+    paths:
+      - 'clients/**'
+      - '.github/workflows/theme-shots.yml'
+concurrency:
+  group: theme-shots-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Draw and click through the themes
+        working-directory: clients/android-tv
+        run: |
+          chmod +x gradlew
+          for attempt in 1 2; do
+            ./gradlew :vizo:testDebugUnitTest :mate:testDebugUnitTest --continue -Powntv.corePath=${GITHUB_WORKSPACE}/clients/owntv-core --no-daemon --stacktrace && exit 0
+            [ "$attempt" = 1 ] && sleep 60
+          done
+          exit 1
+      - name: Test reports in the log
+        if: failure()
+        run: find clients -path '*test-results*' -name '*.xml' | xargs grep -h -A12 '<failure' | head -150 || true
+      - name: Pictures to ci-shots
+        if: always()
+        run: |
+          mkdir -p /tmp/shots; find clients -path '*theme-shots*' -name '*.png' -exec cp {} /tmp/shots/ \;
+          cd /tmp/shots; ls *.png || exit 0
+          git init -q; git checkout -q -b ci-shots; git config user.name ci; git config user.email ci@users.noreply.github.com
+          git add .; git commit -qm "Shots $GITHUB_SHA"
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-shots
+  compile:
+    if: startsWith(github.ref, 'refs/heads/work/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: { app: [android-tv, android-mobile] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 25 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile
+        working-directory: clients/${{ matrix.app }}
+        run: |
+          chmod +x gradlew
+          for attempt in 1 2; do
+            ./gradlew :app:compileStandardDebugKotlin -Powntv.corePath=${GITHUB_WORKSPACE}/clients/owntv-core --no-daemon && exit 0
+            [ "$attempt" = 1 ] && sleep 60
+          done
+          exit 1

@@ -2157,6 +2157,9 @@ class LiveViewModel(
         }
     }
 
+    /** The preview stops, but the channel stays the current one (the tile views have no preview window). */
+    fun silencePreview() = live.stop()
+
     fun stopPreview() {
         live.stop() // both engines, every watcher and the give-up alarm, and the reconnect link
         _previewChannel.value = null

@@ -1,0 +1,19 @@
+<resources>
+    <string name="mate_live">Kanäle</string>
+    <string name="mate_downloads">Aufnahmen und Downloads</string>
+    <string name="mate_movies">Filme</string>
+    <string name="mate_series">Serien</string>
+    <string name="mate_player">Wiedergabe</string>
+    <string name="mate_controls">Tasten der Fernbedienung</string>
+    <string name="mate_parental">Kindersicherung</string>
+    <string name="mate_library">Bibliothek</string>
+    <string name="mate_recording_settings">Ansehen und Aufnehmen</string>
+    <string name="mate_settings_title">Player-Einstellungen</string>
+    <string name="mate_close">Schließen</string>
+    <string name="mate_playback">Wiedergabe</string>
+    <string name="mate_screen">Bild</string>
+    <string name="mate_statistics">Statistik</string>
+    <string name="mate_advanced">Erweitert</string>
+    <string name="mate_video_quality">Videoqualität</string>
+    <string name="mate_audio">Audio</string>
+</resources>

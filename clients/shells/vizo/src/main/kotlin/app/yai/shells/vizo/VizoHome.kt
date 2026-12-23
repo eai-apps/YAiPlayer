@@ -4,79 +4,64 @@
 package app.yai.shells.vizo
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.runtime.withFrameNanos
-
-data class VizoPalette(
-    val background: Color,
-    val surface: Color,
-    val text: Color,
-    val muted: Color,
-    val accent: Color,
-    val focus: Color,
-)
 
 enum class VizoSource { M3U, XTREAM, STALKER }
 
-enum class VizoAction { CONTINUE, ACCOUNT, REMOTE, SEARCH, GUIDE, PLAYLISTS, GUIDE_SOURCES, SETTINGS }
-
-data class VizoCategory(val id: String, val title: String, val count: Int? = null)
-
-@Composable
-fun ShellSettingsButton(palette: VizoPalette, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    VizoButton(stringResource(R.string.vizo_settings), palette, onClick, modifier)
+enum class VizoAction {
+    CONTINUE, ACCOUNT, REMOTE, SEARCH, GUIDE, PLAYLISTS, GUIDE_SOURCES, SETTINGS,
+    MOVIES, SERIES, FAVORITES, RADIO, SPORTS, DOWNLOADS, SYNC,
 }
 
+enum class VizoCategoryKind(val icon: VizoIcon?) {
+    ALL(VizoIcon.TV), HISTORY(VizoIcon.CLOCK), FAVORITES(VizoIcon.HEART), ARCHIVE(VizoIcon.REWIND), GROUP(null),
+}
+
+data class VizoCategory(
+    val id: String,
+    val title: String,
+    val count: Int? = null,
+    val kind: VizoCategoryKind = VizoCategoryKind.GROUP,
+) {
+    val icon: VizoIcon get() = kind.icon ?: VizoIcon.forCategory(title)
+}
+
+/**
+ * The Vizo home: the categories as tiles or a list, and two glass menus — «Меню» (films, series, radio, sport…) and
+ * «Настройки». [available] are the sections this build and profile have; a missing one is not offered.
+ */
 @Composable
 fun VizoHome(
     palette: VizoPalette,
@@ -84,6 +69,7 @@ fun VizoHome(
     categories: List<VizoCategory>,
     hasSources: Boolean,
     canContinue: Boolean,
+    available: Set<VizoAction>,
     onAppearance: () -> Unit,
     onCategory: (String) -> Unit,
     onAction: (VizoAction) -> Unit,
@@ -91,10 +77,12 @@ fun VizoHome(
     modifier: Modifier = Modifier,
     firstFocus: FocusRequester? = null,
 ) {
+    val modes = LocalShellModes.current
     var page by rememberSaveable { mutableStateOf(VizoPage.HOME) }
+    var sourcesParent by rememberSaveable { mutableStateOf(VizoPage.HOME) }
     val internalFocus = remember { FocusRequester() }
     val focus = firstFocus ?: internalFocus
-    var sourcesParent by rememberSaveable { mutableStateOf(VizoPage.HOME) }
+    val grid = rememberLazyGridState()
     fun openSources() {
         sourcesParent = page
         page = VizoPage.SOURCES
@@ -103,299 +91,176 @@ fun VizoHome(
         page = if (page == VizoPage.SOURCES) sourcesParent else VizoPage.HOME
     }
     BackHandler(enabled = page != VizoPage.HOME) { goBack() }
-    LaunchedEffect(page, television) {
-        if (television) {
+    DisposableEffect(Unit) { onDispose { modes.homeScroll = grid.firstVisibleItemIndex } }
+    // The cursor goes to the category opened last (else the first one), never to the header's buttons.
+    LaunchedEffect(page, television, categories.isNotEmpty(), hasSources, modes.categoryList) {
+        if (page == VizoPage.HOME && categories.isNotEmpty() && modes.homeScroll > 0 && grid.firstVisibleItemIndex == 0) {
+            runCatching { grid.scrollToItem(modes.homeScroll.coerceAtMost(categories.lastIndex)) }
+            modes.homeScroll = 0
+        }
+        if (television) repeat(FOCUS_TRIES) {
             withFrameNanos { }
-            runCatching { focus.requestFocus() }
+            if (runCatching { focus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
         }
     }
 
-    val modes = LocalShellModes.current
-    val menu = when (page) {
-        VizoPage.SOURCES -> listOf(
-            MenuItem(R.string.vizo_m3u) { onAddSource(VizoSource.M3U) },
-            MenuItem(R.string.vizo_xtream) { onAddSource(VizoSource.XTREAM) },
-            MenuItem(R.string.vizo_stalker) { onAddSource(VizoSource.STALKER) },
-        )
-        VizoPage.SETTINGS -> listOfNotNull(
-            if (canContinue) MenuItem(R.string.vizo_continue) { onAction(VizoAction.CONTINUE) } else null,
-            if (!television) MenuItem(R.string.vizo_remote) { onAction(VizoAction.REMOTE) } else null,
-            MenuItem(R.string.shell_appearance, onAppearance),
-            if (modes.canCheckUpdates) MenuItem(R.string.shell_check_updates, modes::checkUpdates) else null,
-            MenuItem(R.string.vizo_account) { onAction(VizoAction.ACCOUNT) },
-            MenuItem(R.string.vizo_playlists) { onAction(VizoAction.PLAYLISTS) },
-            MenuItem(R.string.vizo_add) { openSources() },
-            MenuItem(R.string.vizo_epg) { onAction(VizoAction.GUIDE_SOURCES) },
-            MenuItem(R.string.vizo_full_settings) { onAction(VizoAction.SETTINGS) },
-        )
-        VizoPage.HOME -> emptyList()
-    }
-
-    // Owner 14.12 (п.216): the settings pages sit on a soft glow instead of a flat colour, for the glass rows.
-    val pageBackground = if (page == VizoPage.HOME) Modifier.background(palette.background)
-    else Modifier.background(palette.background).background(
-        androidx.compose.ui.graphics.Brush.radialGradient(
-            listOf(palette.accent.copy(alpha = 0.20f), Color.Transparent),
-            center = Offset(0f, 0f), radius = 1400f,
-        ),
-    )
     Column(
-        modifier.fillMaxSize().then(pageBackground)
-            .padding(horizontal = if (television) 18.dp else 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier.fillMaxSize().vizoBackdrop(palette)
+            // Focus coming in from outside (a closed player, a dialog) lands on the remembered tile as well.
+            .then(if (television) Modifier.focusProperties { onEnter = { runCatching { focus.requestFocus() } } }.focusGroup() else Modifier)
+            .padding(horizontal = if (television) 26.dp else 14.dp)
+            .padding(top = if (television) 16.dp else 10.dp),
+        verticalArrangement = Arrangement.spacedBy(if (television) 10.dp else 8.dp),
     ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            VizoMark(palette.accent, Modifier.size(if (television) 32.dp else 28.dp))
-            val title = when (page) {
-                VizoPage.HOME -> R.string.vizo_home
-                VizoPage.SOURCES -> R.string.vizo_sources
-                VizoPage.SETTINGS -> R.string.vizo_settings
+        Header(page, palette, television, onAction, ::goBack) { page = it }
+        when {
+            page != VizoPage.HOME -> {
+                val rows = when (page) {
+                    VizoPage.SOURCES -> listOf(
+                        MenuItem(R.string.vizo_m3u, VizoIcon.PLAYLIST) { onAddSource(VizoSource.M3U) },
+                        MenuItem(R.string.vizo_xtream, VizoIcon.PLAYLIST) { onAddSource(VizoSource.XTREAM) },
+                        MenuItem(R.string.vizo_stalker, VizoIcon.TV) { onAddSource(VizoSource.STALKER) },
+                    )
+                    VizoPage.MENU -> {
+                        fun item(action: VizoAction, title: Int, icon: VizoIcon) =
+                            if (action in available) MenuItem(title, icon) { onAction(action) } else null
+                        listOfNotNull(
+                            if (canContinue) MenuItem(R.string.vizo_continue, VizoIcon.PLAY) { onAction(VizoAction.CONTINUE) } else null,
+                            item(VizoAction.FAVORITES, R.string.vizo_favorites, VizoIcon.HEART),
+                            item(VizoAction.MOVIES, R.string.vizo_movies, VizoIcon.FILM),
+                            item(VizoAction.SERIES, R.string.vizo_series, VizoIcon.SERIES),
+                            MenuItem(R.string.vizo_guide, VizoIcon.GUIDE) { onAction(VizoAction.GUIDE) },
+                            item(VizoAction.RADIO, R.string.vizo_radio, VizoIcon.RADIO),
+                            item(VizoAction.SPORTS, R.string.vizo_sport, VizoIcon.SPORT),
+                            item(VizoAction.DOWNLOADS, R.string.vizo_downloads, VizoIcon.DOWNLOAD),
+                            item(VizoAction.REMOTE, R.string.vizo_remote, VizoIcon.REMOTE),
+                            item(VizoAction.SYNC, R.string.vizo_sync, VizoIcon.SYNC),
+                        )
+                    }
+                    else -> listOfNotNull(
+                        MenuItem(R.string.shell_appearance, VizoIcon.PALETTE, "Vizo", onAppearance),
+                        MenuItem(R.string.shell_categories_view, if (modes.categoryList) VizoIcon.LIST else VizoIcon.TILES,
+                            stringResource(if (modes.categoryList) R.string.shell_view_list else R.string.shell_view_tile), modes::toggleCategoryList),
+                        MenuItem(R.string.shell_channels_view, if (modes.liveView == "list") VizoIcon.LIST else VizoIcon.TILES,
+                            stringResource(liveViewLabel(modes.liveView)), modes::nextLiveView),
+                        MenuItem(R.string.shell_frames, VizoIcon.FRAME,
+                            stringResource(if (modes.frames) R.string.shell_on else R.string.shell_off), modes::toggleFrames),
+                        MenuItem(R.string.vizo_playlists, VizoIcon.PLAYLIST) { onAction(VizoAction.PLAYLISTS) },
+                        MenuItem(R.string.vizo_add, VizoIcon.PLUS) { openSources() },
+                        MenuItem(R.string.vizo_epg, VizoIcon.GUIDE) { onAction(VizoAction.GUIDE_SOURCES) },
+                        MenuItem(R.string.vizo_account, VizoIcon.USER) { onAction(VizoAction.ACCOUNT) },
+                        if (modes.canCheckUpdates) MenuItem(R.string.shell_check_updates, VizoIcon.UPDATE, onClick = modes::checkUpdates) else null,
+                        MenuItem(R.string.vizo_full_settings, VizoIcon.SETTINGS) { onAction(VizoAction.SETTINGS) },
+                    )
+                }
+                VizoMenu(rows, palette, television, modes.frames, focus, Modifier.weight(1f))
             }
-            VizoText(stringResource(title), palette.text, Modifier.weight(1f), size = if (television) 20 else 18, strong = true)
-            val target = if (television) Modifier.focusRequester(focus) else Modifier
-            if (page == VizoPage.HOME) {
-                VizoTool(VizoToolIcon.SEARCH, stringResource(R.string.vizo_search), television, palette,
-                    { onAction(VizoAction.SEARCH) })
-                VizoTool(VizoToolIcon.GUIDE, stringResource(R.string.vizo_guide), television, palette,
-                    { onAction(VizoAction.GUIDE) })
-                VizoTool(VizoToolIcon.SETTINGS, stringResource(R.string.vizo_settings), television, palette,
-                    { page = VizoPage.SETTINGS }, target)
-            } else {
-                VizoButton(stringResource(R.string.vizo_back), palette, { goBack() }, target)
-            }
-        }
-
-        if (page != VizoPage.HOME) {
-            // Owner 14.12 (п.216): «жидкое стекло» — glass rows, two columns on a television.
-            val perRow = if (television) 2 else 1
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+            !hasSources -> Column(
+                Modifier.fillMaxWidth().weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
             ) {
-                menu.chunked(perRow).forEach { pair ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        pair.forEach { row ->
-                            VizoGlassRow(stringResource(row.title), palette, row.onClick, Modifier.weight(1f), television)
+                VizoMark(palette, Modifier.size(76.dp))
+                VizoText(stringResource(R.string.vizo_empty), palette.text, size = 18, strong = true, font = palette.font)
+                VizoButton(stringResource(R.string.vizo_add), palette, { openSources() }, Modifier.focusRequester(focus),
+                    accent = true, icon = VizoIcon.PLUS, textSize = 17)
+            }
+            else -> {
+                val current = categories.indexOfFirst { it.id == modes.lastCategory }.coerceAtLeast(0)
+                val asList = modes.categoryList
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(if (asList) 1 else if (television) 4 else 2),
+                    state = grid,
+                    modifier = Modifier.weight(1f),
+                    // Room for the glow: the list clips whatever is drawn past its edge.
+                    contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 28.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (asList) 8.dp else 14.dp),
+                ) {
+                    itemsIndexed(categories, key = { _, c -> c.id }) { index, category ->
+                        val target = if (index == current) Modifier.focusRequester(focus) else Modifier
+                        val open = {
+                            modes.lastCategory = category.id
+                            onCategory(category.id)
                         }
-                        if (pair.size < perRow) Box(Modifier.weight(1f))
+                        if (asList) VizoGlassRow(category.title, palette, open, target.fillMaxWidth(), television,
+                            icon = category.icon, value = category.count?.toString(), frame = modes.frames)
+                        else VizoTile(category.title, palette, open, target.fillMaxWidth().height(if (television) 106.dp else 112.dp),
+                            icon = category.icon, count = category.count?.toString(), frame = modes.frames,
+                            textSize = if (television) 17 else 15)
                     }
                 }
             }
-        } else if (!hasSources) {
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    VizoMark(palette.accent, Modifier.size(72.dp))
-                    VizoText(stringResource(R.string.vizo_empty), palette.text)
-                }
-            }
-            VizoButton(stringResource(R.string.vizo_add), palette, { openSources() },
-                Modifier.fillMaxWidth(), accent = true)
-        } else if (television) {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(4),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                items(categories, key = { it.id }) { category ->
-                    VizoButton(category.title, palette, { onCategory(category.id) }, Modifier.height(84.dp), count = category.count, textSize = 18)
-                }
-            }
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                items(categories, key = { it.id }) { category ->
-                    VizoButton(category.title, palette, { onCategory(category.id) }, Modifier.fillMaxWidth().heightIn(min = 52.dp), count = category.count, textSize = 16)
-                }
-            }
         }
     }
 }
 
-private enum class VizoPage { HOME, SOURCES, SETTINGS }
-
-private data class MenuItem(val title: Int, val onClick: () -> Unit)
-
 @Composable
-fun VizoButton(
-    label: String,
+private fun Header(
+    page: VizoPage,
     palette: VizoPalette,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    accent: Boolean = false,
-    count: Int? = null,
-    textSize: Int = 15,
-) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(13.dp)
-    val line = when {
-        focused -> palette.focus
-        accent -> palette.accent.copy(alpha = 0.65f)
-        else -> Color.Transparent
-    }
-    Row(
-        modifier.heightIn(min = 48.dp)
-            .onFocusChanged { focused = it.isFocused }
-            .clip(shape)
-            .background(if (focused || accent) palette.accent.copy(alpha = 0.14f) else palette.surface)
-            .border(if (focused) 2.dp else 1.dp, line, shape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        if (count == null) {
-            VizoText(label, palette.text, size = textSize, strong = focused || accent)
-        } else {
-            VizoText(label, palette.text, Modifier.weight(1f), size = textSize, strong = focused)
-            VizoText(count.toString(), palette.muted, size = 13)
-        }
-    }
-}
-
-/**
- * Owner 14.12 (п.216): a settings row in «liquid glass» — a translucent fill that is lighter at the top, a thin
- * light edge, a soft accent glow and a slight lift on focus, the name in a clean medium weight and a chevron.
- */
-@Composable
-fun VizoGlassRow(
-    label: String,
-    palette: VizoPalette,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    television: Boolean = true,
-) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(22.dp)
-    val fill = if (focused) {
-        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(palette.accent.copy(alpha = 0.34f), palette.accent.copy(alpha = 0.14f)))
-    } else {
-        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.11f), Color.White.copy(alpha = 0.035f)))
-    }
-    val edge = if (focused) {
-        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(palette.focus, palette.accent.copy(alpha = 0.6f)))
-    } else {
-        androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.06f)))
-    }
-    Row(
-        modifier
-            .heightIn(min = if (television) 72.dp else 58.dp)
-            .graphicsLayer { val k = if (focused) 1.025f else 1f; scaleX = k; scaleY = k }
-            .onFocusChanged { focused = it.isFocused }
-            .clip(shape)
-            .background(palette.surface.copy(alpha = 0.55f))
-            .background(fill)
-            .border(if (focused) 2.dp else 1.dp, edge, shape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 22.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Box(
-            Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(
-                androidx.compose.ui.graphics.Brush.linearGradient(listOf(palette.accent, palette.focus)),
-            ),
-        )
-        BasicText(
-            text = label,
-            modifier = Modifier.weight(1f),
-            style = TextStyle(
-                color = palette.text,
-                fontSize = (if (television) 19 else 16).sp,
-                fontWeight = if (focused) FontWeight.SemiBold else FontWeight.Medium,
-                fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif,
-                letterSpacing = (-0.2).sp,
-            ),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        BasicText(
-            text = "›",
-            style = TextStyle(color = if (focused) palette.text else palette.muted, fontSize = (if (television) 26 else 22).sp, fontWeight = FontWeight.Light),
-        )
-    }
-}
-
-@Composable
-fun VizoText(text: String, color: Color, modifier: Modifier = Modifier, size: Int = 15, strong: Boolean = false) {
-    BasicText(
-        text = text,
-        modifier = modifier,
-        style = TextStyle(color = color, fontSize = size.sp, fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Normal),
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
-
-private enum class VizoToolIcon { SEARCH, GUIDE, SETTINGS }
-
-@Composable
-private fun VizoTool(
-    icon: VizoToolIcon,
-    label: String,
     television: Boolean,
-    palette: VizoPalette,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
+    onAction: (VizoAction) -> Unit,
+    onBack: () -> Unit,
+    onPage: (VizoPage) -> Unit,
 ) {
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(10.dp)
-    Box(
-        modifier.size(48.dp)
-            .onFocusChanged { focused = it.isFocused }
-            .clip(shape)
-            .background(if (focused) palette.accent.copy(alpha = 0.18f) else palette.surface)
-            .border(1.dp, if (focused) palette.focus else Color.Transparent, shape)
-            .semantics { contentDescription = label }
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (television) 12.dp else 8.dp),
     ) {
-        Canvas(Modifier.size(if (television) 24.dp else 21.dp)) {
-            val u = size.minDimension / 24f
-            val stroke = 1.8f * u
-            fun point(x: Float, y: Float) = Offset(x * u, y * u)
-            fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
-                drawLine(palette.text, point(x1, y1), point(x2, y2), stroke)
-            when (icon) {
-                VizoToolIcon.SEARCH -> {
-                    drawCircle(palette.text, 6f * u, point(10f, 10f), style = Stroke(stroke))
-                    line(14.5f, 14.5f, 21f, 21f)
+        if (page == VizoPage.HOME) VizoMark(palette, Modifier.size(if (television) 38.dp else 34.dp))
+        else VizoIconButton(VizoIcon.BACK, stringResource(R.string.vizo_back), palette, onBack)
+        val title = when (page) {
+            VizoPage.HOME -> if (television) R.string.vizo_home else R.string.vizo_short
+            VizoPage.SOURCES -> R.string.vizo_sources
+            VizoPage.SETTINGS -> R.string.vizo_settings
+            VizoPage.MENU -> R.string.vizo_menu
+        }
+        VizoText(stringResource(title), palette.text, Modifier.weight(1f), size = if (television) 23 else 20, strong = true, font = palette.font, maxLines = 1)
+        if (page == VizoPage.HOME) {
+            VizoIconButton(VizoIcon.SEARCH, stringResource(R.string.vizo_search), palette, { onAction(VizoAction.SEARCH) })
+            VizoIconButton(VizoIcon.GUIDE, stringResource(R.string.vizo_guide), palette, { onAction(VizoAction.GUIDE) })
+            VizoIconButton(VizoIcon.MENU, stringResource(R.string.vizo_menu), palette, { onPage(VizoPage.MENU) })
+            VizoIconButton(VizoIcon.SETTINGS, stringResource(R.string.vizo_settings), palette, { onPage(VizoPage.SETTINGS) })
+        }
+    }
+}
+
+/** The glass menu: one column on a phone, two on a television. */
+@Composable
+private fun VizoMenu(
+    rows: List<MenuItem>, palette: VizoPalette, television: Boolean, frames: Boolean, first: FocusRequester, modifier: Modifier,
+) {
+    val perRow = if (television) 2 else 1
+    Column(
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(if (television) 12.dp else 9.dp),
+    ) {
+        rows.chunked(perRow).forEachIndexed { line, pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                pair.forEachIndexed { i, row ->
+                    val cell = Modifier.weight(1f)
+                    VizoGlassRow(stringResource(row.title), palette, row.onClick,
+                        if (line == 0 && i == 0) cell.focusRequester(first) else cell,
+                        television, icon = row.icon, value = row.value, frame = frames, chevron = row.value == null)
                 }
-                VizoToolIcon.GUIDE -> {
-                    drawRect(palette.text, point(3f, 4f), Size(18f * u, 16f * u), style = Stroke(stroke))
-                    line(3f, 9f, 21f, 9f)
-                    line(8f, 9f, 8f, 20f)
-                    line(8f, 14.5f, 21f, 14.5f)
-                }
-                VizoToolIcon.SETTINGS -> {
-                    for ((y, x) in listOf(5f to 8f, 12f to 15f, 19f to 11f)) {
-                        line(3f, y, 21f, y)
-                        drawCircle(palette.text, 2.4f * u, point(x, y))
-                    }
-                }
+                if (pair.size < perRow) Box(Modifier.weight(1f))
             }
         }
     }
 }
 
+private enum class VizoPage { HOME, SOURCES, SETTINGS, MENU }
+
+private class MenuItem(val title: Int, val icon: VizoIcon, val value: String? = null, val onClick: () -> Unit)
+
+private const val FOCUS_TRIES = 6
+
+/** The theme's mark: a play sign in a glowing glass square. */
 @Composable
-private fun VizoMark(accent: Color, modifier: Modifier) {
-    Box(modifier.clip(RoundedCornerShape(10.dp)).background(accent.copy(alpha = 0.17f)), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(23.dp)) {
-            val width = size.width
-            val height = size.height
-            val mark = Path().apply {
-                moveTo(width * 0.06f, height * 0.24f)
-                lineTo(width * 0.35f, height * 0.24f)
-                lineTo(width * 0.51f, height * 0.56f)
-                lineTo(width * 0.74f, height * 0.15f)
-                lineTo(width * 0.98f, height * 0.15f)
-                lineTo(width * 0.51f, height * 0.87f)
-                close()
-            }
-            drawPath(mark, accent)
-        }
+fun VizoMark(palette: VizoPalette, modifier: Modifier = Modifier) {
+    Box(modifier.vizoGlass(palette, 12.dp, selected = true), contentAlignment = Alignment.Center) {
+        VizoGlyph(VizoIcon.PLAY, palette.focus, Modifier.fillMaxSize(0.5f))
     }
 }

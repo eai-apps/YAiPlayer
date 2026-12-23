@@ -9,6 +9,7 @@ import androidx.navigation.NavHostController
 import app.yai.shells.vizo.R as VizoR
 import app.yai.shells.vizo.VizoAction
 import app.yai.shells.vizo.VizoCategory
+import app.yai.shells.vizo.VizoCategoryKind
 import app.yai.shells.vizo.VizoHome
 import app.yai.shells.vizo.VizoPalette
 import app.yai.shells.vizo.VizoSource
@@ -34,6 +35,7 @@ internal fun mobileVizoPalette(): VizoPalette {
     return VizoPalette(
         stage.page, stage.ink.copy(alpha = 0.075f).compositeOver(stage.page),
         stage.text, stage.muted, accent.accent, accent.focus,
+        androidx.compose.material3.MaterialTheme.typography.bodyMedium.fontFamily,
     )
 }
 
@@ -43,6 +45,8 @@ internal fun MobileVizoHome(
     live: LiveViewModel,
     onSwitchProfile: () -> Unit,
     onAppearance: () -> Unit,
+    available: Set<VizoAction>,
+    onRadio: () -> Unit,
 ) {
     val groups by live.categories.collectAsStateWithLifecycle()
     val counts by live.categoryCounts.collectAsStateWithLifecycle()
@@ -59,7 +63,14 @@ internal fun MobileVizoHome(
             LiveKey.Catchup -> stringResource(VizoR.string.vizo_archive)
             else -> group.title
         } ?: return@mapNotNull null
-        VizoCategory(group.key.serialize(), title, counts[group.key])
+        val kind = when (group.key) {
+            LiveKey.All -> VizoCategoryKind.ALL
+            LiveKey.History -> VizoCategoryKind.HISTORY
+            LiveKey.Favorites -> VizoCategoryKind.FAVORITES
+            LiveKey.Catchup -> VizoCategoryKind.ARCHIVE
+            else -> VizoCategoryKind.GROUP
+        }
+        VizoCategory(group.key.serialize(), title, counts[group.key], kind)
     }
     fun open(route: String) = nav.navigate(route) { launchSingleTop = true }
     VizoHome(
@@ -68,6 +79,7 @@ internal fun MobileVizoHome(
         categories = categories,
         hasSources = providers.isNotEmpty(),
         canContinue = resume != null,
+        available = available,
         onAppearance = onAppearance,
         onCategory = { id ->
             groups.firstOrNull { !it.sealed && it.key.serialize() == id }?.let {
@@ -98,6 +110,13 @@ internal fun MobileVizoHome(
                 VizoAction.PLAYLISTS -> open(SettingsLeaf.PLAYLISTS.route)
                 VizoAction.GUIDE_SOURCES -> open(SettingsLeaf.EPG_SOURCES.route)
                 VizoAction.SETTINGS -> open(MobileDestination.SETTINGS.route)
+                VizoAction.MOVIES -> open(MobileDestination.MOVIES.route)
+                VizoAction.SERIES -> open(MobileDestination.SERIES.route)
+                VizoAction.FAVORITES -> open(MobileDestination.FAVORITES.route)
+                VizoAction.SPORTS -> open(MobileDestination.SPORTS.route)
+                VizoAction.DOWNLOADS -> open(MobileDestination.DOWNLOADS.route)
+                VizoAction.RADIO -> onRadio()
+                VizoAction.SYNC -> Unit // pull down in the channel list refreshes on a phone
             }
         },
         onAddSource = { source ->

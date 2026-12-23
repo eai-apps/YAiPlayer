@@ -176,6 +176,8 @@ fun OwnTVShell(
     val homeFirstRowFocus = remember { FocusRequester() }
     val vizoEnabled = modes.selected == ShellMode.VIZO
     val mateEnabled = modes.selected == ShellMode.MATE
+    // Owner 23.12 (п.241): Vizo and Mate offer every section the profile has. Favourites and downloads always open.
+    val shellSections = visibleSections + setOf(MainSection.FAVORITES, MainSection.DOWNLOADS)
     val mateAtHome = mateEnabled && selectedSection == MainSection.HOME
     var shellSettingsPage by remember { mutableStateOf<ShellSettingsPage?>(null) }
     var vizoSourceType by rememberSaveable { mutableStateOf<SourceType?>(null) }
@@ -1448,6 +1450,19 @@ fun OwnTVShell(
                             live = liveVm,
                             hasSources = playlists.isNotEmpty(),
                             canContinue = continueTarget != null,
+                            available = shellSections.mapNotNullTo(HashSet()) { section ->
+                                when (section) {
+                                    MainSection.MOVIES -> VizoAction.MOVIES
+                                    MainSection.SERIES -> VizoAction.SERIES
+                                    MainSection.FAVORITES -> VizoAction.FAVORITES
+                                    MainSection.SPORTS -> VizoAction.SPORTS
+                                    MainSection.DOWNLOADS -> VizoAction.DOWNLOADS
+                                    else -> null
+                                }
+                            }.apply {
+                                if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) add(VizoAction.RADIO)
+                                if (playlists.isNotEmpty()) add(VizoAction.SYNC)
+                            },
                             firstFocus = homeFirstRowFocus,
                             onAppearance = modes::openAppearance,
                             onCategory = { category ->
@@ -1469,6 +1484,13 @@ fun OwnTVShell(
                                         openShortcutSection(MainSection.SETTINGS)
                                     }
                                     VizoAction.SETTINGS -> openShortcutSection(MainSection.SETTINGS)
+                                    VizoAction.MOVIES -> openShortcutSection(MainSection.MOVIES)
+                                    VizoAction.SERIES -> openShortcutSection(MainSection.SERIES)
+                                    VizoAction.FAVORITES -> openShortcutSection(MainSection.FAVORITES)
+                                    VizoAction.SPORTS -> openShortcutSection(MainSection.SPORTS)
+                                    VizoAction.DOWNLOADS -> openShortcutSection(MainSection.DOWNLOADS)
+                                    VizoAction.RADIO -> showRadio = true
+                                    VizoAction.SYNC -> showResync = true
                                 }
                             },
                             onAddSource = { type ->
@@ -1486,6 +1508,19 @@ fun OwnTVShell(
                             palette = tvVizoPalette(),
                             hasSources = playlists.isNotEmpty(),
                             canContinue = continueTarget != null,
+                            available = shellSections.mapNotNullTo(HashSet()) { section ->
+                                when (section) {
+                                    MainSection.MOVIES -> MateAction.MOVIES
+                                    MainSection.SERIES -> MateAction.SERIES
+                                    MainSection.FAVORITES -> MateAction.FAVORITES
+                                    MainSection.SPORTS -> MateAction.SPORTS
+                                    MainSection.DOWNLOADS -> MateAction.DOWNLOADS
+                                    else -> null
+                                }
+                            }.apply {
+                                if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) add(MateAction.RADIO)
+                                if (playlists.isNotEmpty()) add(MateAction.SYNC)
+                            },
                             homeFocus = homeFirstRowFocus,
                             onEnterGuide = { openShortcutSection(MainSection.EPG) },
                             onAction = { action ->
@@ -1507,6 +1542,9 @@ fun OwnTVShell(
                                     MateAction.MOVIES -> openShortcutSection(MainSection.MOVIES)
                                     MateAction.SERIES -> openShortcutSection(MainSection.SERIES)
                                     MateAction.DOWNLOADS -> openShortcutSection(MainSection.DOWNLOADS)
+                                    MateAction.SPORTS -> openShortcutSection(MainSection.SPORTS)
+                                    MateAction.RADIO -> showRadio = true
+                                    MateAction.SYNC -> showResync = true
                                     MateAction.APPEARANCE -> modes.openAppearance()
                                     MateAction.PLAYLISTS, MateAction.GUIDE_SOURCES, MateAction.PHONE_REMOTE, MateAction.REMOTE_SHORTCUTS -> {
                                         shellSettingsPage = when (action) {
@@ -2426,7 +2464,9 @@ fun OwnTVShell(
           }
         }
         if (splitChannelGuide && guideChannel != null) {
-            BackHandler(enabled = mateEnabled) { channelGuideVisible = false }
+            // Vizo: the list was out of reach of the remote (owner 23.12) — ◀ enters it, ◀ or Back returns to the picture.
+            val leaveGuide: () -> Unit = { if (mateEnabled) channelGuideVisible = false else contentFocusManager.clearFocus(true) }
+            BackHandler(enabled = mateEnabled || channelGuideHasFocus) { leaveGuide() }
             TvVizoSchedule(
                 channel = guideChannel,
                 live = liveVm,
@@ -2434,7 +2474,9 @@ fun OwnTVShell(
                 modifier = Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.42f).fillMaxHeight()
                     .onFocusChanged { channelGuideHasFocus = it.hasFocus }.focusGroup(),
                 firstFocus = channelGuideFocus,
-                onReplayStarted = if (mateEnabled) ({ channelGuideVisible = false }) else null,
+                onReplayStarted = { channelGuideVisible = false },
+                onLeave = leaveGuide,
+                hint = if (vizoEnabled) stringResource(app.yai.shells.vizo.R.string.vizo_split_hint) else null,
             )
         } else if (guideChannel != null && !vizoEnabled) {
             // Owner 13.12 (п.198): in Vizo the «Телепрограмма» plate stayed over the picture in full screen — a bug. Vizo
@@ -2562,7 +2604,11 @@ fun OwnTVShell(
     }
     if (showRadio) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-            tv.own.owntv.features.radio.RadioFeature.Screen(onBack = { showRadio = false })
+            tv.own.owntv.features.radio.RadioFeature.Screen(onBack = {
+                showRadio = false
+                // Opened from a Vizo / Mate menu there is no rail to fall back to: hand the cursor to the menu again.
+                if (!classicMode) scope.launch { withFrameNanos { }; focusRail() }
+            })
         }
     }
     if (showCategories) {

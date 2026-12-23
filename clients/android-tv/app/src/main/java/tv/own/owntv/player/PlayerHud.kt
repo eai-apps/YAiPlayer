@@ -1,5 +1,6 @@
 package tv.own.owntv.player
 
+import app.yai.shells.vizo.vizoBackdrop
 import tv.own.owntv.ui.theme.hudShade
 import tv.own.owntv.ui.theme.hudInk
 import tv.own.owntv.ui.theme.mpx
@@ -612,8 +613,12 @@ fun PlayerHud(
                 !isLive && nav.hasPrev && e.key == Key.MediaPrevious -> { player.previous(); true }
                 canZap && isLive && !controlsVisible && e.key == Key.DirectionUp -> { zap(zapDirection(up = true, remoteOptions)); true }
                 canZap && isLive && !controlsVisible && e.key == Key.DirectionDown -> { zap(zapDirection(up = false, remoteOptions)); true }
+                // Owner 23.12: ◀ on the picture enters the programme beside it (it could not be reached at all).
+                onSplitFullScreen != null && onOpenChannelGuide != null && !controlsVisible && e.key == Key.DirectionLeft -> {
+                    onOpenChannelGuide(); true
+                }
                 onSplitFullScreen != null && !controlsVisible && e.type == KeyEventType.KeyDown &&
-                    (e.key == Key.DirectionLeft || e.key == Key.DirectionRight ||
+                    (e.key == Key.DirectionRight ||
                         e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter) -> {
                     onSplitFullScreen(); true
                 }
@@ -1093,7 +1098,7 @@ fun PlayerHud(
                 Box(Modifier.fillMaxSize().padding(30.mpx), contentAlignment = Alignment.CenterEnd) {
                     Column(
                         Modifier.fillMaxWidth(0.30f).clip(RoundedCornerShape(38.mpx))
-                            .background(palette.surface).padding(24.mpx)
+                            .vizoBackdrop(palette).padding(24.mpx)
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(16.mpx),
                     ) {

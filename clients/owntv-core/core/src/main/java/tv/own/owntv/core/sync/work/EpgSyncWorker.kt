@@ -116,12 +116,13 @@ class EpgSyncWorker(
             if (source.url.startsWith("stalker://")) tv.own.owntv.core.util.GuideTrace.add("guide: stored $programmes programmes")
             store.setSynced(source.id, System.currentTimeMillis(), null)
             if (!inputData.getBoolean(KEY_IN_QUEUE, false)) tv.own.owntv.core.sync.BuiltinGuide.fromKoin().onPlaylistImported()
+            val auto = reason == tv.own.owntv.core.sync.AutoRefresh.REASON || inputData.getBoolean(KEY_IN_QUEUE, false)
             // A playlist's own guide is in: if channels still lack a programme, offer additional source 1 (owner 13.11).
-            if (!source.url.startsWith("stalker://")) runCatching { tv.own.owntv.core.epg.GuideOffer.fromKoin().afterPlaylistGuide() }
+            if (!source.url.startsWith("stalker://")) runCatching { tv.own.owntv.core.epg.GuideOffer.fromKoin().afterPlaylistGuide(auto) }
             // A portal's own guide is in (owner 16.11): say how many channels got a programme, then offer
             // additional source 1 (and after it source 2) for the channels still without one.
             tv.own.owntv.core.repository.EpgRepository.stalkerSourceIdOf(source.url)?.let { portalId ->
-                runCatching { tv.own.owntv.core.epg.GuideOffer.fromKoin().afterPortalGuide(portalId) }
+                runCatching { tv.own.owntv.core.epg.GuideOffer.fromKoin().afterPortalGuide(portalId, auto) }
             }
             // A series rule is a standing instruction about programmes that do not exist in the
             // database until the guide mentioning them is fetched — so this is the moment "record

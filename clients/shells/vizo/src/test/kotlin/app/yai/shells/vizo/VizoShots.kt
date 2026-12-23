@@ -1,0 +1,144 @@
+/* Copyright (c) 2026 YAi. See LICENSE for the terms applicable to this copy. */
+package app.yai.shells.vizo
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** The colours of the app's default dark scheme. */
+val SHOT_PALETTE = VizoPalette(
+    Color(0xFF070B0A), Color(0xFF0E1513), Color(0xFFEAF2EF), Color(0xFF9BA9A4), Color(0xFF52DBC8), Color(0xFF9FF5E8),
+)
+
+val SHOT_CATEGORIES = listOf(
+    VizoCategory("all", "Все каналы", 3665, VizoCategoryKind.ALL),
+    VizoCategory("history", "Недавно просмотренное", 24, VizoCategoryKind.HISTORY),
+    VizoCategory("fav", "Избранное", 12, VizoCategoryKind.FAVORITES),
+    VizoCategory("archive", "Архив", 540, VizoCategoryKind.ARCHIVE),
+) + listOf("Украина" to 78, "Россия" to 128, "Информационные" to 31, "Развлекательные" to 155, "Фильмы" to 459, "Познавательные" to 158,
+    "Детские" to 130, "Спорт" to 423, "Музыка" to 330, "Германия" to 96, "Польша" to 61, "Сериалы" to 88)
+    .map { (t, n) -> VizoCategory(t, t, n) }
+
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ru-w960dp-h540dp-land-television-xhdpi")
+class VizoShots {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private lateinit var modes: ShellModes
+    private val opened = mutableListOf<Any>()
+
+    private fun shot(name: String) {
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("${System.getProperty("shots.dir")}/$name.png")
+    }
+
+    private fun androidx.compose.ui.test.junit4.ComposeTestRule.onRoot() = onNode(isRoot())
+    private fun press(vararg keys: Key) = keys.forEach { k -> compose.onRoot().performKeyInput { pressKey(k) }; compose.waitForIdle() }
+
+    private fun show(television: Boolean = true, content: @Composable () -> Unit) = compose.setContent {
+        ShellModeHost(television, SHOT_PALETTE, animate = false) {
+            modes = LocalShellModes.current
+            content()
+        }
+    }
+
+    @Composable private fun Home(television: Boolean, sources: Boolean = true) = VizoHome(
+        SHOT_PALETTE, television, if (sources) SHOT_CATEGORIES else emptyList(), sources, true, VizoAction.entries.toSet(),
+        onAppearance = { opened += "appearance" }, onCategory = { opened += it }, onAction = { opened += it }, onAddSource = { opened += it },
+    )
+
+    @Test fun tvHome() {
+        show { Home(true) }
+        // The cursor starts on the first tile, not on a header button; OK opens that category.
+        shot("vizo-tv-1-home")
+        press(Key.DirectionRight, Key.DirectionDown)
+        shot("vizo-tv-2-home-moved")
+        press(Key.DirectionCenter)
+        assertEquals("Россия", opened.last())
+        compose.runOnIdle { modes.toggleFrames() }
+        shot("vizo-tv-3-home-no-frames")
+        compose.runOnIdle { modes.toggleFrames(); modes.toggleCategoryList() }
+        shot("vizo-tv-4-home-list")
+    }
+
+    @Test fun tvMenus() {
+        show { Home(true) }
+        compose.onNodeWithContentDescription("Меню").performClick()
+        shot("vizo-tv-5-menu")
+        compose.onNode(hasText("Фильмы")).performClick()
+        assertEquals(VizoAction.MOVIES, opened.last())
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithContentDescription("Настройки").performClick()
+        shot("vizo-tv-6-settings")
+        val before = modes.liveView
+        compose.onNode(hasText("Вид каналов")).performClick()
+        compose.runOnIdle { check(modes.liveView != before) }
+        compose.onNode(hasText("Добавить источник")).performClick()
+        shot("vizo-tv-7-sources")
+        compose.onNode(hasText("Портал Stalker")).performClick()
+        assertEquals(VizoSource.STALKER, opened.last())
+    }
+
+    @Test fun tvEmpty() { show { Home(true, sources = false) }; shot("vizo-tv-8-empty") }
+
+    @Test fun tvSchedule() {
+        val focus = FocusRequester()
+        val rows = listOf(
+            VizoProgramme(1, "Вечерние новости", "18:00 – 18:45", false, true),
+            VizoProgramme(2, "Документальный фильм «Океаны»", "18:45 – 20:00", false, true),
+            VizoProgramme(3, "Художественный фильм «Дальний берег»", "20:00 – 21:50", true, false, 0.42f),
+            VizoProgramme(4, "Погода", "21:50 – 22:00", false, false),
+            VizoProgramme(5, "Ночной эфир", "22:00 – 23:30", false, false),
+        )
+        show {
+            Row(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(0.58f).fillMaxHeight().background(Color.Black))
+                VizoSchedule("Пример канала HD", rows, SHOT_PALETTE, { opened += "full" }, { opened += it }, Modifier.weight(0.42f).fillMaxHeight(),
+                    focus, onLeave = { opened += "leave" }, hint = androidx.compose.ui.res.stringResource(R.string.vizo_split_hint))
+            }
+        }
+        compose.runOnIdle { focus.requestFocus() }
+        shot("vizo-tv-9-split")
+        press(Key.DirectionCenter); assertEquals("full", opened.last())
+        press(Key.DirectionUp, Key.DirectionCenter); assertEquals(2L, opened.last())
+        press(Key.DirectionLeft); assertEquals("leave", opened.last())
+    }
+
+    @Test @Config(qualifiers = "ru-w393dp-h851dp-port-xhdpi") fun phone() {
+        show(false) { Home(false) }
+        shot("vizo-phone-1-list")
+        compose.runOnIdle { modes.toggleCategoryList() }
+        shot("vizo-phone-2-tiles")
+        compose.onNodeWithContentDescription("Меню").performClick()
+        shot("vizo-phone-3-menu")
+        compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithContentDescription("Настройки").performClick()
+        shot("vizo-phone-4-settings")
+    }
+}

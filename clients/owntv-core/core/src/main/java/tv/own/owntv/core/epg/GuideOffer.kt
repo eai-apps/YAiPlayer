@@ -60,30 +60,89 @@ class GuideOffer(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var declined = false
 
-    /** A playlist's own guide finished: start over from source 1. */
-    fun afterPlaylistGuide() { declined = false; evaluate(after = 0) }
+    /**
+     * A playlist's own guide finished: start over from source 1. [auto]: it was the morning refresh, not the person —
+     * then a refused offer is not repeated until clearly more channels than at that refusal have no programme.
+     */
+    fun afterPlaylistGuide(auto: Boolean = false) {
+        if (!auto) declined = false
+        evaluate(after = 0, auto = auto)
+    }
+
+    /** The offer being prepared; a newer event replaces it, so several guides ending in a row ask once. */
+    @Volatile private var pending: kotlinx.coroutines.Job? = null
+
+    private fun offerLater(block: suspend () -> Unit) {
+        pending?.cancel()
+        pending = scope.launch {
+            try { block() } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (e: Exception) {
+                android.util.Log.w("GuideOffer", "offer check failed", e)
+            }
+        }
+    }
+
+    /**
+     * Owner 23.12 (п.245): «сразу предлагает запасной источник, ещё не дождавшись, пока все обновятся». An offer waits
+     * until no channel list and no provider guide is loading or queued, and that has held for a few seconds (the next
+     * guide of the queue starts with a short gap). False: still busy after [SETTLE_LIMIT_MS] — then nothing is asked.
+     */
+    private suspend fun guidesSettled(): Boolean {
+        val koin = org.koin.core.context.GlobalContext.get()
+        val guides = koin.get<tv.own.owntv.core.sync.EpgActivityTracker>()
+        val catalogs = koin.get<tv.own.owntv.core.sync.SyncActivityTracker>()
+        val queue = koin.get<tv.own.owntv.core.sync.RefreshQueueTracker>()
+        val scheduler = koin.get<tv.own.owntv.core.sync.work.EpgSyncScheduler>()
+        val until = android.os.SystemClock.elapsedRealtime() + SETTLE_LIMIT_MS
+        var quiet = 0
+        while (android.os.SystemClock.elapsedRealtime() < until) {
+            val busy = guides.active.value.isNotEmpty() || catalogs.active.value.isNotEmpty() || queue.progress.value != null ||
+                store.getAll().any { !it.builtin && scheduler.observeSync(it.id).first().isActive }
+            quiet = if (busy) 0 else quiet + 1
+            if (quiet >= SETTLE_CHECKS) return true
+            kotlinx.coroutines.delay(SETTLE_STEP_MS)
+        }
+        return false
+    }
+
+    /**
+     * Owner 23.12 (п.244): the guide refreshes by itself (every morning at 6, on its own timer, or together with its
+     * playlist), so there is nothing to offer — a box switched on later catches up in the background. Only when that has
+     * plainly not worked for [AUTO_STUCK_MS] may the app ask.
+     */
+    private suspend fun refreshesItself(
+        sources: List<tv.own.owntv.core.database.entity.SourceEntity>, guides: List<EpgSource>, now: Long,
+    ): Boolean {
+        if (guides.isEmpty()) return false
+        val everyMorning = settings.backgroundResyncEnabled.first() && !settings.dailyRefreshOffer.first() && settings.dailyRefreshGuide.first()
+        val guideModes = settings.epgAutoRefresh.first()
+        val listModes = settings.playlistAutoRefresh.first()
+        val auto = everyMorning ||
+            guides.all { (guideModes[it.id]?.mode ?: tv.own.owntv.core.settings.EpgAutoRefresh.OFF) != tv.own.owntv.core.settings.EpgAutoRefresh.OFF } ||
+            sources.all { (listModes[it.id]?.mode ?: tv.own.owntv.core.settings.PlaylistAutoRefresh.OFF) != tv.own.owntv.core.settings.PlaylistAutoRefresh.OFF }
+        val last = guides.mapNotNull { it.lastSyncAt }.maxOrNull()
+        return autoGuideKeepsUp(auto, last, now)
+    }
 
     /** The portal the current chain of offers is for (after its own guide, then source 1, then 2). */
     @Volatile private var chainPortal: Long? = null
 
     /** A portal's own guide finished: what it covered, then source 1 for the rest (owner 16.11). */
-    fun afterPortalGuide(portalId: Long) {
-        scope.launch {
-            runCatching {
-                val active = db.profileDao().resolveExistingProfileId(settings.activeProfileId.first()) ?: return@launch
-                val portal = db.sourceDao().getById(portalId) ?: return@launch
-                val (missing, total) = portalCoverage(active, portal) ?: return@launch
+    fun afterPortalGuide(portalId: Long, auto: Boolean = false) {
+        offerLater {
+                if (!guidesSettled()) return@offerLater
+                val active = db.profileDao().resolveExistingProfileId(settings.activeProfileId.first()) ?: return@offerLater
+                val portal = db.sourceDao().getById(portalId) ?: return@offerLater
+                val (missing, total) = portalCoverage(active, portal) ?: return@offerLater
                 val context = org.koin.core.context.GlobalContext.get().get<android.content.Context>()
                 val text = context.getString(tv.own.owntv.core.R.string.guide_portal_done, portal.name, total - missing, total)
                 kotlinx.coroutines.withContext(Dispatchers.Main) { android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_LONG).show() }
-                declined = false
-                if (missing > 0 && store.builtinEnabled.first()) {
+                if (!auto) declined = false
+                if (missing > 0 && store.builtinEnabled.first() && !(auto && alreadyRefused(missing, total))) {
                     kotlinx.coroutines.delay(NEXT_OFFER_DELAY_MS)
-                    val feed = store.getAll().firstOrNull { it.builtin } ?: return@launch
+                    val feed = store.getAll().firstOrNull { it.builtin } ?: return@offerLater
                     chainPortal = portalId
                     _offer.value = Offer(feed.id, 1, missing, total, portalId, portal.name)
                 }
-            }
         }
     }
 
@@ -119,7 +178,14 @@ class GuideOffer(
         }
     }
 
-    fun decline() { declined = true; chainPortal = null; _offer.value = null }
+    fun decline() {
+        _offer.value?.let { prefs().edit().putInt(REFUSED_MISSING, it.missing).putInt(REFUSED_TOTAL, it.total).apply() }
+        declined = true; chainPortal = null; _offer.value = null
+    }
+
+    /** «Не сейчас» was the answer to this same gap (or nearly): the morning refresh does not ask again. */
+    private fun alreadyRefused(missing: Int, total: Int): Boolean =
+        prefs().getInt(REFUSED_TOTAL, -1).let { it > 0 && missing <= prefs().getInt(REFUSED_MISSING, 0) + maxOf(5, total / 20) }
 
     /** «Load»: source 1 directly; sources 2 and 3 are switched on first (they are off by default). */
     fun accept(o: Offer) {
@@ -153,13 +219,17 @@ class GuideOffer(
                 }
                 val lastGuide = (ownGuides + guides.filter { it.builtin }).mapNotNull { it.lastSyncAt }.maxOrNull()
                 val today = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date())
-                if (tv.own.owntv.core.sync.WeeklySchedule.isGuideOfferTime(lastGuide, System.currentTimeMillis()) &&
+                val automatic = refreshesItself(sources, ownGuides, System.currentTimeMillis())
+                if (automatic) tv.own.owntv.core.util.GuideTrace.add("guide offer: skipped, refreshes by itself")
+                // Whatever is due starts first (the queue is planned on entry too), and is waited for.
+                if (!guidesSettled()) return@launch
+                if (!automatic && tv.own.owntv.core.sync.WeeklySchedule.isGuideOfferTime(lastGuide, System.currentTimeMillis()) &&
                     prefs().getString(WEEKLY_DECLINED, null) != today
                 ) {
                     _weekly.value = true
                     return@launch
                 }
-                dailyCheck(today)?.let { _stale.value = it; return@launch }
+                if (!automatic) dailyCheck(today)?.let { _stale.value = it; return@launch }
                 portalOffer(active, sources.filter { it.type == SourceType.STALKER })?.let { _offer.value = it }
             }
         }
@@ -287,15 +357,14 @@ class GuideOffer(
     private fun prefs() = org.koin.core.context.GlobalContext.get().get<android.content.Context>()
         .getSharedPreferences("guide_offer", android.content.Context.MODE_PRIVATE)
 
-    private fun evaluate(after: Int) {
-        scope.launch {
-            runCatching {
-                if (declined || !store.builtinEnabled.first()) { _offer.value = null; return@launch }
+    private fun evaluate(after: Int, auto: Boolean = false) {
+        offerLater {
+                if (declined || !store.builtinEnabled.first()) { _offer.value = null; return@offerLater }
+                if (!guidesSettled()) return@offerLater
                 val feeds = store.getAll().filter { it.builtin }
-                val next = feeds.getOrNull(after) ?: run { _offer.value = null; return@launch }
-                val (missing, total) = coverage() ?: run { _offer.value = null; return@launch }
-                _offer.value = if (missing > 0) Offer(next.id, after + 1, missing, total) else null
-            }
+                val next = feeds.getOrNull(after) ?: run { _offer.value = null; return@offerLater }
+                val (missing, total) = coverage() ?: run { _offer.value = null; return@offerLater }
+                _offer.value = if (missing > 0 && !(auto && alreadyRefused(missing, total))) Offer(next.id, after + 1, missing, total) else null
         }
     }
 
@@ -319,6 +388,18 @@ class GuideOffer(
 
     companion object {
         private const val NEXT_OFFER_DELAY_MS = 4_000L
+        private const val REFUSED_MISSING = "refused_missing"
+        private const val REFUSED_TOTAL = "refused_total"
+        /** Quiet for [SETTLE_CHECKS] looks in a row, [SETTLE_STEP_MS] apart; given up after [SETTLE_LIMIT_MS]. */
+        private const val SETTLE_STEP_MS = 3_000L
+        private const val SETTLE_CHECKS = 4
+        private const val SETTLE_LIMIT_MS = 45 * 60_000L
+        internal const val AUTO_STUCK_MS = 3 * 86_400_000L
+
+        /** A guide with automatic refresh ([auto]) last loaded at [last]: the schedule is doing its work at [now]. */
+        internal fun autoGuideKeepsUp(auto: Boolean, last: Long?, now: Long): Boolean =
+            auto && (last == null || now - last < AUTO_STUCK_MS)
+
         private const val WEEKLY_DECLINED = "weekly_declined_day"
         private const val DAILY_SHOWN = "daily_shown_day"
         private const val FLOOR_MISSING = "missing_floor"
