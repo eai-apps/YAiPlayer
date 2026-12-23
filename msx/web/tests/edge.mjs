@@ -1,0 +1,83 @@
+// Local stand-in for Cloudflare Pages: the built site, the real functions, a small account server with real encryption.
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { webcrypto as wc } from "node:crypto";
+import "./server.mjs";
+import * as v1 from "../functions/api/v1/[[path]].js";
+import * as ticket from "../functions/api/ticket.js";
+import * as get from "../functions/api/get.js";
+import * as portal from "../functions/api/portal.js";
+
+const real = globalThis.fetch;
+globalThis.fetch = (u, i) => real(String(u).replace(/^http:\/\/(iptv|portal)\.test/, "http://127.0.0.1:4180"), i);
+
+const b64u = (b) => Buffer.from(b).toString("base64url");
+const seal = async (key, plain) => {
+  const iv = wc.getRandomValues(new Uint8Array(12));
+  const k = await wc.subtle.importKey("raw", key, "AES-GCM", false, ["encrypt"]);
+  return Buffer.concat([iv, Buffer.from(await wc.subtle.encrypt({ name: "AES-GCM", iv }, k, plain))]);
+};
+const te = new TextEncoder();
+const dataKey = wc.getRandomValues(new Uint8Array(32));
+const salt = wc.getRandomValues(new Uint8Array(16));
+const pk = await wc.subtle.importKey("raw", te.encode("demo-pass"), "PBKDF2", false, ["deriveBits"]);
+const pw = new Uint8Array(await wc.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 310000 }, pk, 256));
+const wrappedByPassword = b64u(await seal(pw, dataKey));
+const sec = async (o) => b64u(await seal(dataKey, te.encode(JSON.stringify(o))));
+const records = [
+  { id: "src-x", kind: "source", profileId: "main", rev: 1, data: { type: "xtream", name: "Икстрим", url: "http://iptv.test" }, secret: await sec({ username: "u", password: "p" }) },
+  { id: "src-s", kind: "source", profileId: "main", rev: 2, data: { type: "stalker", name: "Портал", url: "http://portal.test/c/" }, secret: await sec({ mac: "00:1A:79:00:00:01" }) },
+  { id: "src-m", kind: "source", profileId: "kid", rev: 3, data: { type: "m3u", name: "Список" }, secret: await sec({ url: "http://iptv.test/list.m3u" }) },
+  { id: "fav_1", kind: "favorite", profileId: "main", rev: 4, data: { source: "src-x", items: [{ t: "LIVE", rid: "11", name: "Икс 1" }] } }
+];
+const TOKEN = "t".repeat(40);
+let wrap = null, polls = 0;
+async function forDevice(devicePub) {
+  const eph = await wc.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const pub = await wc.subtle.importKey("raw", Buffer.from(devicePub, "base64url"), { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const shared = await wc.subtle.deriveBits({ name: "ECDH", public: pub }, eph.privateKey, 256);
+  const hk = await wc.subtle.importKey("raw", shared, "HKDF", false, ["deriveBits"]);
+  const key = await wc.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(0), info: te.encode("yai-key-transfer-v1") }, hk, 256);
+  return b64u(Buffer.concat([Buffer.from(await wc.subtle.exportKey("raw", eph.publicKey)), await seal(key, dataKey)]));
+}
+const env = {
+  TICKET_KEY: "local-test-key-local-test-key-local",
+  API: { fetch: async (url, init = {}) => {
+    const p = new URL(url).pathname.slice(4), H = new Headers(init.headers), J = (o, s = 200) => new Response(JSON.stringify(o), { status: s });
+    const body = init.body ? JSON.parse(init.body) : {};
+    const acc = { id: "acc", login: "demo" };
+    if (p === "auth/login") return body.login === "demo" && body.password === "demo-pass" ? J({ token: TOKEN, account: acc, keys: { keySalt: b64u(salt), wrappedByPassword } }) : J({ error: { code: "bad_login" } }, 401);
+    if (p === "pair/start") { wrap = await forDevice(body.devicePub); polls = 0; return J({ code: "ABC-DEF", pollToken: "x", expiresIn: 600, url: "https://yaiplayer.pages.dev/#/pair?code=ABC-DEF" }, 201); }
+    if (p === "pair/poll") return ++polls < 2 || !globalThis.confirmPair ? J({ status: "waiting" }) : J({ status: "ok", token: TOKEN, account: acc, keys: { wrappedForDevice: wrap } });
+    if (H.get("Authorization") !== "Bearer " + TOKEN) return J({ error: { code: "unauthorized" } }, 401);
+    if (p === "account") return J(acc);
+    if (p === "profiles") return J([{ id: "main", name: "Главный", isMain: true }, { id: "kid", name: "Дети", isMain: false, shareSources: true }]);
+    if (p === "sync") return J({ records, cursor: 4, more: false });
+    return J({});
+  } }
+};
+const dist = path.resolve("dist");
+const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff" };
+http.createServer(async (q, r) => {
+  const u = new URL(q.url, "http://127.0.0.1:4173");
+  if (u.pathname === "/__confirm") { globalThis.confirmPair = true; r.end("ok"); return; }
+  if (u.pathname.startsWith("/api/")) {
+    const chunks = []; for await (const c of q) chunks.push(c);
+    const ac = new AbortController(); r.on("close", () => ac.abort());
+    const request = new Request(u, { method: q.method, headers: q.headers, body: chunks.length ? Buffer.concat(chunks) : undefined, signal: ac.signal });
+    const c = { request, env, params: {} };
+    let res;
+    if (u.pathname.startsWith("/api/v1/")) { c.params.path = u.pathname.slice(8).split("/"); res = await v1.onRequest(c); }
+    else if (u.pathname === "/api/ticket") res = await ticket.onRequestPost(c);
+    else if (u.pathname === "/api/get") res = await get.onRequestGet(c);
+    else res = await portal.onRequestPost(c);
+    r.writeHead(res.status, Object.fromEntries(res.headers));
+    try { if (res.body) for await (const x of res.body) if (!r.destroyed) r.write(x); } catch { /* player left */ }
+    r.end();
+    return;
+  }
+  let f = path.join(dist, decodeURIComponent(u.pathname)); if (f.endsWith("/")) f += "index.html";
+  if (!f.startsWith(dist) || !fs.existsSync(f)) { r.writeHead(404); r.end(); return; }
+  r.writeHead(200, { "Content-Type": mime[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r);
+}).listen(4173, "127.0.0.1");

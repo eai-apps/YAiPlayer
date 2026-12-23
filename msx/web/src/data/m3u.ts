@@ -57,9 +57,9 @@ export function parseM3u(raw: string): M3uPlaylist {
         group: a["group-title"] || "",
         tvgId: a["tvg-id"] || "",
         tvgName: a["tvg-name"] || name,
-        tvgLogo: "",
+        tvgLogo: a["tvg-logo"] || "",
         tvgChno: a["tvg-chno"] || "",
-        catchup: a["catchup"] || a["catchup-source"] || "",
+        catchup: a["catchup"] || a["catchup-type"] || (a["catchup-source"] ? "default" : "") || (parseInt(a["tvg-rec"] || a["timeshift"] || "0", 10) > 0 ? "shift" : ""),
         extras: a
       };
       continue;

@@ -55,11 +55,16 @@ export default [
         console: "readonly",
         Buffer: "readonly",
         URL: "readonly",
+        TextEncoder: "readonly",
+        Headers: "readonly",
+        Request: "readonly",
+        Response: "readonly",
+        AbortController: "readonly",
         setTimeout: "readonly"
       }
     }
   },
   {
-    ignores: ["dist/**", "node_modules/**"]
+    ignores: ["public/**", "dist/**", "node_modules/**"]
   }
 ];

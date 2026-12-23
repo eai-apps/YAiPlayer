@@ -1,97 +1,113 @@
-import { M3uChannel } from "../data/m3u";
 import { LocalSource } from "../account/records";
-import { FavItem } from "../account/favorites";
-import { mockChannels, mockMovies, mockSeries } from "../data/mock-catalog";
+import { Lang } from "./i18n";
 
-export interface Profile {
-  id: string;
-  name: string;
-  pin: string;
-  guest: boolean;
-}
+export interface Source extends LocalSource { cloud?: boolean; profileId?: string; locked?: boolean }
+export interface Profile { id: string; name: string; isMain: boolean; shareSources: boolean }
+/** One favourite, same fields as the Android client keeps in the account. */
+export interface Fav { src: string; t: string; rid: string; name: string; cloud?: boolean; pid?: string }
+export interface Recent { src: string; t: string; rid: string; name: string; url: string; img?: string; at: number; pos?: number; dur?: number }
 
-export interface SettingsState {
-  lang: "ru" | "en" | "de";
-  subtitleSize: number;
+export interface Settings {
+  lang: Lang;
+  player: string;
+  external: string;
   buffer: number;
-  hwAccel: boolean;
-  tzShiftMin: number;
+  subSize: number;
+  tzShift: number;
+  liveFormat: "auto" | "ts" | "m3u8";
+  aspect: "contain" | "cover" | "fill";
+  effects: "auto" | "full" | "lite";
+  scale: number;
 }
 
-export interface AppState {
+export interface State {
   token: string | null;
   login: string | null;
-  dataKeyB64: string | null;
+  dataKey: string | null;
   profiles: Profile[];
-  activeProfileId: string | null;
-  sources: LocalSource[];
-  channels: M3uChannel[];
-  movies: any[];
-  series: any[];
-  favorites: FavItem[];
-  folders: { id: string; name: string; keys: string[] }[];
-  lastChannelUrl: string | null;
-  lastChannelName: string | null;
-  positions: { [url: string]: number };
-  watched: { [id: string]: boolean };
-  settings: SettingsState;
-  guest: boolean;
+  profileId: string | null;
+  sources: Source[];
+  sourceId: string | null;
+  favs: Fav[];
+  recent: Recent[];
+  settings: Settings;
+  welcomed: boolean;
 }
 
-var KEY = "yai.tv.state";
+var KEY = "yai.msx2";
 
-export function isDemo(): boolean {
-  return typeof location !== "undefined" && /[?&](mock|e2e)=1/.test(location.search);
-}
-
-export function defaultState(): AppState {
+export function defaults(): State {
   return {
-    token: null,
-    login: null,
-    dataKeyB64: null,
-    profiles: [
-      { id: "guest", name: "Гость", pin: "", guest: true }
-    ].concat(isDemo() ? [{ id: "family", name: "Семья", pin: "1234", guest: false }] : []),
-    activeProfileId: null,
-    sources: [],
-    channels: [],
-    movies: [],
-    series: [],
-    favorites: [],
-    folders: [],
-    lastChannelUrl: null,
-    lastChannelName: null,
-    positions: {},
-    watched: {},
-    settings: { lang: "ru", subtitleSize: 100, buffer: 20, hwAccel: true, tzShiftMin: 0 },
-    guest: false
+    token: null, login: null, dataKey: null, profiles: [], profileId: null, sources: [], sourceId: null, favs: [], recent: [],
+    settings: { lang: "ru", player: "auto", external: "", buffer: 20, subSize: 100, tzShift: 0, liveFormat: "auto", aspect: "contain", effects: "auto", scale: 100 },
+    welcomed: false
   };
 }
 
-export function loadState(): AppState {
+export var S: State = defaults();
+
+export function load(): void {
   try {
-    var raw = localStorage.getItem(KEY);
-    if (!raw) return defaultState();
-    var parsed = JSON.parse(raw);
-    var base = defaultState();
-    for (var k in parsed) if (Object.prototype.hasOwnProperty.call(parsed, k)) (base as any)[k] = parsed[k];
-    if (!base.profiles || !base.profiles.length) base.profiles = defaultState().profiles;
-    var hasFamily = false;
-    for (var pi = 0; pi < base.profiles.length; pi++) if (base.profiles[pi].id === "family") hasFamily = true;
-    if (!hasFamily && isDemo()) base.profiles.push({ id: "family", name: "Семья", pin: "1234", guest: false });
-    return base;
-  } catch (e) {
-    return defaultState();
-  }
+    var p = JSON.parse(localStorage.getItem(KEY) || "{}");
+    var d: any = defaults();
+    for (var k in p) if (k !== "settings" && k in d) d[k] = p[k];
+    for (var s in p.settings || {}) if (s in d.settings) d.settings[s] = p.settings[s];
+    S = d;
+  } catch (e) { S = defaults(); }
 }
 
-export function saveState(state: AppState): void {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* quota */ }
+export function save(): void {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage full or blocked */ }
 }
 
-export function ensureDemo(state: AppState): void {
-  if (!isDemo()) return;
-  if (!state.channels.length) state.channels = mockChannels();
-  if (!state.movies.length) state.movies = mockMovies();
-  if (!state.series.length) state.series = mockSeries();
+export function signOut(): void {
+  var keep = S.settings;
+  var local = S.sources.filter(function (x) { return !x.cloud; });
+  var favs = S.favs.filter(function (x) { return !x.cloud; });
+  S = defaults();
+  S.settings = keep;
+  S.sources = local;
+  S.favs = favs;
+  save();
+}
+
+/** Sources of the chosen profile; the main profile may share its own (same rule as on Android). */
+export function mySources(): Source[] {
+  var me: Profile | null = null;
+  var main = "";
+  S.profiles.forEach(function (p) { if (p.id === S.profileId) me = p; if (p.isMain) main = p.id; });
+  return S.sources.filter(function (s) {
+    if (!s.cloud || !me) return true;
+    return s.profileId === (me as Profile).id || ((me as Profile).shareSources && s.profileId === main);
+  });
+}
+
+export function curSource(): Source | null {
+  var list = mySources();
+  for (var i = 0; i < list.length; i++) if (list[i].id === S.sourceId) return list[i];
+  for (var j = 0; j < list.length; j++) if (!list[j].locked) return list[j];
+  return null;
+}
+
+function same(f: Fav, src: string, t: string, rid: string, name: string): boolean {
+  return f.src === src && f.t === t && (!f.pid || f.pid === S.profileId) && ((!!f.rid && f.rid === rid) || f.name === name);
+}
+export function isFav(src: string, t: string, rid: string, name: string): boolean {
+  return S.favs.some(function (f) { return same(f, src, t, rid, name); });
+}
+export function toggleFav(src: string, t: string, rid: string, name: string): boolean {
+  var had = isFav(src, t, rid, name);
+  if (had) S.favs = S.favs.filter(function (f) { return !same(f, src, t, rid, name); });
+  else S.favs.unshift({ src: src, t: t, rid: rid, name: name });
+  save();
+  return !had;
+}
+
+export function remember(r: Recent): void {
+  S.recent = [r].concat(S.recent.filter(function (x) { return !(x.src === r.src && x.t === r.t && x.rid === r.rid); })).slice(0, 40);
+  save();
+}
+export function recentOf(src: string, t: string, rid: string): Recent | null {
+  for (var i = 0; i < S.recent.length; i++) if (S.recent[i].src === src && S.recent[i].t === t && S.recent[i].rid === rid) return S.recent[i];
+  return null;
 }

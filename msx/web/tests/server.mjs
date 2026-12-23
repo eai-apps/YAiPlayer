@@ -1,0 +1,37 @@
+// Playlists, guide and an Xtream/Stalker look-alike for tests.
+import http from "node:http";
+import fs from "node:fs";
+const cors = { "Access-Control-Allow-Origin": "*" };
+const M3U = '#EXTM3U url-tvg="http://127.0.0.1:4180/epg.xml"\n' + Array.from({ length: 3000 }, (_, i) => `#EXTINF:-1 tvg-id="ch${i + 1}" group-title="Группа ${i % 12 + 1}",Канал ${i + 1}\nhttp://127.0.0.1:4180/${i % 2 ? "live.ts" : "video.mp4"}`).join("\n");
+const t = (d) => new Date(d).toISOString().replace(/[-:T]/g, "").slice(0, 14) + " +0000";
+http.createServer((q, r) => {
+  const u = new URL(q.url, "http://x");
+  const send = (b, type = "application/json", code = 200) => { r.writeHead(code, { ...cors, "Content-Type": type }); r.end(typeof b === "string" || Buffer.isBuffer(b) ? b : JSON.stringify(b)); };
+  if (u.pathname === "/list.m3u") return send(M3U, "audio/x-mpegurl");
+  if (u.pathname === "/page") return send("<!doctype html><html>hi</html>", "text/html");
+  if (u.pathname === "/epg.xml") { const n = Date.now(); return send(`<?xml version="1.0"?><tv><channel id="ch1"><display-name>Канал 1</display-name></channel><programme start="${t(n - 1.8e6)}" stop="${t(n + 1.8e6)}" channel="ch1"><title>Передача сейчас</title><desc>О чём</desc></programme><programme start="${t(n + 1.8e6)}" stop="${t(n + 5.4e6)}" channel="ch1"><title>Передача потом</title></programme></tv>`, "text/xml"); }
+  if (u.pathname === "/player_api.php") {
+    if (u.searchParams.get("password") !== "p") return send({ user_info: { auth: 0 } });
+    const a = u.searchParams.get("action");
+    if (!a) return send({ user_info: { auth: 1 } });
+    if (a.endsWith("categories")) return send([{ category_id: "1", category_name: "Первая" }]);
+    if (a === "get_live_streams") return send([{ num: 1, name: "Икс 1", stream_id: 11, category_id: "1" }]);
+    if (a === "get_vod_streams") return send([{ name: "Кино 1", stream_id: 21, category_id: "1", container_extension: "mp4", rating: "7.5" }]);
+    if (a === "get_series") return send([{ name: "Сериал 1", series_id: 31, category_id: "1" }]);
+    if (a === "get_series_info") return send({ info: {}, episodes: { 1: [{ id: "41", episode_num: 1, title: "Пилот", season: 1 }] } });
+    return send({ epg_listings: [] });
+  }
+  if (u.pathname.endsWith("portal.php")) {
+    const a = u.searchParams.get("action");
+    if (a !== "handshake" && q.headers.authorization !== "Bearer TK") return send("Authorization failed.", "text/plain");
+    if (a === "handshake") return send({ js: { token: "TK" } });
+    if (a === "get_profile") return send({ js: { id: "1" } });
+    if (a === "get_genres") return send({ js: [{ id: "*", title: "All" }, { id: "5", title: "Новости" }] });
+    if (a === "get_all_channels") return send({ js: { data: [{ id: "7", name: "Портал 7", number: "1", tv_genre_id: "5", cmd: "ffmpeg http://localhost/ch/7_" }] } });
+    if (a === "create_link") return send({ js: { cmd: "ffmpeg http://127.0.0.1:4180/video.mp4" } });
+    return send({ js: [] });
+  }
+  if ((u.pathname === "/video.mp4" || u.pathname.startsWith("/movie/")) && fs.existsSync("/tmp/t.mp4")) return send(fs.readFileSync("/tmp/t.mp4"), "video/mp4");
+  if ((u.pathname === "/live.ts" || u.pathname.startsWith("/live/")) && fs.existsSync("/tmp/t.ts")) return send(fs.readFileSync("/tmp/t.ts"), "video/mp2t");
+  send("no", "text/plain", 404);
+}).listen(4180, "127.0.0.1");

@@ -129,3 +129,25 @@ export async function openLocal(blob: string): Promise<string> {
   var plain = await openSealed(key, unb64u(blob));
   return new TextDecoder().decode(plain);
 }
+
+// ---- P-256 key transfer, same bytes as AccountCrypto.kt: ephPub65 | iv12 | GCM(HKDF(ECDH), dataKey) ----
+export async function newDeviceKeys(): Promise<{ pub: string; priv: any }> {
+  var kp: any = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, false, ["deriveBits"]);
+  var raw = new Uint8Array(await crypto.subtle.exportKey("raw", kp.publicKey));
+  return { pub: b64u(raw), priv: kp.privateKey };
+}
+
+async function hmac(key: Uint8Array, data: Uint8Array): Promise<Uint8Array> {
+  var k = await crypto.subtle.importKey("raw", key as any, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return new Uint8Array(await crypto.subtle.sign("HMAC", k, data as any));
+}
+
+export async function unwrapOnDevice(priv: any, wrapped: string): Promise<Uint8Array> {
+  var blob = unb64u(wrapped);
+  var eph = await crypto.subtle.importKey("raw", blob.slice(0, 65) as any, { name: "ECDH", namedCurve: "P-256" }, false, []);
+  var shared = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: eph }, priv, 256));
+  var prk = await hmac(new Uint8Array(32), shared);
+  var info = new TextEncoder().encode("yai-key-transfer-v1");
+  var key = await hmac(prk, concat(info, new Uint8Array([1])));
+  return openSealed(key, blob.slice(65));
+}

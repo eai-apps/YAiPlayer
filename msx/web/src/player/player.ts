@@ -1,0 +1,391 @@
+import { S, save, Source, isFav, toggleFav, remember, recentOf } from "../app/state";
+import { Channel, Episode } from "../data/catalog";
+import * as portal from "../data/portal";
+import { ask, nowNext, onEpg } from "../data/epg";
+import { NetError, netText, pic } from "../data/net";
+import { L } from "../app/i18n";
+import { h, f, FEl, clear, fmt, hm, art } from "../ui/dom";
+import { icon } from "../ui/icons";
+import { current, focus, focusId, move } from "../ui/nav";
+import { menu, Opt, toast, dialog, closeTop, hasDialog } from "../ui/layers";
+import { vlist } from "../ui/vlist";
+import { Engine, Kind, make, order, playable, hasAvplay, isTv } from "./engines";
+import { externals } from "./external";
+
+export interface Item {
+  src: Source; t: "LIVE" | "MOVIE" | "SERIES"; rid: string; name: string; url: string; cmd?: string; ep?: number; img?: string; sub?: string;
+  live: boolean; ch?: Channel; list?: Channel[]; eps?: Episode[]; at?: number; archive?: boolean;
+}
+
+var root: HTMLElement, box: FEl | null = null, v: HTMLVideoElement, osd: FEl, bar: FEl, fill: FEl, time: FEl, title: FEl, sub: FEl, state: FEl, btns: FEl, num: FEl, logo: FEl;
+var item: Item, eng: Engine | null = null, run = 0, tries = 0, hideT = 0, tick = 0, numT = 0, digits = "", direct = "", offEpg: (() => void) | null = null, closed: () => void = function () { /* set on open */ }, opening: () => void = closed;
+var lastSave = 0, used = "";
+
+export function initPlayer(r: HTMLElement, onOpen: () => void, onClose: () => void): void { root = r; opening = onOpen; closed = onClose; }
+export function isOpen(): boolean { return !!box; }
+
+export function engineName(k: string): string {
+  return ({
+    auto: L("Авто", "Auto", "Auto"), native: L("Системный плеер", "System player", "Systemplayer"), hls: "HLS.js", ts: "mpegts.js", dash: "dash.js", avplay: "Samsung AVPlay"
+  } as any)[k] || k;
+}
+export function engineList(): { id: string; name: string; note: string }[] {
+  var l = [
+    { id: "auto", name: engineName("auto"), note: L("сам подбирает плеер и переключается при ошибке", "picks a player and switches on errors", "wählt den Player und wechselt bei Fehlern") },
+    { id: "native", name: engineName("native"), note: L("встроен в телевизор или браузер, меньше нагрузки", "built into the TV or browser, light", "in TV oder Browser eingebaut") },
+    { id: "hls", name: "HLS.js", note: L("потоки m3u8, выбор качества и дорожек", "m3u8 streams, quality and tracks", "m3u8-Streams, Qualität und Spuren") },
+    { id: "ts", name: "mpegts.js", note: L("прямой эфир MPEG-TS", "live MPEG-TS", "Live MPEG-TS") },
+    { id: "dash", name: "dash.js", note: L("потоки MPEG-DASH (mpd)", "MPEG-DASH streams (mpd)", "MPEG-DASH-Streams (mpd)") }
+  ];
+  if (hasAvplay()) l.splice(1, 0, { id: "avplay", name: engineName("avplay"), note: L("аппаратный плеер Samsung: 4K, HEVC, AC3", "Samsung hardware player: 4K, HEVC, AC3", "Samsung-Hardwareplayer: 4K, HEVC, AC3") });
+  return l;
+}
+
+function build(): void {
+  v = document.createElement("video");
+  v.setAttribute("playsinline", "");
+  v.className = "vid";
+  fill = h("fill");
+  bar = f("seek", "p-seek", function () { toggle(); }, h("track", fill));
+  bar._key = function (d) { if ((d === "left" || d === "right") && !item.live) { seek(d === "left" ? -30 : 30); return true; } return false; };
+  bar.addEventListener("click", function (e) {
+    if (item.live) return;
+    var b = bar.getBoundingClientRect();
+    seekTo((e.clientX - b.left) / b.width * dur());
+    e.stopPropagation();
+  });
+  title = h("p-title"); sub = h("p-sub"); time = h("p-time"); state = h("p-state"); num = h("p-num glass off"); btns = h("p-btns"); logo = h("p-logo");
+  osd = h("osd", h("p-panel glass", h("p-head", logo, h("p-text", title, sub), time), bar, btns));
+  box = h("layer player", v, state, num, osd);
+  box.addEventListener("mousemove", function () { wake(); });
+  box.addEventListener("click", function (e) { if (e.target === v || e.target === osd || e.target === box) { if (shown()) toggle(); wake(); } });
+  v.addEventListener("waiting", function () { if (eng && !eng.own) busy(true); });
+  v.addEventListener("playing", function () { busy(false); });
+  v.addEventListener("ended", function () { ended(); });
+  v.addEventListener("play", drawPlay); v.addEventListener("pause", drawPlay);
+  root.appendChild(box);
+  root.classList.add("playing");
+  tick = window.setInterval(progress, 500);
+  offEpg = onEpg(function () { texts(); });
+}
+
+export function open(i: Item): void {
+  if (!box) { opening(); build(); }
+  else persist();
+  item = i;
+  tries = 0;
+  texts();
+  buttons();
+  wake("p-play");
+  start("");
+}
+
+export function close(): void {
+  if (!box) return;
+  persist();
+  run++;
+  stop();
+  clearInterval(tick); clearTimeout(hideT); clearTimeout(numT);
+  if (offEpg) offEpg();
+  root.removeChild(box);
+  box = null;
+  root.classList.remove("playing");
+  closed();
+}
+function stop(): void { if (eng) eng.destroy(); eng = null; }
+
+/** Addresses worth trying, in order. Direct first where the browser allows it: less traffic through the relay. */
+async function addresses(i: Item): Promise<string[]> {
+  var urls = [i.url];
+  if (i.src.type === "stalker" && i.cmd) urls = [await portal.link(i.src, i.cmd, i.t === "LIVE" ? "itv" : "vod", i.ep)];
+  if (i.src.type === "xtream" && i.live && !i.archive) {
+    var hls = i.url.replace(/\.ts$/, ".m3u8"), fmtWant = S.settings.liveFormat;
+    urls = fmtWant === "ts" ? [i.url, hls] : fmtWant === "m3u8" || isTv() ? [hls, i.url] : [i.url, hls];
+  }
+  direct = urls[0];
+  return urls;
+}
+
+async function start(force: string): Promise<void> {
+  var my = ++run, last: any = null, i = item;
+  stop();
+  busy(true);
+  used = "";
+  try {
+    var urls = await addresses(i);
+    if (my !== run) return;
+    var plan: { url: string; kind: Kind; relay: boolean }[] = [];
+    urls.forEach(function (u) {
+      var kinds = order(u, force || S.settings.player);
+      var http = u.indexOf("http:") === 0 && location.protocol === "https:";
+      if (!http) kinds.forEach(function (k) { plan.push({ url: u, kind: k, relay: false }); });
+      else kinds.forEach(function (k) { if (k === "avplay" || (k === "native" && isTv())) plan.push({ url: u, kind: k, relay: false }); });
+      if (S.token && /^https?:/.test(u)) kinds.forEach(function (k) { if (k !== "avplay") plan.push({ url: u, kind: k, relay: true }); });
+    });
+    if (!plan.length) throw new NetError("need_login");
+    for (var n = 0; n < plan.length; n++) {
+      var p = plan[n];
+      try {
+        var url = p.relay ? await playable(p.url) : p.url;
+        if (my !== run) return;
+        eng = make(p.kind, v);
+        await eng.start(url, i.live);
+        if (my !== run) return;
+        eng.onFatal = function (m) { if (my === run) lost(m); };
+        used = p.kind;
+        play();
+        begin(i);
+        return;
+      } catch (e) {
+        if (my !== run) return;
+        last = e;
+        stop();
+        if ((e as any).netCode) throw e;
+      }
+    }
+    throw last;
+  } catch (e) { if (my === run) broken(e); }
+}
+
+function begin(i: Item): void {
+  busy(false);
+  tries = 0;
+  aspect();
+  buttons();
+  var r = i.live ? null : recentOf(i.src.id, i.t, i.rid);
+  var at = i.at !== undefined ? i.at : r && r.pos && r.dur && r.pos > 30 && r.pos < r.dur * 0.95 ? r.pos : 0;
+  if (at) { seekTo(at); toast(L("Продолжаем с ", "Resuming at ", "Weiter ab ") + fmt(at)); }
+  if (!i.archive) remember({ src: i.src.id, t: i.t, rid: i.rid, name: i.name, url: i.url, img: i.img, at: Date.now(), pos: at || 0, dur: dur() });
+}
+
+function lost(m: string): void {
+  if (!item.live) { if (m === "ended") ended(); else broken(new Error(m)); return; }
+  if (tries++ >= 5) { broken(new Error(m)); return; }
+  busy(true);
+  var my = run;
+  setTimeout(function () { if (my === run) start(""); }, Math.min(8000, 700 * tries * tries));
+}
+function ended(): void {
+  if (item.live) return;
+  persist();
+  if (item.eps && step(1)) return;
+  close();
+}
+
+function broken(e: any): void {
+  stop();
+  clear(state);
+  state.className = "p-state";
+  var need = e && e.netCode === "need_login";
+  var http = !need && e && !e.netCode;
+  dialog("ask err", [
+    h("h2", L("Не удалось открыть", "Could not open", "Konnte nicht geöffnet werden")),
+    h("txt", http ? L("Ни один встроенный плеер не смог показать этот поток: он недоступен или в формате, который браузер не понимает.", "No built-in player could show this stream: it is unavailable or in a format the browser does not support.", "Kein eingebauter Player konnte diesen Stream zeigen: nicht verfügbar oder ein nicht unterstütztes Format.") : netText(e)),
+    http && e ? h("dim small", String(e.message || e).slice(0, 90)) : null,
+    h("row",
+      f("btn pri", "er-again", function () { closeTop(); tries = 0; start(""); }, icon("refresh"), L("Повторить", "Try again", "Erneut")),
+      externals().length ? f("btn", "er-ext", function () { closeTop(); external(); }, icon("out"), L("Внешний плеер", "External player", "Externer Player")) : null,
+      f("btn", "er-close", function () { closeTop(); close(); }, L("Закрыть", "Close", "Schließen")))
+  ]);
+}
+
+function busy(on: boolean): void { clear(state); state.className = "p-state"; if (on) state.appendChild(h("spin")); }
+function persist(): void {
+  if (!item || item.live || !eng) return;
+  var t = now(), d = dur();
+  if (t > 5 && d) remember({ src: item.src.id, t: item.t, rid: item.rid, name: item.name, url: item.url, img: item.img, at: Date.now(), pos: t, dur: d });
+}
+function now(): number { return eng && eng.own ? eng.own.time() : v.currentTime || 0; }
+function dur(): number { var d = eng && eng.own ? eng.own.dur() : v.duration; return isFinite(d) ? d : 0; }
+function paused(): boolean { return eng && eng.own ? eng.own.paused() : v.paused; }
+export function play(): void {
+  if (!eng) return;
+  if (eng.own) eng.own.play();
+  else { var p: any = v.play(); if (p && p["catch"]) p["catch"](function () { drawPlay(); wake("p-play"); }); }
+  drawPlay();
+}
+export function pause(): void { if (!eng) return; if (eng.own) eng.own.pause(); else v.pause(); drawPlay(); }
+export function toggle(): void { if (paused()) play(); else pause(); }
+function seekTo(t: number): void { var d = dur(); t = Math.max(0, d ? Math.min(t, d - 2) : t); if (eng && eng.own) eng.own.seek(t); else try { v.currentTime = t; } catch (e) { /* not seekable */ } progress(); }
+export function seek(by: number): void { if (item.live) return; seekTo(now() + by); wake(); }
+
+function texts(): void {
+  if (!box) return;
+  title.textContent = item.name;
+  clear(logo);
+  logo.appendChild(art("p-art" + (item.t === "LIVE" ? "" : " tall"), pic(item.img), item.name));
+  var s = item.sub || "";
+  if (item.live && item.ch) {
+    var e = nowNext(item.src.id, item.ch);
+    s = e.now ? hm(e.now.a) + " – " + hm(e.now.b) + "   " + e.now.t : e.next ? L("Далее ", "Next ", "Danach ") + hm(e.next.a) + "   " + e.next.t : item.sub || "";
+  }
+  sub.textContent = s;
+}
+function progress(): void {
+  if (!box) return;
+  var a = 0, text = "";
+  if (item.live) {
+    var e = item.ch ? nowNext(item.src.id, item.ch).now : null;
+    if (e) a = (Date.now() - e.a) / (e.b - e.a);
+    text = hm(Date.now());
+  } else { var d = dur(); a = d ? now() / d : 0; text = d ? fmt(now()) + " / " + fmt(d) : fmt(now()); }
+  fill.style.width = Math.max(0, Math.min(1, a)) * 100 + "%";
+  if (time.textContent !== text) time.textContent = text;
+  if (!item.live && Date.now() - lastSave > 15000) { lastSave = Date.now(); persist(); }
+}
+function drawPlay(): void {
+  var b = btns.querySelector('[data-fid="p-play"]');
+  if (b) { clear(b); b.appendChild(icon(paused() ? "play" : "pause")); }
+}
+
+function rb(id: string, ic: string, label: string, ok: () => void, cls?: string): FEl {
+  var b = f("rb " + (cls || ""), id, function () { ok(); wake(); }, icon(ic));
+  b.setAttribute("aria-label", label);
+  b.setAttribute("data-tip", label);
+  return b;
+}
+function buttons(): void {
+  var keep = current() && btns.contains(current()) ? current()!.getAttribute("data-fid") : "";
+  clear(btns);
+  var fav = item.archive ? null : rb("p-fav", "heart", L("Избранное", "Favourite", "Favorit"), function () {
+    toast(toggleFav(item.src.id, item.t, item.rid, item.name) ? L("Добавлено в избранное", "Added to favourites", "Zu Favoriten hinzugefügt") : L("Убрано из избранного", "Removed from favourites", "Aus Favoriten entfernt"));
+    buttons();
+  }, isFav(item.src.id, item.t, item.rid, item.name) ? "sel" : "");
+  var many = (item.list && item.list.length > 1) || (item.eps && item.eps.length > 1);
+  [
+    many ? rb("p-prev", "back", L("Предыдущий", "Previous", "Zurück"), function () { step(-1); }) : null,
+    item.live ? null : rb("p-rw", "rw", L("Назад 10 с", "Back 10 s", "10 s zurück"), function () { seek(-10); }),
+    rb("p-play", paused() ? "play" : "pause", L("Пауза", "Pause", "Pause"), toggle, "big"),
+    item.live ? null : rb("p-ff", "ff", L("Вперёд 10 с", "Forward 10 s", "10 s vor"), function () { seek(10); }),
+    many ? rb("p-next", "next", L("Следующий", "Next", "Weiter"), function () { step(1); }) : null,
+    h("grow"),
+    item.list ? rb("p-list", "list", L("Каналы", "Channels", "Kanäle"), channels) : null,
+    fav,
+    rb("p-audio", "audio", L("Звук", "Audio", "Ton"), function () { tracks("audio"); }),
+    rb("p-subs", "subs", L("Субтитры", "Subtitles", "Untertitel"), function () { tracks("subs"); }),
+    rb("p-size", "size", L("Кадр", "Picture", "Bild"), sizes),
+    eng && eng.levels().length > 1 ? rb("p-lvl", "quality", L("Качество", "Quality", "Qualität"), levels) : null,
+    rb("p-eng", "engine", L("Плеер", "Player", "Player"), engines),
+    externals().length ? rb("p-ext", "out", L("Внешний плеер", "External player", "Externer Player"), external) : null
+  ].forEach(function (b) { if (b) btns.appendChild(b); });
+  if (keep && !hasDialog()) focusId(keep);
+}
+
+function tracks(kind: "audio" | "subs"): void {
+  if (!eng) return;
+  var e = eng, a = kind === "audio", list = a ? e.audio() : e.subs(), cur = a ? e.audioNow() : e.subNow();
+  if (!list.length) { toast(a ? L("В этом потоке одна звуковая дорожка", "This stream has one audio track", "Nur eine Tonspur") : L("В этом потоке нет субтитров", "This stream has no subtitles", "Keine Untertitel")); return; }
+  var o: Opt[] = list.map(function (t, i) { return { label: t.label || L("Дорожка ", "Track ", "Spur ") + (i + 1), on: t.id === cur, run: function () { if (a) e.setAudio(t.id); else e.setSub(t.id); } }; });
+  if (!a) o.unshift({ label: L("Выключить", "Off", "Aus"), on: cur < 0, run: function () { e.setSub(-1); } });
+  menu(a ? L("Звуковая дорожка", "Audio track", "Tonspur") : L("Субтитры", "Subtitles", "Untertitel"), o);
+}
+function levels(): void {
+  if (!eng) return;
+  var e = eng;
+  menu(L("Качество", "Quality", "Qualität"), [{ label: L("Авто", "Auto", "Auto"), on: e.levelNow() < 0, run: function () { e.setLevel(-1); } }].concat(e.levels().reverse().map(function (l) { return { label: l.label, on: l.id === e.levelNow(), run: function () { e.setLevel(l.id); } }; })));
+}
+export function aspectName(a: string): string { return a === "cover" ? L("Заполнить экран", "Fill the screen", "Bildschirm füllen") : a === "fill" ? L("Растянуть", "Stretch", "Strecken") : L("Как в оригинале", "Original", "Original"); }
+function aspect(): void { v.style.objectFit = S.settings.aspect; if (eng && eng.own) try { eng.own.aspect(S.settings.aspect); } catch (e) { /* old firmware */ } }
+function sizes(): void {
+  menu(L("Формат кадра", "Picture size", "Bildformat"), (["contain", "cover", "fill"] as ("contain" | "cover" | "fill")[]).map(function (a) {
+    return { label: aspectName(a), on: S.settings.aspect === a, run: function () { S.settings.aspect = a; save(); aspect(); } };
+  }));
+}
+function engines(): void {
+  menu(L("Каким плеером смотреть", "Which player to use", "Welcher Player"), engineList().map(function (x) {
+    return { label: x.name, note: x.note, on: S.settings.player === x.id, run: function () { S.settings.player = x.id; save(); tries = 0; if (!item.live) item.at = now(); start(x.id); } };
+  }), used ? L("Сейчас играет: ", "Now playing with: ", "Spielt gerade mit: ") + engineName(used) : "");
+}
+function external(): void {
+  var go = function (e: any): void { pause(); e.open(direct || item.url, item.name); };
+  menu(L("Открыть во внешнем плеере", "Open in an external player", "In externem Player öffnen"), externals().map(function (e) {
+    return { label: e.name, note: e.note, on: S.settings.external === e.id, run: function () { S.settings.external = e.id; save(); go(e); } };
+  }));
+}
+
+function step(by: number): boolean {
+  if (item.list && item.ch) {
+    var l = item.list, i = l.indexOf(item.ch);
+    channel(l[(i + by + l.length) % l.length]);
+    return true;
+  }
+  if (item.eps) {
+    var n = -1, eps = item.eps;
+    eps.forEach(function (e, k) { if (e.id === item.rid) n = k; });
+    var e = eps[n + by];
+    if (!e) return false;
+    persist();
+    var base = item;
+    open({ src: base.src, t: "SERIES", rid: e.id, name: base.name.split(" · ")[0] + " · " + epName(e), url: e.url, cmd: e.cmd, ep: e.ep, img: base.img, live: false, eps: eps });
+    return true;
+  }
+  return false;
+}
+export function epName(e: Episode): string { return L("сезон ", "season ", "Staffel ") + e.season + L(", серия ", ", episode ", ", Folge ") + e.num; }
+
+export function channelItem(s: Source, c: Channel, list: Channel[]): Item {
+  return { src: s, t: "LIVE", rid: c.id, name: c.name, url: c.url, cmd: c.cmd, img: c.logo, live: true, ch: c, list: list };
+}
+export function channel(c: Channel): void { open(channelItem(item.src, c, item.list!)); ask(item.src, c); }
+
+function channels(): void {
+  var list = item.list!;
+  var o = vlist({ cls: "p-chan", count: list.length, row: 3.9, item: function (i) {
+    var c = list[i], e = nowNext(item.src.id, c).now;
+    var x = f("ch" + (c === item.ch ? " sel" : ""), "pc-" + i, function () { closeTop(); if (c !== item.ch) channel(c); }, h("ch-n", c.num), h("ch-b", h("ch-t", c.name), e ? h("ch-e", e.t) : null));
+    x._focus = function () { ask(item.src, c); };
+    return x;
+  } });
+  dialog("side", [h("h2", L("Каналы", "Channels", "Kanäle")), o.el]);
+  o.show(Math.max(0, list.indexOf(item.ch!)), true);
+}
+
+function shown(): boolean { return !!osd && !osd.classList.contains("off"); }
+function wake(id?: string): void {
+  if (!box) return;
+  var was = shown();
+  osd.classList.remove("off");
+  box.classList.remove("quiet");
+  if (!hasDialog() && (id || !was || !current())) { if (!focusId(id || "p-play")) focus(btns.querySelector(".f") as FEl); }
+  clearTimeout(hideT);
+  hideT = window.setTimeout(function () { if (!hasDialog() && !paused() && eng) hide(); else if (box) wake(); }, 5000);
+}
+function hide(): void { osd.classList.add("off"); if (box) box.classList.add("quiet"); }
+
+export function back(): void { if (shown() && eng && !paused()) hide(); else close(); }
+
+export function key(a: string, digit?: number): boolean {
+  if (a === "chup") return step(1);
+  if (a === "chdown") return step(-1);
+  if (a === "playpause") { toggle(); wake(); return true; }
+  if (a === "play") { play(); wake(); return true; }
+  if (a === "pause") { pause(); wake(); return true; }
+  if (a === "stop") { close(); return true; }
+  if (a === "ff" || a === "rw") { seek(a === "ff" ? 30 : -30); return true; }
+  if (a === "info") { wake(); return true; }
+  if (a === "digit") { number(digit || 0); return true; }
+  var arrow = a === "up" || a === "down" || a === "left" || a === "right";
+  if (!shown()) {
+    if (a === "ok") { wake("p-play"); return true; }
+    if (!arrow) return false;
+    if (item.live) { if (a === "up") step(1); else if (a === "down") step(-1); else if (a === "left" && item.list) channels(); else wake(); }
+    else if (a === "left") seek(-10); else if (a === "right") seek(10); else wake();
+    return true;
+  }
+  if (arrow) { move(a as any); wake(); return true; }
+  return false;
+}
+function number(d: number): void {
+  if (!item.list) return;
+  digits = (digits + d).slice(-5);
+  num.textContent = digits;
+  num.classList.remove("off");
+  clearTimeout(numT);
+  numT = window.setTimeout(function () {
+    var want = digits;
+    digits = "";
+    num.classList.add("off");
+    var hitCh = item.list!.filter(function (c) { return c.num === want; })[0];
+    if (hitCh) channel(hitCh); else toast(L("Нет канала ", "No channel ", "Kein Kanal ") + want);
+  }, 1300);
+}

@@ -9,8 +9,8 @@
         "template": {
           "type": "separate",
           "layout": "0,0,4,6",
-          "icon": "msx-white-soft:play-circle-outline",
-          "color": "msx-glass"
+          "color": "msx-glass",
+          "imageFiller": "cover"
         },
         "items": [
           {

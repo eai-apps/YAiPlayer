@@ -29,7 +29,13 @@ jobs:
       - run: npm run build
       - run: npm run check:es5
       - run: npx playwright install --with-deps chromium
+      - run: |
+          sudo apt-get install -y ffmpeg >/dev/null
+          ffmpeg -v error -y -f lavfi -i testsrc2=s=1280x720:r=25 -f lavfi -i sine -t 40 -c:v libx264 -preset ultrafast -g 25 -c:a aac -movflags +faststart /tmp/t.mp4
+          ffmpeg -v error -y -i /tmp/t.mp4 -c copy -f mpegts /tmp/t.ts
       - run: npm run test:e2e
+        env:
+          PW_CHROME: /usr/bin/google-chrome
       - uses: actions/upload-artifact@v4
         with:
           name: msx-web-dist

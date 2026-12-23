@@ -1,0 +1,104 @@
+import { S } from "../app/state";
+import { config } from "../app/config";
+import { b64u } from "../account/crypto";
+import { L } from "../app/i18n";
+
+export class NetError extends Error {
+  code: string;
+  constructor(code: string) { super(code); this.code = code; (this as any).netCode = code; }
+}
+
+export function netText(e: any): string {
+  var c = (e && (e.netCode || e.code || e.message)) || "";
+  if (c === "need_login") return L(
+    "Этот адрес браузер не может открыть напрямую. Войдите в аккаунт YAiPlayer, и он откроется через наш сервер.",
+    "The browser cannot open this address directly. Sign in to YAiPlayer and it will open through our server.",
+    "Der Browser kann diese Adresse nicht direkt öffnen. Melden Sie sich bei YAiPlayer an.");
+  if (c === "empty") return L("В этом плейлисте нет каналов.", "There are no channels in this playlist.", "Diese Playlist enthält keine Kanäle.");
+  if (c === "web_page" || c === "not_playlist") return L("По этому адресу не плейлист, а обычная страница. Проверьте ссылку.", "This address is a web page, not a playlist. Check the link.", "Diese Adresse ist keine Playlist. Bitte Link prüfen.");
+  if (c === "auth") return L("Сервер не принял логин или пароль.", "The server did not accept the login or password.", "Login oder Passwort wurde abgelehnt.");
+  if (c === "portal_refused" || c === "portal_empty") return L("Портал не принял этот MAC-адрес.", "The portal refused this MAC address.", "Das Portal hat diese MAC-Adresse abgelehnt.");
+  if (/^(http|portal)_?\d/.test(c)) return L("Сервер провайдера ответил ошибкой ", "The provider answered with error ", "Fehler vom Anbieter ") + c.replace(/\D/g, "") + ".";
+  if (c === "timeout") return L("Сервер провайдера не ответил вовремя.", "The provider did not answer in time.", "Der Anbieter hat nicht rechtzeitig geantwortet.");
+  if (c === "ticket") return L("Сеанс закончился. Войдите в аккаунт ещё раз.", "The session has ended. Please sign in again.", "Sitzung abgelaufen. Bitte neu anmelden.");
+  if (c === "bad_url") return L("Адрес записан неверно.", "The address is not valid.", "Die Adresse ist ungültig.");
+  return L("Сервер провайдера недоступен.", "The provider is not reachable.", "Der Anbieter ist nicht erreichbar.");
+}
+
+var ticket = "";
+var ticketExp = 0;
+var asking: Promise<string> | null = null;
+
+export function dropTicket(): void { ticket = ""; ticketExp = 0; asking = null; }
+
+export function getTicket(): Promise<string> {
+  if (!S.token) return Promise.reject(new NetError("need_login"));
+  if (ticket && ticketExp - 600 > Date.now() / 1000) return Promise.resolve(ticket);
+  if (!asking) {
+    asking = fetch(config.api + "/ticket", { method: "POST", headers: { Authorization: "Bearer " + S.token } }).then(function (r) {
+      if (!r.ok) throw new NetError(r.status === 401 ? "ticket" : "network");
+      return r.json();
+    }).then(function (j: any) { ticket = j.ticket; ticketExp = j.exp; asking = null; return ticket; }, function (e) { asking = null; throw e; });
+  }
+  return asking;
+}
+
+/** Relay address if a ticket is already in hand (for pictures), else "". */
+export function relayNow(url: string, stream?: boolean): string {
+  if (!ticket) return "";
+  return config.api + "/get?" + (stream ? "m=stream&" : "") + "t=" + encodeURIComponent(ticket) + "&u=" + b64u(new TextEncoder().encode(url));
+}
+export function relay(url: string, stream?: boolean): Promise<string> {
+  return getTicket().then(function () { return relayNow(url, stream); });
+}
+
+/** A picture address the page is allowed to load. */
+export function pic(url?: string): string {
+  if (!url || !/^https?:\/\//.test(url)) return "";
+  if (url.indexOf("https:") === 0 || location.protocol === "http:") return url;
+  return relayNow(url);
+}
+
+function timed(url: string, ms: number): Promise<Response> {
+  return new Promise(function (ok, bad) {
+    var t = setTimeout(function () { bad(new NetError("timeout")); }, ms);
+    fetch(url).then(function (r) { clearTimeout(t); ok(r); }, function () { clearTimeout(t); bad(new NetError("network")); });
+  });
+}
+
+/** Signed in: through the relay. Guest: directly, which works only for servers that allow browsers. */
+export async function open(url: string, ms?: number): Promise<Response> {
+  if (!/^https?:\/\/[^\s/]+/i.test(url)) throw new NetError("bad_url");
+  var wait = ms || 45000;
+  if (S.token) {
+    var r = await timed(await relay(url), wait);
+    if (r.ok) return r;
+    var code = "http_" + r.status;
+    try { var j = await r.json(); if (j && j.error) code = j.error.code; } catch (e) { /* no body */ }
+    if (code === "ticket") dropTicket();
+    throw new NetError(code);
+  }
+  var d: Response;
+  try { d = await timed(url, wait); }
+  catch (e) { throw new NetError((e as any).netCode === "timeout" ? "timeout" : "need_login"); }
+  if (!d.ok) throw new NetError("http_" + d.status);
+  return d;
+}
+
+export async function getJson(url: string): Promise<any> {
+  var text = await (await open(url)).text();
+  try { return JSON.parse(text); } catch (e) { throw new NetError("not_playlist"); }
+}
+
+export async function portalCall(api: string, mac: string, token: string | null, params: any): Promise<{ js: any; api: string }> {
+  var t = await getTicket();
+  var tz = "";
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { tz = ""; }
+  var r: Response;
+  try {
+    r = await fetch(config.api + "/portal", { method: "POST", headers: { "Content-Type": "application/json", "X-Ticket": t }, body: JSON.stringify({ api: api, mac: mac, token: token, tz: tz, params: params }) });
+  } catch (e) { throw new NetError("network"); }
+  var j: any = await r.json().catch(function () { return null; });
+  if (!r.ok || !j) throw new NetError((j && j.error && j.error.code) || "http_" + r.status);
+  return j;
+}

@@ -1,131 +1,140 @@
 import { test, expect, Page } from "@playwright/test";
+const T = "/tv/";
+let errors: string[] = [];
+test.beforeEach(async ({ page }) => { errors = []; page.on("pageerror", (e) => errors.push(e.message)); });
+test.afterEach(() => expect(errors).toEqual([]));
 
-async function focused(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const el = document.querySelector(".is-focused");
-    return el ? el.getAttribute("data-fid") || "" : "";
-  });
+const on = (p: Page) => p.evaluate(() => { const l = document.querySelectorAll(".f.on"); return Array.from(l).map((x) => x.getAttribute("data-fid")).join(","); });
+const id = (p: Page, i: string) => p.locator('[data-fid="' + i + '"]').last();
+async function press(p: Page, ...k: string[]) { for (const x of k) { await p.keyboard.press(x); await p.waitForTimeout(40); } }
+async function guest(p: Page) { await p.goto(T); await id(p, "in-skip").click(); await expect(id(p, "ns-add")).toBeVisible(); }
+async function login(p: Page) {
+  await p.goto(T);
+  await id(p, "in-user").click(); await p.keyboard.type("demo");
+  await id(p, "in-pass").click(); await p.keyboard.type("demo-pass"); await p.keyboard.press("Enter");
+  await expect(p.locator(".person")).toHaveCount(2);
 }
+async function playing(p: Page) { await expect.poll(() => p.evaluate(() => { const v = document.querySelector("video"); return v ? v.currentTime : 0; }), { timeout: 30000 }).toBeGreaterThan(0.5); }
 
-async function focusFid(page: Page, fid: string): Promise<void> {
-  for (let i = 0; i < 80; i++) {
-    const cur = await focused(page);
-    if (cur === fid) return;
-    const dir = await page.evaluate((target) => {
-      const want = document.querySelector('[data-fid="' + target + '"]') as HTMLElement | null;
-      const now = document.querySelector(".is-focused") as HTMLElement | null;
-      if (!want || !now) return "ArrowDown";
-      const a = now.getBoundingClientRect();
-      const b = want.getBoundingClientRect();
-      const dx = (b.left + b.right) / 2 - (a.left + a.right) / 2;
-      const dy = (b.top + b.bottom) / 2 - (a.top + a.bottom) / 2;
-      if (Math.abs(dx) > Math.abs(dy)) return dx > 0 ? "ArrowRight" : "ArrowLeft";
-      return dy > 0 ? "ArrowDown" : "ArrowUp";
-    }, fid);
-    await page.keyboard.press(dir);
-  }
-  throw new Error("no focus " + fid + " now " + (await focused(page)));
-}
-
-async function ok(page: Page): Promise<void> {
-  await page.keyboard.press("Enter");
-}
-
-test.describe("tv keyboard flow", () => {
-  test.use({ viewport: { width: 1280, height: 720 } });
-
-  test("login profile pin m3u live player back exit", async ({ page }) => {
-    const client = await page.context().newCDPSession(page);
-    await client.send("Emulation.setCPUThrottlingRate", { rate: 4 });
-    await page.goto("/tv/?e2e=1&mock=1");
-    await expect(page.locator("#app")).toBeVisible();
-    await focusFid(page, "login-user");
-    await ok(page);
-    await page.keyboard.type("demo");
-    await focusFid(page, "login-pass");
-    await ok(page);
-    await page.keyboard.type("demo");
-    await focusFid(page, "login-go");
-    await ok(page);
-    await expect(page.locator(".h1", { hasText: "Кто смотрит?" })).toBeVisible();
-    await focusFid(page, "pf-family");
-    await ok(page);
-    await expect(page.locator(".h1", { hasText: "Введите PIN" })).toBeVisible();
-    await page.keyboard.press("1");
-    await page.keyboard.press("2");
-    await page.keyboard.press("3");
-    await page.keyboard.press("4");
-    await expect(page.locator(".brand")).toBeVisible();
-    await focusFid(page, "go-add");
-    await ok(page);
-    await expect(page.locator(".h1", { hasText: "Добавить источник" })).toBeVisible();
-    await focusFid(page, "add-m3u");
-    await ok(page);
-    await page.keyboard.type("http://127.0.0.1:4190/playlist.m3u");
-    await focusFid(page, "add-save");
-    await ok(page);
-    await expect(page.locator(".muted", { hasText: "Прямой эфир" })).toBeVisible();
-    await expect(page.locator("text=Channel One")).toBeVisible();
-    await focusFid(page, "ch-0");
-    await ok(page);
-    await expect(page.locator("#v")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(page.locator('[data-fid="ch-0"]')).toBeVisible();
-    for (let i = 0; i < 6; i++) {
-      await page.keyboard.press("Escape");
-      if (await page.locator("text=Выйти?").count()) break;
-    }
-    await expect(page.locator("text=Выйти?")).toBeVisible();
-  });
-
-  test("epg and vod screens", async ({ page }) => {
-    await page.goto("/tv/?e2e=1&mock=1");
-    await focusFid(page, "login-guest");
-    await ok(page);
-    await focusFid(page, "pf-guest");
-    await ok(page);
-    await focusFid(page, "nav-epg");
-    await ok(page);
-    await expect(page.locator(".muted", { hasText: "Программа" })).toBeVisible();
-    await focusFid(page, "nav-vod");
-    await ok(page);
-    await expect(page.locator(".h1", { hasText: "Фильмы" })).toBeVisible();
-    await focusFid(page, "mv-0");
-    await ok(page);
-    await expect(page.locator(".h1", { hasText: "Фильм 1" })).toBeVisible();
-  });
-
-  test("diag page", async ({ page }) => {
-    await page.goto("/tv/?e2e=1#/diag");
-    await expect(page.locator(".h1", { hasText: "Диагностика" })).toBeVisible();
-    await expect(page.locator("text=Chromium")).toBeVisible();
-  });
-
-  test("empty playlist and network error", async ({ page }) => {
-    await page.goto("/tv/?e2e=1&mock=1");
-    await focusFid(page, "login-guest");
-    await ok(page);
-    await focusFid(page, "pf-guest");
-    await ok(page);
-    await focusFid(page, "go-add");
-    await ok(page);
-    await focusFid(page, "add-m3u");
-    await ok(page);
-    await page.keyboard.type("http://127.0.0.1:4190/empty.m3u");
-    await focusFid(page, "add-check");
-    await ok(page);
-    await expect(page.locator("text=В плейлисте нет каналов")).toBeVisible();
-  });
+test("guest adds a playlist with the mouse and it plays", async ({ page }) => {
+  await guest(page);
+  await id(page, "ns-add").click();
+  await id(page, "a-save").click();
+  await expect(page.locator(".err")).toHaveText("Введите адрес.");
+  await id(page, "a-url").click(); await page.keyboard.type("http://127.0.0.1:4180/page");
+  await id(page, "a-save").click();
+  await expect(page.locator(".err")).toContainText("не плейлист");
+  await page.locator('[data-fid="a-url"] input').fill("http://127.0.0.1:4180/list.m3u");
+  await id(page, "a-save").click();
+  await expect(id(page, "c-0")).toContainText("Канал 1");
+  await expect(id(page, "c-0")).toContainText("Передача сейчас");
+  await id(page, "c-0").click(); await playing(page);
+  await press(page, "Escape", "Escape");
+  await expect(page.locator(".player")).toHaveCount(0);
+  expect(await on(page)).toBe("c-0");
+  await id(page, "c-1").click(); await playing(page); // raw MPEG-TS
 });
 
-test.describe("full hd", () => {
-  test.use({ viewport: { width: 1920, height: 1080 } });
-  test("home renders", async ({ page }) => {
-    await page.goto("/tv/?e2e=1&mock=1");
-    await focusFid(page, "login-guest");
-    await ok(page);
-    await focusFid(page, "pf-guest");
-    await ok(page);
-    await expect(page.locator(".brand")).toBeVisible();
-  });
+test("the remote alone: on-screen keyboard types a full address", async ({ page }) => {
+  await page.goto(T + "?keys=1");
+  await press(page, "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
+  await expect(id(page, "ns-add")).toBeVisible();
+  await press(page, "ArrowRight", "Enter");
+  await expect(id(page, "a-url")).toBeVisible();
+  await press(page, "ArrowDown");
+  expect(await on(page)).toBe("a-url");
+  await press(page, "Enter");
+  await expect(page.locator(".kb")).toBeVisible();
+  for (const k of ["k-http", "k-l", "k-:", "k-/", "k-bs"]) await id(page, k).click();
+  await expect(page.locator(".kb-v")).toHaveText("http://l:");
+  await press(page, "ArrowUp"); expect(await on(page)).not.toBe("");
+  await id(page, "k-ok").click();
+  await expect(page.locator('[data-fid="a-url"] input')).toHaveValue("http://l:");
+});
+
+test("sign in: playlists, favourites, portal and streams come through the relay", async ({ page }) => {
+  await page.goto(T);
+  await id(page, "in-user").click(); await page.keyboard.type("demo");
+  await id(page, "in-pass").click(); await page.keyboard.type("nope"); await id(page, "in-go").click();
+  await expect(page.locator(".err")).toContainText("Неверный логин");
+  await login(page);
+  await id(page, "pf-0").click();
+  await expect(page.locator(".hero")).toContainText("Икс 1");
+  await expect(page.locator(".shelf", { hasText: "Избранные каналы" })).toContainText("Икс 1");
+  await id(page, "h-play").click(); await playing(page);
+  await press(page, "Escape", "Escape");
+  await id(page, "nav-movies").click(); await id(page, "v-0").click(); await expect(page.locator(".ti")).toContainText("Кино 1");
+  await id(page, "t-play").click(); await playing(page); await press(page, "Escape", "Escape");
+  await id(page, "nav-series").click(); await id(page, "v-0").click(); await expect(id(page, "e-41")).toContainText("Пилот");
+  await id(page, "src").click(); await id(page, "opt-1").click();
+  await id(page, "nav-tv").click(); await expect(id(page, "c-0")).toContainText("Портал 7");
+  await id(page, "c-0").click(); await playing(page);
+});
+
+test("sign in with a phone code", async ({ page, request }) => {
+  await page.goto(T);
+  await expect(page.locator(".code")).toHaveText("ABC-DEF");
+  await request.get("/__confirm");
+  await expect(page.locator(".person")).toHaveCount(2, { timeout: 15000 });
+  await id(page, "pf-1").click();
+  await expect(page.locator(".pill")).toBeVisible();
+  await id(page, "src").click();
+  await expect(page.locator(".opt")).toHaveCount(3); // shared from the main profile plus its own
+  await expect(page.locator(".menu")).not.toContainText("нужен вход"); // the data key arrived, secrets open
+});
+
+test("every menu item and every settings card opens and closes", async ({ page }) => {
+  await page.goto(T + "?mock=1");
+  for (const n of ["tv", "guide", "movies", "series", "favs", "search", "settings", "home"]) {
+    await id(page, "nav-" + n).click();
+    await expect(page.locator(".tab.sel")).toHaveAttribute("data-fid", "nav-" + n);
+    expect((await on(page)).split(",").length).toBe(1);
+  }
+  await id(page, "nav-settings").click();
+  const cards = await page.locator(".set").evaluateAll((l) => l.map((x) => x.getAttribute("data-fid")!));
+  expect(cards.length).toBeGreaterThan(14);
+  for (const c of cards) {
+    if (c === "s-ref") continue;
+    await id(page, c).click();
+    await page.waitForTimeout(80);
+    if (c === "s-about") continue;
+    expect(await page.locator(".dlg, .page .form, .solo, .narrow").count(), c).toBeGreaterThan(0);
+    await page.keyboard.press("Escape");
+    await expect(id(page, "s-src")).toBeVisible();
+  }
+});
+
+test("arrows reach everything on the TV screen and in the player", async ({ page }) => {
+  await page.goto(T + "?mock=1#/tv");
+  await expect(id(page, "c-0")).toBeVisible();
+  expect(await on(page)).toBe("c-0");
+  for (let i = 0; i < 60; i++) await page.keyboard.press("ArrowDown");
+  expect(await on(page)).toBe("c-60");
+  await expect(id(page, "c-60")).toBeInViewport();
+  await press(page, "ArrowLeft"); expect(await on(page)).toBe("g-0");
+  await press(page, "ArrowDown", "ArrowDown", "ArrowDown"); await page.waitForTimeout(500);
+  await press(page, "ArrowRight"); expect(await on(page)).toBe("c-0");
+  await expect(id(page, "c-0")).toContainText("Канал 1");
+  await press(page, "ArrowRight"); expect(await on(page)).toContain("in-");
+  await press(page, "ArrowLeft"); await press(page, "ArrowLeft"); await press(page, "ArrowLeft"); await press(page, "ArrowLeft"); await press(page, "ArrowLeft");
+  expect(await on(page)).toBe("nav-tv");
+});
+
+test("player buttons all answer", async ({ page }) => {
+  await guest(page);
+  await id(page, "ns-add").click();
+  await page.locator('[data-fid="a-url"] input').fill("http://127.0.0.1:4180/list.m3u"); await id(page, "a-save").click();
+  await id(page, "c-0").click(); await playing(page);
+  for (const b of ["p-list", "p-size", "p-eng", "p-ext"]) { await id(page, b).click(); await expect(page.locator(".dlg")).toBeVisible(); await page.keyboard.press("Escape"); await expect(page.locator(".dlg")).toHaveCount(0); }
+  await id(page, "p-fav").click(); await expect(id(page, "p-fav")).toHaveClass(/sel/);
+  await id(page, "p-audio").click(); await expect(page.locator(".toast")).toBeVisible();
+  await id(page, "p-play").click(); expect(await page.evaluate(() => document.querySelector("video")!.paused)).toBe(true);
+  await id(page, "p-play").click(); expect(await page.evaluate(() => document.querySelector("video")!.paused)).toBe(false);
+  await id(page, "p-next").click(); await expect(page.locator(".p-title")).toHaveText("Канал 2"); await playing(page);
+  await page.keyboard.press("PageUp"); await expect(page.locator(".p-title")).toHaveText("Канал 3");
+  await press(page, "2", "5"); await expect(page.locator(".p-title")).toHaveText("Канал 25", { timeout: 4000 });
+  await id(page, "p-eng").click();
+  const dl = page.waitForEvent("download");
+  await page.keyboard.press("Escape"); await id(page, "p-ext").click(); await id(page, "opt-0").click();
+  expect((await dl).suggestedFilename()).toContain(".m3u");
 });
