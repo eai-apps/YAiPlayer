@@ -1,3 +1,4 @@
+import { normalizeEpgDaysAhead } from '../../workers/epg-import-window';
 import type Database from 'better-sqlite3';
 import type { CompactDatabaseResult } from '@iptvnator/shared/interfaces';
 
@@ -27,7 +28,7 @@ export function cleanupEpgWindow(
 ): EpgWindowCleanupResult {
     const input = (payload ?? {}) as EpgWindowCleanupPayload;
     const back = Math.min(14, Math.max(1, Number(input.daysBack) || 3));
-    const ahead = Number(input.daysAhead) === 3 ? 3 : 7;
+    const ahead = normalizeEpgDaysAhead(input.daysAhead);
     const now = Date.now();
     const dayStart = new Date(now);
     dayStart.setUTCHours(0, 0, 0, 0);
