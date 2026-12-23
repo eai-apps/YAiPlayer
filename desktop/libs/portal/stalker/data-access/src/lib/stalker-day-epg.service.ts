@@ -27,6 +27,25 @@ const DAYS_PER_ROUND = 2;
 /** This many days in a row with nothing new end a direction. */
 const EMPTY_DAYS_END = 2;
 const CACHE_MS = 10 * 60 * 1000;
+const BACK_KEY = 'yai-stalker-guide-back';
+
+/** Past days of a portal's guide to read; 0 = all the portal has. */
+export function stalkerGuideBackDays(): number {
+    try {
+        const days = Number(localStorage.getItem(BACK_KEY));
+        return [3, 7, 14].includes(days) ? days : 0;
+    } catch {
+        return 0;
+    }
+}
+
+export function setStalkerGuideBackDays(days: number): void {
+    try {
+        localStorage.setItem(BACK_KEY, String(days));
+    } catch {
+        /* storage is only a convenience */
+    }
+}
 
 function dayName(offset: number): string {
     const date = new Date();
@@ -113,10 +132,12 @@ export class StalkerDayEpgService {
             step,
             next: 1,
             empty: 0,
+            last:
+                (step < 0 && stalkerGuideBackDays()) || MAX_DAYS_EACH_WAY,
         }));
         const open = (direction: (typeof directions)[number]) =>
             direction.empty < EMPTY_DAYS_END &&
-            direction.next <= MAX_DAYS_EACH_WAY;
+            direction.next <= direction.last;
         while (directions.some(open)) {
             // One day at a time within a direction keeps the count of
             // empty days in calendar order; the two directions run together.

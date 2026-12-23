@@ -427,7 +427,7 @@
                                 role="radiogroup"
                                 data-test-id="select-epg-days-ahead"
                             >
-                                @for (days of [3, 7]; track days) {
+                                @for (days of [3, 7, 21]; track days) {
                                     <button
                                         type="button"
                                         role="radio"
@@ -450,9 +450,9 @@
                                         "
                                     >
                                         <span>{{
-                                            (days === 3
-                                                ? 'SETTINGS.EPG_DAYS_N'
-                                                : 'SETTINGS.EPG_DAYS_ALL'
+                                            (days === 21
+                                                ? 'SETTINGS.EPG_DAYS_ALL'
+                                                : 'SETTINGS.EPG_DAYS_N'
                                             ) | translate: { count: days }
                                         }}</span>
                                     </button>
@@ -476,17 +476,17 @@
                                 role="radiogroup"
                                 data-test-id="select-epg-days-back"
                             >
-                                @for (days of [0, 3, 7, 14]; track days) {
+                                @for (days of [3, 7, 14, -1]; track days) {
                                     <button
                                         type="button"
                                         role="radio"
                                         class="theme-switcher__option"
                                         [class.theme-switcher__option--selected]="
-                                            (form().value.epgDaysBack ?? 0) ===
+                                            (form().value.epgDaysBack || 3) ===
                                             days
                                         "
                                         [attr.aria-checked]="
-                                            (form().value.epgDaysBack ?? 0) ===
+                                            (form().value.epgDaysBack || 3) ===
                                             days
                                         "
                                         (click)="
@@ -499,7 +499,7 @@
                                         "
                                     >
                                         <span>{{
-                                            days === 0
+                                            days === -1
                                                 ? ('SETTINGS.EPG_DAYS_AUTO'
                                                   | translate)
                                                 : ('SETTINGS.EPG_DAYS_N'

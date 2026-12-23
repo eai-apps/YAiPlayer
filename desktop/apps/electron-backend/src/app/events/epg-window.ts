@@ -7,10 +7,9 @@ import { normalizeEpgDaysAhead } from '../workers/epg-import-window';
 
 /**
  * How much programme guide YAiPlayer keeps (like the Android player):
- * - back: as deep as the provider's archive (the deepest catch-up the loaded
- *   channels report, up to 14 days); channels without archive → 3 days.
- *   The user can fix it to 3 / 7 / 14 in Settings → EPG ("Авто" by default).
- * - ahead: everything the provider sends (up to three weeks), or 3 days.
+ * - back: 3 days by default, 7, 14, or «as the provider» (-1): as deep as the
+ *   archive the loaded channels report, up to 14 days.
+ * - ahead: a week by default, 3 days, or everything the provider sends.
  * Once a day the guide outside that window is removed and the database is
  * compacted.
  */
@@ -25,7 +24,7 @@ const conf = store as unknown as Store;
 
 export function resolveEpgDaysBack(): number {
     const fixed = Number(conf.get(EPG_DAYS_BACK));
-    if (fixed === 3 || fixed === 7 || fixed === 14) return fixed;
+    if (fixed !== -1) return fixed === 7 || fixed === 14 ? fixed : 3;
     const auto = Number(conf.get(EPG_AUTO_DAYS_BACK));
     return Number.isFinite(auto) && auto > 0 ? Math.min(14, Math.ceil(auto)) : 3;
 }
@@ -39,11 +38,11 @@ export function persistEpgWindowSettings(arg: {
     epgDaysBack?: unknown;
 }): void {
     if (arg.epgDaysAhead !== undefined) {
-        conf.set(EPG_DAYS_AHEAD, Number(arg.epgDaysAhead) === 3 ? 3 : 7);
+        conf.set(EPG_DAYS_AHEAD, normalizeEpgDaysAhead(arg.epgDaysAhead));
     }
     if (arg.epgDaysBack !== undefined) {
         const value = Number(arg.epgDaysBack);
-        conf.set(EPG_DAYS_BACK, [3, 7, 14].includes(value) ? value : 0);
+        conf.set(EPG_DAYS_BACK, [3, 7, 14, -1].includes(value) ? value : 0);
     }
 }
 

@@ -1,3 +1,5 @@
+import { isGuideRefreshAutomatic } from '@iptvnator/services';
+
 const PREFIX = 'yai.epg.fetchedAt:';
 /** A guide that came in within this time is not downloaded again on its own. */
 export const EPG_AUTO_FETCH_MIN_AGE_MS = 24 * 60 * 60 * 1000;
@@ -22,4 +24,9 @@ export function markEpgFetched(url: string, now = Date.now()): void {
     } catch {
         /* storage is only a convenience */
     }
+}
+
+/** May this guide address be downloaded without the user asking? */
+export function mayAutoFetchEpg(url: string): boolean {
+    return isGuideRefreshAutomatic() || !read(PREFIX + url);
 }

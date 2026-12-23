@@ -1,8 +1,7 @@
 /**
  * The guide window an import keeps, like the Android player: back as deep
- * as the provider's archive (3 days without archive, at most 14) and ahead
- * as far as the provider sends (two or three weeks), or 3 days if chosen in
- * Settings → EPG.
+ * as chosen (3 days by default, 7, 14 or the provider's archive) and ahead a
+ * week, 3 days or everything the provider sends (Settings → EPG).
  */
 export const EPG_DAYS_BACK = 3;
 /** "Everything the provider sends": more than any guide carries. */
@@ -10,7 +9,8 @@ export const EPG_DAYS_AHEAD_ALL = 21;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function normalizeEpgDaysAhead(value: unknown): number {
-    return Number(value) === 3 ? 3 : EPG_DAYS_AHEAD_ALL;
+    const days = Number(value);
+    return days === 3 || days === EPG_DAYS_AHEAD_ALL ? days : 7;
 }
 
 export function normalizeEpgDaysBack(value: unknown): number {

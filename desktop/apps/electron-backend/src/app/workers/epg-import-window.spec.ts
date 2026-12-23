@@ -19,8 +19,8 @@ describe('createEpgImportWindowFilter', () => {
         ).toEqual(['2030-01-12T12:00:00Z']);
     });
 
-    it('keeps everything the provider sends ahead unless 3 days', () => {
-        const keep = createEpgImportWindowFilter(7, now);
+    it('keeps everything the provider sends ahead when chosen', () => {
+        const keep = createEpgImportWindowFilter(21, now);
         expect(keep([at('2030-01-25T12:00:00Z')])).toHaveLength(1);
         expect(keep([at('2030-02-05T12:00:00Z')])).toHaveLength(0);
     });

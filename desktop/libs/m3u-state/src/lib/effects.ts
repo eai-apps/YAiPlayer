@@ -72,7 +72,11 @@ import {
     shouldAutoLaunchExternalPlayer,
 } from './external-player-payload.util';
 import { resolvePlaylistScopedEpgFetchPlan } from './playlist-scoped-epg-fetch.util';
-import { isEpgFetchFresh, markEpgFetched } from './epg-fetch-freshness';
+import {
+    isEpgFetchFresh,
+    markEpgFetched,
+    mayAutoFetchEpg,
+} from './epg-fetch-freshness';
 import { resolveActiveEpgProgramAction } from './resolve-active-epg-program.util';
 import { persistPlaylistUpdate } from './playlist-update.effect-handler';
 import { createLogger } from '@iptvnator/shared/logging';
@@ -679,7 +683,7 @@ export class PlaylistEffects {
                     catalogOnly: true,
                 })
             );
-        this.fetchPlaylistScopedEpg(playlist, { force });
+        this.fetchPlaylistScopedEpg(playlist, { force, automatic: true });
     }
 
     private fetchPlaylistScopedEpg(
@@ -687,7 +691,7 @@ export class PlaylistEffects {
             Playlist,
             '_id' | 'epgUrls' | 'macAddress' | 'manualEpgUrls' | 'serverUrl'
         >,
-        options: { force?: boolean } = {}
+        options: { force?: boolean; automatic?: boolean } = {}
     ): void {
         const plan = resolvePlaylistScopedEpgFetchPlan(
             playlist,
@@ -701,8 +705,14 @@ export class PlaylistEffects {
             return;
         }
 
-        plan.urls.forEach((url) => markEpgFetched(url));
-        this.fetchPlaylistEpg(plan.urls);
+        // Opening or refreshing a playlist downloads the guide on its own
+        // only when the daily update includes it; editing sources always does.
+        const urls = options.automatic
+            ? plan.urls.filter((url) => mayAutoFetchEpg(url))
+            : plan.urls;
+        if (urls.length === 0) return;
+        urls.forEach((url) => markEpgFetched(url));
+        this.fetchPlaylistEpg(urls);
     }
 
     private hasPlaylistScopedEpgSourceChange(playlist: PlaylistMeta): boolean {
@@ -730,7 +740,9 @@ export class PlaylistEffects {
                         (entry) => entry._id === action.playlistId
                     );
                     if (playlist) {
-                        this.fetchPlaylistScopedEpg(playlist as Playlist);
+                        this.fetchPlaylistScopedEpg(playlist as Playlist, {
+                            automatic: true,
+                        });
                     }
                 })
             );
@@ -769,7 +781,9 @@ export class PlaylistEffects {
 
         // The guide is downloaded once a day, not on every start or every
         // switch between playlists; a manual refresh still fetches at once.
-        const due = Array.from(epgUrls).filter((url) => !isEpgFetchFresh(url));
+        const due = Array.from(epgUrls).filter(
+            (url) => !isEpgFetchFresh(url) && mayAutoFetchEpg(url)
+        );
         if (due.length > 0) {
             due.forEach((url) => markEpgFetched(url));
             this.fetchPlaylistEpg(due);

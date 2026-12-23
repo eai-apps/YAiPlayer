@@ -1,3 +1,8 @@
+import {
+    setStalkerGuideBackDays,
+    StalkerDayEpgService,
+    stalkerGuideBackDays,
+} from '@iptvnator/portal/stalker/data-access';
 import { DatePipe } from '@angular/common';
 import {
     ChangeDetectionStrategy,
@@ -9,7 +14,7 @@ import {
 } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
     PlaylistEpgToolsService,
     type EpgRefreshTarget,
@@ -193,10 +198,74 @@ export class WorkspaceSyncDialogComponent {
             })[this.screen()]
     );
 
-    private readonly epgDaysLabel = (): string => {
-        const d = Number(this.settings.epgDaysBack?.() ?? 0);
-        return d > 0 ? `: ${d}` : ': auto';
-    };
+    private readonly translate = inject(TranslateService);
+
+    private daysText(days: number): string {
+        if (days === -1) {
+            return this.translate.instant('SETTINGS.EPG_DAYS_AUTO');
+        }
+        return days === 0 || days === 21
+            ? this.translate.instant('SYNC.GUIDE_ALL')
+            : this.translate.instant('SYNC.GUIDE_DAYS', { count: days });
+    }
+
+    /** Guide depth rows; each press takes the next value and stays open. */
+    private guideRows(): Row[] {
+        const row = (
+            icon: string,
+            key: string,
+            values: number[],
+            current: number,
+            set: (next: number) => void
+        ): Row => ({
+            icon,
+            key,
+            value: this.daysText(current),
+            run: () => {
+                set(values[(values.indexOf(current) + 1) % values.length]);
+                this.tick.update((n) => n + 1);
+            },
+        });
+        if (this.data.isStalker) {
+            return [
+                row(
+                    'history',
+                    'SYNC.GUIDE_STALKER',
+                    [0, 3, 7, 14],
+                    stalkerGuideBackDays(),
+                    (next) => {
+                        setStalkerGuideBackDays(next);
+                        this.injector.get(StalkerDayEpgService).clear();
+                    }
+                ),
+            ];
+        }
+        return [
+            row(
+                'history',
+                'SYNC.GUIDE_BACK',
+                [3, 7, 14, -1],
+                Number(this.settings.epgDaysBack?.()) || 3,
+                (next) => this.saveDays({ epgDaysBack: next })
+            ),
+            row(
+                'update',
+                'SYNC.GUIDE_AHEAD',
+                [7, 21, 3],
+                Number(this.settings.epgDaysAhead?.()) || 7,
+                (next) => this.saveDays({ epgDaysAhead: next })
+            ),
+        ];
+    }
+
+    /** The import runs in the main process, which keeps its own copy. */
+    private saveDays(patch: {
+        epgDaysBack?: number;
+        epgDaysAhead?: number;
+    }): void {
+        void this.settings.updateSettings(patch);
+        void window.electron?.updateSettings?.(patch as never);
+    }
 
     readonly rows = computed<Row[]>(() => {
         this.tick();
@@ -226,12 +295,7 @@ export class WorkspaceSyncDialogComponent {
                     hint: 'SYNC.EPG_ALL_HINT',
                     run: fetch('all'),
                 },
-                {
-                    icon: 'event_available',
-                    key: 'SYNC.EPG_KEEP',
-                    value: this.epgDaysLabel(),
-                    run: () => this.cycleDays(),
-                },
+                ...this.guideRows(),
                 {
                     icon: 'cloud_sync',
                     key: 'SYNC.EPG_RESERVE_AUTO',
@@ -266,6 +330,7 @@ export class WorkspaceSyncDialogComponent {
                 { icon: 'rocket_launch', key: 'SYNC.DAILY_STARTUP', value: mark('startup'), run: set('startup') },
                 { icon: 'notifications_active', key: 'SYNC.DAILY_ASK', value: mark('ask'), run: set('ask') },
                 { icon: 'block', key: 'SYNC.DAILY_OFF', value: mark('off'), run: set('off') },
+                ...this.guideRows(),
             ];
         }
         const rows: Row[] = [];
@@ -345,13 +410,5 @@ export class WorkspaceSyncDialogComponent {
     back(): void {
         if (this.screen() === 'main') this.ref.close();
         else this.screen.set('main');
-    }
-
-    private cycleDays(): void {
-        const order = [0, 3, 7, 14];
-        const cur = Number(this.settings.epgDaysBack?.() ?? 0);
-        const next = order[(order.indexOf(cur) + 1) % order.length];
-        this.settings.updateSettings({ epgDaysBack: next });
-        this.tick.update((n) => n + 1);
     }
 }

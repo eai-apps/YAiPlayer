@@ -3,7 +3,10 @@ import {
     EpgRuntimeBridgeService,
     EpgService,
 } from '@iptvnator/epg/data-access';
-import { EpgSourceSettingsService } from '@iptvnator/services';
+import {
+    EpgSourceSettingsService,
+    isGuideRefreshAutomatic,
+} from '@iptvnator/services';
 import { createDevLogger } from '@iptvnator/shared/interfaces';
 import { createLogger } from '@iptvnator/shared/logging';
 
@@ -30,7 +33,9 @@ export async function refreshStartupEpg(
     }
 
     try {
-        const result = await epgBridge.checkFreshness(urls, 12);
+        // Without a daily update only sources with no guide at all are stale.
+        const maxAgeHours = isGuideRefreshAutomatic() ? 12 : 24 * 365 * 10;
+        const result = await epgBridge.checkFreshness(urls, maxAgeHours);
 
         if (!result) {
             await fetchCurrentSources(urls);
