@@ -53,6 +53,9 @@ class VizoShots {
     private lateinit var modes: ShellModes
     private val opened = mutableListOf<Any>()
 
+    /** A remote, not a finger: without this nothing takes the focus. */
+    @org.junit.Before fun remote() = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+
     private fun shot(name: String) {
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("${System.getProperty("shots.dir")}/$name.png")
