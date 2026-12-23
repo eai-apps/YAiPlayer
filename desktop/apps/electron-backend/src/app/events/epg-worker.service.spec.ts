@@ -178,7 +178,7 @@ describe('EpgWorkerService worker lifecycle', () => {
                         '/mock/resources/app.asar.unpacked/node_modules',
                     ],
                     cancelSignal: expect.any(SharedArrayBuffer),
-                    epgDaysAhead: 7,
+                    epgDaysAhead: 21,
                 epgDaysBack: 3,
                 },
             });

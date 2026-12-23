@@ -246,10 +246,10 @@ describe('EpgQueryService single-channel schedule window', () => {
         process.env['IPTVNATOR_E2E_DATA_DIR'] = dataDirectory;
         await shared.initDatabase();
         // Two weeks of history at 30 minutes: 672 ended slots, then a day.
-        seedSlots('long-history', -672, 47);
+        seedSlots('long-history', -1_172, 47);
         seedSlots('long-future', -10, 1_000);
-        seedSlots('weekly-archive', -350, 350);
-        seedSlots('offset-window', -420, 420, 2 * 60_000);
+        seedSlots('weekly-archive', -350, 1_000);
+        seedSlots('offset-window', -600, 600, 2 * 60_000);
         for (const boundary of ['start', 'stop']) {
             seedSlots(`malformed-${boundary}`, 0, 19);
             const malformed = new Database(shared.getDatabasePath());
@@ -289,8 +289,8 @@ describe('EpgQueryService single-channel schedule window', () => {
             'https://guide.example.com/other.xml'
         );
         seed.close();
-        seedSlots('split-history', -600, 47);
-        seedSlots('mixed-formats', -672, 47);
+        seedSlots('split-history', -1_100, 47);
+        seedSlots('mixed-formats', -1_172, 47);
         seedSlots('fractional-slots', 0, 0);
         seedSlots('legacy-winners', 0, 2);
         seedSlots('invalid-intervals-with-archive', 0, 19);

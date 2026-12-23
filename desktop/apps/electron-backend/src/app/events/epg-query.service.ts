@@ -75,9 +75,9 @@ const SQLITE_MAX_BOUND_PARAMETERS = 32_766;
 const CURRENT_PROGRAM_FIXED_PARAMETERS = 7;
 
 /** Maximum distinct programmes in the ordinary single-channel window. */
-export const CHANNEL_SCHEDULE_LIMIT = 1500;
+export const CHANNEL_SCHEDULE_LIMIT = 1000;
 /** Of those, the slots always left for the past (catch-up), nearest first. */
-export const CHANNEL_SCHEDULE_PAST_SLOTS = 750;
+export const CHANNEL_SCHEDULE_PAST_SLOTS = 250;
 export class EpgQueryService {
     constructor(
         private readonly loggerLabel = '[EPG Events]',

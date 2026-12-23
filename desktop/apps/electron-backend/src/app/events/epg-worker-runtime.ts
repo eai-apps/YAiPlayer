@@ -18,7 +18,7 @@ function readEpgWindow(): { epgDaysAhead: number; epgDaysBack: number } {
             epgDaysBack: window.resolveEpgDaysBack(),
         };
     } catch {
-        return { epgDaysAhead: 7, epgDaysBack: 3 };
+        return { epgDaysAhead: 21, epgDaysBack: 3 };
     }
 }
 
