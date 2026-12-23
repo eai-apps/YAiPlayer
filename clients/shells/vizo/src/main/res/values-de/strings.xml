@@ -32,7 +32,7 @@
     <string name="vizo_sport">Sport</string>
     <string name="vizo_downloads">Aufnahmen und Downloads</string>
     <string name="vizo_sync">Kanäle und Programm aktualisieren</string>
-    <string name="vizo_split_hint">▶ oder OK — Vollbild · ◀ — Programm und Archiv · ▲▼ — Kanäle</string>
+    <string name="vizo_split_hint">▶ OK — Vollbild · ◀ — Programm</string>
     <string name="shell_categories_view">Kategorien</string>
     <string name="shell_channels_view">Kanalliste</string>
     <string name="shell_frames">Kachelrahmen</string>

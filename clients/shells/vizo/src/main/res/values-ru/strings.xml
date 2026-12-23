@@ -33,7 +33,7 @@
     <string name="vizo_sport">Спорт</string>
     <string name="vizo_downloads">Записи и загрузки</string>
     <string name="vizo_sync">Обновить каналы и программу</string>
-    <string name="vizo_split_hint">▶ или OK — на весь экран · ◀ — программа и архив · ▲▼ — каналы</string>
+    <string name="vizo_split_hint">▶ OK — весь экран · ◀ — программа</string>
     <string name="shell_categories_view">Вид категорий</string>
     <string name="shell_channels_view">Вид каналов</string>
     <string name="shell_frames">Рамки плиток</string>

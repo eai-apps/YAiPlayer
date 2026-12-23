@@ -53,8 +53,6 @@ class VizoShots {
     private lateinit var modes: ShellModes
     private val opened = mutableListOf<Any>()
 
-    /** A remote, not a finger: without this nothing takes the focus. */
-    @org.junit.Before fun remote() = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
 
     private fun shot(name: String) {
         compose.waitForIdle()
@@ -67,7 +65,7 @@ class VizoShots {
     private fun show(television: Boolean = true, content: @Composable () -> Unit) = compose.setContent {
         ShellModeHost(television, SHOT_PALETTE, animate = false) {
             modes = LocalShellModes.current
-            content()
+            if (television) Remote { content() } else content()
         }
     }
 
@@ -145,3 +143,13 @@ class VizoShots {
         shot("vizo-phone-4-settings")
     }
 }
+
+/** A remote, not a finger: in touch mode nothing takes the focus. */
+@Composable
+private fun Remote(content: @Composable () -> Unit) = androidx.compose.runtime.CompositionLocalProvider(
+    androidx.compose.ui.platform.LocalInputModeManager provides object : androidx.compose.ui.input.InputModeManager {
+        override val inputMode = androidx.compose.ui.input.InputMode.Keyboard
+        override fun requestInputMode(inputMode: androidx.compose.ui.input.InputMode) = true
+    },
+    content = content,
+)

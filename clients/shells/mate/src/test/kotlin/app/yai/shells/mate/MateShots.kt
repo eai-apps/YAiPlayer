@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
@@ -43,8 +44,6 @@ class MateShots {
     private lateinit var modes: ShellModes
     private val opened = mutableListOf<Any>()
 
-    /** A remote, not a finger: without this nothing takes the focus. */
-    @org.junit.Before fun remote() = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
 
     private fun shot(name: String) {
         compose.waitForIdle()
@@ -58,9 +57,9 @@ class MateShots {
         compose.setContent {
             ShellModeHost(true, palette, animate = false) {
                 modes = LocalShellModes.current
-                MateHome(palette, sources, true, MateAction.entries.toSet(), home, true, { opened += "guide" }, { opened += it }, { opened += it }) {
+                Remote { MateHome(palette, sources, true, MateAction.entries.toSet(), home, true, { opened += "guide" }, { opened += it }, { opened += it }) {
                     Box(Modifier.fillMaxSize().focusable())
-                }
+                } }
             }
         }
         compose.waitForIdle()
@@ -88,3 +87,13 @@ class MateShots {
 
     @Test fun empty() { show(false); shot("mate-tv-5-empty") }
 }
+
+/** A remote, not a finger: in touch mode nothing takes the focus. */
+@Composable
+private fun Remote(content: @Composable () -> Unit) = androidx.compose.runtime.CompositionLocalProvider(
+    androidx.compose.ui.platform.LocalInputModeManager provides object : androidx.compose.ui.input.InputModeManager {
+        override val inputMode = androidx.compose.ui.input.InputMode.Keyboard
+        override fun requestInputMode(inputMode: androidx.compose.ui.input.InputMode) = true
+    },
+    content = content,
+)
