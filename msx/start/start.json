@@ -1,6 +1,6 @@
 {
   "name": "YAiPlayer",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "parameter": "menu:https://__MSX_HOST__/msx/menu.json",
   "note": "YAiPlayer",
   "welcome": "none",

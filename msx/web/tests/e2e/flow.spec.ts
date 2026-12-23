@@ -16,6 +16,8 @@ async function login(p: Page) {
 }
 async function playing(p: Page) { await expect.poll(() => p.evaluate(() => { const v = document.querySelector("video"); return v ? v.currentTime : 0; }), { timeout: 30000 }).toBeGreaterThan(0.5); }
 
+async function leave(p: Page) { for (let i = 0; i < 3 && await p.locator(".player").count(); i++) await press(p, "Escape"); await expect(p.locator(".player")).toHaveCount(0); }
+
 test("guest adds a playlist with the mouse and it plays", async ({ page }) => {
   await guest(page);
   await id(page, "ns-add").click();
@@ -29,7 +31,7 @@ test("guest adds a playlist with the mouse and it plays", async ({ page }) => {
   await expect(id(page, "c-0")).toContainText("Канал 1");
   await expect(id(page, "c-0")).toContainText("Передача сейчас");
   await id(page, "c-0").click(); await playing(page);
-  await press(page, "Escape", "Escape");
+  await leave(page);
   await expect(page.locator(".player")).toHaveCount(0);
   expect(await on(page)).toBe("c-0");
   await id(page, "c-1").click(); await playing(page); // raw MPEG-TS
@@ -62,9 +64,9 @@ test("sign in: playlists, favourites, portal and streams come through the relay"
   await expect(page.locator(".hero")).toContainText("Икс 1");
   await expect(page.locator(".shelf", { hasText: "Избранные каналы" })).toContainText("Икс 1");
   await id(page, "h-play").click(); await playing(page);
-  await press(page, "Escape", "Escape");
+  await leave(page);
   await id(page, "nav-movies").click(); await id(page, "v-0").click(); await expect(page.locator(".ti")).toContainText("Кино 1");
-  await id(page, "t-play").click(); await playing(page); await press(page, "Escape", "Escape");
+  await id(page, "t-play").click(); await playing(page); await leave(page);
   await id(page, "nav-series").click(); await id(page, "v-0").click(); await expect(id(page, "e-41")).toContainText("Пилот");
   await id(page, "src").click(); await id(page, "opt-1").click();
   await id(page, "nav-tv").click(); await expect(id(page, "c-0")).toContainText("Портал 7");

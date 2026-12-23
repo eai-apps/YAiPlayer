@@ -19,7 +19,7 @@ export interface Item {
 
 var root: HTMLElement, box: FEl | null = null, v: HTMLVideoElement, osd: FEl, bar: FEl, fill: FEl, time: FEl, title: FEl, sub: FEl, state: FEl, btns: FEl, num: FEl, logo: FEl;
 var item: Item, eng: Engine | null = null, run = 0, tries = 0, hideT = 0, tick = 0, numT = 0, digits = "", direct = "", offEpg: (() => void) | null = null, closed: () => void = function () { /* set on open */ }, opening: () => void = closed;
-var lastSave = 0, used = "";
+var lastSave = 0, used = "", want = false, seenAt = 0, seenT = -1, nudged = 0;
 
 export function initPlayer(r: HTMLElement, onOpen: () => void, onClose: () => void): void { root = r; opening = onOpen; closed = onClose; }
 export function isOpen(): boolean { return !!box; }
@@ -199,12 +199,27 @@ function now(): number { return eng && eng.own ? eng.own.time() : v.currentTime 
 function dur(): number { var d = eng && eng.own ? eng.own.dur() : v.duration; return isFinite(d) ? d : 0; }
 function paused(): boolean { return eng && eng.own ? eng.own.paused() : v.paused; }
 export function play(): void {
+  want = true; seenAt = Date.now(); seenT = -1; nudged = 0;
   if (!eng) return;
   if (eng.own) eng.own.play();
-  else { var p: any = v.play(); if (p && p["catch"]) p["catch"](function () { drawPlay(); wake("p-play"); }); }
+  else { var p: any = v.play(); if (p && p["catch"]) p["catch"](function (e: any) { if (e && e.name === "NotAllowedError") want = false; drawPlay(); wake("p-play"); }); }
   drawPlay();
 }
-export function pause(): void { if (!eng) return; if (eng.own) eng.own.pause(); else v.pause(); drawPlay(); }
+/** A picture that should move but does not: step over a gap, press play again, and at last reconnect. */
+function watchdog(): void {
+  if (!eng || !want || v.seeking) return;
+  var t = now();
+  if (Math.abs(t - seenT) > 0.05) { seenT = t; seenAt = Date.now(); nudged = 0; return; }
+  if (!item.live && dur() && t > dur() - 1.5) return;
+  var still = Date.now() - seenAt;
+  if (still > 2500 * (nudged + 1) && nudged < 3 && !eng.own) {
+    nudged++;
+    var b = v.buffered;
+    for (var i = 0; i < b.length; i++) if (b.end(i) > t + 0.3) { if (b.start(i) > t - 0.01) { try { v.currentTime = b.start(i) + 0.1; } catch (e) { /* not seekable */ } } break; }
+    var p: any = v.play(); if (p && p["catch"]) p["catch"](function () { /* the next step will reconnect */ });
+  } else if (still > 14000 && item.live) { seenAt = Date.now(); lost("stall"); }
+}
+export function pause(): void { want = false; if (!eng) return; if (eng.own) eng.own.pause(); else v.pause(); drawPlay(); }
 export function toggle(): void { if (paused()) play(); else pause(); }
 function seekTo(t: number): void { var d = dur(); t = Math.max(0, d ? Math.min(t, d - 2) : t); if (eng && eng.own) eng.own.seek(t); else try { v.currentTime = t; } catch (e) { /* not seekable */ } progress(); }
 export function seek(by: number): void { if (item.live) return; seekTo(now() + by); wake(); }
@@ -223,6 +238,7 @@ function texts(): void {
 }
 function progress(): void {
   if (!box) return;
+  watchdog();
   var a = 0, text = "";
   if (item.live) {
     var e = item.ch ? nowNext(item.src.id, item.ch).now : null;
