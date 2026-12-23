@@ -101,10 +101,12 @@ fun Modifier.vizoGlass(
     val fill = when {
         lit -> Brush.verticalGradient(listOf(palette.accent.copy(alpha = 0.46f), palette.accent.copy(alpha = 0.20f)))
         selected -> Brush.verticalGradient(listOf(palette.accent.copy(alpha = 0.24f), palette.accent.copy(alpha = 0.10f)))
+        // «Без рамок»: only a breath of glass, so the switch is seen at once.
+        !frame -> Brush.verticalGradient(listOf(palette.text.copy(alpha = 0.045f), palette.text.copy(alpha = 0.03f)))
         else -> Brush.verticalGradient(listOf(palette.text.copy(alpha = 0.105f), palette.text.copy(alpha = 0.045f)))
     }
     val sheen = Brush.verticalGradient(
-        listOf(Color.White.copy(alpha = if (lit) 0.20f else 0.055f), Color.Transparent), endY = size.height * 0.5f,
+        listOf(Color.White.copy(alpha = if (lit) 0.20f else if (frame || selected) 0.055f else 0f), Color.Transparent), endY = size.height * 0.5f,
     )
     val edge = when {
         lit -> Brush.linearGradient(listOf(palette.focus, palette.accent, palette.focus))
