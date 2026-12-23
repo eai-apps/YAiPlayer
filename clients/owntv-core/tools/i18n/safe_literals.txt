@@ -2421,11 +2421,16 @@
 1	log	core/src/main/java/tv/own/owntv/core/epg/GuideCandidates.kt	namedLimitHit=${named.size >= limit} programmeLimitHit=${withProgrammes.size >= limit}
 1	log	core/src/main/java/tv/own/owntv/core/epg/GuideCandidates.kt	queryMs=${queriedAt - startedAt} totalMs=${SystemClock.elapsedRealtime() - startedAt}
 1	log	core/src/main/java/tv/own/owntv/core/epg/GuideCandidates.kt	rankMs=${SystemClock.elapsedRealtime() - startedAt}
+1	log	core/src/main/java/tv/own/owntv/core/epg/GuideOffer.kt	GuideOffer
 1	log	core/src/main/java/tv/own/owntv/core/epg/GuideOffer.kt	daily check: missing=$missing total=$total normal=$normal until=$untilAt
 1	preference-key	core/src/main/java/tv/own/owntv/core/epg/GuideOffer.kt	daily_shown_day
+1	log	core/src/main/java/tv/own/owntv/core/epg/GuideOffer.kt	guide offer: skipped, refreshes by itself
 1	preference-key	core/src/main/java/tv/own/owntv/core/epg/GuideOffer.kt	guide_offer
 1	preference-key	core/src/main/java/tv/own/owntv/core/epg/GuideOffer.kt	missing_floor
 1	preference-key	core/src/main/java/tv/own/owntv/core/epg/GuideOffer.kt	missing_floor_total
+1	log	core/src/main/java/tv/own/owntv/core/epg/GuideOffer.kt	offer check failed
+1	json	core/src/main/java/tv/own/owntv/core/epg/GuideOffer.kt	refused_missing
+1	json	core/src/main/java/tv/own/owntv/core/epg/GuideOffer.kt	refused_total
 1	preference-key	core/src/main/java/tv/own/owntv/core/epg/GuideOffer.kt	weekly_declined_day
 3	technical	core/src/main/java/tv/own/owntv/core/epg/GuideOffer.kt	yyyyMMdd
 1	url	core/src/main/java/tv/own/owntv/core/epg/ServerGuidePlan.kt	$BASE_URL/$SOURCE/channels.json

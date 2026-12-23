@@ -48,7 +48,7 @@ class MateShots {
         compose.onNode(isRoot()).captureRoboImage("${System.getProperty("shots.dir")}/$name.png")
     }
     private fun back() { compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle() }
-    private fun press(vararg keys: Key) = keys.forEach { k -> compose.onNode(isRoot()).performKeyInput { pressKey(k) }; compose.waitForIdle() }
+    private fun press(first: Key, second: Key? = null) = listOfNotNull(first, second).forEach { k -> compose.onNode(isRoot()).performKeyInput { pressKey(k) }; compose.waitForIdle() }
 
     private fun show(sources: Boolean) {
         val home = FocusRequester()

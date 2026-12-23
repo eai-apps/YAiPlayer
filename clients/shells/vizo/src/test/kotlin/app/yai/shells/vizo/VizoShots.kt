@@ -59,7 +59,7 @@ class VizoShots {
     }
 
     private fun androidx.compose.ui.test.junit4.ComposeTestRule.onRoot() = onNode(isRoot())
-    private fun press(vararg keys: Key) = keys.forEach { k -> compose.onRoot().performKeyInput { pressKey(k) }; compose.waitForIdle() }
+    private fun press(first: Key, second: Key? = null) = listOfNotNull(first, second).forEach { k -> compose.onRoot().performKeyInput { pressKey(k) }; compose.waitForIdle() }
 
     private fun show(television: Boolean = true, content: @Composable () -> Unit) = compose.setContent {
         ShellModeHost(television, SHOT_PALETTE, animate = false) {
