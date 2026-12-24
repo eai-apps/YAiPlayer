@@ -2484,7 +2484,6 @@ fun OwnTVShell(
         // Owner 24.12 (п.247): no «Телепрограмма» button over a full-screen picture in Mate either — it only covered the
         // picture. The programme opens with the HUD's own guide key, as in Vizo.
       }
-      }
 
     // Owner 26.11: a profile not opened for 2+ days — offer to refresh its playlists/portals and guides
     // (other profiles are not refreshed in the background). Not over the full-screen player.
