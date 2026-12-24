@@ -186,6 +186,7 @@ fun MobileNavHost(
                         scrollToTop = scrollToTop,
                         onOpenPlayer = { navController.navigate(PLAYER_ROUTE) },
                         vm = if (modes.selected == ShellMode.VIZO) koinViewModel<LiveViewModel>(viewModelStoreOwner = vizoOwner) else koinViewModel(),
+                        onBack = { navController.popBackStack() },
                     )
                     MobileDestination.FAVORITES -> tv.own.owntv.extras.favoriteshub.FavoritesHubMobileScreen(
                         scrollToTop = scrollToTop,
