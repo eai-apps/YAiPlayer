@@ -99,8 +99,8 @@ export function cabinet(env, t) {
 
   async function home(q, chat, uid) {
     const a = await call(uid, "GET", "/account");
-    const n = (pid) => a.sources.filter((s) => s.profileId === pid).length;
-    return say(q, chat, `👤 <b>${esc(a.login)}</b>\nПрофилей: ${a.profiles.length} · плейлистов: ${a.sources.length} · устройств: ${a.devices.length}\n\nВыберите профиль:`, kb(
+    const n = (pid) => a.sources.filter((s) => s.profileId === pid && !s.replaces).length;
+    return say(q, chat, `👤 <b>${esc(a.login)}</b>\nПрофилей: ${a.profiles.length} · плейлистов: ${a.sources.filter((s) => !s.replaces).length} · устройств: ${a.devices.length}\n\nВыберите профиль:`, kb(
       ...a.profiles.map((p) => [B(`${p.isMain ? "⭐" : "👤"} ${cut(p.name)} (${n(p.id)})`, `c:p:${p.id}`)]),
       [B("➕ Новый профиль", "c:pn")],
       [B("📱 Устройства", "c:dev"), B("🔑 Новый пароль", "c:pw")],
@@ -112,7 +112,7 @@ export function cabinet(env, t) {
     const a = await call(uid, "GET", "/account");
     const p = a.profiles.find((x) => x.id === pid);
     if (!p) return home(q, chat, uid);
-    const list = a.sources.filter((s) => s.profileId === pid);
+    const list = a.sources.filter((s) => s.profileId === pid && !s.replaces);
     const wait = list.some((s) => s.pending) ? "\n\n⏳ — появится на приставке и телефоне, когда приложение откроется и синхронизируется (обычно до 5 минут)." : "";
     return say(q, chat, `${p.isMain ? "⭐" : "👤"} <b>${esc(p.name)}</b>\n${list.length ? "Плейлисты и порталы:" : "Здесь пока нет плейлистов."}${wait}`, kb(
       ...list.map((s) => [B(`${s.pending ? "⏳" : ICON[s.type] || "📄"} ${cut(s.name)}`, `c:s:${s.id}`)]),
@@ -122,9 +122,14 @@ export function cabinet(env, t) {
   }
 
   async function source(q, chat, uid, id) {
-    const s = (await call(uid, "GET", "/account")).sources.find((x) => x.id === id);
+    const a = await call(uid, "GET", "/account");
+    const s = a.sources.find((x) => x.id === id);
     if (!s) return home(q, chat, uid);
-    return say(q, chat, `${ICON[s.type] || "📄"} <b>${esc(s.name)}</b>\n${TYPE[s.type] || ""}${s.pending ? "\n⏳ Ждёт синхронизации с устройством" : ""}\n\nАдрес и пароль хранятся зашифрованными, показать их здесь нельзя.`, kb(
+    const owner = a.profiles.find((p) => p.id === s.profileId);
+    const fresh = a.sources.some((x) => x.replaces === id);
+    return say(q, chat, `${ICON[s.type] || "📄"} <b>${esc(s.name)}</b>\n${TYPE[s.type] || ""}${owner ? `\nПрофиль: ${esc(owner.name)}` : ""}${s.pending ? "\n⏳ Ждёт синхронизации с устройством" : fresh ? "\n⏳ Новый адрес ждёт синхронизации с устройством" : ""}\n\nАдрес и пароль хранятся зашифрованными, показать их здесь нельзя.`, kb(
+      ...(s.pending ? [] : [[B(s.type === "xtream" ? "🔗 Изменить адрес и пароль" : s.type === "stalker" ? "🔗 Изменить адрес и MAC" : "🔗 Изменить ссылку", `c:sa:${id}`)]]),
+      ...(a.profiles.length > 1 ? [[B("👥 В другой профиль", `c:mv:${id}`)]] : []),
       [B("✏️ Название", `c:sr:${id}`), B("🗑 Удалить", `c:sd:${id}`)], [B("⬅️ К профилю", `c:p:${s.profileId}`)]));
   }
 
@@ -151,6 +156,27 @@ export function cabinet(env, t) {
       [B("⬅️ К профилю", `c:p:${id}`)]));
     if (cmd === "at" && ASK[extra]) return ask(q, uid, { a: "c", do: "add", id, type: extra },
       `${ICON[extra]} <b>${TYPE[extra]}</b>\n\n${ASK[extra]}\n\n🔒 Сообщение я сразу удалю из чата, данные зашифрую — прочитать их сможет только ваше устройство.`, `c:p:${id}`);
+    if (cmd === "sa") {
+      const s = (await call(uid, "GET", "/account")).sources.find((x) => x.id === id);
+      if (!s || !ASK[s.type]) return home(q, chat, uid);
+      return ask(q, uid, { a: "c", do: "sa", id, pid: s.profileId, type: s.type },
+        `🔗 <b>${esc(s.name)}</b> — новый адрес\n\n${ASK[s.type]}\n\nНазвание, избранное и история останутся прежними.\n🔒 Сообщение я сразу удалю из чата, данные зашифрую.`, `c:s:${id}`);
+    }
+    // Two ids do not fit into a button (64 bytes): the profile goes by the start of its id.
+    if (cmd === "mv") {
+      const a = await call(uid, "GET", "/account");
+      const s = a.sources.find((x) => x.id === id);
+      if (!s) return home(q, chat, uid);
+      return t.show(env, q, `👥 В какой профиль перенести <b>${esc(s.name)}</b>?`, kb(
+        ...a.profiles.filter((p) => p.id !== s.profileId).map((p) => [B(`${p.isMain ? "⭐" : "👤"} ${cut(p.name)}`, `c:mt:${id}:${p.id.slice(0, 12)}`)]),
+        [B("Отмена", `c:s:${id}`)]));
+    }
+    if (cmd === "mt") {
+      const to = (await call(uid, "GET", "/account")).profiles.filter((p) => extra && p.id.startsWith(extra));
+      if (to.length !== 1) return source(q, chat, uid, id);
+      await call(uid, "PATCH", `/sources/${id}`, { profileId: to[0].id });
+      return source(q, chat, uid, id);
+    }
     if (cmd === "pd") return sure(q, "Удалить профиль вместе с его плейлистами? Он исчезнет на всех устройствах.", `c:pdy:${id}`, `c:p:${id}`);
     if (cmd === "sd") return sure(q, "Удалить этот плейлист? Он исчезнет на всех устройствах.", `c:sdy:${id}`, `c:s:${id}`);
     if (cmd === "dd") return sure(q, "Выйти из аккаунта на этом устройстве? Профили и плейлисты аккаунта пропадут с него, в аккаунте они останутся.", `c:ddy:${id}`, "c:dev");
@@ -199,16 +225,23 @@ export function cabinet(env, t) {
 
     async onText(m, st) {
       const chat = m.chat.id, uid = m.from.id, text = (m.text || "").trim();
-      const again = (msg) => t.send(env, chat, `⚠️ ${msg}\n\nПришлите ещё раз.`, kb([B("Отмена", st.do === "add" ? `c:p:${st.id}` : "c:home")]));
+      const again = (msg) => t.send(env, chat, `⚠️ ${msg}\n\nПришлите ещё раз.`, kb([B("Отмена", st.do === "add" ? `c:p:${st.id}` : st.do === "sa" ? `c:s:${st.id}` : "c:home")]));
       try {
-        if (st.do === "add") {
+        if (st.do === "add" || st.do === "sa") {
+          const edit = st.do === "sa";
           await t.api(env, "deleteMessage", { chat_id: chat, message_id: m.message_id });
           const src = parseSource(st.type, text);
           if (src.error) return again(src.error);
           const { publicKey } = await call(uid, "GET", "/account");
           if (!publicKey) return again("У аккаунта ещё нет ключа. Один раз войдите в него на сайте или в приложении.");
-          await call(uid, "POST", "/sources", { profileId: st.id, type: st.type, name: src.name, url: src.url, sealed: await seal(publicKey, src.secret) });
+          await call(uid, "POST", "/sources", {
+            profileId: edit ? st.pid : st.id, type: st.type, name: src.name, url: src.url, sealed: await seal(publicKey, src.secret), ...(edit ? { replaces: st.id } : {}),
+          });
           await t.setState(env, uid, null);
+          if (edit) {
+            await t.send(env, chat, "✅ Новый адрес принят. На приставке и телефоне обновится сам, когда приложение открыто.");
+            return await source(null, chat, uid, st.id);
+          }
           await t.send(env, chat, `✅ «${esc(src.name)}» добавлен. На приставке и телефоне появится сам, когда приложение открыто.`);
           return await profile(null, chat, uid, st.id);
         }
