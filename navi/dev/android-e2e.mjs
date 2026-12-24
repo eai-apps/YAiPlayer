@@ -48,7 +48,7 @@ async function explain() {
         screen: () => [...sh('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml').matchAll(/ text="([^"]+)"/g)].map((m) => m[1]).join(' | ').slice(0, 600),
         install: () => sh('logcat -d -v time | grep -iE "PackageInstaller|INSTALL_FAILED|INSTALL_PARSE" | tail -12'),
         top: () => sh('dumpsys window | grep -E "mCurrentFocus|mFocusedApp"').trim(),
-        requests: () => requests.slice(-12).join(' '),
+        requests: () => asks.slice(-16).join('\n'),
         page: () => Promise.race([page(`location.pathname + ' | ' + (document.querySelector('.native-stage')?.innerText.replace(/\\n/g, ' ') ?? 'no stage') + ' | focus ' + (document.activeElement?.innerText ?? '').slice(0, 60).replace(/\\n/g, ' ')`), wait(4000)]),
         died: () => sh(`logcat -d -v time | grep -E "Killing|has died|lowmemorykiller|Fatal signal|FATAL|Force stopping" | grep -E "${PKG}|webview" | tail -12`),
         mpv: () => sh('logcat -d -v brief | grep -iE "mpv|AndroidRuntime|libav" | grep -vE "ActivityTaskManager|WindowManager|CoreBackPreview|InputManager|Pixel formats|vf:v" | tail -45'),
@@ -100,11 +100,14 @@ if (next && !published) {
     writeFileSync(join(media, 'navi-latest.json'), JSON.stringify({ versionName: 'next', versionCode: 1000, file: 'YAiPlayer-Navi.apk',
         sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length, added: ['Проверка'], fixed: [] }));
 }
+const asks = [];
 const requests = [];
 const seenAt = {};
 const server = createServer((request, response) => {
     const path = new URL(request.url, 'http://x').pathname;
     requests.push(path);
+    asks.push(`${new Date().toISOString().slice(14, 23)} ${path} ${(request.headers['user-agent'] ?? '-').slice(0, 24)}`);
+    if (asks.length > 60) asks.shift();
     if (path === '/list.m3u') return response.writeHead(200, { 'content-type': 'audio/x-mpegurl' }).end(playlist);
     if (path === '/ts' || path === '/pcm') {
         seenAt[path] = Date.now();
@@ -406,6 +409,9 @@ try {
         const before = requests.filter((path) => path === '/pcm').length;
         await press(names[3], '.channel-list-item.active');
         await inPlayer('MpvPlayerActivity');
+        // The engine of the last visit closes first, its sound may still be listed meanwhile.
+        await until(() => requests.filter((path) => path === '/pcm').length > before, 'the remembered player did not ask for it');
+        await wait(2500);
         await playing();
         const opened = requests.filter((path) => path === '/pcm').length - before;
         // Channel up from MPV: the first engine takes over again without the list in between.
