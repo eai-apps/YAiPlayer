@@ -367,6 +367,20 @@
                 </div>
 
                 <div class="embedded-mpv-player__actions">
+                    @if (programmeAvailable()) {
+                        <button
+                            mat-icon-button
+                            type="button"
+                            class="embedded-mpv-player__control-button"
+                            data-test-id="embedded-mpv-programme-button"
+                            (click)="openProgramme()"
+                            [attr.aria-label]="'EPG.FULLSCREEN.PROGRAMME' | translate"
+                            [matTooltip]="'EPG.FULLSCREEN.PROGRAMME' | translate"
+                            matTooltipPosition="above"
+                        >
+                            <mat-icon>event_note</mat-icon>
+                        </button>
+                    }
                     <div
                         class="embedded-mpv-player__volume-group"
                         (pointerenter)="onVolumeHoverEnter()"

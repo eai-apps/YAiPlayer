@@ -84,7 +84,7 @@ export function createXtreamRoutes(): Route[] {
             children: [
                 {
                     path: '',
-                    redirectTo: 'vod',
+                    redirectTo: 'live',
                     pathMatch: 'full',
                 },
                 {

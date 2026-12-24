@@ -11,8 +11,11 @@ import type { Playlist as PlaylistRow } from '@iptvnator/shared/database/schema'
  * before the packaged worker registers its app.asar.unpacked search paths.
  */
 export function readStandaloneSources(Database: typeof BetterSqlite3) {
-    const filename = join(getIptvnatorDataRoot(), 'databases', 'iptvnator.db');
-    if (!existsSync(filename)) return [];
+    const folder = join(getIptvnatorDataRoot(), 'databases');
+    const filename = ['yaiplayer.db', 'iptvnator.db']
+        .map((name) => join(folder, name))
+        .find((path) => existsSync(path));
+    if (!filename) return [];
     const sqlite = new Database(filename, {
         readonly: true,
         fileMustExist: true,

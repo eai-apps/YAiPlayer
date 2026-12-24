@@ -4,7 +4,7 @@
  * packets within the first second; the margin covers slow live starts and
  * HLS audio renditions that begin a segment after the video.
  */
-export const AUDIO_DECODE_MIN_PLAYED_SECONDS = 4;
+export const AUDIO_DECODE_MIN_PLAYED_SECONDS = 1.5;
 
 /**
  * Chromium's per-load media decode counters

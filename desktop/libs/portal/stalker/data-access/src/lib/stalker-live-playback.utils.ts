@@ -1,4 +1,5 @@
 import {
+    stalkerLocaleCookieParts,
     PlaylistMeta,
     STALKER_MAG_USER_AGENT,
     isStalkerStreamCredentialSafe,
@@ -71,8 +72,7 @@ export function buildStalkerExternalPlaybackHeaders(
 
     const cookieParts = [
         `mac=${playlist.macAddress}`,
-        'stb_lang=en_US@rg=dezzzz',
-        'timezone=Europe/Berlin',
+        ...stalkerLocaleCookieParts(),
     ];
     const serialNumber = normalizeStalkerSerialNumber(
         playlist.stalkerSerialNumber

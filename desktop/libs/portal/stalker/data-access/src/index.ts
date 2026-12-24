@@ -10,6 +10,7 @@ export * from './lib/stalker-response-classification';
 export * from './lib/stalker-search-page';
 export * from './lib/stalker-session-store';
 export * from './lib/stalker-watchdog.controller';
+export * from './lib/stalker-day-epg.service';
 export * from './lib/stalker-itv-cache.service';
 export * from './lib/stalker-live-playback.utils';
 export * from './lib/stalker-portal-discovery.service';
@@ -33,3 +34,8 @@ export * from './lib/stalker-itv-genre-loader';
 
 export * from './lib/stalker-second-stream.service';
 export * from './lib/stalker-series-positions';
+export * from './lib/stalker-season-grouping';
+export * from './lib/stalker-season-siblings.service';
+export * from './lib/stalker-archive.service';
+export * from './lib/stalker-genre-names.service';
+export * from './lib/stalker-channel-catalog.service';

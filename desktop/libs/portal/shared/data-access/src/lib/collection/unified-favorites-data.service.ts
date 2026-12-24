@@ -10,8 +10,13 @@ import {
 } from '@iptvnator/shared/interfaces/favorites-sync';
 import { FAVORITES_PLAYLIST_BRIDGE } from '@iptvnator/services/favorites-events';
 import type { ElectronBridgeFavoriteReorderUpdate } from '@iptvnator/shared/interfaces';
-import { inject, Injectable } from '@angular/core';
-import { StalkerCollectionMetadataService } from '@iptvnator/portal/stalker/data-access';
+import { inject, Injectable, Injector } from '@angular/core';
+import {
+    StalkerCollectionMetadataService,
+    StalkerChannelCatalogService,
+    stalkerCatalogNameKey,
+    StalkerGenreNamesService,
+} from '@iptvnator/portal/stalker/data-access';
 import { normalizeXtreamContentTypes } from '@iptvnator/shared/interfaces';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
@@ -45,6 +50,7 @@ import {
     UnifiedCollectionItem,
     xtreamContentType,
     XtreamFavoriteRow,
+    resolveStalkerLiveGenreId,
 } from '@iptvnator/portal/shared/util';
 import {
     XTREAM_DATA_SOURCE,
@@ -73,6 +79,7 @@ type StalkerPortalFavoriteItem = StalkerPortalItem & {
 @Injectable({ providedIn: 'root' })
 export class UnifiedFavoritesDataService {
     private readonly stalkerMetadata = inject(StalkerCollectionMetadataService);
+    private readonly injector = inject(Injector);
     private readonly favoriteSync = inject(FAVORITES_PLAYLIST_BRIDGE);
     private readonly store = inject(Store);
     private readonly dbService = inject(DatabaseService);
@@ -644,6 +651,7 @@ export class UnifiedFavoritesDataService {
                     channelId: channel.id,
                     radio: channel.radio,
                     m3uChannel: channel,
+                    categoryName: channel.group?.title?.trim() || undefined,
                     tvgId: channel.tvg?.id || channel.tvg?.name || channel.name,
                     addedAt: new Date(0).toISOString(),
                     position: index,
@@ -850,6 +858,18 @@ export class UnifiedFavoritesDataService {
         return meta ? this.extractStalkerFavorites(meta, strict) : [];
     }
 
+    private async genreNames(
+        playlist: PlaylistMeta
+    ): Promise<Map<string, string>> {
+        try {
+            return await this.injector
+                .get(StalkerGenreNamesService)
+                .names(playlist);
+        } catch {
+            return new Map<string, string>();
+        }
+    }
+
     private async extractStalkerFavorites(
         meta: PlaylistMeta,
         strict = false
@@ -869,10 +889,80 @@ export class UnifiedFavoritesDataService {
             throw new Error('Favorite source is unavailable');
         if (playlist) playlist = await this.favoriteSync.project(playlist);
         if (playlist) playlist = this.stalkerMetadata.project(playlist);
-        const favs = Array.isArray(playlist?.favorites)
+        let favs = Array.isArray(playlist?.favorites)
             ? playlist.favorites.filter(isStalkerItem)
             : [];
+        // Favourites that came from the set-top boxes hold only an id and a
+        // name. Their genre, archive flag and command come from the portal's
+        // own channel list, so they sort into categories and show the archive
+        // mark like the same channel added here.
+        if (
+            playlist &&
+            favs.some(
+                (fav) =>
+                    !isStalkerRadioItem(fav) &&
+                    stalkerFavoriteRowIdentity(fav, false).kind === 'live' &&
+                    // A favourite from an Android box may carry its genre yet
+                    // no archive flag: it still needs the portal's own row.
+                    (!resolveStalkerLiveGenreId({
+                        stalkerItem: fav,
+                        categoryId: fav.category_id,
+                    }) ||
+                        ['enable_tv_archive', 'tv_archive', 'archive'].every(
+                            (key) => {
+                                const value = (
+                                    fav as unknown as Record<string, unknown>
+                                )[key];
+                                return (
+                                    value === undefined ||
+                                    value === null ||
+                                    value === ''
+                                );
+                            }
+                        ))
+            )
+        ) {
+            try {
+                const catalog = await this.injector
+                    .get(StalkerChannelCatalogService)
+                    .channels(playlist);
+                if (catalog.size) {
+                    let matched = 0;
+                    favs = favs.map((fav) => {
+                        if (isStalkerRadioItem(fav)) return fav;
+                        const id = String(
+                            stalkerFavoriteRowIdentity(fav, false).providerId ??
+                                fav.id ??
+                                ''
+                        );
+                        const row =
+                            catalog.get(id) ??
+                            catalog.get(
+                                stalkerCatalogNameKey(extractStalkerItemTitle(fav))
+                            );
+                        if (row) matched += 1;
+                        return StalkerChannelCatalogService.fill(
+                            fav as unknown as Record<string, unknown>,
+                            row
+                        ) as unknown as typeof fav;
+                    });
+                    console.warn(
+                        `[stalker] favorites matched in catalog: ${matched}/${favs.length}`
+                    );
+                } else {
+                    console.warn(
+                        '[stalker] favorites: portal channel catalog is empty'
+                    );
+                }
+            } catch {
+                /* decoration only */
+            }
+        }
         const shared = this.favoriteSync.active();
+        const genreNames =
+            playlist && favs.some((fav) => !isStalkerRadioItem(fav))
+                ? await this.genreNames(playlist)
+                : new Map<string, string>();
 
         return favs.map((fav, index) => {
             const { kind, providerId, rowId } = stalkerFavoriteRowIdentity(
@@ -917,6 +1007,20 @@ export class UnifiedFavoritesDataService {
                 stalkerMacAddress: playlist?.macAddress,
                 categoryId: fav.category_id,
                 stalkerItem: fav,
+                categoryName:
+                    ct === 'live' && !isRadio
+                        ? genreNames.get(
+                              String(
+                                  resolveStalkerLiveGenreId({
+                                      stalkerItem: fav,
+                                      categoryId: fav.category_id,
+                                  }) ?? ''
+                              )
+                          )
+                        : undefined,
+                ...(ct === 'live' && !isRadio
+                    ? stalkerFavoriteArchive(fav)
+                    : {}),
                 addedAt:
                     normalizeStalkerDate(fav.added_at) ||
                     new Date(0).toISOString(),
@@ -1132,4 +1236,27 @@ export class UnifiedFavoritesDataService {
             ? window.electron
             : undefined;
     }
+}
+
+/**
+ * Catch-up of a saved Stalker channel, in days, from the portal's own fields
+ * (`enable_tv_archive` / `archive` / `tv_archive`; `tv_archive_duration` is
+ * in hours), so a favourite shows the archive mark like the channel list.
+ */
+function stalkerFavoriteArchive(
+    fav: unknown
+): { tvArchive: number; tvArchiveDuration: number } | Record<string, never> {
+    const row = (fav ?? {}) as Record<string, unknown>;
+    const flagged = ['enable_tv_archive', 'archive', 'tv_archive'].some(
+        (key) => (Number(row[key]) || 0) > 0
+    );
+    if (!flagged) return {};
+    const raw = Number(row['tv_archive_duration']);
+    const days =
+        !Number.isFinite(raw) || raw <= 0
+            ? 7
+            : raw < 24
+              ? Math.round(raw)
+              : Math.max(1, Math.floor(raw / 24));
+    return { tvArchive: 1, tvArchiveDuration: days };
 }

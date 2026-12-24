@@ -17,7 +17,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatIcon } from '@angular/material/icon';
 import { MatTooltip } from '@angular/material/tooltip';
 import { normalizeDateLocale } from '@iptvnator/pipes';
-import { injectTranslationTick } from '@iptvnator/services';
+import { SettingsStore, injectTranslationTick } from '@iptvnator/services';
 import { EpgProgram } from '@iptvnator/shared/interfaces';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import {
@@ -110,6 +110,18 @@ export class EpgListViewComponent {
     private readonly destroyRef = inject(DestroyRef);
     private readonly programmeDialog = inject(EpgProgrammeDialogService);
     private readonly translate = inject(TranslateService);
+    private readonly settingsStore = inject(SettingsStore, { optional: true });
+
+    /** YAiPlayer: the programme can be read as a grid or as a scrolling list. */
+    readonly canSwitchView = computed(
+        () => typeof this.settingsStore?.updateSettings === 'function'
+    );
+
+    toggleEpgView(): void {
+        const next =
+            this.settingsStore?.epgViewMode?.() === 'list' ? 'timeline' : 'list';
+        void this.settingsStore?.updateSettings({ epgViewMode: next });
+    }
 
     readonly list = viewChild<ElementRef<HTMLElement>>('list');
     readonly nowMs = signal(Date.now());
@@ -252,6 +264,37 @@ export class EpgListViewComponent {
     stepDay(direction: EpgDateNavigationDirection): void {
         this.commitDay(shiftEpgDateKey(this.viewDayKey(), direction));
         this.scroll.resetListScroll();
+    }
+
+    private lastWheelStepAt = 0;
+
+    /**
+     * Wheel past the end of the list moves to the next day (forward = future),
+     * past the start to the previous one (back = archive).
+     */
+    onListWheel(event: WheelEvent): void {
+        const el = this.list()?.nativeElement;
+        if (!el || Math.abs(event.deltaY) < 4) return;
+        const atTop = el.scrollTop <= 0;
+        const atBottom =
+            el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+        const direction: EpgDateNavigationDirection | null =
+            event.deltaY > 0 && atBottom
+                ? 'next'
+                : event.deltaY < 0 && atTop
+                  ? 'prev'
+                  : null;
+        if (!direction) return;
+        const now = Date.now();
+        if (now - this.lastWheelStepAt < 450) return;
+        this.lastWheelStepAt = now;
+        this.stepDay(direction);
+        if (direction === 'prev') {
+            setTimeout(() => {
+                const list = this.list()?.nativeElement;
+                if (list) list.scrollTop = list.scrollHeight;
+            }, 60);
+        }
     }
 
     jumpToNow(): void {

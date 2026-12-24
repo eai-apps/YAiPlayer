@@ -42,6 +42,7 @@ import {
     hasStalkerLinkFlagEvidence,
     shouldResolveMovieFileId,
     resolveStalkerPlaybackLink,
+    resolveStalkerVodLinkWithFallbacks,
     type StalkerLinkFlagSource,
 } from '../utils';
 
@@ -54,6 +55,9 @@ type StalkerPlayableItem = StalkerPortalItem &
 /**
  * Playback/link/player concern methods.
  */
+/** The Android player's default User-Agent for films and episodes. */
+const STALKER_VOD_USER_AGENT = 'VLC/3.0.20 LibVLC/3.0.20';
+
 export function withStalkerPlayer() {
     const logger = createLogger('withStalkerPlayer');
 
@@ -199,6 +203,7 @@ export function withStalkerPlayer() {
                         throw new Error('nothing_to_play');
                     }
 
+                    const originalCmd = cmdToUse;
                     if (
                         !isStalkerSeriesFlag(item?.is_series) &&
                         shouldResolveMovieFileId(item, cmdToUse)
@@ -208,21 +213,25 @@ export function withStalkerPlayer() {
                             requestDeps,
                             playlist,
                             itemId
-                        );
+                        ).catch(() => null);
                         if (fileId) {
                             cmdToUse = `/media/file_${fileId}.mpg`;
                         }
                     }
 
                     const { streamUrl, requiresFreshStreamUrl } =
-                        await resolveStalkerPlaybackLink(requestDeps, {
-                            playlist,
-                            selectedContentType:
-                                storeState.selectedContentType(),
-                            cmd: cmdToUse,
-                            series: episodeNum,
-                            linkFlags: item,
-                        });
+                        await resolveStalkerVodLinkWithFallbacks(
+                            requestDeps,
+                            {
+                                playlist,
+                                selectedContentType:
+                                    storeState.selectedContentType(),
+                                cmd: cmdToUse,
+                                series: episodeNum,
+                                linkFlags: item,
+                            },
+                            originalCmd
+                        );
 
                     recordRecent(streamUrl, item, cmd, thumbnail, title);
 
@@ -231,40 +240,34 @@ export function withStalkerPlayer() {
                     const selectedItemId =
                         normalizeStalkerEntityIdAsNumber(item?.id) ?? 0;
 
-                    // VOD and series streams sit behind the same portal gate
-                    // as ITV: without the mac cookie/Bearer token an
-                    // auth-enforcing portal answers 403 (they previously
-                    // carried no portal headers at all — audit finding 5).
-                    const token = stalkerSession.getCachedToken(playlist._id);
-                    const headers = buildStalkerExternalPlaybackHeaders(
-                        playlist,
-                        token,
-                        streamUrl
-                    );
-                    const crossOriginStream = isCrossOriginStalkerStream(
-                        playlist,
-                        streamUrl
-                    );
-                    const portalOrigin = getStalkerPortalOrigin(playlist);
+                    // Films and episodes are played the way the Android player
+                    // does it: the link create_link minted already carries its
+                    // own access token, and the file server gets only a plain
+                    // player User-Agent (the source's own one when set) and the
+                    // source's Referer. The portal's mac cookie, Bearer token
+                    // and MAG headers are NOT sent to the file server — that
+                    // is what made it refuse the stream ("loading failed")
+                    // while the same film plays on Android.
+                    const vodUserAgent =
+                        playlist.userAgent?.trim() || STALKER_VOD_USER_AGENT;
+                    const headers: Record<string, string> = {
+                        'User-Agent': vodUserAgent,
+                    };
+                    const vodReferer = playlist.referrer?.trim() || undefined;
+                    if (vodReferer) headers['Referer'] = vodReferer;
 
                     return {
                         streamUrl,
                         requiresFreshStreamUrl:
                             isEpisode || requiresFreshStreamUrl,
+                        preferEmbeddedMpv: true,
                         title: title ?? '',
                         thumbnail,
                         startTime,
                         headers,
-                        userAgent:
-                            headers['User-Agent'] ||
-                            playlist.userAgent ||
-                            STALKER_MAG_USER_AGENT,
-                        referer: crossOriginStream
-                            ? undefined
-                            : playlist.referrer || portalOrigin,
-                        origin: crossOriginStream
-                            ? undefined
-                            : playlist.origin || portalOrigin,
+                        userAgent: vodUserAgent,
+                        referer: vodReferer,
+                        origin: undefined,
                         catalogIdentity:
                             !isEpisode &&
                             item?.id != null &&

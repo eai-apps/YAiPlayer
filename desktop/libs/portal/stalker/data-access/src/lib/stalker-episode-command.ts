@@ -77,5 +77,22 @@ export async function resolveStalkerEpisodeCommand(
         }
         return cmd;
     }
+    // Like the Android player: the first file the portal lists for the
+    // episode, without the strict flags above (panels differ in how they
+    // fill is_file / video_id / series_id).
+    for (const value of rows) {
+        const file = object(value);
+        const cmd = command(file?.['cmd']);
+        if (!file || !cmd) continue;
+        if (file['is_episode'] === true || file['is_season'] === true) continue;
+        if (file['file_type'] != null && file['file_type'] !== 'video')
+            continue;
+        const fileId = String(file['id'] ?? '');
+        if (file['protocol'] === 'custom' && /^[1-9]\d*$/.test(fileId)) {
+            return `/media/file_${fileId}.mpg`;
+        }
+        if (file['protocol'] === 'custom') continue;
+        return cmd;
+    }
     throw new Error('nothing_to_play');
 }

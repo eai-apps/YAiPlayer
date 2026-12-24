@@ -299,7 +299,9 @@ export default class EpgEvents {
         channelId: string,
         options?: ElectronBridgeEpgLookupOptions
     ): Promise<EpgProgram[]> {
-        return epgQueryService.getChannelPrograms(channelId, options);
+        return epgQueryService.getChannelPrograms(channelId, options, {
+            dropStale: true,
+        });
     }
 
     private static async handleGetCurrentProgramsBatch(

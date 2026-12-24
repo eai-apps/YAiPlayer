@@ -21,6 +21,7 @@ import type { AppDatabase } from '../database/database.types';
 import { isEpgBatchFastPathEnabled } from '../database/operations/epg-mapping.operations';
 import { chunkValues } from '../database/operations/operation-control';
 import * as schema from '../database/schema';
+import { dropStaleOverlaps } from './epg-overlap';
 import {
     indexEpgChannelCandidates,
     resolveEpgChannelCandidate,
@@ -49,6 +50,7 @@ interface EpgProgramSelectRow {
     iconUrl: string | null;
     rating: string | null;
     episodeNum: string | null;
+    sourceUrl: string | null;
 }
 
 type EpgDatabase = AppDatabase;
@@ -73,7 +75,7 @@ const SQLITE_MAX_BOUND_PARAMETERS = 32_766;
 const CURRENT_PROGRAM_FIXED_PARAMETERS = 7;
 
 /** Maximum distinct programmes in the ordinary single-channel window. */
-export const CHANNEL_SCHEDULE_LIMIT = 500;
+export const CHANNEL_SCHEDULE_LIMIT = 1000;
 /** Of those, the slots always left for the past (catch-up), nearest first. */
 export const CHANNEL_SCHEDULE_PAST_SLOTS = 250;
 export class EpgQueryService {
@@ -93,7 +95,9 @@ export class EpgQueryService {
 
     async getChannelPrograms(
         channelId: string,
-        options: ElectronBridgeEpgLookupOptions = {}
+        options: ElectronBridgeEpgLookupOptions = {},
+        /** The on-screen list: hide rows a newer schedule has replaced. */
+        view: { dropStale?: boolean } = {}
     ): Promise<EpgProgram[]> {
         try {
             const db = await this.getDb();
@@ -114,7 +118,7 @@ export class EpgQueryService {
 
             const now = this.toAiringInstantIso(options.nowMs);
             const archiveDays = options.archiveDays ?? 0;
-            const selectSchedule = async (id: string) => {
+            const readSchedule = async (id: string) => {
                 const programs = await this.selectChannelScheduleWindow(
                     db,
                     id,
@@ -131,6 +135,13 @@ export class EpgQueryService {
                     now,
                     { archiveDays, legacyOnly: true }
                 );
+            };
+
+            const selectSchedule = async (id: string) => {
+                const rows = await readSchedule(id);
+                return view.dropStale
+                    ? this.withoutStaleOverlaps(db, id, rows)
+                    : rows;
             };
 
             let results = await selectSchedule(trimmedChannelId);
@@ -641,6 +652,37 @@ export class EpgQueryService {
         return [...past, ...upcoming.slice(0, upcomingSlots)].sort(
             (a, b) => Date.parse(a.start) - Date.parse(b.start)
         );
+    }
+
+    private async withoutStaleOverlaps(
+        db: EpgDatabase,
+        channelId: string,
+        rows: EpgProgramSelectRow[]
+    ): Promise<EpgProgramSelectRow[]> {
+        const filtered = dropStaleOverlaps(rows);
+        if (
+            filtered.length === rows.length ||
+            new Set(rows.map((row) => row.sourceUrl)).size < 2
+        ) {
+            return filtered;
+        }
+        try {
+            const sources = await db
+                .select()
+                .from(schema.epgChannelSources)
+                .where(eq(schema.epgChannelSources.channelId, channelId));
+            return dropStaleOverlaps(
+                rows,
+                new Map(
+                    sources.map((source) => [
+                        source.sourceUrl,
+                        String(source.updatedAt ?? ''),
+                    ])
+                )
+            );
+        } catch {
+            return filtered;
+        }
     }
 
     private async selectCurrentProgramsForChannelIds(

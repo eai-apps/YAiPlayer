@@ -66,6 +66,7 @@ export const APP_UPDATE_CHECK_ON_STARTUP = 'APP_UPDATE_CHECK_ON_STARTUP';
  */
 export const TRUSTED_LOCAL_EPG_SOURCES = 'TRUSTED_LOCAL_EPG_SOURCES';
 
+
 /**
  * Extra libmpv options for embedded sessions, one "key=value" per line, as
  * typed in Settings > Playback. Mirrored here by the SETTINGS_UPDATE handler

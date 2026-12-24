@@ -1,7 +1,11 @@
 <!-- No brand mark: it linked to the page the first workspace link opens.
      The page's Back lives in the header's leading slot. -->
 <aside class="app-rail" [class.is-macos]="isMacOS()">
-    <app-workspace-shell-rail-links [links]="workspaceLinks()" />
+    <app-workspace-shell-rail-links
+        activeClass="is-active"
+        [selectedSection]="selectedSection()"
+        [links]="workspaceLinks()"
+    />
 
     @if (primaryContextLinks().length > 0) {
         <div class="rail-context-region" [class]="railProviderClass()">
@@ -18,6 +22,37 @@
                     [selectedSection]="selectedSection()"
                     [links]="secondaryContextLinks()"
                 />
+            }
+        </div>
+    }
+
+    @if (radioAvailable || syncAvailable()) {
+        <div class="rail-context-region rail-extras">
+            @if (radioAvailable) {
+                <button
+                    type="button"
+                    class="rail-shortcut nav-item"
+                    [matTooltip]="'WORKSPACE.SHELL.RADIO' | translate"
+                    [matTooltipPosition]="'right'"
+                    [attr.aria-label]="'WORKSPACE.SHELL.RADIO' | translate"
+                    data-test-id="rail-radio"
+                    (click)="openRadio()"
+                >
+                    <mat-icon aria-hidden="true">radio</mat-icon>
+                </button>
+            }
+            @if (syncAvailable()) {
+                <button
+                    type="button"
+                    class="rail-shortcut nav-item"
+                    [matTooltip]="'WORKSPACE.SHELL.SYNC_MENU' | translate"
+                    [matTooltipPosition]="'right'"
+                    [attr.aria-label]="'WORKSPACE.SHELL.SYNC_MENU' | translate"
+                    data-test-id="rail-sync-menu"
+                    (click)="openSync()"
+                >
+                    <mat-icon aria-hidden="true">sync</mat-icon>
+                </button>
             }
         </div>
     }

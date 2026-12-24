@@ -243,6 +243,7 @@ export function buildStalkerSelectedVodItem(
         id: readStalkerVodId(item) ?? '',
         cmd: toStringOrFallback(item.cmd),
         series: item.series,
+        ...(item.yai_seasons?.length ? { yai_seasons: item.yai_seasons } : {}),
         has_files: item.has_files,
         use_http_tmp_link: item.use_http_tmp_link,
         use_load_balancing: item.use_load_balancing,

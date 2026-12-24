@@ -226,3 +226,24 @@
         (openInPlaylistRequested)="onOpenInPlaylistRequested($event)"
     />
 </ng-template>
+
+<ng-template #fullscreenProgramme let-close="close">
+    <app-epg-list-view
+        [programs]="timelinePrograms()"
+        [offsetMinutes]="epgOffsetMinutes()"
+        [channelName]="timelineChannelName()"
+        [channelLogo]="timelineChannelLogo()"
+        [archiveContextKey]="archiveContextKey()"
+        [archivePlaybackAvailable]="timelineArchiveAvailable()"
+        [archiveDays]="timelineArchiveDays()"
+        [activeProgram]="activeTimeshiftProgram()"
+        [isLivePlayback]="!activeTimeshift()"
+        [selectedDate]="selectedLiveEpgDate()"
+        [collapsed]="false"
+        [summary]="liveEpgPanelSummary()"
+        [summaryLabelKey]="liveEpgPanelSummaryLabelKey()"
+        (programActivated)="onTimelineProgramActivated($event); close()"
+        (returnToLive)="returnToLivePlayback(); close()"
+        (selectedDateChange)="onLiveEpgSelectedDateChange($event)"
+    />
+</ng-template>

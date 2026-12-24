@@ -64,6 +64,14 @@ export class SettingsEpgSectionComponent {
 
     readonly epgUrl = input.required<FormArray>();
     readonly isClearingEpgData = input(false);
+    /** Disk space the guide takes; null hides the line. */
+    readonly epgBytes = input<number | null>(null);
+
+    formatBytes(bytes: number): string {
+        if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+        if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} MB`;
+        return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    }
     readonly sourceActionsUnavailable = input(false);
     readonly canBrowseFiles = input(false);
     readonly epgViewModeOptions = input.required<EpgViewModeOption[]>();

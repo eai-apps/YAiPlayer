@@ -102,8 +102,21 @@ async function afterLoginShellPathIfProbing<T>(check: () => T): Promise<T> {
     return check();
 }
 
+let supportLogged = '';
 handleEmbeddedMpv(EMBEDDED_MPV_SUPPORT, () =>
-    afterLoginShellPathIfProbing(() => getService().getSupport())
+    afterLoginShellPathIfProbing(() => {
+        const support = getService().getSupport();
+        // One line per distinct answer: on a machine where the fallback to
+        // MPV never happens, this says whether the engine was even usable.
+        const line = `supported=${support.supported} platform=${
+            support.platform ?? process.platform
+        } arch=${process.arch}${support.reason ? ` reason=${support.reason}` : ''}`;
+        if (line !== supportLogged) {
+            supportLogged = line;
+            console.warn(`[Embedded MPV] support check: ${line}`);
+        }
+        return support;
+    })
 );
 
 handleEmbeddedMpv(EMBEDDED_MPV_PREPARE, () =>
@@ -167,10 +180,18 @@ handleEmbeddedMpv(
         latestLoadBySession.set(sessionId, load);
         // Some reseller stream servers answer 401 to the QtEmbedded MAG UA;
         // reconnects reload the adapted playback, so they keep the short UA.
-        const source = await adaptEmbeddedStreamUserAgent(playback);
+        // A single-use link (Stalker movies/episodes) is spent by any extra
+        // request, so neither the User-Agent lookup nor the HLS redirect
+        // lookup may touch it: MPV must be the first and only reader.
+        const singleUse = playback.preferEmbeddedMpv === true;
+        const source = singleUse
+            ? playback
+            : await adaptEmbeddedStreamUserAgent(playback);
         // libmpv resolves relative HLS URIs against the pre-redirect URL
         // (#1688), so hand it the redirect target instead.
-        const resolved = await resolveHlsRedirectForEmbeddedMpv(source);
+        const resolved = singleUse
+            ? source
+            : await resolveHlsRedirectForEmbeddedMpv(source);
         if (latestLoadBySession.get(sessionId) !== load) {
             return;
         }

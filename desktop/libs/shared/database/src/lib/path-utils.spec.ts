@@ -5,7 +5,14 @@ jest.mock('os', () => ({
     homedir: () => homedirMock(),
 }));
 
-import { existsSync, mkdtempSync, rmSync } from 'fs';
+import {
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readFileSync,
+    rmSync,
+    writeFileSync,
+} from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import {
@@ -16,6 +23,7 @@ import {
     getIptvnatorDataRoot,
     getIptvnatorDatabaseDirectory,
     getIptvnatorDatabasePath,
+    migrateLegacyDataRoot,
 } from './path-utils';
 
 describe('path-utils', () => {
@@ -53,7 +61,7 @@ describe('path-utils', () => {
         expect(getIptvnatorDataRoot()).toBe(dataDir);
         expect(existsSync(dataDir)).toBe(true);
         expect(getIptvnatorDatabasePath()).toBe(
-            join(dataDir, 'databases', 'iptvnator.db')
+            join(dataDir, 'databases', 'yaiplayer.db')
         );
     });
 
@@ -63,10 +71,10 @@ describe('path-utils', () => {
         process.env['IPTVNATOR_SOURCE_PROFILE'] = profile;
         process.env[IPTVNATOR_DATA_DIR_ENV] = tempRoot;
         try {
-            expect(getIptvnatorDatabasePath()).toBe(join(tempRoot, 'server-profiles', profile, 'databases', 'iptvnator.db'));
+            expect(getIptvnatorDatabasePath()).toBe(join(tempRoot, 'server-profiles', profile, 'databases', 'yaiplayer.db'));
             expect(getIptvnatorDataRoot()).toBe(tempRoot);
             process.env['IPTVNATOR_SOURCE_PROFILE'] = '../outside';
-            expect(getIptvnatorDatabasePath()).toBe(join(tempRoot, 'databases', 'iptvnator.db'));
+            expect(getIptvnatorDatabasePath()).toBe(join(tempRoot, 'databases', 'yaiplayer.db'));
         } finally {
             if (previous === undefined) delete process.env['IPTVNATOR_SOURCE_PROFILE'];
             else process.env['IPTVNATOR_SOURCE_PROFILE'] = previous;
@@ -85,7 +93,7 @@ describe('path-utils', () => {
         process.env[IPTVNATOR_DATA_DIR_ENV] = '   ';
 
         expect(getIptvnatorDataRoot()).toBe(
-            join(tempRoot, 'home', '.iptvnator')
+            join(tempRoot, 'home', '.yaiplayer')
         );
     });
 
@@ -97,10 +105,10 @@ describe('path-utils', () => {
         expect(existsSync(e2eDataDir)).toBe(true);
     });
 
-    it('falls back to ~/.iptvnator when the env override is blank', () => {
+    it('falls back to ~/.yaiplayer when the env override is blank', () => {
         process.env[IPTVNATOR_E2E_DATA_DIR_ENV] = '   ';
 
-        const expectedRoot = join(tempRoot, 'home', '.iptvnator');
+        const expectedRoot = join(tempRoot, 'home', '.yaiplayer');
 
         expect(getIptvnatorDataRoot()).toBe(expectedRoot);
         expect(existsSync(expectedRoot)).toBe(true);
@@ -115,7 +123,7 @@ describe('path-utils', () => {
         expect(databaseDirectory).toBe(join(e2eDataDir, 'databases'));
         expect(existsSync(databaseDirectory)).toBe(true);
         expect(getIptvnatorDatabasePath()).toBe(
-            join(e2eDataDir, 'databases', 'iptvnator.db')
+            join(e2eDataDir, 'databases', 'yaiplayer.db')
         );
     });
 
@@ -135,5 +143,50 @@ describe('path-utils', () => {
         expect(configDirectory).toBe(join(e2eDataDir, 'config'));
         expect(existsSync(userDataPath as string)).toBe(true);
         expect(existsSync(configDirectory as string)).toBe(true);
+    });
+
+    describe('YaiPlayer data folder', () => {
+        const home = () => join(tempRoot, 'home');
+        const seedLegacy = () => {
+            const db = join(home(), '.iptvnator', 'databases');
+            mkdirSync(db, { recursive: true });
+            writeFileSync(join(db, 'iptvnator.db'), 'sqlite-bytes');
+            writeFileSync(join(home(), '.iptvnator', 'settings.json'), '{}');
+        };
+
+        it('keeps using ~/.iptvnator until a verified copy exists', () => {
+            seedLegacy();
+            expect(getIptvnatorDataRoot()).toBe(join(home(), '.iptvnator'));
+        });
+
+        it('copies ~/.iptvnator once and never touches the old folder', () => {
+            seedLegacy();
+            migrateLegacyDataRoot();
+            expect(getIptvnatorDataRoot()).toBe(join(home(), '.yaiplayer'));
+            expect(readFileSync(join(home(), '.yaiplayer', 'databases', 'iptvnator.db'), 'utf8')).toBe('sqlite-bytes');
+            expect(readFileSync(join(home(), '.iptvnator', 'databases', 'iptvnator.db'), 'utf8')).toBe('sqlite-bytes');
+            // A second start does not copy again over newer data.
+            writeFileSync(join(home(), '.yaiplayer', 'databases', 'iptvnator.db'), 'newer');
+            migrateLegacyDataRoot();
+            expect(readFileSync(join(home(), '.yaiplayer', 'databases', 'iptvnator.db'), 'utf8')).toBe('newer');
+        });
+
+        it('postpones the copy while the old database is open', () => {
+            seedLegacy();
+            writeFileSync(join(home(), '.iptvnator', 'databases', 'iptvnator.db-wal'), 'pending');
+            const lines: string[] = [];
+            migrateLegacyDataRoot((line) => lines.push(line));
+            expect(lines.join()).toContain('postponed');
+            expect(getIptvnatorDataRoot()).toBe(join(home(), '.iptvnator'));
+        });
+
+        it('replaces a half-finished copy left by an interrupted start', () => {
+            seedLegacy();
+            mkdirSync(join(home(), '.yaiplayer'), { recursive: true });
+            writeFileSync(join(home(), '.yaiplayer', 'partial'), 'x');
+            migrateLegacyDataRoot();
+            expect(existsSync(join(home(), '.yaiplayer', 'partial'))).toBe(false);
+            expect(getIptvnatorDataRoot()).toBe(join(home(), '.yaiplayer'));
+        });
     });
 });

@@ -204,6 +204,11 @@
     [stage]="fullscreenSurface"
     [enabled]="channelPanelAvailable()"
 />
+<app-fullscreen-programme-panel
+    [stage]="fullscreenSurface"
+    [enabled]="true"
+    [buttonEnabled]="channelPanelAvailable()"
+/>
 
 @let androidLinkStatus = recoveryActions.androidLinkStatus();
 @if (androidPlayback.isShell) {

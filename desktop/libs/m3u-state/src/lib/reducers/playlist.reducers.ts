@@ -28,6 +28,13 @@ function retainPersonalProjection(current?: PlaylistMeta) {
 }
 
 export const playlistReducers = [
+    on(
+        PlaylistActions.setAccountProfileFilter,
+        (state, action): PlaylistState => ({
+            ...state,
+            playlists: { ...state.playlists, accountFilter: action.filter },
+        })
+    ),
     on(PlaylistActions.personalScopeChanged, (state): PlaylistState => ({
         ...state,
         favoritesReady: [],
@@ -264,6 +271,9 @@ export const playlistReducers = [
                             : {}),
                         ...(p.origin !== undefined ? { origin: p.origin } : {}),
                         // An M3U source edited in the details dialog (#1677).
+                        ...(p.updateDate != null
+                            ? { updateDate: p.updateDate }
+                            : {}),
                         ...(p.url != null ? { url: p.url } : {}),
                         ...(p.filePath != null ? { filePath: p.filePath } : {}),
                         ...(p.serverUrl != null

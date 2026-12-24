@@ -33,7 +33,18 @@ export function extractStalkerItemTitle(
     item: StalkerPortalItem | Record<string, unknown>
 ): string {
     const raw = item as Record<string, unknown>;
-    return String(raw['title'] ?? raw['o_name'] ?? raw['name'] ?? 'Unknown');
+    const title = String(
+        raw['title'] ?? raw['o_name'] ?? raw['name'] ?? 'Unknown'
+    );
+    // Some portals put HTML in titles (a coloured "HD" span, a stray
+    // closing tag); show only the text, as the Android player does.
+    return (
+        title
+            .replace(/<[^>]*>/g, '')
+            .replace(/&nbsp;/g, ' ')
+            .replace(/&amp;/g, '&')
+            .trim() || title
+    );
 }
 
 /**

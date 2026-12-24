@@ -24,6 +24,7 @@ import {
     signal,
     viewChild,
 } from '@angular/core';
+import { PlaylistEpgToolsService } from '@iptvnator/playlist/shared/ui';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
@@ -84,6 +85,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import {
     buildCatchupTimelineSegments,
     FULLSCREEN_CHANNEL_PANEL,
+    FULLSCREEN_PROGRAMME,
+    type FullscreenProgrammeContext,
     type FullscreenChannelPanelContext,
     type FullscreenChannelPanelHost,
     type PlaybackFallbackRequest,
@@ -168,6 +171,10 @@ interface LiveTune {
         // category's channel list (see the `fullscreenChannelPanel` template).
         {
             provide: FULLSCREEN_CHANNEL_PANEL,
+            useExisting: forwardRef(() => LiveStreamLayoutComponent),
+        },
+        {
+            provide: FULLSCREEN_PROGRAMME,
             useExisting: forwardRef(() => LiveStreamLayoutComponent),
         },
     ],
@@ -256,6 +263,15 @@ export class LiveStreamLayoutComponent
     private readonly fullscreenChannelPanelTemplate = viewChild<
         TemplateRef<FullscreenChannelPanelContext>
     >('fullscreenChannelPanel');
+    private readonly fullscreenProgrammeTemplate =
+        viewChild<TemplateRef<FullscreenProgrammeContext>>(
+            'fullscreenProgramme'
+        );
+    /** FULLSCREEN_PROGRAMME: programme list of the playing channel. */
+    readonly programmeTemplate = computed(
+        () => this.fullscreenProgrammeTemplate() ?? null
+    );
+    readonly programmeTitle = computed(() => this.activePlayback()?.title ?? '');
     /** FULLSCREEN_CHANNEL_PANEL: the current category's list, unless opted out. */
     readonly panelTemplate = computed(() =>
         this.settingsStore.fullscreenChannelPanel?.() === false
@@ -673,7 +689,27 @@ export class LiveStreamLayoutComponent
         return program ? toSharedEpgProgram(program) : null;
     });
 
+    private readonly epgTools = inject(PlaylistEpgToolsService);
+
+    /** No programme for the open channel: offer the extra guides after the portal had time to load its own. */
+    private offerReserveGuideWhenEmpty(): void {
+        effect((onCleanup) => {
+            const playlist = this.xtreamStore.currentPlaylist();
+            const item = this.remoteLiveItem();
+            if (!playlist || !item || this.epgItems().length > 0) return;
+            const cancel = this.epgTools.offerReserveGuide(
+                {
+                    _id: playlist.id,
+                    serverUrl: playlist.serverUrl,
+                } as never,
+                () => this.epgItems().length > 0
+            );
+            onCleanup(cancel);
+        });
+    }
+
     constructor() {
+        this.offerReserveGuideWhenEmpty();
         this.externalGuide.bind({
             enabled: () => !this.usesEmbeddedPlayer(),
             cancelPendingRequest: () => this.tuneRequests.invalidate(),

@@ -251,6 +251,8 @@ describe('EpgEvents', () => {
                     '/mock/resources/app.asar.unpacked/node_modules',
                 ],
                 cancelSignal: expect.any(SharedArrayBuffer),
+                epgDaysAhead: 7,
+                epgDaysBack: 3,
             },
         });
 

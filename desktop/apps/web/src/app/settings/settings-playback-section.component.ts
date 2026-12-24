@@ -221,6 +221,11 @@ export class SettingsPlaybackSectionComponent {
         return player === VideoPlayer.MPV || player === VideoPlayer.VLC;
     }
 
+    /** Embedded MPV ships in this build and this machine supports it. */
+    embeddedMpvOffered(): boolean {
+        return this.players().some((option) => option.id === VideoPlayer.EmbeddedMpv);
+    }
+
     isEmbeddedMpvSelected(): boolean {
         return this.form().value.player === VideoPlayer.EmbeddedMpv;
     }

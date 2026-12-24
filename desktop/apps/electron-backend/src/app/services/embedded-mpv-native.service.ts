@@ -196,7 +196,81 @@ const SUPPORTED_EMBEDDED_MPV_PLATFORMS = new Set<NodeJS.Platform>([
     'linux',
 ]);
 
+/** Addresses already probed after a failure — once per film is enough. */
+const probedFileServerUrls = new Set<string>();
+
 export class EmbeddedMpvNativeService {
+
+    /**
+     * A failed film says nothing about WHY the file server refused it, so on
+     * an error the same address is asked with a few player identities and one
+     * line per answer goes to the journal (status, type, size, server name,
+     * never the query). The identity that gets a 200/206 is the one to send.
+     */
+    private async probeFileServer(
+        probeUrl: string,
+        shown: string
+    ): Promise<void> {
+        let origin = '';
+        try {
+            origin = `${new URL(probeUrl).origin}/`;
+        } catch {
+            return;
+        }
+        const variants: Array<[string, Record<string, string>, string?]> = [
+            ['no-ua', { Range: 'bytes=0-0' }],
+            ['vlc', { 'User-Agent': 'VLC/3.0.20 LibVLC/3.0.20', Range: 'bytes=0-0' }],
+            ['lavf', { 'User-Agent': 'Lavf/60.3.100', Range: 'bytes=0-0' }],
+            [
+                'mag',
+                {
+                    'User-Agent':
+                        'Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG250 stbapp ver: 2 rev: 250 Safari/533.3',
+                    Range: 'bytes=0-0',
+                },
+            ],
+            [
+                'chrome',
+                {
+                    'User-Agent':
+                        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36',
+                    Range: 'bytes=0-0',
+                },
+            ],
+            [
+                'vlc+referer',
+                {
+                    'User-Agent': 'VLC/3.0.20 LibVLC/3.0.20',
+                    Referer: origin,
+                    Range: 'bytes=0-0',
+                },
+            ],
+            ['vlc-norange', { 'User-Agent': 'VLC/3.0.20 LibVLC/3.0.20' }],
+            ['vlc-head', { 'User-Agent': 'VLC/3.0.20 LibVLC/3.0.20' }, 'HEAD'],
+        ];
+        for (const [name, headers, method] of variants) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 6000);
+            try {
+                const response = await fetch(probeUrl, {
+                    method: method ?? 'GET',
+                    headers,
+                    signal: controller.signal,
+                });
+                logger.warn(
+                    `probe[${name}] ${shown}: HTTP ${response.status} type=${response.headers.get('content-type') ?? '-'} range=${response.headers.get('content-range') ?? '-'} length=${response.headers.get('content-length') ?? '-'} server=${response.headers.get('server') ?? '-'}`
+                );
+                void response.body?.cancel();
+            } catch (error: unknown) {
+                logger.warn(
+                    `probe[${name}] ${shown}: ${String(error).slice(0, 120)}`
+                );
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+    }
+
     private addon: NativeEmbeddedMpvAddon | null = null;
     private addonLoadError: Error | null = null;
     private readonly sessions = new Map<string, EmbeddedMpvRuntimeSession>();
@@ -1440,6 +1514,29 @@ export class EmbeddedMpvNativeService {
         session.streamUrl = payload.streamUrl;
         session.updatedAt = payload.updatedAt;
         session.lastStatus = payload.status;
+        if (payload.status === 'error' && previousStatus !== 'error') {
+            // Written to the error journal so a "loading failed" report says
+            // why. Never the query (it holds the one-time access token).
+            let shown = '';
+            try {
+                const parsed = new URL(payload.streamUrl ?? '');
+                shown = `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
+            } catch {
+                shown = '(unreadable address)';
+            }
+            logger.error(
+                `session ${sessionId} playback error: ${payload.error ?? 'unknown'} (${snapshot.errorOrigin ?? 'playback'}) ${shown}`
+            );
+            // What does the file server itself answer to a plain player request?
+            // One line in the journal (status/type/size, never the query).
+            if (
+                /^https?:/i.test(payload.streamUrl ?? '') &&
+                !probedFileServerUrls.has(shown)
+            ) {
+                probedFileServerUrls.add(shown);
+                void this.probeFileServer(payload.streamUrl as string, shown);
+            }
+        }
         if (
             previousStatus !== payload.status &&
             isExternalPlayerTraceEnabled()

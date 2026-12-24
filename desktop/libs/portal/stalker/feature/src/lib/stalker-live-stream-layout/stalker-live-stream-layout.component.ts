@@ -50,6 +50,8 @@ import {
     SettingsStore,
     injectTranslationTick,
 } from '@iptvnator/services';
+import { PlaylistEpgToolsService } from '@iptvnator/playlist/shared/ui';
+import { XtreamXmltvFallbackService } from '@iptvnator/portal/xtream/data-access';
 import { isStalkerPlaybackRequestLockCurrent } from './stalker-live-lock-guard';
 import {
     foldSearchText,
@@ -73,11 +75,14 @@ import {
     EpgTimelineComponent,
     getTodayEpgDateKey,
     shiftEpgDateKey,
+    type EpgProgramActivationEvent,
 } from '@iptvnator/ui/epg';
 import {
     AudioPlayerComponent,
     ElectronStreamHeadersService,
     FULLSCREEN_CHANNEL_PANEL,
+    FULLSCREEN_PROGRAMME,
+    type FullscreenProgrammeContext,
     type FullscreenChannelPanelContext,
     type FullscreenChannelPanelHost,
     type PlaybackFallbackRequest,
@@ -109,6 +114,9 @@ import {
     StalkerItvChannel,
     normalizeStalkerEntityId,
     stalkerCategoryLabelText,
+    StalkerArchiveService,
+    StalkerDayEpgService,
+    stalkerChannelArchiveDays,
 } from '@iptvnator/portal/stalker/data-access';
 import {
     ACTIVE_EPG_FALLBACK_SIZE,
@@ -193,12 +201,25 @@ import { StalkerWorkspaceRouteSession } from '../stalker-workspace-route-session
             provide: FULLSCREEN_CHANNEL_PANEL,
             useExisting: forwardRef(() => StalkerLiveStreamLayoutComponent),
         },
+        // Fullscreen «Программа» button + slide-in guide (see the
+        // `fullscreenProgramme` template).
+        {
+            provide: FULLSCREEN_PROGRAMME,
+            useExisting: forwardRef(() => StalkerLiveStreamLayoutComponent),
+        },
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StalkerLiveStreamLayoutComponent
     implements OnDestroy, FullscreenChannelPanelHost
 {
+    /** Days of archive for the history badge next to the name. */
+    archiveDaysOf(channel: unknown): number {
+        return stalkerChannelArchiveDays(
+            channel as Record<string, unknown> | null
+        );
+    }
+
     readonly stalkerStore = inject(StalkerStore);
     private readonly parentalLock = inject(ParentalLockService);
     private readonly playlistService = inject(PlaylistsService);
@@ -211,6 +232,77 @@ export class StalkerLiveStreamLayoutComponent
     private readonly portalPlayer = inject(PORTAL_PLAYER);
     private readonly streamHeaders = inject(ElectronStreamHeadersService);
     private readonly notifications = inject(NotificationService);
+    private readonly archive = inject(StalkerArchiveService);
+    private readonly dayEpg = inject(StalkerDayEpgService);
+    /** Whole days of the open channel, straight from the portal. */
+    private readonly dayEpgPrograms = signal<{
+        channelId: string;
+        programs: EpgProgram[];
+    } | null>(null);
+    /** Days of archive of the selected channel (0: none). */
+    readonly stalkerArchiveDays = computed(() =>
+        this.stalkerStore.selectedContentType() === 'itv'
+            ? stalkerChannelArchiveDays(
+                  this.stalkerStore.selectedItem() as Record<string, unknown>
+              )
+            : 0
+    );
+    /** The past programme playing from the archive, null while live. */
+    readonly activeArchiveProgram = signal<EpgProgram | null>(null);
+
+    async onStalkerProgramActivated(
+        event: EpgProgramActivationEvent
+    ): Promise<void> {
+        const item = this.stalkerStore.selectedItem() as StalkerItvChannel | null;
+        if (!item?.id) return;
+        if (event.type === 'live') {
+            this.activeArchiveProgram.set(null);
+            void this.playChannel(item, true, 'preserve');
+            return;
+        }
+        if (event.type !== 'timeshift' || this.stalkerArchiveDays() <= 0) {
+            return;
+        }
+        const program = event.program;
+        const startMs =
+            Number(program.startTimestamp) > 0
+                ? Number(program.startTimestamp) * 1000
+                : Date.parse(program.start);
+        if (!Number.isFinite(startMs)) return;
+        const requestId = ++this.playbackRequestId;
+        try {
+            const playback = await this.archive.resolve(
+                this.stalkerStore.currentPlaylist(),
+                item,
+                startMs,
+                program.title || item.o_name || item.name || ''
+            );
+            if (requestId !== this.playbackRequestId) return;
+            this.activeArchiveProgram.set(program);
+            const sourceId = normalizeStalkerEntityId(
+                this.stalkerStore.currentPlaylist()?._id
+            );
+            const channelId = normalizeStalkerEntityId(item.id);
+            if (this.usesEmbeddedPlayer() && sourceId && channelId) {
+                this.setActivePlayback(playback, {
+                    sourceId,
+                    contentId: channelId,
+                    channel: item,
+                });
+            } else {
+                void this.portalPlayer.openResolvedPlayback(playback, true);
+            }
+        } catch (error) {
+            this.logger.error('Archive playback failed', error);
+            this.notifications.error('PORTALS.PLAYBACK_ERROR');
+        }
+    }
+
+    returnStalkerToLive(): void {
+        const item = this.stalkerStore.selectedItem() as StalkerItvChannel | null;
+        this.activeArchiveProgram.set(null);
+        if (item?.id) void this.playChannel(item, true, 'preserve');
+    }
     private readonly translate = inject(TranslateService);
     private readonly routeSession = inject(StalkerWorkspaceRouteSession, {
         optional: true,
@@ -463,6 +555,16 @@ export class StalkerLiveStreamLayoutComponent
     readonly activeEpgPrograms = computed(() => {
         const fallback = this.fallbackEpgPrograms();
         const selectedId = this.selectedChannelId();
+        const days = this.dayEpgPrograms();
+        if (
+            selectedId &&
+            days?.channelId === normalizeStalkerEntityId(selectedId) &&
+            !this.stalkerStore.hasItvEpgMappingOverride(selectedId)
+        ) {
+            // The day tables are complete; merging the bulk rows in would
+            // only double programmes the portal has since moved.
+            return days.programs;
+        }
         const fallbackPrograms =
             fallback &&
             selectedId &&
@@ -676,6 +778,18 @@ export class StalkerLiveStreamLayoutComponent
         TemplateRef<FullscreenChannelPanelContext>
     >('fullscreenChannelPanel');
     /** FULLSCREEN_CHANNEL_PANEL: the current category's list, unless opted out. */
+    private readonly fullscreenProgrammeTemplate =
+        viewChild<TemplateRef<FullscreenProgrammeContext>>(
+            'fullscreenProgramme'
+        );
+    /** FULLSCREEN_PROGRAMME: programme list of the playing portal channel. */
+    readonly programmeTemplate = computed(() =>
+        this.isRadioMode() ? null : (this.fullscreenProgrammeTemplate() ?? null)
+    );
+    readonly programmeTitle = computed(
+        () => this.controlledChannel()?.name ?? this.activePlaybackTitle() ?? ''
+    );
+
     readonly panelTemplate = computed(() =>
         this.settingsStore.fullscreenChannelPanel?.() === false
             ? null
@@ -722,6 +836,12 @@ export class StalkerLiveStreamLayoutComponent
     favoritesReady = false;
 
     constructor() {
+        effect(() => {
+            const selectedId = this.selectedChannelId();
+            this.dayEpg.revision();
+            const playlistId = this.stalkerStore.currentPlaylist()?._id;
+            untracked(() => void this.loadDayEpg(playlistId, selectedId));
+        });
         void this.folderStore.load().catch(() => undefined);
         this.epgClockTimer = setInterval(
             () => this.epgClockTick.update((tick) => tick + 1),
@@ -1062,6 +1182,7 @@ export class StalkerLiveStreamLayoutComponent
         startPlayback = !this.settingsStore.openStreamOnDoubleClick(),
         navigationContext?: Signal<string> | 'preserve'
     ) {
+        this.activeArchiveProgram.set(null);
         const commitNavigation = this.navigation.prepare(
             item,
             navigationContext
@@ -1606,6 +1727,38 @@ export class StalkerLiveStreamLayoutComponent
         );
     }
 
+    private async loadDayEpg(
+        playlistId: string | undefined,
+        selectedId: unknown
+    ): Promise<void> {
+        this.dayEpgPrograms.set(null);
+        const playlist = this.stalkerStore.currentPlaylist();
+        if (
+            !playlist ||
+            !playlistId ||
+            !selectedId ||
+            this.isRadioMode() ||
+            !this.supportsProviderEpg ||
+            !this.epgPreferences.enabled()
+        ) {
+            return;
+        }
+        const channelId = normalizeStalkerEntityId(selectedId as string);
+        const isCurrent = () =>
+            this.stalkerStore.currentPlaylist()?._id === playlistId &&
+            normalizeStalkerEntityId(this.selectedChannelId() ?? '') ===
+                channelId;
+        await this.dayEpg.load(
+            playlist as never,
+            channelId,
+            (programs) => {
+                if (isCurrent()) {
+                    this.dayEpgPrograms.set({ channelId, programs });
+                }
+            }
+        );
+    }
+
     private async loadEpgForChannel(item: StalkerItvChannel) {
         if (!this.supportsProviderEpg) {
             this.fallbackEpgPrograms.set(null);
@@ -1678,9 +1831,37 @@ export class StalkerLiveStreamLayoutComponent
                 return;
             }
 
+            // The portal has no programme for the channel: the additional
+            // (XMLTV) guides are read by channel name, and extra guides are
+            // offered once the portal has had time to answer.
+            // A portal whose bulk guide fails (HTTP 500) gives only the
+            // 1–2 programmes of the short EPG: when that is thin, the
+            // additional guides give the full ±7 days and replace it.
+            let guideItems = fallbackItems;
+            if (guideItems.length < 8) {
+                const xmltvItems = await this.readXmltvGuideByName(item.name);
+                if (!this.isCurrentEpgRequest(requestId, normalizedChannelId)) {
+                    return;
+                }
+                if (xmltvItems.length > guideItems.length) {
+                    guideItems = xmltvItems;
+                }
+            }
+            const playlist = this.stalkerStore.currentPlaylist();
+            if (guideItems.length === 0 && playlist) {
+                this.cancelReserveOffer?.();
+                this.cancelReserveOffer = this.epgTools.offerReserveGuide(
+                    playlist as never,
+                    () =>
+                        !!this.findCurrentProgram(
+                            this.stalkerStore.selectedItvEpgPrograms()
+                        ) || this.fallbackEpgPrograms()?.programs.length !== 0
+                );
+            }
+
             this.fallbackEpgPrograms.set({
                 channelId: normalizedChannelId,
-                programs: fallbackItems.map((epgItem) =>
+                programs: guideItems.map((epgItem) =>
                     this.toProgram(epgItem, normalizedChannelId)
                 ),
             });
@@ -1693,6 +1874,28 @@ export class StalkerLiveStreamLayoutComponent
             if (this.isCurrentEpgRequest(requestId, normalizedChannelId)) {
                 this.isLoadingFallbackEpg.set(false);
             }
+        }
+    }
+
+    private readonly epgTools = inject(PlaylistEpgToolsService);
+    private readonly xmltvFallback = inject(XtreamXmltvFallbackService);
+    private cancelReserveOffer: (() => void) | null = null;
+
+    private async readXmltvGuideByName(
+        name: string | null | undefined
+    ): Promise<EpgItem[]> {
+        const clean = (name ?? '').trim();
+        if (!clean) return [];
+        try {
+            const ids = await this.xmltvFallback.findChannelIdsByName([clean], {
+                scheduleWindow: true,
+            });
+            const id = Object.values(ids).find((value) => !!value);
+            return id
+                ? await this.xmltvFallback.getProgramsForChannel(id, 7)
+                : [];
+        } catch {
+            return [];
         }
     }
 

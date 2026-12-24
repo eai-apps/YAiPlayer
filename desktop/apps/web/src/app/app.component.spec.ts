@@ -113,6 +113,8 @@ describe('AppComponent', () => {
     >;
 
     beforeEach(waitForAsync(() => {
+        // The daily update includes the guide: stored ones refresh on start.
+        localStorage.setItem('yai.dailySync.mode', 'startup');
         actions = new Subject();
         refreshLive.mockReset().mockResolvedValue(false);
         runtimeCapabilities = {

@@ -386,6 +386,7 @@ export class SettingsComponent
             confirmClose: () => this.confirmSettingsExit(),
         });
 
+        void this.epg.measureEpgSize();
         // Wait for settings to load before setting the form
         await this.form.loadSettings();
         this.form.hydrateFromStore();

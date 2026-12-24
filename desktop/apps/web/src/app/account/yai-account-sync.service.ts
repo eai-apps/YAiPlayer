@@ -17,6 +17,8 @@ import type {
 } from '@iptvnator/shared/interfaces';
 import { ProfilesRuntime } from '@iptvnator/workspace/runtime/data-access';
 import { firstValueFrom } from 'rxjs';
+import { YaiAccountState } from './yai-account-state.service';
+import { YaiSourceMaterializer, accountLog } from './yai-source-materializer';
 
 interface LocalSource {
     localId: string;
@@ -72,14 +74,51 @@ export class YaiAccountSyncService {
     private timer: ReturnType<typeof setTimeout> | undefined;
     private interval: ReturnType<typeof setInterval> | undefined;
     private pending = new Map<string, FavoriteItem[]>();
+    private running: Promise<void> | null = null;
+    private readonly materializer = inject(YaiSourceMaterializer);
+    private readonly account = inject(YaiAccountState);
 
     start(): void {
         if (this.started || typeof window.electron?.yaiAccount !== 'function') return;
         this.started = true;
-        this.store.select(selectAllPlaylistsMeta).subscribe(() => this.schedule());
+        // Only a real change of the source list syncs: portals rewrite their
+        // session metadata all the time, which used to sync every few seconds.
+        let lastSourcesKey = '';
+        this.store.select(selectAllPlaylistsMeta).subscribe((playlists) => {
+            const key = playlists
+                .map((playlist) =>
+                    [
+                        playlist._id,
+                        playlist.title,
+                        playlist.url,
+                        playlist.portalUrl,
+                        playlist.macAddress,
+                        playlist.serverUrl,
+                        playlist.username,
+                    ].join('|')
+                )
+                .sort()
+                .join('\n');
+            if (key === lastSourcesKey) return;
+            lastSourcesKey = key;
+            this.schedule();
+        });
         onYaiAccountTouch(() => this.schedule());
         this.interval = setInterval(() => void this.sync(), SIX_HOURS);
         void this.sync();
+    }
+
+    /** Settings → Account: «Синхронизировать сейчас». */
+    syncNow(): Promise<void> {
+        return this.sync();
+    }
+
+    /** Settings → Account: «Загрузить всё заново» (nothing local is deleted). */
+    async reloadAll(): Promise<void> {
+        const bridge = window.electron?.yaiAccount;
+        if (typeof bridge !== 'function') return;
+        await bridge({ cmd: 'resetSync' });
+        await this.sync();
     }
 
     private schedule(): void {
@@ -87,27 +126,69 @@ export class YaiAccountSyncService {
         this.timer = setTimeout(() => void this.sync(), FIVE_SECONDS);
     }
 
-    private async sync(): Promise<void> {
+    private sync(): Promise<void> {
+        // One at a time: a second run while the first is still applying would
+        // read a half-applied snapshot.
+        if (!this.running) {
+            this.running = this.runOnce().finally(() => {
+                this.running = null;
+            });
+        }
+        return this.running;
+    }
+
+    private async runOnce(): Promise<void> {
         const bridge = window.electron?.yaiAccount;
         if (typeof bridge !== 'function') return;
         const status = await bridge({ cmd: 'status' });
+        this.account.apply(status);
         if (status.phase !== 'signedIn') return;
         const snapshot = await this.snapshot();
         const result = await bridge({ cmd: 'sync', snapshot });
-        if (result.error || !result.ops) return;
+        if (result.error || !result.ops) {
+            accountLog(`sync error: ${result.error?.code ?? 'no ops'}`);
+            this.account.apply(await bridge({ cmd: 'status' }));
+            return;
+        }
         const sourceLinks: { recordId: string; localId: string }[] = [];
         const profileLinks: { serverId: string; localId: string }[] = [];
+        const created = new Map<string, string>();
+        let failed = 0;
         for (const op of result.ops as ApplyOp[]) {
-            const linked = await this.apply(op);
-            if (linked?.source) sourceLinks.push(linked.source);
-            if (linked?.profile) profileLinks.push(linked.profile);
+            if (op.op === 'upsert-favorite' && !op.localSourceId && op.sourceRecordId) {
+                op.localSourceId = created.get(op.sourceRecordId);
+            }
+            try {
+                const linked = await this.apply(op);
+                if (linked === false) failed += 1;
+                if (linked && linked.source) {
+                    sourceLinks.push(linked.source);
+                    created.set(linked.source.recordId, linked.source.localId);
+                }
+                if (linked && linked.profile) profileLinks.push(linked.profile);
+            } catch (error) {
+                failed += 1;
+                accountLog(`apply ${op.op} failed: ${error instanceof Error ? error.name : 'error'}`);
+            }
         }
+        if (created.size) this.store.dispatch(PlaylistActions.loadPlaylists());
+        // The cursor moves only when every change landed; otherwise the next
+        // run reads the same records again (already linked ones are skipped).
         await bridge({
             cmd: 'ack',
-            cursor: result.pendingCursor,
+            cursor: failed ? undefined : result.pendingCursor,
             sourceLinks,
             profileLinks,
         });
+        const after = await bridge({ cmd: 'status' });
+        this.account.apply(after);
+        const metas = await firstValueFrom(
+            this.injector.get(PlaylistsService).getAllPlaylists()
+        ).catch(() => [] as PlaylistMeta[]);
+        const linked = new Set(Object.keys(after.sourceProfiles ?? {}));
+        if (await this.materializer.repair(metas, linked)) {
+            this.store.dispatch(PlaylistActions.loadPlaylists());
+        }
     }
 
     private async snapshot() {
@@ -180,20 +261,19 @@ export class YaiAccountSyncService {
                 },
             ];
         }
-        const channels = (playlist.playlist?.items ?? []) as {
-            url?: string;
-            name?: string;
-            tvg?: { id?: string };
-        }[];
+        const channels = (playlist.playlist?.items ?? []) as M3uChannelLike[];
         if (source.type === 'm3u') {
             const loaded = channels.length > 0;
             const urls = new Set(
                 (playlist.favorites ?? []).filter((item): item is string => typeof item === 'string')
             );
             const items: FavoriteItem[] = [];
-            for (const channel of channels) {
+            const keys = m3uStableKeys(channels);
+            for (const [index, channel] of channels.entries()) {
                 if (!channel.url || !urls.has(channel.url)) continue;
-                const rid = channel.tvg?.id || undefined;
+                // The same key the Android apps give a playlist channel, so
+                // favorites meet across devices (not the playlist's tvg-id).
+                const rid = keys[index];
                 items.push({
                     t: 'LIVE',
                     rid,
@@ -234,7 +314,7 @@ export class YaiAccountSyncService {
     private async apply(op: ApplyOp): Promise<{
         source?: { recordId: string; localId: string };
         profile?: { serverId: string; localId: string };
-    } | void> {
+    } | void | false> {
         const playlists = this.injector.get(PlaylistsService);
         if (op.op === 'upsert-source' && op.source && op.recordId) {
             const localId = op.localId || crypto.randomUUID();
@@ -244,23 +324,29 @@ export class YaiAccountSyncService {
                     : null
             ) as Playlist | null;
             if (!existing) {
-                this.store.dispatch(
-                    PlaylistActions.addPlaylist({
-                        playlist: playlistFromSource(op.source, localId),
-                    })
+                // Stored without opening it: a sync must not switch the screen.
+                const stored = await this.materializer.create(
+                    playlistFromSource(op.source, localId)
                 );
+                if (!stored) return false;
             } else {
+                const fields = fieldsFromSource(op.source, existing, op.secrets !== false);
+                const connectionChanged =
+                    op.source.type === 'stalker' &&
+                    (existing.macAddress !== fields.macAddress ||
+                        !sameHost(existing.portalUrl, op.source.url));
+                if (op.source.type === 'stalker' && !connectionChanged) {
+                    // Keep the probed endpoint this computer already uses.
+                    delete fields.portalUrl;
+                }
                 this.store.dispatch(
                     PlaylistActions.updatePlaylistMeta({
-                        playlist: {
-                            ...existing,
-                            ...fieldsFromSource(op.source, existing, op.secrets !== false),
-                        } as PlaylistMetaUpdate,
+                        playlist: { ...existing, ...fields } as PlaylistMetaUpdate,
                     })
                 );
-            }
-            if (op.items) {
-                /* favorites arrive as their own op */
+                if (connectionChanged) {
+                    setTimeout(() => void this.materializer.reprobe(existing._id), 1500);
+                }
             }
             return op.localId ? undefined : { source: { recordId: op.recordId, localId } };
         }
@@ -278,7 +364,12 @@ export class YaiAccountSyncService {
             return;
         }
         if (op.op === 'upsert-favorite' && op.items && op.localSourceId) {
-            await this.applyFavorites(op.localSourceId, op.items, op.recordId);
+            await this.applyFavorites(
+                op.localSourceId,
+                op.items,
+                op.recordId,
+                (op as { merge?: boolean }).merge === true
+            );
         }
         if (op.op === 'ensure-profile' && op.serverId && op.isMain === false && !op.localId) {
             try {
@@ -299,7 +390,8 @@ export class YaiAccountSyncService {
     private async applyFavorites(
         localId: string,
         items: FavoriteItem[],
-        recordId?: string
+        recordId?: string,
+        merge = false
     ): Promise<void> {
         const playlists = this.injector.get(PlaylistsService);
         const playlist = (await firstValueFrom(playlists.getPlaylist(localId)).catch(
@@ -315,7 +407,22 @@ export class YaiAccountSyncService {
             const database = this.injector.get(DatabaseService);
             const episodes = items.filter((item) => item.t === 'EPISODE');
             const ready = items.filter((item) => item.t !== 'EPISODE' && item.rid);
-            const snapshots: XtreamBackupFavoriteItem[] = ready.map((item) => ({
+            const haveXtream = merge
+                ? new Set(
+                      (await database.getFavorites(localId).catch(() => [])).map(
+                          (row) => `${row.type}:${row.xtream_id}`
+                      )
+                  )
+                : null;
+            const wanted = haveXtream
+                ? ready.filter(
+                      (item) =>
+                          !haveXtream.has(
+                              `${item.t === 'MOVIE' ? 'movie' : item.t === 'SERIES' ? 'series' : 'live'}:${item.rid}`
+                          )
+                  )
+                : ready;
+            const snapshots: XtreamBackupFavoriteItem[] = wanted.map((item) => ({
                 contentType: item.t === 'MOVIE' ? 'movie' : item.t === 'SERIES' ? 'series' : 'live',
                 xtreamId: Number(item.rid),
                 addedAt: new Date(item.at || Date.now()).toISOString(),
@@ -324,6 +431,7 @@ export class YaiAccountSyncService {
             if (snapshots.length) {
                 await database.restoreXtreamFavoriteSnapshots(localId, snapshots);
             }
+            if (merge) return;
             const current = await database.getFavorites(localId);
             const keep = new Set(ready.map((item) => item.rid));
             for (const row of current) {
@@ -335,27 +443,39 @@ export class YaiAccountSyncService {
             return;
         }
         if (source.type === 'm3u') {
-            const channels = (playlist.playlist?.items ?? []) as {
-                url?: string;
-                name?: string;
-                tvg?: { id?: string };
-            }[];
+            const channels = (playlist.playlist?.items ?? []) as M3uChannelLike[];
             if (!channels.length) {
                 this.pending.set(localId, items);
                 return;
             }
             const urls: string[] = [];
             const unresolved: FavoriteItem[] = [];
+            const keys = m3uStableKeys(channels);
             for (const item of items) {
-                const channel = channels.find(
-                    (entry) =>
-                        (item.rid && entry.tvg?.id === item.rid) ||
-                        (!item.rid && entry.name === item.name)
-                );
+                const byKey = item.rid ? keys.indexOf(item.rid) : -1;
+                const channel =
+                    byKey >= 0
+                        ? channels[byKey]
+                        : channels.find(
+                              (entry) =>
+                                  (item.rid && entry.tvg?.id === item.rid) ||
+                                  (item.name && entry.name === item.name)
+                          );
                 if (channel?.url) urls.push(channel.url);
                 else unresolved.push(item);
             }
             this.pending.set(localId, unresolved);
+            if (merge) {
+                const have = new Set(
+                    (playlist.favorites ?? []).filter(
+                        (entry): entry is string => typeof entry === 'string'
+                    )
+                );
+                const missing = urls.filter((url) => !have.has(url));
+                if (missing.length === 0) return;
+                urls.length = 0;
+                urls.push(...have, ...missing);
+            }
             this.store.dispatch(
                 PlaylistActions.updatePlaylistMeta({
                     playlist: { ...playlist, favorites: urls } as PlaylistMetaUpdate,
@@ -375,9 +495,21 @@ export class YaiAccountSyncService {
             localId,
             items.filter((item) => item.t === 'EPISODE')
         );
+        let nextItems: unknown[] = portalItems;
+        if (merge) {
+            const existing = (playlist.favorites ?? []) as unknown[];
+            const haveIds = new Set(
+                existing
+                    .filter((entry): entry is StalkerPortalItem => typeof entry === 'object' && entry !== null)
+                    .map((entry) => String(entry.id ?? entry.stream_id ?? entry.movie_id ?? entry.series_id ?? ''))
+            );
+            const missing = portalItems.filter((entry) => !haveIds.has(String(entry.id)));
+            if (missing.length === 0) return;
+            nextItems = [...existing, ...missing];
+        }
         this.store.dispatch(
             PlaylistActions.updatePlaylistMeta({
-                playlist: { ...playlist, favorites: portalItems } as PlaylistMetaUpdate,
+                playlist: { ...playlist, favorites: nextItems } as PlaylistMetaUpdate,
             })
         );
     }
@@ -477,10 +609,40 @@ function playlistFromSource(source: LocalSource, localId: string): Playlist {
     };
 }
 
+function sameHost(a: string | undefined, b: string | undefined): boolean {
+    const host = (value: string | undefined) => {
+        try {
+            const url = new URL(/^[a-z]+:\/\//i.test(value ?? '') ? value! : `http://${value}`);
+            return `${url.hostname.toLowerCase()}:${url.port}`;
+        } catch {
+            return (value ?? '').toLowerCase();
+        }
+    };
+    return host(a) === host(b);
+}
+
 function stalkerType(value: StalkerPortalItem['favoriteContentType']): FavoriteItem['t'] {
     if (value === 'vod') return 'MOVIE';
     if (value === 'series') return 'SERIES';
     return 'LIVE';
+}
+
+interface M3uChannelLike {
+    url?: string;
+    name?: string;
+    tvg?: { id?: string };
+    group?: { title?: string };
+}
+
+/** Android's stable channel key: `name<U+0001>group`, `#n` for repeated pairs. */
+function m3uStableKeys(channels: readonly M3uChannelLike[]): string[] {
+    const counters = new Map<string, number>();
+    return channels.map((channel) => {
+        const base = `${channel.name ?? ''}\u0001${channel.group?.title ?? ''}`;
+        const n = (counters.get(base) ?? 0) + 1;
+        counters.set(base, n);
+        return n === 1 ? base : `${base}\u0001#${n}`;
+    });
 }
 
 function keyOf(item: FavoriteItem): string {

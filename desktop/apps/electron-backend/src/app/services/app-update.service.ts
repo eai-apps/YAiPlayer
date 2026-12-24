@@ -1,4 +1,9 @@
 import {
+    RELEASE_NOTES,
+    RELEASE_NOTES_VERSION,
+    releaseNotesFor,
+} from './release-notes';
+import {
     APP_UPDATE_STATUS_CHANGED,
     AppUpdateChannel,
     appUpdateReleasesPageUrl,
@@ -315,6 +320,10 @@ export class AppUpdateService {
             return this.getStatus();
         }
 
+        // YAiPlayer: a release that comes out while the app stays open is
+        // offered too — checked again every 4 hours.
+        this.startPeriodicChecks();
+
         return this.checkForUpdates();
     }
 
@@ -324,12 +333,24 @@ export class AppUpdateService {
     ): Promise<ElectronBridgeAppUpdateReleaseNotes> {
         // Release notes are not loaded from a repository page. The version
         // is shown in About; there is no link to open.
+        // YAiPlayer: the update feed carries this version's notes
+        // («Добавлено / Исправлено»); they are shown for the offered version.
+        // The installed version's notes travel inside the build.
+        const offered = this.status.release;
+        const version =
+            request.version ?? offered?.version ?? this.currentVersion;
+        let notes = '';
+        if (offered?.releaseNotes && version === offered.version) {
+            notes = offered.releaseNotes;
+        } else if (version === RELEASE_NOTES_VERSION) {
+            notes = RELEASE_NOTES;
+        }
         return Promise.resolve({
-            version: request.version ?? this.currentVersion,
+            version,
             tagName: '',
-            releaseName: null,
+            releaseName: `YAiPlayer ${version}`,
             publishedAt: null,
-            bodyMarkdown: '',
+            bodyMarkdown: releaseNotesFor(notes),
             htmlUrl: '',
             hasPrevious: false,
             hasNext: false,

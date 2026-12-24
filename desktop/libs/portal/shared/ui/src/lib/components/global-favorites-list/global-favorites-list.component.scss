@@ -39,3 +39,12 @@
     flex-direction: column;
     gap: var(--app-space-0-5);
 }
+
+.favorites-section-title {
+    padding: 10px 14px 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.6;
+}

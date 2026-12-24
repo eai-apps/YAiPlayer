@@ -1,5 +1,8 @@
 @if (categoryId() === 'vod') {
-    @if ((seriesItem()?.series?.length ?? 0) > 0) {
+    @if (
+        (seriesItem()?.series?.length ?? 0) > 0 ||
+        (seriesItem()?.yai_seasons?.length ?? 0) > 0
+    ) {
         <!-- VOD item with embedded series (vclub) -->
         <app-stalker-series-view
             [vodWithSeries]="seriesItem()"

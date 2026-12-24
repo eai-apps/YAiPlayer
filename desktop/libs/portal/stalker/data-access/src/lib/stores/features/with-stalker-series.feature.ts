@@ -73,8 +73,13 @@ export function withStalkerSeries() {
                 // identity/mode changes should reload seasons and reset episodes.
                 const vodSeriesMovieId = computed(() => {
                     const item = storeContext.selectedItem();
+                    const embedded =
+                        (item?.series?.length ?? 0) > 0 ||
+                        ((item as { yai_seasons?: unknown[] } | null)
+                            ?.yai_seasons?.length ?? 0) > 0;
                     return storeContext.selectedContentType() === 'vod' &&
                         isStalkerSeriesFlag(item?.is_series) &&
+                        !embedded &&
                         item?.id != null
                         ? String(item.id)
                         : null;

@@ -6,6 +6,10 @@ export const HLS_WAIT_NOTICE_MS = 15_000;
 /** A nonterminal notice: VHS keeps its own retries and can recover unaided. */
 export class VjsHlsWaitState {
     readonly visible = signal(false);
+    /** Fired once the wait notice appears: the stream has sent nothing for 15 s. */
+    onShown: (() => void) | null = null;
+    /** Fired when frames play again, so callers can reset retry counters. */
+    onPlaying: (() => void) | null = null;
     private detach: (() => void) | null = null;
 
     bind(video: HTMLVideoElement, source: VideoPlayerSource | null): void {
@@ -42,6 +46,7 @@ export class VjsHlsWaitState {
                     video.readyState < 3
                 ) {
                     this.visible.set(true);
+                    this.onShown?.();
                 }
             }, HLS_WAIT_NOTICE_MS);
         };
@@ -54,7 +59,10 @@ export class VjsHlsWaitState {
             waiting,
             stalled: waiting,
             loadstart: waiting,
-            playing: stop,
+            playing: () => {
+                stop();
+                this.onPlaying?.();
+            },
             pause: stop,
             ended: stop,
             error: stop,

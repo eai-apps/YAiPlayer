@@ -1,5 +1,8 @@
 @if (contentType() === 'vod') {
-    @if ((selectedItem()?.series?.length ?? 0) > 0) {
+    @if (
+        (selectedItem()?.series?.length ?? 0) > 0 ||
+        (selectedItem()?.yai_seasons?.length ?? 0) > 0
+    ) {
         <app-stalker-series-view
             [vodWithSeries]="selectedItem()"
             [providerOnly]="providerOnly()"
@@ -38,5 +41,17 @@
         />
     }
 } @else if (contentType() === 'series') {
-    <app-stalker-series-view [providerOnly]="providerOnly()" />
+    @if (
+        (selectedItem()?.series?.length ?? 0) > 0 ||
+        (selectedItem()?.yai_seasons?.length ?? 0) > 0
+    ) {
+        <!-- A show kept in the film catalogue (portal without a series
+             section): its seasons are the film rows' own episode lists. -->
+        <app-stalker-series-view
+            [vodWithSeries]="selectedItem()"
+            [providerOnly]="providerOnly()"
+        />
+    } @else {
+        <app-stalker-series-view [providerOnly]="providerOnly()" />
+    }
 }

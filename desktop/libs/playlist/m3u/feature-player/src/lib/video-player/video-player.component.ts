@@ -37,6 +37,7 @@ import {
     isM3uCatchupPlaybackSupported,
     resolveM3uCatchupUrl,
 } from '@iptvnator/shared/m3u-utils';
+import { PlaylistEpgToolsService } from '@iptvnator/playlist/shared/ui';
 import { PlaylistContextFacade } from '@iptvnator/playlist/shared/util';
 import {
     EpgArchiveCopyService,
@@ -105,6 +106,8 @@ import {
     AudioPlayerComponent,
     buildCatchupTimelineSegments,
     FULLSCREEN_CHANNEL_PANEL,
+    FULLSCREEN_PROGRAMME,
+    type FullscreenProgrammeContext,
     type FullscreenChannelPanelContext,
     type FullscreenChannelPanelHost,
     type PlaybackFallbackRequest,
@@ -237,6 +240,10 @@ function isInsideScrollableRegion(
             provide: FULLSCREEN_CHANNEL_PANEL,
             useExisting: forwardRef(() => VideoPlayerComponent),
         },
+        {
+            provide: FULLSCREEN_PROGRAMME,
+            useExisting: forwardRef(() => VideoPlayerComponent),
+        },
         M3uEpgGuideSourceService,
         { provide: EPG_GUIDE_SOURCE, useExisting: M3uEpgGuideSourceService },
         {
@@ -365,6 +372,20 @@ export class VideoPlayerComponent
             ? (this.fullscreenTimelineTemplate() ?? null)
             : null
     );
+    private readonly fullscreenProgrammeTemplate =
+        viewChild<TemplateRef<FullscreenProgrammeContext>>(
+            'fullscreenProgramme'
+        );
+    /** FULLSCREEN_PROGRAMME: the playing channel's programme list with archive. */
+    readonly programmeTemplate = computed(() =>
+        this.supportsEpg &&
+        this.activeChannel() &&
+        this.activeChannel()?.radio !== 'true' &&
+        !this.showMovieDetail()
+            ? (this.fullscreenProgrammeTemplate() ?? null)
+            : null
+    );
+    readonly programmeTitle = computed(() => this.timelineChannelName() ?? '');
     /** Guide mode: sidebar and timeline give way to the multi-channel grid. */
     readonly guideOpen = signal(false);
     readonly guideDockCollapsed = signal(restoreEpgGuideDockCollapsed());
@@ -832,7 +853,38 @@ export class VideoPlayerComponent
         computation: () => readStoredVolume(),
     });
 
+    private readonly reserveTools = inject(PlaylistEpgToolsService, {
+        optional: true,
+    });
+
+    /**
+     * No programme for the channel: once the provider's own guide has had a
+     * few minutes to load, offer the additional guide sources (once).
+     */
+    private offerReserveGuideWhenEmpty(): void {
+        effect((onCleanup) => {
+            const channel = this.activeChannel();
+            const playlist = this.activePlaylistMeta();
+            const programs = this.epgPrograms();
+            if (
+                !channel ||
+                channel.radio === 'true' ||
+                !this.supportsEpg ||
+                !playlist ||
+                programs.length > 0
+            ) {
+                return;
+            }
+            const cancel = this.reserveTools?.offerReserveGuide(
+                playlist,
+                () => this.epgPrograms().length > 0
+            );
+            onCleanup(() => cancel?.());
+        });
+    }
+
     constructor() {
+        this.offerReserveGuideWhenEmpty();
         this.guideSource.bind({
             channels: this.guideChannels,
             favoriteKeys: this.store.selectSignal(selectFavorites),

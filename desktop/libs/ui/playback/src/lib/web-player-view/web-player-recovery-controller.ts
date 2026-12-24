@@ -52,6 +52,11 @@ export interface WebPlayerRecoveryControllerDeps {
         reportOriginal: () => void
     ) => boolean | 'deferred';
     readonly emitPlaybackFailed: (code: PlaybackDiagnosticCode) => void;
+    /**
+     * YAiPlayer: continues a failed web-engine playback in Embedded MPV.
+     * True when the move happened and no diagnostic should be shown.
+     */
+    readonly autoMoveToEmbeddedMpv?: (issue: PlaybackDiagnostic) => boolean;
     readonly emitExternalFallbackRequested: (
         request: PlaybackFallbackRequest
     ) => void;
@@ -215,6 +220,15 @@ export class WebPlayerRecoveryController {
             this.clearDiagnostic();
             return;
         }
+        // YAiPlayer error journal: the diagnostic without stream URLs.
+        void window.electron
+            ?.yaiErrorJournal?.({
+                action: 'write',
+                level: 'warn',
+                scope: 'playback',
+                message: { code: issue.code },
+            })
+            .catch(() => undefined);
         const format = this.deps.tryFormatRecovery?.(issue, () =>
             this.handlePlaybackIssue(issue, binding)
         );
@@ -222,6 +236,12 @@ export class WebPlayerRecoveryController {
             return;
         }
         if (format) {
+            applicationHandoff.invalidate();
+            recoverySession.clearPlaybackBinding();
+            this.clearDiagnostic();
+            return;
+        }
+        if (this.deps.autoMoveToEmbeddedMpv?.(issue)) {
             applicationHandoff.invalidate();
             recoverySession.clearPlaybackBinding();
             this.clearDiagnostic();

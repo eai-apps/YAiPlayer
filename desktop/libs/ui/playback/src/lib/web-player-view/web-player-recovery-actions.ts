@@ -9,6 +9,7 @@ import type {
     VideoPlayer,
 } from '@iptvnator/shared/interfaces';
 import type { AndroidTvPlayback } from './android-tv-playback';
+import type { FreshLivePlaybackResolver } from './android-native-playback-request';
 import type {
     PlaybackBinding,
     PlaybackRecoverySession,
@@ -54,8 +55,59 @@ export class WebPlayerRecoveryActions {
             applySavedEngine: (player: VideoPlayer) => void;
             ownsBinding: (binding: PlaybackBinding) => boolean;
             reload: () => void;
+            /** Desktop: portal resolver that mints a new live link (new token). */
+            freshLive?: () => FreshLivePlaybackResolver | null | undefined;
         }
     ) {}
+
+    private renewingLiveLink = false;
+
+    /**
+     * YAiPlayer desktop: a live portal stream whose token expired never
+     * recovers on a plain reload, so Retry asks the portal for a new link.
+     * Returns true while it owns the retry.
+     */
+    private renewLiveLinkOnDesktop(binding?: PlaybackBinding): boolean {
+        const resolver = this.options.freshLive?.();
+        const playback = this.options.currentPlayback();
+        if (
+            !resolver ||
+            playback.isLive !== true ||
+            playback.requiresFreshStreamUrl !== true ||
+            !resolver.available()
+        ) {
+            return false;
+        }
+        if (this.renewingLiveLink) return true;
+        this.renewingLiveLink = true;
+        const key = this.options.sessionKey();
+        const plainRetry = () => {
+            if (key === this.options.sessionKey()) {
+                if (binding) this.options.session.settle(binding);
+                this.options.recovery().retryPlayback();
+            }
+        };
+        resolver
+            .resolve()
+            .then((fresh) => {
+                if (key !== this.options.sessionKey()) return;
+                if (!fresh || !this.options.session.beginRetry()) {
+                    plainRetry();
+                    return;
+                }
+                console.warn('[retry] live link renewed from the portal');
+                this.renewedPlayback.set(fresh);
+                this.options.reload();
+            })
+            .catch((error) => {
+                console.warn('[retry] could not renew the live link', error);
+                plainRetry();
+            })
+            .finally(() => {
+                this.renewingLiveLink = false;
+            });
+        return true;
+    }
 
     readonly handlePlaybackIssue = (
         issue: PlaybackDiagnostic | null,
@@ -99,6 +151,7 @@ export class WebPlayerRecoveryActions {
         recovery.syncSession();
         if (binding && !this.options.ownsBinding(binding)) return;
         if (this.refreshWebLink()) return;
+        if (this.renewLiveLinkOnDesktop(binding)) return;
         // A current engine can remain buffering after an earlier manual retry.
         // Its wait notice is a fresh user action, not a duplicate old callback.
         if (binding) this.options.session.settle(binding);

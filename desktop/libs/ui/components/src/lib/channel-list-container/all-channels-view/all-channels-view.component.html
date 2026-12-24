@@ -109,6 +109,8 @@
                     (channel?.name || 'CHANNELS.UNNAMED_CHANNEL' | translate)
                 "
                 [logo]="getLogoForChannel(channel)"
+                [catchupAvailable]="channelArchiveDays(channel) > 0"
+                [catchupDays]="channelArchiveDays(channel)"
                 [showEpg]="shouldShowEpg()"
                 [showDetailsContextMenu]="true"
                 [showContextMenuButton]="folderMenu?.available() ?? false"

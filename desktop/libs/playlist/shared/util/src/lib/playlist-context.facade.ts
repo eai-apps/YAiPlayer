@@ -226,8 +226,16 @@ export class PlaylistContextFacade {
     ): string[] | null {
         const prefix = routeContext.inWorkspace ? ['workspace'] : [];
 
+        // Outside a playlist (global favourites, sources, dashboard) the
+        // chosen playlist still opens, in its live section.
         if (routeContext.inWorkspace && !routeContext.provider) {
-            return null;
+            const live =
+                provider === 'stalker'
+                    ? 'itv'
+                    : provider === 'xtreams'
+                      ? 'live'
+                      : 'all';
+            return [...prefix, provider, playlistId, live];
         }
 
         if (provider === 'playlists') {

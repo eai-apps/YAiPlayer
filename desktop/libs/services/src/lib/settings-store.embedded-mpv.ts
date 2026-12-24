@@ -90,3 +90,35 @@ export function verifySavedEmbeddedMpvPlayer(
         );
     });
 }
+
+/**
+ * YAiPlayer desktop defaults, applied once per installation (also to data
+ * copied from an older install): updates are checked at every launch, and
+ * the fast built-in web player stays the main player — a stream it cannot
+ * play moves to the built-in MPV by itself ("Автопереход на встроенный MPV",
+ * on). Version 1 (never released) made MPV the main player; version 2 puts
+ * such a selection back to the web player.
+ */
+export const YAI_DESKTOP_DEFAULTS_VERSION = 2;
+
+export async function applyYaiDesktopDefaults(
+    current: { yaiDefaultsVersion?: number; player?: string },
+    update: (patch: Record<string, unknown>) => Promise<void>,
+    embeddedMpvPlayer: string,
+    webPlayer: string
+): Promise<void> {
+    const version = current.yaiDefaultsVersion ?? 0;
+    if (version >= YAI_DESKTOP_DEFAULTS_VERSION) return;
+    const electron =
+        typeof window === 'undefined' ? undefined : window.electron;
+    // Only the YAiPlayer desktop build (its preload has the account bridge).
+    if (!electron?.yaiAccount) return;
+    await update({
+        checkForUpdatesOnStartup: true,
+        embeddedMpvFallback: true,
+        ...(version === 1 && current.player === embeddedMpvPlayer
+            ? { player: webPlayer }
+            : {}),
+        yaiDefaultsVersion: YAI_DESKTOP_DEFAULTS_VERSION,
+    });
+}

@@ -98,6 +98,15 @@ export const PLAYBACK_SETTINGS_SEARCH_ENTRIES: readonly SettingsSearchEntry[] =
             fallbackId: 'video-player',
         },
         {
+            id: 'embedded-mpv-fallback',
+            section: 'playback',
+            labelKey: 'SETTINGS.EMBEDDED_MPV_FALLBACK',
+            descriptionKey: 'SETTINGS.EMBEDDED_MPV_FALLBACK_DESCRIPTION',
+            keywords: ['mpv', 'fallback', 'codec', 'audio', 'error', 'channel'],
+            requires: ['embedded-mpv'],
+            fallbackId: 'video-player',
+        },
+        {
             id: 'embedded-mpv-auto-reconnect',
             section: 'playback',
             labelKey: 'SETTINGS.EMBEDDED_MPV_AUTO_RECONNECT',

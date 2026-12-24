@@ -61,6 +61,7 @@ import {
     selectActivePlaylist,
     selectActivePlaylistId,
     selectChannels,
+    selectEveryPlaylistMeta,
     selectFavorites,
     selectFavoritesReady,
 } from './selectors';
@@ -71,6 +72,11 @@ import {
     shouldAutoLaunchExternalPlayer,
 } from './external-player-payload.util';
 import { resolvePlaylistScopedEpgFetchPlan } from './playlist-scoped-epg-fetch.util';
+import {
+    isEpgFetchFresh,
+    markEpgFetched,
+    mayAutoFetchEpg,
+} from './epg-fetch-freshness';
 import { resolveActiveEpgProgramAction } from './resolve-active-epg-program.util';
 import { persistPlaylistUpdate } from './playlist-update.effect-handler';
 import { createLogger } from '@iptvnator/shared/logging';
@@ -677,7 +683,7 @@ export class PlaylistEffects {
                     catalogOnly: true,
                 })
             );
-        this.fetchPlaylistScopedEpg(playlist, { force });
+        this.fetchPlaylistScopedEpg(playlist, { force, automatic: true });
     }
 
     private fetchPlaylistScopedEpg(
@@ -685,7 +691,7 @@ export class PlaylistEffects {
             Playlist,
             '_id' | 'epgUrls' | 'macAddress' | 'manualEpgUrls' | 'serverUrl'
         >,
-        options: { force?: boolean } = {}
+        options: { force?: boolean; automatic?: boolean } = {}
     ): void {
         const plan = resolvePlaylistScopedEpgFetchPlan(
             playlist,
@@ -699,7 +705,14 @@ export class PlaylistEffects {
             return;
         }
 
-        this.fetchPlaylistEpg(plan.urls);
+        // Opening or refreshing a playlist downloads the guide on its own
+        // only when the daily update includes it; editing sources always does.
+        const urls = options.automatic
+            ? plan.urls.filter((url) => mayAutoFetchEpg(url))
+            : plan.urls;
+        if (urls.length === 0) return;
+        urls.forEach((url) => markEpgFetched(url));
+        this.fetchPlaylistEpg(urls);
     }
 
     private hasPlaylistScopedEpgSourceChange(playlist: PlaylistMeta): boolean {
@@ -711,9 +724,43 @@ export class PlaylistEffects {
         );
     }
 
-    private fetchPlaylistScopedEpgForPlaylists(playlists: Playlist[]): void {
+    /**
+     * EPG of the playlist the user opens comes first (п.287): at startup only
+     * the playlist already open is refreshed, every other one when it is
+     * opened (`fetchActivePlaylistEpg$`). Downloading every playlist's guide
+     * at once kept the open one waiting behind guides nobody looked at.
+     */
+    fetchActivePlaylistEpg$ = createEffect(
+        () => {
+            return this.#actions$.pipe(
+                ofType(PlaylistActions.setActivePlaylist),
+                withLatestFrom(this.#store.select(selectEveryPlaylistMeta)),
+                tap(([action, playlists]) => {
+                    const playlist = playlists.find(
+                        (entry) => entry._id === action.playlistId
+                    );
+                    if (playlist) {
+                        this.fetchPlaylistScopedEpg(playlist as Playlist, {
+                            automatic: true,
+                        });
+                    }
+                })
+            );
+        },
+        { dispatch: false }
+    );
+
+    private fetchPlaylistScopedEpgForPlaylists(allPlaylists: Playlist[]): void {
         const epgUrls = new Set<string>();
         const globalEpgUrls = this.getGlobalEpgUrls();
+        let activeId: string | undefined;
+        this.#store
+            .select(selectActivePlaylistId)
+            .subscribe((id) => (activeId = id ?? undefined))
+            .unsubscribe();
+        const playlists = allPlaylists.filter(
+            (playlist) => playlist._id === activeId
+        );
 
         for (const playlist of playlists) {
             const plan = resolvePlaylistScopedEpgFetchPlan(
@@ -732,8 +779,14 @@ export class PlaylistEffects {
             }
         }
 
-        if (epgUrls.size > 0) {
-            this.fetchPlaylistEpg(Array.from(epgUrls));
+        // The guide is downloaded once a day, not on every start or every
+        // switch between playlists; a manual refresh still fetches at once.
+        const due = Array.from(epgUrls).filter(
+            (url) => !isEpgFetchFresh(url) && mayAutoFetchEpg(url)
+        );
+        if (due.length > 0) {
+            due.forEach((url) => markEpgFetched(url));
+            this.fetchPlaylistEpg(due);
         }
     }
 

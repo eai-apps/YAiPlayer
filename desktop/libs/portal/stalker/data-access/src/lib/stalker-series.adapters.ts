@@ -41,6 +41,8 @@ export interface StalkerSeriesSeasonVm {
     name: string;
     cmd?: string;
     series: number[];
+    /** Season number named by a grouped "[S02]" row. */
+    seasonNumber?: number;
 }
 
 export interface MapVodSeriesEpisodesOptions {
@@ -171,6 +173,18 @@ export function mapRegularSeriesSeasons(
     vodWithSeries: StalkerVodSource | null,
     serialSeasons: StalkerSeason[] | undefined
 ): StalkerSeriesSeasonVm[] {
+    const grouped = vodWithSeries?.yai_seasons?.filter(
+        (season) => season.series.length > 0
+    );
+    if (grouped && grouped.length > 0) {
+        return grouped.map((season) => ({
+            id: season.id,
+            name: season.name || `S${season.seasonNumber}`,
+            cmd: season.cmd,
+            series: season.series,
+            seasonNumber: season.seasonNumber,
+        }));
+    }
     if (vodWithSeries?.series && vodWithSeries.series.length > 0) {
         return [
             {
@@ -301,6 +315,7 @@ export function mapRegularSeriesEpisodes(
 
     seasons.forEach((season, index) => {
         const seasonKey = String(
+            season.seasonNumber ??
             resolveEnrichmentSeasonNumber({
                 rawTitle,
                 providerSeasonNumber: index + 1,

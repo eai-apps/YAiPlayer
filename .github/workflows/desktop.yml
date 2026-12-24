@@ -66,7 +66,12 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-          - os: macos-latest
+          # Each Mac architecture builds on its own runner, so its libmpv is
+          # built natively (Apple Silicon and Intel).
+          - os: macos-15
+            mac_arch: arm64
+          - os: macos-15-intel
+            mac_arch: x64
     env:
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
@@ -87,7 +92,71 @@ jobs:
             sleep 20
             pnpm install --frozen-lockfile
           fi
+      # Embedded MPV (in-window libmpv): plays the IPTV codecs the Chromium
+      # players cannot. Windows uses the checksum-pinned LGPL build from
+      # tools/embedded-mpv/windows-runtime-pin.json; the staged runtime is
+      # cached by its SHA-256 so builds keep working after the upstream
+      # release expires (refresh the pin with update-windows-runtime-pin.mjs).
+      - name: Resolve pinned Windows Embedded MPV runtime
+        if: runner.os == 'Windows'
+        id: mpvpin
+        run: node tools/embedded-mpv/windows-runtime-pin.mjs --github-output
+      - name: Restore Windows Embedded MPV runtime
+        if: runner.os == 'Windows'
+        id: mpvcache
+        uses: actions/cache@v4
+        with:
+          path: |
+            desktop/vendor/embedded-mpv/win32-x64/include
+            desktop/vendor/embedded-mpv/win32-x64/lib
+            desktop/vendor/embedded-mpv/win32-x64/runtime-manifest.json
+          key: yai-embedded-mpv-win32-x64-${{ steps.mpvpin.outputs.sha256 }}
+      - name: Stage Windows Embedded MPV runtime
+        if: runner.os == 'Windows' && steps.mpvcache.outputs.cache-hit != 'true'
+        env:
+          WINDOWS_RUNTIME_URL: ${{ steps.mpvpin.outputs.url }}
+          WINDOWS_RUNTIME_SHA256: ${{ steps.mpvpin.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          test -n "${WINDOWS_RUNTIME_URL}" && test -n "${WINDOWS_RUNTIME_SHA256}"
+          pnpm embedded-mpv:stage-runtime:windows-archive -- "${WINDOWS_RUNTIME_URL}" "${WINDOWS_RUNTIME_SHA256}"
+      # macOS arm64 (Apple Silicon): libmpv is built from pinned LGPL sources
+      # (tools/embedded-mpv/build-macos-runtime.mjs) and cached by the hash of
+      # the build scripts. The x64 (Intel) package is made without it for now.
+      - name: Restore macOS Embedded MPV runtime
+        if: runner.os == 'macOS'
+        id: macmpvcache
+        uses: actions/cache@v4
+        with:
+          path: |
+            desktop/vendor/embedded-mpv/darwin-${{ matrix.mac_arch }}/include
+            desktop/vendor/embedded-mpv/darwin-${{ matrix.mac_arch }}/lib
+            desktop/vendor/embedded-mpv/darwin-${{ matrix.mac_arch }}/runtime-manifest.json
+          key: yai-embedded-mpv-darwin-${{ matrix.mac_arch }}-v1-${{ hashFiles('desktop/tools/embedded-mpv/build-macos-runtime.mjs', 'desktop/tools/embedded-mpv/download-pinned-source.mjs', 'desktop/tools/embedded-mpv/macos-source-patches.mjs', 'desktop/tools/embedded-mpv/macos-runtime-symbols.mjs', 'desktop/tools/embedded-mpv/stage-macos-runtime.mjs', 'desktop/tools/embedded-mpv/stage-runtime.mjs', 'desktop/tools/embedded-mpv/patches/**') }}
+      - name: Build macOS Embedded MPV runtime
+        if: runner.os == 'macOS' && steps.macmpvcache.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAC_ARCH: ${{ matrix.mac_arch }}
+        run: |
+          set -euo pipefail
+          # On the Intel runner the Python meson needs collides with the
+          # preinstalled Python.framework links; install it with --overwrite.
+          meson_python="$(env -u GH_TOKEN brew deps meson | grep -E '^python@' || true)"
+          if [ -n "${meson_python}" ]; then
+            env -u GH_TOKEN brew install --overwrite ${meson_python} || true
+          fi
+          env -u GH_TOKEN brew install meson ninja pkg-config nasm autoconf automake libtool xz || true
+          for tool in meson ninja pkg-config nasm; do command -v "$tool"; done
+          rm -rf "vendor/embedded-mpv/darwin-${MAC_ARCH}"
+          RUNTIME_PREFIX="${RUNNER_TEMP}/embedded-mpv-runtime/${MAC_ARCH}/prefix"
+          pnpm embedded-mpv:build-runtime -- "${MAC_ARCH}" "${RUNTIME_PREFIX}"
+          env -u GH_TOKEN pnpm embedded-mpv:stage-runtime -- darwin "${MAC_ARCH}" "${RUNTIME_PREFIX}"
       - name: Build frontend and backend
+        env:
+          IPTVNATOR_EMBEDDED_MPV_PLATFORM: ${{ runner.os == 'Windows' && 'win32' || 'darwin' }}
+          IPTVNATOR_EMBEDDED_MPV_ARCH: ${{ runner.os == 'Windows' && 'x64' || matrix.mac_arch }}
+          IPTVNATOR_REQUIRE_EMBEDDED_MPV: '1'
         run: |
           set -euo pipefail
           build() {
@@ -101,7 +170,27 @@ jobs:
             sleep 20
             build
           fi
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            echo "::group::Embedded MPV native output"
+            find dist/apps/electron-backend/native -maxdepth 2 -type f | sort
+            echo "::endgroup::"
+            test -f dist/apps/electron-backend/native/embedded_mpv.node
+            test -f dist/apps/electron-backend/native/embedded-mpv-runtime.json
+            ls dist/apps/electron-backend/native/lib/ | grep -Eiq '^(lib)?mpv(-2)?\.dll$'
+          else
+            echo "::group::Embedded MPV native output (mac ${{ matrix.mac_arch }})"
+            find dist/apps/electron-backend/native -maxdepth 2 -type f | sort
+            echo "::endgroup::"
+            test -f dist/apps/electron-backend/native/embedded_mpv.node
+            test -f dist/apps/electron-backend/native/embedded-mpv-runtime.json
+            ls dist/apps/electron-backend/native/lib/ | grep -Eq '^libmpv.*\.dylib$'
+          fi
       - name: Package
+        env:
+          MAC_ARCH: ${{ matrix.mac_arch }}
+          IPTVNATOR_EMBEDDED_MPV_PLATFORM: ${{ runner.os == 'Windows' && 'win32' || 'darwin' }}
+          IPTVNATOR_EMBEDDED_MPV_ARCH: ${{ runner.os == 'Windows' && 'x64' || matrix.mac_arch }}
+          IPTVNATOR_REQUIRE_EMBEDDED_MPV: '1'
         run: |
           set -euo pipefail
           # nx-electron:make packs dist/apps, where the built main.js lives.
@@ -111,25 +200,9 @@ jobs:
               pnpm exec nx run electron-backend:make --arch=x64 --publishPolicy=never || return 1
               return 0
             fi
-            pnpm exec nx run electron-backend:make --arch=arm64 --publishPolicy=never || return 1
-            mkdir -p "$RUNNER_TEMP/yai-mac/arm64"
-            shopt -s nullglob
-            cp -a dist/executables/*.dmg dist/executables/*.zip dist/executables/*.blockmap "$RUNNER_TEMP/yai-mac/arm64/" || true
+            pnpm exec nx run electron-backend:make --arch="${MAC_ARCH}" --publishPolicy=never || return 1
             if [ -f dist/executables/latest-mac.yml ]; then
-              cp dist/executables/latest-mac.yml "$RUNNER_TEMP/yai-mac/arm64/latest-mac.yml"
-            fi
-            pnpm exec nx run electron-backend:make --arch=x64 --publishPolicy=never || return 1
-            mkdir -p "$RUNNER_TEMP/yai-mac/x64"
-            cp -a dist/executables/*.dmg dist/executables/*.zip dist/executables/*.blockmap "$RUNNER_TEMP/yai-mac/x64/" || true
-            if [ -f dist/executables/latest-mac.yml ]; then
-              cp dist/executables/latest-mac.yml "$RUNNER_TEMP/yai-mac/x64/latest-mac.yml"
-            fi
-            cp -a "$RUNNER_TEMP/yai-mac/arm64/"* dist/executables/
-            if [ -f "$RUNNER_TEMP/yai-mac/arm64/latest-mac.yml" ]; then
-              cp "$RUNNER_TEMP/yai-mac/arm64/latest-mac.yml" dist/executables/latest-mac-arm64.yml
-            fi
-            if [ -f "$RUNNER_TEMP/yai-mac/x64/latest-mac.yml" ]; then
-              cp "$RUNNER_TEMP/yai-mac/x64/latest-mac.yml" dist/executables/latest-mac-x64.yml
+              cp dist/executables/latest-mac.yml "dist/executables/latest-mac-${MAC_ARCH}.yml"
             fi
             rm -f dist/executables/latest-mac.yml
           }
@@ -138,6 +211,32 @@ jobs:
             sleep 20
             package_app
           fi
+      # electron-builder.json lists both mac arches, so every mac job packs
+      # arm64 AND x64. Only the job's own arch carries a natively built
+      # embedded_mpv.node/libmpv; the other copy of each dmg/zip holds the wrong
+      # architecture (the Intel runner's arm64 dmg shipped an x86_64 addon and
+      # embedded MPV never loaded on Apple Silicon). Keep only this job's arch
+      # and fail the job if the addon inside is not that arch.
+      - name: Keep only this Mac architecture and verify the MPV addon
+        if: runner.os == 'macOS'
+        env:
+          MAC_ARCH: ${{ matrix.mac_arch }}
+        run: |
+          set -euo pipefail
+          cd dist/executables
+          if [ "$MAC_ARCH" = "arm64" ]; then OTHER=x64; WANT=arm64; APPDIR=mac-arm64; else OTHER=arm64; WANT=x86_64; APPDIR=mac; fi
+          rm -f YAiPlayer-Desktop-*-mac-${OTHER}.* latest-mac-${OTHER}.yml
+          ls -la
+          NODE_FILE="$(find "$APPDIR" -name embedded_mpv.node -print -quit)"
+          test -n "$NODE_FILE"
+          GOT="$(lipo -archs "$NODE_FILE")"
+          echo "embedded_mpv.node archs: $GOT (want $WANT)"
+          test "$GOT" = "$WANT"
+          LIB_FILE="$(find "$APPDIR" -name 'libmpv*.dylib' -print -quit)"
+          test -n "$LIB_FILE"
+          GOTLIB="$(lipo -archs "$LIB_FILE")"
+          echo "libmpv archs: $GOTLIB (want $WANT)"
+          test "$GOTLIB" = "$WANT"
       - name: Upload installers
         uses: actions/upload-artifact@v4
         with:
@@ -201,6 +300,12 @@ jobs:
         run: |
           set -euo pipefail
           version=$(python3 -c 'import json; print(json.load(open("desktop/package.json"))["version"])')
+          NOTES="$RUNNER_TEMP/release-notes.md"
+          {
+            echo "YAiPlayer Desktop ${version}. Windows (NSIS, portable) и macOS (arm64, x64)."
+            echo
+            if [ -f desktop/release-notes.md ]; then cat desktop/release-notes.md; fi  
+          } > "$NOTES"
           names=(
             "YAiPlayer-Desktop-${version}-win-x64.exe"
             "YAiPlayer-Desktop-${version}-win-x64-portable.exe"
@@ -226,14 +331,14 @@ jobs:
             --target "${{ github.sha }}" \
             --prerelease \
             --title "$TAG" \
-            --notes "YAiPlayer Desktop ${version}. Установщики Windows (NSIS и portable) и macOS (arm64, x64). Без подписи и без notarization."; then
+            --notes-file "$NOTES"; then
             echo "release create failed, retrying once"
             sleep 20
             gh release create "$TAG" "${files[@]}" \
               --target "${{ github.sha }}" \
               --prerelease \
               --title "$TAG" \
-              --notes "YAiPlayer Desktop ${version}. Установщики Windows (NSIS и portable) и macOS (arm64, x64). Без подписи и без notarization."
+              --notes-file "$NOTES"
           fi
       - name: Publish permanent desktop-latest
         env:
@@ -247,6 +352,14 @@ jobs:
           import json
           version = json.loads(version)["version"]
           token = f"-{version}-"
+          # This version's notes («Добавлено / Исправлено») go into the update
+          # feeds, so the app's update notice can show what is new.
+          notes_file = pathlib.Path("desktop/release-notes.md")
+          release_notes = notes_file.read_text(encoding="utf-8").strip() if notes_file.exists() else ""
+          def release_notes_lines(other):
+              if not release_notes:
+                  return []
+              return ["releaseNotes: |-"] + ["  " + line for line in release_notes.splitlines() if not line.startswith(other)]
           stage = pathlib.Path("desktop-latest-stage")
           if stage.exists():
               shutil.rmtree(stage)
@@ -293,6 +406,7 @@ jobs:
                       ]
                   )
               lines.extend([f"path: {first[0]}", f"sha512: {first[1]}"])
+              lines.extend(release_notes_lines("- Windows"))
               (stage / "latest-mac.yml").write_text("\n".join(lines) + "\n", encoding="utf-8")
           nsis = stage / "YAiPlayer-Desktop-win-x64.exe"
           win_feed = stage / "latest.yml"
@@ -315,6 +429,7 @@ jobs:
               ]
               if release_date:
                   lines.append(f"releaseDate: {release_date}")
+              lines.extend(release_notes_lines("- macOS"))
               win_feed.write_text("\n".join(lines) + "\n", encoding="utf-8")
           names = sorted(p.name for p in stage.iterdir())
           print("desktop-latest files:", *names, sep="\n")

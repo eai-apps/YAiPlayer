@@ -221,12 +221,13 @@ describe('SettingsSearchService', () => {
         expect(entries).not.toContain('embedded-mpv-extra-options');
         expect(entries).not.toContain('embedded-mpv-frame-copy');
         expect(entries).not.toContain('embedded-mpv-screen-resolution');
+        expect(entries).not.toContain('embedded-mpv-fallback');
         expect(entries).toContain('yai-account');
         expect(entries).not.toContain('source-server');
         expect(entries).toContain('storage-usage');
         // The three Profiles rows stay out until profiles are available,
         // and the self-host server row stays hidden.
-        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 11);
+        expect(entries.length).toBe(SETTINGS_SEARCH_ENTRIES.length - 12);
     });
 
     it('indexes Android settings when the handheld shell can open them', () => {

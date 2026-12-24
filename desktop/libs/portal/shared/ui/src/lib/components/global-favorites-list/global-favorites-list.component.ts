@@ -222,7 +222,24 @@ export class GlobalFavoritesListComponent {
             getAddedAt: (ch) => ch.addedAt,
         });
 
-        return sorted.map((ch) => {
+        // Favourites mode: keep each source (portal / playlist) together so
+        // the list reads as sections instead of a mix; the order inside a
+        // section is the one the user chose. Stable, first-seen order.
+        let grouped = sorted;
+        if (this.mode() === 'favorites') {
+            const order = new Map<string, number>();
+            for (const ch of sorted) {
+                const key = sectionKeyOf(ch);
+                if (!order.has(key)) order.set(key, order.size);
+            }
+            grouped = [...sorted].sort(
+                (a, b) =>
+                    (order.get(sectionKeyOf(a)) ?? 0) -
+                    (order.get(sectionKeyOf(b)) ?? 0)
+            );
+        }
+
+        return grouped.map((ch) => {
             const epgKey = collectionEpgKey(ch);
             const currentEpgProgram = epgKey
                 ? (epgMap.get(epgKey) ?? null)
@@ -248,6 +265,21 @@ export class GlobalFavoritesListComponent {
         return getXtreamCatchupDays({
             tv_archive_duration: channel.tvArchiveDuration,
         });
+    }
+
+    /** Section title shown before the first row of each source. */
+    protected sectionTitle(
+        list: readonly UnifiedFavoriteChannel[],
+        index: number
+    ): string | null {
+        if (this.mode() !== 'favorites') return null;
+        const row = list[index];
+        const key = row ? sectionKeyOf(row) : '';
+        if (!row || !key) return null;
+        if (index > 0 && sectionKeyOf(list[index - 1]) === key) return null;
+        return row.categoryName
+            ? `${row.playlistName} · ${row.categoryName}`
+            : row.playlistName;
     }
 
     readonly isUnavailable = isCatalogUnavailable;
@@ -446,4 +478,12 @@ export class GlobalFavoritesListComponent {
         const elapsed = now - start;
         return Math.min(100, Math.max(0, (elapsed / total) * 100));
     }
+}
+
+/** Favourites are sectioned by source, and by genre inside a portal. */
+function sectionKeyOf(ch: {
+    playlistName?: string | null;
+    categoryName?: string;
+}): string {
+    return `${ch.playlistName ?? ''}\u0000${ch.categoryName ?? ''}`;
 }

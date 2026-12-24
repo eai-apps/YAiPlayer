@@ -47,6 +47,8 @@ import { EmbeddedMpvControlsAdapter } from './embedded-mpv-controls.adapter';
 import { EmbeddedMpvDockPanelComponent } from './embedded-mpv-dock-panel.component';
 import { EmbeddedMpvDockPanelState } from './embedded-mpv-dock-panels';
 import { EmbeddedMpvLegacyInteractions } from './embedded-mpv-legacy-interactions';
+import { FULLSCREEN_PROGRAMME } from '../fullscreen-programme/fullscreen-programme.model';
+import { FullscreenProgrammeControl } from '../fullscreen-programme/fullscreen-programme-control.service';
 import { EmbeddedMpvOverlayVisibilityService } from './embedded-mpv-overlay-visibility.service';
 import { EmbeddedMpvSessionController } from './embedded-mpv-session-controller';
 import { EmbeddedMpvShortcuts } from './embedded-mpv-shortcuts';
@@ -127,6 +129,17 @@ export class EmbeddedMpvPlayerComponent implements OnDestroy {
         EmbeddedMpvOverlayVisibilityService
     );
     private readonly translate = inject(TranslateService);
+    private readonly programmeHost = inject(FULLSCREEN_PROGRAMME, {
+        optional: true,
+    });
+    private readonly programmeControl = inject(FullscreenProgrammeControl);
+    /** The host has a programme guide for the playing channel. */
+    readonly programmeAvailable = computed(
+        () => this.programmeHost?.programmeTemplate() != null
+    );
+    openProgramme(): void {
+        this.programmeControl.request();
+    }
     /**
      * Ticks when the active language or a loaded translation file changes.
      * translate.instant() is invisible to the signal graph, so every

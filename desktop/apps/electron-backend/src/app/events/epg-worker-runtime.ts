@@ -4,6 +4,23 @@ import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { Worker } from 'worker_threads';
 import { resolveWorkerRuntimeBootstrap } from '../workers/worker-runtime-paths';
+/** The guide window the import keeps (see epg-window.ts). */
+function readEpgWindow(): { epgDaysAhead: number; epgDaysBack: number } {
+    try {
+        // Loaded on use: the settings store needs a running Electron app.
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const window = require('./epg-window') as {
+            resolveEpgDaysAhead(): number;
+            resolveEpgDaysBack(): number;
+        };
+        return {
+            epgDaysAhead: window.resolveEpgDaysAhead(),
+            epgDaysBack: window.resolveEpgDaysBack(),
+        };
+    } catch {
+        return { epgDaysAhead: 7, epgDaysBack: 3 };
+    }
+}
 
 interface ClearWorkerMessage {
     type: 'CLEAR_EPG' | 'CLEAR_EPG_SOURCE';
@@ -183,6 +200,7 @@ export class EpgWorkerRuntime {
             workerData: {
                 nativeModuleSearchPaths: bootstrap.nativeModuleSearchPaths,
                 ...(cancelSignal ? { cancelSignal } : {}),
+                ...readEpgWindow(),
             },
         });
     }

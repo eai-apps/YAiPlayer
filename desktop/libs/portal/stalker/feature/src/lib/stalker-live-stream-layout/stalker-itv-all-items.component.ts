@@ -25,6 +25,7 @@ import {
 import {
     StalkerItvChannel,
     StalkerItvLoadProgress,
+    stalkerChannelArchiveDays,
 } from '@iptvnator/portal/stalker/data-access';
 import { EpgProgram, foldSearchText } from '@iptvnator/shared/interfaces';
 import {
@@ -35,17 +36,18 @@ import { SettingsStore } from '@iptvnator/services';
 
 /** Initial render window and per-`loadMore` growth over the cached list. */
 const RENDER_CHUNK = 50;
-const VIEW_MODE_KEY = 'stalker-itv-overview-view';
+const VIEW_MODE_KEY = 'stalker-itv-overview-view-v2';
 const VIEW_MODE = { grid: 'grid', list: 'list' } as const;
 type ViewMode = (typeof VIEW_MODE)[keyof typeof VIEW_MODE];
 
 function restoreViewMode(): ViewMode {
     try {
-        return localStorage.getItem(VIEW_MODE_KEY) === VIEW_MODE.list
-            ? VIEW_MODE.list
-            : VIEW_MODE.grid;
+        // List by default; a grid only when the user chose it.
+        return localStorage.getItem(VIEW_MODE_KEY) === VIEW_MODE.grid
+            ? VIEW_MODE.grid
+            : VIEW_MODE.list;
     } catch {
-        return VIEW_MODE.grid;
+        return VIEW_MODE.list;
     }
 }
 
@@ -76,6 +78,13 @@ function restoreViewMode(): ViewMode {
     styleUrl: './stalker-itv-all-items.component.scss',
 })
 export class StalkerItvAllItemsComponent {
+    /** Days of archive for the history badge next to the name. */
+    archiveDaysOf(channel: unknown): number {
+        return stalkerChannelArchiveDays(
+            channel as Record<string, unknown> | null
+        );
+    }
+
     protected readonly settingsStore = inject(SettingsStore);
     readonly channels = input<StalkerItvChannel[]>([]);
     readonly loading = input(false);

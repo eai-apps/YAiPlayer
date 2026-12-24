@@ -6,3 +6,4 @@ export * from './lib/reducers';
 export * from './lib/router.selectors';
 export * from './lib/selectors';
 export * from './lib/prepare-favorite-edits';
+export type { AccountProfileFilter } from './lib/playlists.state';

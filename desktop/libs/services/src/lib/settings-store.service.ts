@@ -132,6 +132,29 @@ export const SettingsStore = signalStore(
                             }
                         );
                     }
+                    // YAiPlayer desktop only (its preload has the account bridge).
+                    if (
+                        typeof window !== 'undefined' &&
+                        typeof window.electron?.yaiAccount === 'function'
+                    )
+                    void import('./settings-store.embedded-mpv')
+                        .then(({ applyYaiDesktopDefaults }) =>
+                            applyYaiDesktopDefaults(
+                                this.getSettings(),
+                                (patch) =>
+                                    this.updateSettings(
+                                        patch as Partial<Settings>
+                                    ),
+                                VideoPlayer.EmbeddedMpv,
+                                VideoPlayer.VideoJs
+                            )
+                        )
+                        .catch((error) =>
+                            logger.warn(
+                                'Could not apply YAiPlayer desktop defaults.',
+                                error
+                            )
+                        );
                     await epgSources
                         .synchronize(
                             this.getSettings().epgUrl,

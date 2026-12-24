@@ -44,6 +44,9 @@ import { PortalEmptyStateComponent } from '../portal-empty-state/portal-empty-st
 import {
     AudioPlayerComponent,
     FULLSCREEN_CHANNEL_PANEL,
+    FULLSCREEN_PROGRAMME,
+    type FullscreenProgrammeContext,
+    type FullscreenProgrammeHost,
     type FullscreenChannelPanelContext,
     type FullscreenChannelPanelHost,
     type PlaybackFallbackRequest,
@@ -98,9 +101,17 @@ import { createUnifiedLiveSelectionView } from './unified-live-selection-view';
             provide: FULLSCREEN_CHANNEL_PANEL,
             useExisting: forwardRef(() => UnifiedLiveTabComponent),
         },
+        // «Программа» button + slide-in guide inside the player's fullscreen
+        // surface (see the `fullscreenProgramme` template).
+        {
+            provide: FULLSCREEN_PROGRAMME,
+            useExisting: forwardRef(() => UnifiedLiveTabComponent),
+        },
     ],
 })
-export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
+export class UnifiedLiveTabComponent
+    implements FullscreenChannelPanelHost, FullscreenProgrammeHost
+{
     readonly items = input.required<UnifiedCollectionItem[]>();
     readonly folderView = input<FavoriteFoldersView | null>(null);
     readonly mode = input<'favorites' | 'recent'>('favorites');
@@ -136,6 +147,17 @@ export class UnifiedLiveTabComponent implements FullscreenChannelPanelHost {
     private readonly fullscreenChannelPanelTemplate = viewChild<
         TemplateRef<FullscreenChannelPanelContext>
     >('fullscreenChannelPanel');
+    private readonly fullscreenProgrammeTemplate = viewChild<
+        TemplateRef<FullscreenProgrammeContext>
+    >('fullscreenProgramme');
+    /** FULLSCREEN_PROGRAMME: the guide of the channel that plays. */
+    readonly programmeTemplate = computed(() =>
+        this.activeDetail()?.channel?.radio === 'true' ||
+        this.activeItem()?.radio === 'true'
+            ? null
+            : (this.fullscreenProgrammeTemplate() ?? null)
+    );
+    readonly programmeTitle = computed(() => this.timelineChannelName() ?? '');
     /** FULLSCREEN_CHANNEL_PANEL: this collection's channels, unless opted out. */
     readonly panelTemplate = computed(() =>
         this.settingsStore.fullscreenChannelPanel?.() === false

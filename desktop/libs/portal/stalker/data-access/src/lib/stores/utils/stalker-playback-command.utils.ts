@@ -93,10 +93,21 @@ export function resolveStalkerPlaybackUrl(
             }
         }
 
-        if (url.startsWith('?')) {
+        if (url.startsWith('?') || url.startsWith('&')) {
             const normalizedCmd = normalizeStalkerPlaybackCommand(originalCmd);
             if (hasHttpScheme(normalizedCmd)) {
-                return `${normalizedCmd}${url}`;
+                // A tail that starts with `?` replaces the stored URL's own
+                // query (Android's completeLink); `&…` is added to it.
+                const bare = normalizedCmd.split('#')[0];
+                if (url.startsWith('?')) {
+                    return `${bare.split('?')[0]}${url}`;
+                }
+                return bare.includes('?')
+                    ? `${bare}${url}`
+                    : `${bare}?${url.slice(1)}`;
+            }
+            if (url.startsWith('&')) {
+                return `${portalUrlObj.origin}${basePath}${normalizedCmd}${url}`;
             }
 
             return `${portalUrlObj.origin}${basePath}${normalizedCmd}${url}`;

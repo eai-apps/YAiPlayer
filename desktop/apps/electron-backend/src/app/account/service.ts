@@ -1,7 +1,14 @@
 import { AccountKeyBundle, exportPrivatePkcs8, exportPublicRaw, importPrivatePkcs8, newAccountKeys, newDeviceKeyPair, newRecoveryCode, unlockWithPassword, unlockWithRecovery, unwrapOnDevice, wrapByPassword, wrapForDevice } from './crypto';
 import { AccountApi, AccountApiError } from './client';
-import { SyncSnapshot, runSync } from './sync';
-import { SessionStore } from './session';
+import { SyncLog, SyncSnapshot, runSync } from './sync';
+import { SessionStore, SyncReport } from './session';
+
+export interface AccountProfileView {
+    id: string;
+    name: string;
+    isMain: boolean;
+    shareSources: boolean;
+}
 
 export interface AccountStatus {
     phase: 'signedOut' | 'signedIn' | 'locked' | 'pairing';
@@ -12,6 +19,13 @@ export interface AccountStatus {
     pair?: { code: string; url: string; qrDataUrl: string; expiresAt: number };
     error?: { code: string };
     storage: 'safe' | 'memory';
+    /** Signed in only: the account's profiles, main first. */
+    profiles?: AccountProfileView[];
+    /** Profile whose sources this computer shows. */
+    activeProfileId?: string;
+    /** Local source id → owning profile id. */
+    sourceProfiles?: Record<string, string>;
+    lastSync?: SyncReport;
 }
 
 export interface AckBody {
@@ -33,7 +47,8 @@ export class AccountService {
         private readonly api: AccountApi,
         private readonly store: SessionStore,
         private readonly qr: (text: string) => Promise<string> = async (text) => text,
-        private readonly now: () => number = () => Date.now()
+        private readonly now: () => number = () => Date.now(),
+        private readonly log: SyncLog = () => undefined
     ) {}
 
     async status(): Promise<AccountStatus> {
@@ -55,11 +70,29 @@ export class AccountService {
         }
         if (!token) return { phase: 'signedOut', storage };
         const key = await this.store.dataKey();
+        const main = data.profileLinks.find((link) => link.isMain);
+        const profiles: AccountProfileView[] = [...data.profileLinks]
+            .sort((a, b) => Number(b.isMain) - Number(a.isMain))
+            .map((link) => ({
+                id: link.serverId,
+                name: link.name,
+                isMain: link.isMain,
+                shareSources: !link.isMain && !!link.shareSources,
+            }));
+        const sourceProfiles: Record<string, string> = {};
+        for (const link of data.sourceLinks) {
+            const owner = link.profileId ?? main?.serverId;
+            if (owner) sourceProfiles[link.localId] = owner;
+        }
         return {
             phase: key ? 'signedIn' : 'locked',
             login: data.login,
             accountId: data.accountId,
             storage,
+            profiles,
+            activeProfileId: data.activeProfileId ?? main?.serverId,
+            sourceProfiles,
+            lastSync: data.lastSync,
         };
     }
 
@@ -92,6 +125,9 @@ export class AccountService {
                 cursor: 0,
                 sourceLinks: [],
                 favoriteStates: [],
+                activeProfileId: undefined,
+                pendingSources: {},
+                lastSync: undefined,
                 pair: undefined,
                 devicePkcs8: null,
                 pollToken: null,
@@ -120,6 +156,9 @@ export class AccountService {
                 cursor: 0,
                 sourceLinks: [],
                 favoriteStates: [],
+                activeProfileId: undefined,
+                pendingSources: {},
+                lastSync: undefined,
                 profileLinks: [],
                 pair: undefined,
                 devicePkcs8: null,
@@ -152,6 +191,9 @@ export class AccountService {
                 cursor: 0,
                 sourceLinks: [],
                 favoriteStates: [],
+                activeProfileId: undefined,
+                pendingSources: {},
+                lastSync: undefined,
                 profileLinks: [],
             });
             return this.status();
@@ -233,6 +275,9 @@ export class AccountService {
                 cursor: 0,
                 sourceLinks: [],
                 favoriteStates: [],
+                activeProfileId: undefined,
+                pendingSources: {},
+                lastSync: undefined,
                 profileLinks: [],
                 pair: undefined,
                 devicePkcs8: null,
@@ -276,32 +321,177 @@ export class AccountService {
         const dataKey = await this.store.dataKey();
         if (!token) return { error: { code: 'unauthorized' as const }, ops: [] };
         if (!dataKey) return { error: { code: 'locked' as const }, ops: [] };
+        const state = this.store.snapshot();
         try {
-            const state = this.store.snapshot();
-            const result = await runSync(state, snapshot, this.api, token, dataKey);
+            const result = await runSync(state, snapshot, this.api, token, dataKey, this.log);
+            state.lastSync = {
+                at: this.now(),
+                ok: true,
+                ...(result.stats ?? {
+                    pulledSources: 0,
+                    pulledFavorites: 0,
+                    skippedSources: 0,
+                    pushed: 0,
+                }),
+            };
             await this.store.update(state);
             return result;
         } catch (error) {
-            return { error: { code: errorCode(error) }, ops: [] };
+            const code = errorCode(error);
+            this.log(`sync failed: ${code} ${error instanceof Error ? error.message.slice(0, 200) : ''}`);
+            state.lastSync = {
+                at: this.now(),
+                ok: false,
+                error: code,
+                pulledSources: 0,
+                pulledFavorites: 0,
+                skippedSources: 0,
+                pushed: 0,
+            };
+            await this.store.update(state);
+            return { error: { code }, ops: [] };
         }
+    }
+
+    /** Shows this profile's sources on this computer. */
+    async setActiveProfile(profileId: string): Promise<AccountStatus> {
+        await this.store.load();
+        const state = this.store.snapshot();
+        if (state.profileLinks.some((link) => link.serverId === profileId)) {
+            state.activeProfileId = profileId;
+            await this.store.update(state);
+        }
+        return this.status();
+    }
+
+    /** Site: «Видит плейлисты главного профиля». */
+    async setShareSources(profileId: string, share: boolean): Promise<AccountStatus> {
+        await this.store.load();
+        const token = await this.store.token();
+        if (!token) return { ...(await this.status()), error: { code: 'unauthorized' } };
+        const state = this.store.snapshot();
+        const link = state.profileLinks.find((item) => item.serverId === profileId);
+        if (!link || link.isMain) return { ...(await this.status()), error: { code: 'forbidden' } };
+        try {
+            const saved = await this.api.patchProfile(token, profileId, { shareSources: share });
+            link.shareSources = !!saved.shareSources;
+            await this.store.update(state);
+            return this.status();
+        } catch (error) {
+            return { ...(await this.status()), error: { code: errorCode(error) } };
+        }
+    }
+
+    async createProfile(name: string): Promise<AccountStatus> {
+        await this.store.load();
+        const token = await this.store.token();
+        if (!token) return { ...(await this.status()), error: { code: 'unauthorized' } };
+        const clean = name.trim().slice(0, 40);
+        if (!clean) return { ...(await this.status()), error: { code: 'bad_request' } };
+        try {
+            const created = await this.api.createProfile(token, clean);
+            const state = this.store.snapshot();
+            state.profileLinks = [
+                ...state.profileLinks.filter((link) => link.serverId !== created.id),
+                {
+                    serverId: created.id,
+                    localId: `account:${created.id}`,
+                    name: created.name,
+                    isMain: false,
+                    shareSources: !!created.shareSources,
+                },
+            ];
+            state.activeProfileId = created.id;
+            await this.store.update(state);
+            return this.status();
+        } catch (error) {
+            return { ...(await this.status()), error: { code: errorCode(error) } };
+        }
+    }
+
+    /**
+     * Deletes a profile on the server. Its sources and favorites are marked
+     * deleted there and leave every device on the next sync. Main cannot be deleted.
+     */
+    async deleteProfile(profileId: string): Promise<AccountStatus> {
+        await this.store.load();
+        const token = await this.store.token();
+        if (!token) return { ...(await this.status()), error: { code: 'unauthorized' } };
+        const state = this.store.snapshot();
+        const link = state.profileLinks.find((item) => item.serverId === profileId);
+        if (!link || link.isMain) {
+            return { ...(await this.status()), error: { code: 'forbidden' } };
+        }
+        try {
+            await this.api.deleteProfile(token, profileId);
+            this.log(`profile ${profileId} deleted`);
+            if (state.activeProfileId === profileId) state.activeProfileId = undefined;
+            await this.store.update(state);
+            return this.status();
+        } catch (error) {
+            return { ...(await this.status()), error: { code: errorCode(error) } };
+        }
+    }
+
+    /** Moves one local source (its account record) to another profile on the next sync. */
+    async moveSource(localId: string, profileId: string): Promise<AccountStatus> {
+        await this.store.load();
+        const state = this.store.snapshot();
+        const link = state.sourceLinks.find((item) => item.localId === localId);
+        if (!link || !state.profileLinks.some((item) => item.serverId === profileId)) {
+            return { ...(await this.status()), error: { code: 'not_found' } };
+        }
+        if (link.profileId !== profileId) {
+            link.profileId = profileId;
+            link.fingerprint = '';
+            link.fresh = false;
+            this.log(`source ${link.recordId} moved to profile ${profileId}`);
+            await this.store.update(state);
+        }
+        return this.status();
+    }
+
+    /** Next sync reads every record again. Nothing local is deleted. */
+    async resetSync(): Promise<AccountStatus> {
+        await this.store.load();
+        const state = this.store.snapshot();
+        state.cursor = 0;
+        state.favoriteStates = [];
+        this.log('full reload requested');
+        await this.store.update(state);
+        return this.status();
     }
 
     async ack(body: AckBody): Promise<AccountStatus> {
         const state = this.store.snapshot();
         if (typeof body.cursor === 'number') state.cursor = body.cursor;
+        const pending = state.pendingSources ?? {};
         for (const link of body.sourceLinks ?? []) {
+            const known = pending[link.recordId];
+            delete pending[link.recordId];
             const existing = state.sourceLinks.find((item) => item.recordId === link.recordId);
-            if (existing) existing.localId = link.localId;
-            else {
+            if (existing) {
+                existing.localId = link.localId;
+                existing.fresh = true;
+                if (known) {
+                    existing.rev = known.rev;
+                    existing.profileId = known.profileId;
+                }
+            } else {
+                // The server's revision and profile, so the next sync neither
+                // pushes the record back nor moves it to another profile.
                 state.sourceLinks.push({
                     recordId: link.recordId,
                     localId: link.localId,
-                    fingerprint: '',
-                    rev: 0,
-                    updatedAt: 0,
+                    fingerprint: known?.fingerprint ?? '',
+                    rev: known?.rev ?? 0,
+                    updatedAt: known?.updatedAt ?? 0,
+                    profileId: known?.profileId,
+                    fresh: true,
                 });
             }
         }
+        state.pendingSources = pending;
         for (const link of body.profileLinks ?? []) {
             const existing = state.profileLinks.find((item) => item.serverId === link.serverId);
             if (existing) existing.localId = link.localId;

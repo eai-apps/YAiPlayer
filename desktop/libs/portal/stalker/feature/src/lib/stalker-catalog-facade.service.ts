@@ -249,7 +249,9 @@ export class StalkerCatalogFacadeService implements StalkerPortalCatalogFacade<
 
     selectItem(item: StalkerVodSource): string[] | null {
         const needsSeriesFetch =
-            this.contentType() === 'vod' && isStalkerSeriesFlag(item.is_series);
+            this.contentType() === 'vod' &&
+            isStalkerSeriesFlag(item.is_series) &&
+            !(item.yai_seasons?.length || item.series?.length);
 
         this.stalkerStore.setSelectedItem(
             buildStalkerSelectedVodItem(item, needsSeriesFetch)

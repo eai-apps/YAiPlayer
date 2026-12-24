@@ -44,6 +44,7 @@ import {
 import { ArtPlayerComponent } from '../art-player/art-player.component';
 import { EmbeddedMpvPlayerComponent } from '../embedded-mpv-player/embedded-mpv-player.component';
 import { FullscreenChannelPanelComponent } from '../fullscreen-channel-panel/fullscreen-channel-panel.component';
+import { FullscreenProgrammePanelComponent } from '../fullscreen-programme/fullscreen-programme-panel.component';
 import { HtmlVideoPlayerComponent } from '../html-video-player/html-video-player.component';
 import { PlaybackDiagnosticPanelComponent } from '../playback-diagnostic-panel/playback-diagnostic-panel.component';
 import { PlaybackHistoryConfirmation } from '../playback-history/playback-history-confirmation';
@@ -75,6 +76,10 @@ import { isPlaybackExternallyTransferable } from './web-player-recovery-policy';
 import { WebPlayerSavedEngine } from './web-player-saved-engine';
 import { provideWebPlayerView } from './web-player-view.providers';
 import { WebPlayerEmbeddedMpvMove } from './web-player-embedded-mpv-move';
+import {
+    WebPlayerEmbeddedMpvFallback,
+    embeddedMpvSupported,
+} from './web-player-embedded-mpv-fallback';
 
 @Component({
     selector: 'app-web-player-view',
@@ -92,6 +97,7 @@ import { WebPlayerEmbeddedMpvMove } from './web-player-embedded-mpv-move';
         ArtPlayerComponent,
         EmbeddedMpvPlayerComponent,
         FullscreenChannelPanelComponent,
+        FullscreenProgrammePanelComponent,
         HtmlVideoPlayerComponent,
         MatButtonModule,
         AndroidPlayerMenuComponent,
@@ -215,6 +221,13 @@ export class WebPlayerViewComponent implements OnDestroy {
             // Read lazily: the move is created after the engine it steers.
             this.embeddedMpvMove.selected() ??
             this.playerOverride() ??
+            // Portal films are mostly MKV/AVI behind one-shot links: open them
+            // in Embedded MPV straight away so the link is used once.
+            (this.playback()?.preferEmbeddedMpv === true &&
+            this.settingsStore.embeddedMpvFallback?.() !== false &&
+            embeddedMpvSupported()
+                ? VideoPlayer.EmbeddedMpv
+                : null) ??
             this.settingsStore.player?.() ??
             VideoPlayer.VideoJs,
         temporary: this.recoverySession.temporaryPlayerOverride,
@@ -261,6 +274,7 @@ export class WebPlayerViewComponent implements OnDestroy {
                     this.playbackApplicationToken()
                 ),
             reload: () => this.reloadToken.update((value) => value + 1),
+            freshLive: () => this.resolveFreshLivePlayback(),
         });
     private readonly applicationState = createWebPlayerApplicationState({
         playback: this.recoveryActions.webPlayback,
@@ -282,6 +296,16 @@ export class WebPlayerViewComponent implements OnDestroy {
             recovery: this.recoverySession,
             settings: this.settingsStore,
         });
+    private lastPositionSeconds = 0;
+    private readonly embeddedMpvFallback = new WebPlayerEmbeddedMpvFallback({
+        player: this.selectedPlayer,
+        playback: this.resolvedPlayback,
+        sessionKey: this.playbackSessionKey,
+        enabled: () => this.settingsStore.embeddedMpvFallback?.() !== false,
+        canMove: () => this.embeddedMpvMove.canMove(),
+        move: (seconds) => this.embeddedMpvMove.move(seconds),
+        position: () => this.lastPositionSeconds,
+    });
     readonly androidPlayback = new AndroidTvPlayback(
         this.playbackSessionKey,
         this.applicationState.token,
@@ -334,6 +358,7 @@ export class WebPlayerViewComponent implements OnDestroy {
             this.runtime.supportsManagedExternalPlayers,
         tryFormatRecovery: this.sourceSniff.recover,
         emitPlaybackFailed: (code) => this.playbackFailed.emit(code),
+        autoMoveToEmbeddedMpv: (issue) => this.embeddedMpvFallback.tryMove(issue),
         emitExternalFallbackRequested: (request) =>
             this.externalFallbackRequested.emit(request),
     });
@@ -400,10 +425,22 @@ export class WebPlayerViewComponent implements OnDestroy {
         started: this.playbackStarted,
         ended: this.playbackEnded,
     });
-    readonly handleTimeUpdate = this.playbackEvents.webPosition;
+    readonly handleTimeUpdate: WebPlayerPlaybackEvents['webPosition'] = (
+        update,
+        ownership
+    ) => {
+        if (Number.isFinite(update.currentTime)) {
+            this.lastPositionSeconds = update.currentTime;
+        }
+        this.playbackEvents.webPosition(update, ownership);
+    };
     readonly handleActivityEnded = this.playbackEvents.webEnded;
 
     constructor() {
+        effect(() => {
+            this.playbackSessionKey();
+            this.lastPositionSeconds = 0;
+        });
         effect(() => this.activity.begin(this.playback()));
         effect(() => {
             const session = this.externalPlayback?.activeSession() ?? null;

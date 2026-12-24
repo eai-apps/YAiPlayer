@@ -185,7 +185,7 @@ describe('catchup.utils', () => {
         ).toBeNull();
     });
 
-    it('returns null when archive days are missing', () => {
+    it('assumes a week of archive when a catchup type has no days (Android rule)', () => {
         expect(
             resolveM3uCatchupUrl(
                 {
@@ -199,7 +199,7 @@ describe('catchup.utils', () => {
                 },
                 archivedProgram
             )
-        ).toBeNull();
+        ).toContain('utc=1775808800');
     });
 
     it('falls back to parsing the program start string when the unix timestamp is unavailable', () => {

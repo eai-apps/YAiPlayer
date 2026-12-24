@@ -11,6 +11,7 @@ import { createLogger } from '@iptvnator/portal/shared/util';
 import {
     DataService,
     ParentalLockService,
+    reportEpgArchiveDepth,
     resetHostConnectivityGuard,
 } from '@iptvnator/services';
 import {
@@ -29,6 +30,19 @@ import { StalkerContentTypes } from '../../stalker-content-types';
 import { StalkerItvCacheService } from '../../stalker-itv-cache.service';
 import { StalkerPortalRepairService } from '../../stalker-portal-repair.service';
 import { StalkerSessionService } from '../../stalker-session.service';
+import {
+    groupStalkerCatalogRows,
+    loadVodSeriesCategories,
+    splitStalkerCatalogRows,
+    stalkerHasNativeSeries,
+    withoutSeriesCategories,
+} from '../../stalker-series-split';
+import {
+    fromVodSeriesCategoryId,
+    getStalkerNativeSeries,
+    stalkerGroupedRowIds,
+} from '../../stalker-season-grouping';
+import { stalkerChannelArchiveDays } from '../../stalker-archive.service';
 import { stalkerCatalogSortBy } from './with-stalker-selection.feature';
 import {
     ResourceState,
@@ -297,6 +311,22 @@ function buildEmptyContentPatch(
  * Portals can shift items between pages while the list is being appended —
  * a duplicate id would render the same card twice and break `track` hints.
  */
+/** The deepest archive of a portal's channels, for the guide window. */
+function reportStalkerArchiveDepth(
+    playlistKey: string | null,
+    channels: readonly object[]
+): void {
+    if (!playlistKey) return;
+    let deepest = 0;
+    for (const channel of channels) {
+        const days = stalkerChannelArchiveDays(
+            channel as Record<string, unknown>
+        );
+        if (days > deepest) deepest = days;
+    }
+    reportEpgArchiveDepth(`stalker:${playlistKey}`, deepest);
+}
+
 function dedupeContentById(items: StalkerContentItem[]): StalkerContentItem[] {
     const seenIds = new Set<string>();
     return items.filter((item) => {
@@ -454,9 +484,49 @@ export function withStalkerContent() {
                                 return cachedCategories;
                             }
 
+                            const splitPlaylist = params.currentPlaylist;
+                            const categoryRequest = (type: 'vod' | 'series') =>
+                                executeStalkerRequest<StalkerCategoryResponse>(
+                                    requestDeps,
+                                    splitPlaylist,
+                                    {
+                                        action: StalkerContentTypes[type]
+                                            .getCategoryAction,
+                                        type,
+                                    }
+                                );
+                            // Film categories do not wait for the probe: it
+                            // runs beside their request (see below).
+                            const probeNativeSeries = () =>
+                                stalkerHasNativeSeries(
+                                    playlistKey ?? '',
+                                    categoryRequest
+                                );
+                            let nativeSeriesProbe: Promise<boolean> =
+                                Promise.resolve(true);
+                            const knownNative =
+                                params.contentType === 'series'
+                                    ? await probeNativeSeries()
+                                    : true;
+                            if (!isCurrent()) return [];
+                            if (
+                                params.contentType === 'series' &&
+                                !knownNative
+                            ) {
+                                const fromFilms = (await loadVodSeriesCategories(
+                                    categoryRequest
+                                ).catch(() => [])) as StalkerCategoryItem[];
+                                if (!isCurrent()) return [];
+                                patchState(store, {
+                                    ...buildCategoryPatch('series', fromFilms),
+                                    categoryError: null,
+                                });
+                                return fromFilms;
+                            }
+
                             try {
-                                const response =
-                                    await executeStalkerRequest<StalkerCategoryResponse>(
+                                const responsePromise =
+                                    executeStalkerRequest<StalkerCategoryResponse>(
                                         requestDeps,
                                         params.currentPlaylist,
                                         {
@@ -466,8 +536,16 @@ export function withStalkerContent() {
                                             type: params.contentType,
                                         }
                                     );
+                                if (params.contentType === 'vod') {
+                                    nativeSeriesProbe = probeNativeSeries();
+                                }
+                                const response = await responsePromise;
 
                                 if (!isCurrent()) return [];
+                                const hasNativeSeries =
+                                    params.contentType === 'vod'
+                                        ? await nativeSeriesProbe
+                                        : true;
                                 const { js, error: responseError } =
                                     response ?? {};
                                 let categoryItems = js;
@@ -521,7 +599,12 @@ export function withStalkerContent() {
                                     params.contentType === 'radio' &&
                                         normalizedCategories.length === 0
                                         ? fallbackRadioCategories()
-                                        : normalizedCategories
+                                        : params.contentType === 'vod' &&
+                                            !hasNativeSeries
+                                          ? withoutSeriesCategories(
+                                                normalizedCategories
+                                            )
+                                          : normalizedCategories
                                 );
 
                                 patchState(store, {
@@ -726,6 +809,10 @@ export function withStalkerContent() {
                                     (categoryParam === '*' ||
                                         channels.length > 0)
                                 ) {
+                                    reportStalkerArchiveDepth(
+                                        stalkerPlaylistKey(playlist),
+                                        channels
+                                    );
                                     patchState(store, {
                                         totalCount: channels.length,
                                         paginatedContent: channels,
@@ -801,10 +888,30 @@ export function withStalkerContent() {
                                 params.contentType === 'vod' ||
                                 params.contentType === 'series'
                             ) {
-                                if (params.contentType === 'vod') {
+                                // Series kept in the film catalogue (portal
+                                // without a series section) are asked as vod.
+                                // "All" of the series section on a portal
+                                // without one is the film catalogue's shows.
+                                const filmCategory =
+                                    fromVodSeriesCategoryId(categoryParam) ??
+                                    (params.contentType === 'series' &&
+                                    categoryParam === '*' &&
+                                    getStalkerNativeSeries(
+                                        paramsPlaylistKey ?? ''
+                                    ) === false
+                                        ? '*'
+                                        : null);
+                                if (filmCategory !== null) {
+                                    queryParams['type'] = 'vod';
+                                }
+                                if (
+                                    params.contentType === 'vod' ||
+                                    filmCategory !== null
+                                ) {
                                     queryParams['genre'] = '0';
                                 }
-                                queryParams['category'] = categoryParam;
+                                queryParams['category'] =
+                                    filmCategory ?? categoryParam;
                                 // Provider order: the portal's own order.
                                 if (params.sortBy) {
                                     queryParams['sortby'] = params.sortBy;
@@ -873,10 +980,15 @@ export function withStalkerContent() {
                                         playlist.portalUrl ?? ''
                                     )
                                 );
-                                const newItems = withoutWithheldStalkerItems(
-                                    rawItems,
+                                const newItems = splitStalkerCatalogRows(
                                     params.contentType,
-                                    withheldCategoryIds
+                                    withoutWithheldStalkerItems(
+                                        rawItems,
+                                        params.contentType,
+                                        withheldCategoryIds
+                                    ),
+                                    paramsPlaylistKey ?? '',
+                                    categoryParam
                                 );
                                 const listKey = JSON.stringify([
                                     paramsPlaylistKey,
@@ -991,6 +1103,12 @@ export function withStalkerContent() {
                                             : { radioChannels: nextChannels }),
                                         hasMoreChannels,
                                     });
+                                    if (params.contentType === 'itv') {
+                                        reportStalkerArchiveDepth(
+                                            paramsPlaylistKey,
+                                            nextChannels
+                                        );
+                                    }
                                     skipWithheldPage(hasMoreChannels);
                                 } else {
                                     // VOD/series pages accumulate into one
@@ -998,13 +1116,15 @@ export function withStalkerContent() {
                                     // grid; page 1 replaces it.
                                     const previousContent =
                                         store.paginatedContent();
-                                    const nextContent =
+                                    const nextContent = groupStalkerCatalogRows(
+                                        params.contentType,
                                         params.pageIndex === 1
                                             ? newItems
                                             : dedupeContentById([
                                                   ...previousContent,
                                                   ...newItems,
-                                              ]);
+                                              ])
+                                    );
                                     // An append that adds no unique items is
                                     // the practical end of the list even when
                                     // the portal's total_items claims more
@@ -1013,11 +1133,23 @@ export function withStalkerContent() {
                                     // clamp the total so hasMoreContent turns
                                     // false instead of requesting past the
                                     // end on every scroll crossing.
+                                    const seenBefore = new Set<string>();
+                                    for (const row of previousContent) {
+                                        for (const id of stalkerGroupedRowIds(
+                                            row
+                                        )) {
+                                            seenBefore.add(id);
+                                        }
+                                    }
                                     const appendStalled =
                                         params.pageIndex > 1 &&
                                         newWithheldCount === 0 &&
-                                        nextContent.length <=
-                                            previousContent.length;
+                                        !rawItems.some(
+                                            (row) =>
+                                                !seenBefore.has(
+                                                    String(row.id ?? '')
+                                                )
+                                        );
                                     // Withheld rows count against the portal's
                                     // total, or the grid would keep asking for
                                     // pages the lock will never let it show.
@@ -1388,8 +1520,11 @@ export function withStalkerContent() {
                         patchState(store, { isContentRetrying: false });
                     }
                 },
-                async refreshItvChannels(): Promise<void> {
-                    await itvCache.refresh(storeContext.currentPlaylist());
+                /** False when the portal did not deliver the list. */
+                async refreshItvChannels(): Promise<boolean> {
+                    const playlist = storeContext.currentPlaylist();
+                    await itvCache.refresh(playlist);
+                    return !itvCache.lastLoadFailed(playlist);
                 },
                 setCategories(
                     type: StalkerContentType,

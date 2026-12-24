@@ -58,7 +58,18 @@ export const selectPlaylistsLoadFailed = createSelector(
     (state) => state.loadFailed === true
 );
 
+/** Sources of the active account profile (all of them when signed out). */
 export const selectAllPlaylistsMeta = createSelector(
+    selectPlaylistsMetaState,
+    (state) =>
+        fromPlaylistMetaState.visibleForAccount(
+            fromPlaylistMetaState.getAllPlaylistsMeta(state),
+            state.accountFilter
+        )
+);
+
+/** Every local source, whatever profile is active. */
+export const selectEveryPlaylistMeta = createSelector(
     selectPlaylistsMetaState,
     fromPlaylistMetaState.getAllPlaylistsMeta
 );

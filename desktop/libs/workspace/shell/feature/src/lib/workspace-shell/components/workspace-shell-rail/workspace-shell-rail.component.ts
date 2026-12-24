@@ -1,14 +1,17 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    Injector,
     computed,
+    effect,
     inject,
     input,
 } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIcon } from '@angular/material/icon';
 import { MatMenu, MatMenuItem, MatMenuTrigger } from '@angular/material/menu';
 import { MatTooltip } from '@angular/material/tooltip';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
 import {
     PortalRailLink,
@@ -19,6 +22,21 @@ import {
     type ServerConnectionState,
     ServerStorageStatusService,
 } from '@iptvnator/services';
+import {
+    PlaylistEpgToolsService,
+    SourceRemovalService,
+} from '@iptvnator/playlist/shared/ui';
+import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
+import { DailySyncService } from './daily-sync.service';
+import {
+    WorkspaceSyncDialogComponent,
+    type WorkspaceSyncDialogData,
+} from './workspace-sync-dialog.component';
+import {
+    StalkerSyncService,
+    type StalkerSyncTarget,
+} from './stalker-sync.service';
+import { WorkspaceShellRouteStateService } from '../../services/workspace-shell-route-state.service';
 import { WorkspaceShellRailLinksComponent } from '../workspace-shell-rail-links/workspace-shell-rail-links.component';
 
 @Component({
@@ -56,6 +74,82 @@ export class WorkspaceShellRailComponent {
     readonly serverLabelKey = computed(
         () => SERVER_LABEL_KEYS[this.serverState()]
     );
+
+    private readonly epgTools = inject(PlaylistEpgToolsService, {
+        optional: true,
+    });
+    private readonly routeState = inject(WorkspaceShellRouteStateService, {
+        optional: true,
+    });
+    private readonly activePlaylist = computed(
+        () => this.routeState?.activePlaylist() ?? null
+    );
+    /** The refresh menu appears while a source is open. */
+    readonly syncAvailable = computed(
+        () => !!this.epgTools && !!this.activePlaylist()
+    );
+    readonly canRefreshPlaylist = computed(
+        () => !!this.epgTools?.canRefreshPlaylist(this.activePlaylist())
+    );
+    readonly canClearEpg = computed(
+        () => !!this.epgTools?.canClearEpg(this.activePlaylist())
+    );
+    readonly canManageEpg = computed(
+        () => !!this.epgTools?.canManageEpg(this.activePlaylist())
+    );
+
+    /** YAiPlayer Radio (desktop): the site's radio in its own window. */
+    readonly radioAvailable = true;
+
+    private readonly router = inject(Router);
+
+    openRadio(): void {
+        void this.router.navigate(['/workspace/radio']);
+    }
+
+    private readonly dialog = inject(MatDialog);
+    private readonly injector = inject(Injector);
+
+    constructor() {
+        effect(() => {
+            if (!this.activePlaylist()) return;
+            try {
+                this.injector
+                    .get(DailySyncService)
+                    .start(() => this.activePlaylist());
+            } catch {
+                /* the daily check is optional */
+            }
+        });
+    }
+
+    openSync(): void {
+        const playlist = this.activePlaylist();
+        if (!playlist) return;
+        const isStalker = !!playlist.macAddress;
+        this.dialog.open<WorkspaceSyncDialogComponent, WorkspaceSyncDialogData>(
+            WorkspaceSyncDialogComponent,
+            {
+                data: {
+                    playlist,
+                    isStalker,
+                    stalkerSync: (what) => this.syncStalker(playlist, what),
+                    stalkerGuide: () =>
+                        void this.injector
+                            .get(StalkerSyncService)
+                            .refreshGuide(playlist),
+                    deletePlaylist: () =>
+                        this.injector.get(SourceRemovalService).remove(playlist),
+                },
+                panelClass: 'yai-glass-dialog',
+                backdropClass: 'yai-glass-backdrop',
+            }
+        );
+    }
+
+    private syncStalker(playlist: PlaylistMeta, what: StalkerSyncTarget): void {
+        void this.injector.get(StalkerSyncService).sync(playlist, what);
+    }
 }
 
 const SERVER_ICONS: Record<ServerConnectionState, string> = {

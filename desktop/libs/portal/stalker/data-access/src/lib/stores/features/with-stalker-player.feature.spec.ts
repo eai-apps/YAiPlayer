@@ -431,7 +431,7 @@ describe('withStalkerPlayer', () => {
         );
     });
 
-    it('attaches the portal header set to VOD playback on the portal host', async () => {
+    it('plays VOD like the Android player: plain player User-Agent, no portal cookie or token', async () => {
         const session = TestBed.inject(StalkerSessionService) as unknown as {
             getCachedToken: jest.Mock;
         };
@@ -450,16 +450,17 @@ describe('withStalkerPlayer', () => {
             'thumb.jpg'
         );
 
-        expect(session.getCachedToken).toHaveBeenCalledWith(PLAYLIST._id);
-        expect(playback.headers?.['Cookie']).toContain('mac=00:1A:79:00:00:01');
-        expect(playback.headers?.['Authorization']).toBe('Bearer TOKEN99');
-        expect(playback.headers?.['X-User-Agent']).toBeDefined();
+        expect(playback.headers?.['Cookie']).toBeUndefined();
+        expect(playback.headers?.['Authorization']).toBeUndefined();
+        expect(playback.headers?.['X-User-Agent']).toBeUndefined();
+        expect(playback.headers?.['User-Agent']).toBe(
+            'VLC/3.0.20 LibVLC/3.0.20'
+        );
         expect(playback.userAgent).toBe(playback.headers?.['User-Agent']);
-        expect(playback.referer).toBe('http://demo.example');
-        expect(playback.origin).toBe('http://demo.example');
+        expect(playback.origin).toBeUndefined();
     });
 
-    it('keeps VOD playback from a foreign CDN credential-free', async () => {
+    it('keeps VOD playback from a foreign CDN credential-free (same plain player)', async () => {
         const session = TestBed.inject(StalkerSessionService) as unknown as {
             getCachedToken: jest.Mock;
         };
@@ -478,7 +479,9 @@ describe('withStalkerPlayer', () => {
 
         expect(playback.headers?.['Cookie']).toBeUndefined();
         expect(playback.headers?.['Authorization']).toBeUndefined();
-        expect(playback.headers?.['User-Agent']).toBe('KSPlayer');
+        expect(playback.headers?.['User-Agent']).toBe(
+            'VLC/3.0.20 LibVLC/3.0.20'
+        );
         expect(playback.referer).toBeUndefined();
         expect(playback.origin).toBeUndefined();
     });
@@ -502,7 +505,9 @@ describe('withStalkerPlayer', () => {
             contentType: 'episode',
             contentXtreamId: 123,
         });
-        expect(playback.headers?.['User-Agent']).toBe('KSPlayer');
+        expect(playback.headers?.['User-Agent']).toBe(
+            'VLC/3.0.20 LibVLC/3.0.20'
+        );
         expect(playback.headers).not.toHaveProperty('Range');
     });
 

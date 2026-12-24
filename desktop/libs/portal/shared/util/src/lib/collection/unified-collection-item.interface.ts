@@ -33,6 +33,9 @@ export interface UnifiedCollectionItem {
     /** Human-readable playlist name */
     playlistName: string;
 
+    /** Category / genre name the channel is filed under (Stalker live). */
+    categoryName?: string;
+
     /** Logo / thumbnail URL (live channels) */
     logo?: string | null;
 

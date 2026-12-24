@@ -1,3 +1,4 @@
+import { decodePlaylistBytes } from './playlist-text-decoding';
 import type { Playlist } from '@iptvnator/shared/interfaces';
 import {
     createPlaylistObject,
@@ -95,6 +96,8 @@ export async function fetchPlaylistFromUrl(
         requestWithValidatedRedirects<string>(
             url,
             {
+                // Raw bytes: the text is decoded below (UTF-8 or Windows-1251).
+                responseType: 'arraybuffer',
                 agentFactory: createPlaylistAgentFactory({
                     trustedInsecureTlsHosts: options.trustedInsecureTlsHosts,
                 }),
@@ -127,10 +130,10 @@ export async function fetchPlaylistFromUrl(
     const parsedPlaylist = performanceCapture
         ? performanceCapture.measure(
               M3U_IMPORT_PERFORMANCE_PHASE.PARSE_M3U,
-              () => parse(result.data),
+              () => parse(decodePlaylistBytes(result.data)),
               (parsed) => ({ itemCount: countPlaylistItems(parsed) })
           )
-        : parse(result.data);
+        : parse(decodePlaylistBytes(result.data));
     const normalize = (): Playlist => {
         const extractedName =
             url && url.length > 1 ? getFilenameFromUrl(url) : '';

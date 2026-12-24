@@ -136,6 +136,9 @@ export function createSettingsForm(
         embeddedMpvExtraOptions: ['', [embeddedMpvExtraOptionsValidator]],
         embeddedMpvScreenResolution: false,
         embeddedMpvAutoReconnect: true,
+        embeddedMpvFallback: true,
+        epgDaysAhead: 7,
+        epgDaysBack: 0,
         portalConnectivityGuard: true,
         coverSize: 'medium' as CoverSize,
         showCoverTitles: true,
@@ -325,6 +328,13 @@ export function createSettingsFromFormValue(
         ),
         embeddedMpvScreenResolution: value.embeddedMpvScreenResolution === true,
         embeddedMpvAutoReconnect: value.embeddedMpvAutoReconnect ?? true,
+        embeddedMpvFallback: value.embeddedMpvFallback ?? true,
+        epgDaysAhead: [3, 21].includes(Number(value.epgDaysAhead))
+            ? Number(value.epgDaysAhead)
+            : 7,
+        epgDaysBack: [3, 7, 14, -1].includes(Number(value.epgDaysBack))
+            ? Number(value.epgDaysBack)
+            : 0,
         portalConnectivityGuard: value.portalConnectivityGuard !== false,
         coverSize: value.coverSize ?? 'medium',
         showCoverTitles: value.showCoverTitles !== false,

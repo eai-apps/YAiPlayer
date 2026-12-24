@@ -948,6 +948,9 @@ export class PlaylistsService {
             ...(updatedPlaylist.title != null
                 ? { title: updatedPlaylist.title }
                 : {}),
+            ...(updatedPlaylist.updateDate != null
+                ? { updateDate: updatedPlaylist.updateDate }
+                : {}),
             ...(updatedPlaylist.autoRefresh != null
                 ? { autoRefresh: updatedPlaylist.autoRefresh }
                 : {}),
