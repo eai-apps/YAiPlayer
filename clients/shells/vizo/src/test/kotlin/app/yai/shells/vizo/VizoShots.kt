@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
@@ -199,6 +201,76 @@ class VizoShots {
         press(Key.DirectionLeft, Key.DirectionDown); press(Key.DirectionCenter); assertEquals("full", opened.last())
         press(Key.DirectionRight, Key.DirectionDown); opened += "-"
         press(Key.DirectionCenter); assertEquals("-", opened.last()) // a later programme does nothing
+    }
+
+    private val channelNames = listOf("Кинозал Рейтинг", "Кинозал Премьера", "Кинозал Франшиза", "VHS Ретро", "VHS Комедия", "VHS Боевик", "Классика", "Топ комедий")
+    private val shows = listOf("Молчаливый друг", "Перевозчик 2: длинное название передачи на две строки", "Восток-Запад", "Перевёртыши", "Два Папы", "Химера")
+
+    /** 52 channels, as in the owner's playlist; the ones in [missing] are still being read. */
+    @Composable private fun Channels(
+        television: Boolean, view: VizoChannelView, state: androidx.compose.foundation.lazy.grid.LazyGridState,
+        cells: Map<Int, FocusRequester>, missing: () -> Set<Int> = { emptySet() },
+    ) = Column(
+        Modifier.fillMaxSize().vizoBackdrop(SHOT_PALETTE).padding(horizontal = if (television) 32.dp else 14.dp).padding(top = if (television) 22.dp else 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        fun act(icon: VizoIcon, label: String) = VizoHeaderAction(icon, label) { opened += label }
+        VizoChannelsHeader("Кино", "52", SHOT_PALETTE, television, "Назад", { opened += "back" },
+            listOf(act(VizoIcon.SEARCH, "Поиск"), act(VizoIcon.SORT, "Сортировка"), act(VizoIcon.TILES, "Вид каналов"), act(VizoIcon.REWIND, "Только с архивом"), act(VizoIcon.GUIDE, "Программа")))
+        VizoChannelGrid(
+            52, { it }, { i -> if (i in missing()) null else VizoChannel(channelNames[i % 8] + " " + (i + 1), shows[i % 6], (i * 17 % 100) / 100f, i % 9 == 2) },
+            view, SHOT_PALETTE, television, state, { cells.getValue(it) }, { opened += it }, { opened += "open$it" }, { opened += "menu$it" }, { opened += "left" },
+            { _, w, h -> Box(Modifier.size(w, h).background(Color(0xFF2453C6), androidx.compose.foundation.shape.RoundedCornerShape(10.dp))) },
+            Modifier.fillMaxWidth().weight(1f),
+        )
+    }
+
+    /** Owner 24.12 (п.278): going down never shakes the page — it stands still, or moves by exactly one whole row. */
+    @Test fun tvChannels() {
+        val state = androidx.compose.foundation.lazy.grid.LazyGridState()
+        val cells = List(52) { it to FocusRequester() }.toMap()
+        var missing by androidx.compose.runtime.mutableStateOf((20 until 52).toSet())
+        show { Channels(true, VizoChannelView.TILE, state, cells) { missing } }
+        compose.runOnIdle { cells.getValue(0).requestFocus() }
+        shot("vizo-tv-A-channels")
+        fun top() = compose.runOnIdle { assertEquals(0, state.firstVisibleItemScrollOffset); state.firstVisibleItemIndex / 4 }
+        val seen = mutableListOf(top())
+        for (row in 1..12) {
+            press(Key.DirectionDown)
+            assertEquals(row * 4, opened.last())
+            seen += top()
+            // The rest of the channels arrives in the middle of the way: nothing may move.
+            if (row == 5) { compose.runOnIdle { missing = emptySet() }; assertEquals(seen.last(), top()) }
+            if (row == 6) shot("vizo-tv-A-channels-moved")
+        }
+        assertEquals(listOf(0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9), seen)
+        press(Key.DirectionDown); assertEquals(9, top()); assertEquals(48, opened.last())
+        shot("vizo-tv-A-channels-end")
+        for (row in 11 downTo 0) { press(Key.DirectionUp); assertEquals(row * 4, opened.last()); assertEquals(minOf(9, row), top()) }
+        press(Key.DirectionRight, Key.DirectionRight); assertEquals(2, opened.last())
+        press(Key.DirectionRight, Key.DirectionRight); assertEquals(3, opened.last()) // the row's end holds
+        press(Key.DirectionCenter); assertEquals("open3", opened.last())
+        press(Key.Menu); assertEquals("menu3", opened.last())
+        repeat(3) { press(Key.DirectionLeft) }
+        press(Key.DirectionLeft); assertEquals("left", opened.last())
+        press(Key.DirectionUp, Key.DirectionCenter); assertEquals("back", opened.last())
+    }
+
+    @Test fun tvChannelViews() {
+        val cells = List(52) { it to FocusRequester() }.toMap()
+        var view by androidx.compose.runtime.mutableStateOf(VizoChannelView.GRID)
+        show { Channels(true, view, androidx.compose.foundation.lazy.grid.rememberLazyGridState(), cells) }
+        shot("vizo-tv-B-grid")
+        compose.runOnIdle { view = VizoChannelView.POSTER }
+        shot("vizo-tv-B-poster")
+    }
+
+    @Test @Config(qualifiers = "ru-w393dp-h851dp-port-xhdpi") fun phoneChannels() {
+        val cells = List(52) { it to FocusRequester() }.toMap()
+        show(false) { Channels(false, VizoChannelView.TILE, androidx.compose.foundation.lazy.grid.rememberLazyGridState(), cells) }
+        shot("vizo-phone-5-channels")
+        compose.onNode(hasText("Перевозчик 2", substring = true)).performClick()
+        assertEquals("open1", opened.last())
     }
 
     @Test @Config(qualifiers = "ru-w393dp-h851dp-port-xhdpi") fun phone() {

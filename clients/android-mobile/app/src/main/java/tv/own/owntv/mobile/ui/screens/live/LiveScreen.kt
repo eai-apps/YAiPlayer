@@ -106,6 +106,8 @@ fun LiveScreen(
     onOpenPlayer: () -> Unit,
     modifier: Modifier = Modifier,
     vm: LiveViewModel = koinViewModel(),
+    /** Vizo: the page's own «back» to the categories. */
+    onBack: () -> Unit = {},
 ) {
     // Channels kept with "Add to Multiview" are spent by playing one. While any are waiting, a tap
     // plays rather than browses — see the tap handler below.
@@ -128,7 +130,9 @@ fun LiveScreen(
     val shellModes = app.yai.shells.vizo.LocalShellModes.current
     val viewMode = LiveViewMode.of(shellModes.liveView)
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val cellFocus = remember { HashMap<Int, androidx.compose.ui.focus.FocusRequester>() }
     val gridView = vizoTheme && viewMode != LiveViewMode.LIST
+    var vizoSearch by remember { mutableStateOf(false) }
     var sortMenu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val archiveOnly by vm.archiveOnly.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
@@ -250,6 +254,39 @@ fun LiveScreen(
     val listPane = @Composable {
     Column(Modifier.fillMaxSize()) {
         val current = playing
+        if (gridView) {
+            // Owner 24.12 (п.276–279, as on the TV): a category opens as a page of the Vizo home.
+            val sealed = categories.firstOrNull { it.key == selected }?.sealed == true
+            Box {
+                app.yai.shells.vizo.VizoChannelsHeader(
+                    title = ProviderTags.parse(categoryLabel).name,
+                    count = count.takeUnless { sealed }?.toString(),
+                    palette = tv.own.owntv.mobile.ui.nav.mobileVizoPalette(),
+                    television = false,
+                    backLabel = stringResource(app.yai.shells.vizo.R.string.vizo_back),
+                    onBack = onBack,
+                    actions = listOf(
+                        app.yai.shells.vizo.VizoHeaderAction(app.yai.shells.vizo.VizoIcon.SEARCH, stringResource(app.yai.shells.vizo.R.string.vizo_search), query.isNotBlank()) {
+                            if (vizoSearch) vm.setQuery("")
+                            vizoSearch = !vizoSearch
+                        },
+                        app.yai.shells.vizo.VizoHeaderAction(app.yai.shells.vizo.VizoIcon.SORT, stringResource(R.string.live_sort_title)) { sortMenu = true },
+                        app.yai.shells.vizo.VizoHeaderAction(app.yai.shells.vizo.VizoIcon.TILES, stringResource(viewMode.label)) { shellModes.nextLiveView() },
+                        app.yai.shells.vizo.VizoHeaderAction(app.yai.shells.vizo.VizoIcon.REWIND, stringResource(R.string.content_archive_only), archiveOnly) { vm.toggleArchiveOnly() },
+                        app.yai.shells.vizo.VizoHeaderAction(app.yai.shells.vizo.VizoIcon.GUIDE, stringResource(R.string.content_live_guide_view), guideView) { if (guideView) vm.showList() else vm.showGuide() },
+                    ),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    search = if (!guideView && (vizoSearch || query.isNotBlank())) ({
+                        StageSearchField(
+                            value = query, onValueChange = vm::setQuery,
+                            placeholder = stringResource(R.string.content_search_in, categoryLabel),
+                            inline = true, modifier = Modifier.fillMaxWidth(),
+                        )
+                    }) else null,
+                )
+                SortMenu(sortMenu, sort, { sortMenu = false }, vm::setSort)
+            }
+        }
         if (!twoPane && showPreview && current != null) {
             LivePreview(
                 tuner = tuner,
@@ -265,7 +302,7 @@ fun LiveScreen(
                 onShowList = vm::showList,
                 modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = TOOLS_TOP, bottom = 12.dp),
             )
-        } else {
+        } else if (!gridView) {
             // `.tools`: the search field takes the room, then the order tool (Provider / A–Z), then Guide view.
             Row(
                 Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = TOOLS_TOP, bottom = 12.dp),
@@ -293,20 +330,7 @@ fun LiveScreen(
                             },
                         ),
                     )
-                    androidx.compose.material3.DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
-                        listOf(
-                            SettingsRepository.SortMode.PLAYLIST to R.string.live_sort_none,
-                            SettingsRepository.SortMode.WATCHED to R.string.live_sort_watched,
-                            SettingsRepository.SortMode.ALPHA to R.string.live_sort_asc,
-                            SettingsRepository.SortMode.ALPHA_DESC to R.string.live_sort_desc,
-                            SettingsRepository.SortMode.NUMBER to R.string.live_sort_number,
-                        ).forEach { (m, label) ->
-                            androidx.compose.material3.DropdownMenuItem(
-                                text = { androidx.compose.material3.Text(stringResource(label) + if (m == sort) "  ✓" else "") },
-                                onClick = { vm.setSort(m); sortMenu = false },
-                            )
-                        }
-                    }
+                    SortMenu(sortMenu, sort, { sortMenu = false }, vm::setSort)
                 }
                 if (vizoTheme) {
                     StageTool(
@@ -351,38 +375,50 @@ fun LiveScreen(
                     onTune = { channel -> tuner.tune(channel.id) },
                     onOpenPlayer = openFullscreen,
                 )
+            } else if (gridView && channels.itemCount == 0 && channels.loadState.refresh is androidx.paging.LoadState.Loading) {
+                Box(Modifier.fillMaxSize()) // nothing is said while the list is still being read
             } else if (channels.itemCount == 0) {
                 EmptyChannels(query)
             } else if (gridView) {
-                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                    columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(viewMode.columns),
-                    state = gridState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(count = channels.itemCount, key = channels.itemKey { it.id }) { index ->
-                        val channel = channels[index]
-                        if (channel != null) {
-                            LiveChannelCard(
-                                channel = channel,
-                                mode = viewMode,
-                                now = nowPlaying[channel.id]?.takeIf { it.stopMs > nowMs },
-                                current = showPreview && channel.id == playing?.id,
-                                onClick = {
-                                    when {
-                                        multiviewPending -> { tuner.selectWithoutPlaying(channel); onOpenPlayer() }
-                                        channel.id == playing?.id -> openFullscreen()
-                                        // Owner 24.12 (п.265): a tile in Vizo opens the channel at once, no preview first.
-                                        else -> { tuner.tune(channel.id); openFullscreen() }
-                                    }
-                                },
-                                onLongClick = { menuFor = channel },
+                app.yai.shells.vizo.VizoChannelGrid(
+                    count = channels.itemCount,
+                    key = channels.itemKey { it.id },
+                    channel = { index ->
+                        channels[index]?.let { ch ->
+                            val now = nowPlaying[ch.id]?.takeIf { it.stopMs > nowMs }
+                            app.yai.shells.vizo.VizoChannel(
+                                ProviderTags.parse(ch.name).name, now?.title,
+                                now?.let { (nowMs - it.startMs).toFloat() / (it.stopMs - it.startMs).coerceAtLeast(1) }, ch.id in favorites,
                             )
                         }
-                    }
-                }
+                    },
+                    view = viewMode.page ?: app.yai.shells.vizo.VizoChannelView.TILE,
+                    palette = tv.own.owntv.mobile.ui.nav.mobileVizoPalette(),
+                    television = false,
+                    state = gridState,
+                    focusOf = { index -> cellFocus.getOrPut(index) { androidx.compose.ui.focus.FocusRequester() } },
+                    onFocus = {},
+                    onClick = { index ->
+                        channels.peekAt(index)?.let { channel ->
+                            when {
+                                multiviewPending -> { tuner.selectWithoutPlaying(channel); onOpenPlayer() }
+                                channel.id == playing?.id -> openFullscreen()
+                                // Owner 24.12 (п.265): a tile in Vizo opens the channel at once, no preview first.
+                                else -> { tuner.tune(channel.id); openFullscreen() }
+                            }
+                        }
+                    },
+                    onLongClick = { index -> menuFor = channels.peekAt(index) },
+                    onLeft = {},
+                    logo = { index, w, h ->
+                        Box(Modifier.size(w, h).clip(RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                            ChannelLogoImage(url = channels.peekAt(index)?.displayLogoUrl, modifier = Modifier.fillMaxSize(), plateOn = LocalStagePalette.current.page,
+                                fallback = { StageIcon(MobileIcons.LiveTv, 19.dp, LocalStagePalette.current.dim) })
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                    selected = { index -> showPreview && channels.peekAt(index)?.id == playing?.id },
+                )
             } else {
                 LazyColumn(
                     state = listState,
@@ -676,3 +712,26 @@ private val PREVIEW_TOP = 20.dp
 
 /** How long the start-up channel's row is waited for before the list is left where it is. */
 internal const val STARTUP_ROW_WAIT_MS = 3_000L
+
+/** The channel at [index], or null when the list has just become shorter. */
+private fun androidx.paging.compose.LazyPagingItems<ChannelEntity>.peekAt(index: Int): ChannelEntity? =
+    if (index in 0 until itemCount) peek(index) else null
+
+/** The order of the channels (Vizo). */
+@Composable
+private fun SortMenu(open: Boolean, sort: SettingsRepository.SortMode, onDismiss: () -> Unit, onPick: (SettingsRepository.SortMode) -> Unit) {
+    androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = onDismiss) {
+        listOf(
+            SettingsRepository.SortMode.PLAYLIST to R.string.live_sort_none,
+            SettingsRepository.SortMode.WATCHED to R.string.live_sort_watched,
+            SettingsRepository.SortMode.ALPHA to R.string.live_sort_asc,
+            SettingsRepository.SortMode.ALPHA_DESC to R.string.live_sort_desc,
+            SettingsRepository.SortMode.NUMBER to R.string.live_sort_number,
+        ).forEach { (m, label) ->
+            androidx.compose.material3.DropdownMenuItem(
+                text = { androidx.compose.material3.Text(stringResource(label) + if (m == sort) "  ✓" else "") },
+                onClick = { onPick(m); onDismiss() },
+            )
+        }
+    }
+}

@@ -599,7 +599,9 @@ fun MobileShell(
             startInset = railRoom,
             header = {
                 if (vizoMode) {
-                    if (currentRoute != MobileDestination.HOME.route) {
+                    // The channel page (tiles, grid, posters) carries its own «back» in its header.
+                    val ownHeader = currentRoute == MobileDestination.LIVE.route && LocalShellModes.current.liveView != "list"
+                    if (currentRoute != MobileDestination.HOME.route && !ownHeader) {
                         VizoButton(
                             stringResource(ShellR.string.vizo_back),
                             mobileVizoPalette(),

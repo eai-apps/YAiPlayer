@@ -221,7 +221,7 @@ fun VizoIconButton(
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-private fun Modifier.vizoClick(interaction: MutableInteractionSource, onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier =
+internal fun Modifier.vizoClick(interaction: MutableInteractionSource, onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier =
     if (onLongClick == null) clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
     else combinedClickable(interactionSource = interaction, indication = null, role = Role.Button, onLongClick = onLongClick, onClick = onClick)
 
@@ -321,7 +321,7 @@ fun VizoProgress(fraction: Float, palette: VizoPalette, modifier: Modifier = Mod
 enum class VizoIcon {
     SEARCH, MENU, GUIDE, SETTINGS, PLAY, HEART, CLOCK, REWIND, TV, FILM, SERIES, RADIO, SPORT, DOWNLOAD, SYNC, USER,
     PALETTE, PLUS, PLAYLIST, LOCK, REMOTE, FRAME, TILES, LIST, BACK, CHEVRON, UPDATE, KIDS, NEWS, FULLSCREEN, FOLDER,
-    PAUSE, STEP_BACK, STEP_FORWARD, LIVE, INFO, SUBTITLES, SOUND;
+    PAUSE, STEP_BACK, STEP_FORWARD, LIVE, INFO, SUBTITLES, SOUND, SORT;
 
     companion object {
         /** An icon for a provider's category, guessed from its name (ru / uk / en / de); a folder otherwise. */
@@ -415,6 +415,7 @@ fun VizoGlyph(icon: VizoIcon, color: Color, modifier: Modifier = Modifier) {
             VizoIcon.INFO -> { ring(12f, 12f, 8.8f); dot(12f, 7.9f, 1.3f); line(12f, 11.5f, 12f, 16.5f) }
             VizoIcon.SUBTITLES -> { box(3f, 5f, 18f, 14f, 3f); line(6.5f, 11.5f, 11f, 11.5f); line(14f, 11.5f, 17.5f, 11.5f); line(6.5f, 15f, 9f, 15f); line(12f, 15f, 17.5f, 15f) }
             VizoIcon.SOUND -> { line(4f, 9.5f, 7.5f, 9.5f, 12f, 5.5f, 12f, 18.5f, 7.5f, 14.5f, 4f, 14.5f, close = true); arc(12f, 12f, 4f, -45f, 90f); arc(12f, 12f, 8f, -45f, 90f) }
+            VizoIcon.SORT -> { line(4f, 6.5f, 20f, 6.5f); line(7f, 12f, 17f, 12f); line(10f, 17.5f, 14f, 17.5f) }
             VizoIcon.FOLDER -> line(3f, 19f, 3f, 5.5f, 9.5f, 5.5f, 12f, 8.5f, 21f, 8.5f, 21f, 19f, close = true)
         }
     }
