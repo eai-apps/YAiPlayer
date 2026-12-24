@@ -324,10 +324,12 @@ final class PlayerPanel extends FrameLayout {
         ui.postDelayed(showBusy, 600);
     }
 
-    private final Runnable showBusy = () -> {
+    private final Runnable showBusy = this::revealBusy;
+
+    private void revealBusy() {
         busy.setVisibility(VISIBLE);
         placeBusy();
-    };
+    }
 
     /** In the middle of the picture that the card leaves free. */
     private void placeBusy() {
