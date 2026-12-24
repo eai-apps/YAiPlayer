@@ -465,6 +465,11 @@ class AccountService(
                 if (lid == activeProfileNow()) runCatching { catalog.enqueueSync(newId, reason = "account") }
                 added++
             } else if (link.rev != rev) {
+                // Moved to another profile in the bot (owner 24.12, п.272).
+                if (link.profileServerId.isNotEmpty() && link.profileServerId != sid) {
+                    profileLinks[link.profileServerId]?.let { sourceDao.unlink(it, local.id) }
+                    sourceDao.link(ProfileSourceCrossRef(profileId = lid, sourceId = local.id))
+                }
                 val e = SourceRecords.toEntity(data, secret, base = local) ?: continue
                 if (SourceRecords.fingerprint(e) != SourceRecords.fingerprint(local)) {
                     sourceDao.update(e)
@@ -580,8 +585,13 @@ class AccountService(
         val changes = JSONArray()
         for (r in inbox) runCatching {
             val secret = AccountCrypto.openInbox(dk, wrapped, r.getString("secret"))
-            changes.put(JSONObject().put("id", r.getString("id") + "-s").put("profileId", r.getString("profileId")).put("kind", "source")
-                .put("baseRev", 0).put("data", r.getJSONObject("data")).put("secret", AccountCrypto.encryptSecret(dk, secret)))
+            // «Изменить адрес» in the bot: the same playlist with a new address, so its favourites and history stay.
+            val old = r.getJSONObject("data").optString("replaces").ifBlank { null }?.let(records::get)?.takeUnless { it.optBoolean("deleted") }
+            val data = JSONObject((old?.optJSONObject("data") ?: JSONObject()).toString())
+            r.getJSONObject("data").let { fresh -> fresh.keys().forEach { k -> if (k != "replaces") data.put(k, fresh.get(k)) } }
+            changes.put(JSONObject().put("id", old?.getString("id") ?: (r.getString("id") + "-s"))
+                .put("profileId", (old ?: r).getString("profileId")).put("kind", "source")
+                .put("baseRev", old?.getInt("rev") ?: 0).put("data", data).put("secret", AccountCrypto.encryptSecret(dk, secret)))
             changes.put(JSONObject().put("id", r.getString("id")).put("profileId", r.getString("profileId")).put("kind", "inbox")
                 .put("baseRev", r.getInt("rev")).put("deleted", true))
         }.onFailure { Log.w(TAG, "inbox: ${it.javaClass.simpleName}") }

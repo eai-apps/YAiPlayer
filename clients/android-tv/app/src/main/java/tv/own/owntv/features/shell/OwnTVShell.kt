@@ -2019,6 +2019,7 @@ fun OwnTVShell(
         var channelGuideVisible by remember(guideChannel != null, modes.selected) { mutableStateOf(vizoEnabled) }
         val splitChannelGuide = guideChannel != null && channelGuideVisible
         val vizoSplit = vizoEnabled && splitChannelGuide
+        var focusChannelGuide by remember { mutableStateOf(false) }
         val channelGuideFocus = remember { FocusRequester() }
         // Vizo's split screen (п.268–271): the picture, the panel under it and the programme are three places for the cursor.
         val vizoPictureFocus = remember { FocusRequester() }
@@ -2031,7 +2032,6 @@ fun OwnTVShell(
             }
         }
         var channelGuideHasFocus by remember { mutableStateOf(false) }
-        var focusChannelGuide by remember { mutableStateOf(false) }
         LaunchedEffect(splitChannelGuide, focusChannelGuide) {
             if (!splitChannelGuide) channelGuideHasFocus = false
             if (splitChannelGuide && focusChannelGuide) {
