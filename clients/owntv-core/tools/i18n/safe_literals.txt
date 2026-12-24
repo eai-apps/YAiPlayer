@@ -128,8 +128,8 @@
 4	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	baseRev
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	botUrl
 5	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	changes
-5	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	data
-7	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	deleted
+7	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	data
+8	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	deleted
 6	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	device
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	deviceName
 4	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	devicePub
@@ -138,7 +138,7 @@
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	favorite
 1	technical	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	favorite apply: ${it.message}
 1	technical	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	favorites: ${it.message}
-26	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	id
+27	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	id
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	inbox
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	inbox: ${it.javaClass.simpleName}
 4	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	isMain
@@ -155,8 +155,9 @@
 10	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	profileId
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	purpose
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	recover
+2	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	replaces
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	resetToken
-4	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	rev
+5	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	rev
 5	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	secret
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	setting
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	settings: ${it.message}

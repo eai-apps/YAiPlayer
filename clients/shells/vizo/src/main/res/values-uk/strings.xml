@@ -57,4 +57,5 @@
     <string name="vizo_no_about">Опису немає</string>
     <string name="vizo_subtitles">Субтитри</string>
     <string name="vizo_sound">Звук</string>
+    <string name="vizo_len_h">%1$d год</string>
 </resources>

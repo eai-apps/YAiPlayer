@@ -87,7 +87,11 @@ internal fun TvVizoSchedule(
 @Composable
 private fun lengthText(ms: Long): String {
     val minutes = ((ms + 30_000L) / 60_000L).toInt().coerceAtLeast(0)
-    return if (minutes >= 60) stringResource(VizoR.string.vizo_len_hm, minutes / 60, minutes % 60) else stringResource(VizoR.string.vizo_len_m, minutes)
+    return when {
+        minutes < 60 -> stringResource(VizoR.string.vizo_len_m, minutes)
+        minutes % 60 == 0 -> stringResource(VizoR.string.vizo_len_h, minutes / 60)
+        else -> stringResource(VizoR.string.vizo_len_hm, minutes / 60, minutes % 60)
+    }
 }
 
 /** The time, a fresh one every half a minute: enough for a bar and «осталось». */

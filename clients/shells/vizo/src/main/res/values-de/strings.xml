@@ -57,4 +57,5 @@
     <string name="vizo_no_about">Keine Beschreibung</string>
     <string name="vizo_subtitles">Untertitel</string>
     <string name="vizo_sound">Ton</string>
+    <string name="vizo_len_h">%1$d Std.</string>
 </resources>
