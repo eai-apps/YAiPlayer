@@ -168,11 +168,15 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         boolean attached = pendingSurface != null;
         lastTeardown = ENGINE.submit(() -> {
             try {
+                // Without a file there is no decoder that losing the picture would open once more.
+                MPVLib.command(new String[] {"stop"});
                 if (attached) {
                     MPVLib.setPropertyString("vo", "null");
                     MPVLib.detachSurface();
                 }
+                android.util.Log.i("NaviMpv", "stopped");
                 MPVLib.destroy();
+                android.util.Log.i("NaviMpv", "closed");
             } catch (Throwable ignored) {
                 // Already shut down.
             }
@@ -248,6 +252,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         pendingSurface = null;
         if (!created) return;
         java.util.concurrent.Future<?> released = ENGINE.submit(() -> {
+            MPVLib.setPropertyString("vid", "no");
             MPVLib.setPropertyString("vo", "null");
             MPVLib.setOptionString("force-window", "no");
             MPVLib.detachSurface();
@@ -383,6 +388,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             load();
         } else {
             property("vo", "gpu");
+            property("vid", "auto");
         }
     }
 
