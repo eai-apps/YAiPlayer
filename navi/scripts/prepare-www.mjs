@@ -140,7 +140,7 @@ function patchLocale(name, text) {
 rmSync(to, { recursive: true, force: true });
 mkdirSync(to, { recursive: true });
 cpSync(from, to, { recursive: true });
-rmSync(join(to, 'assets/images/iptvnator-1-mascot.png'), { force: true }); // unused by the pages
+for (const name of readdirSync(join(to, 'assets/images'))) if (name.includes('mascot')) rmSync(join(to, 'assets/images', name)); // unused by the pages
 cpSync(fileURLToPath(new URL('../assets/default-poster.png', import.meta.url)), join(to, 'assets/images/default-poster.png'));
 for (const name of ['ngsw-worker.js', 'ngsw.json', 'safety-worker.js', 'worker-basic.min.js']) {
     rmSync(join(to, name), { force: true });

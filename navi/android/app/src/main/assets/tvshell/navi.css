@@ -973,6 +973,7 @@ html.navi .card-thumbnail-container {
 
     html.navi-phone .yai-acc__add .yai-field {
         flex: 0 0 auto;
+        min-height: 48px;
     }
 
     html.navi-phone .yai-acc__me .mat-mdc-button-base {
