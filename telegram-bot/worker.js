@@ -1,7 +1,8 @@
-// YAiPlayer bot v0.3 — Cloudflare Worker (Telegram webhook + cron).
-// Secrets: BOT_TOKEN, WEBHOOK_SECRET.  Vars: CHANNEL, CHAT, ADMIN_ID.  KV binding: DB.
+// YAiPlayer bot v0.4 — Cloudflare Worker (Telegram webhook + cron).
+import { cabinet } from "./cabinet.js";
+// Secrets: BOT_TOKEN, WEBHOOK_SECRET.  Vars: CHANNEL, CHAT, ADMIN_ID.  KV binding: DB. Service binding API → yaiplayer-api (cabinet.js).
 // Everything in the menu is editable by the admin with buttons (no commands): see the "🛠 Админка" button.
-const VERSION = "0.3.5";
+const VERSION = "0.4.0";
 const SUPPORT_URL = "https://t.me/YAiPlayer?direct"; // the channel's own direct messages = tech support
 const REPO = "eai-apps/YAiPlayer";
 const DL = (f) => `https://github.com/${REPO}/releases/latest/download/${f}`;
@@ -52,11 +53,12 @@ const api = (env, method, body) =>
 const defaultCfg = (env) => ({
   welcome: "👋 <b>YAiPlayer</b> — IPTV-плеер для Android TV и телефона.\n\nПлеер в бете: пишите о багах в чат. Выберите, что нужно:",
   req: [], // extra channels the user must join before the download link
-  v: 2,
+  v: 3,
   next: 10,
-  root: ["1", "2", "3", "4"],
+  root: ["1", "acc", "2", "3", "4"],
   nodes: {
     1: { t: "📥 Скачать плеер", k: "download" },
+    acc: { t: "👤 Мой аккаунт", k: "account" },
     2: { t: "🌐 Каналы и проекты", k: "section", c: ["5", "6"] },
     3: { t: "☕ Поддержать автора", k: "donate" },
     4: { t: "🛟 Сообщить о проблеме", k: "section", c: ["7", "8"] },
@@ -68,8 +70,10 @@ const defaultCfg = (env) => ({
 });
 // v2: "Сообщить о проблеме" became a section (tech support + chat) instead of a plain chat link.
 function migrate(env, cfg) {
-  if (cfg.v >= 2) return cfg;
-  cfg.v = 2;
+  // v3: the account cabinet (owner 24.12) right after the first button; the admin can move, rename or delete it.
+  if ((cfg.v || 1) < 3) { cfg.nodes.acc = { t: "👤 Мой аккаунт", k: "account" }; if (!cfg.root.includes("acc")) cfg.root.splice(1, 0, "acc"); }
+  if (cfg.v >= 2) { cfg.v = 3; return cfg; }
+  cfg.v = 3;
   const old = cfg.nodes[4];
   if (old && old.k === "url" && old.u === tme(env.CHAT)) {
     cfg.nodes[7] = { t: "✉️ Написать в техподдержку", k: "url", u: SUPPORT_URL };
@@ -148,6 +152,7 @@ async function showNode(env, q, chat, uid, id) {
   if (!n) return render(cfg.welcome, await menuKeyboard(env, cfg, "root", uid));
   const back = { inline_keyboard: [[{ text: "⬅️ Назад", callback_data: `n:${parentOf(cfg, id)}` }]] };
   if (n.k === "section") return render(`<b>${esc(n.t)}</b>`, await menuKeyboard(env, cfg, id, uid));
+  if (n.k === "account") return cab(env).open(q, chat, uid);
   if (n.k === "text") return render(n.x || "—", back);
   if (n.k === "download") return render("Чтобы получить ссылку на скачивание, подпишитесь на канал, затем нажмите «Получить ссылку».", await gateKeyboard(env, cfg, id));
   if (n.k === "donate") return render("☕ <b>Поддержать автора</b>\nПлеер бесплатный. Если он вам нравится, можно поддержать разработку звёздами Telegram:", {
@@ -214,7 +219,7 @@ const adminHome = async (env) => {
     ] },
   };
 };
-const KIND = { url: "🔗 ссылка", text: "📝 текст", section: "📂 раздел", download: "📥 скачивание (встроено)", donate: "☕ донаты (встроено)" };
+const KIND = { url: "🔗 ссылка", text: "📝 текст", section: "📂 раздел", download: "📥 скачивание (встроено)", account: "👤 аккаунт (встроено)", donate: "☕ донаты (встроено)" };
 
 async function adminMenuView(env, q, pid) {
   const cfg = await getCfg(env);
@@ -410,6 +415,7 @@ async function processBroadcast(env) {
 }
 
 // ---------- updates ----------
+const cab = (env) => cabinet(env, { send, show, ack, api, setState });
 async function onMessage(env, m) {
   await track(env, m.from);
   const chat = m.chat.id;
@@ -418,12 +424,15 @@ async function onMessage(env, m) {
     return send(env, chat, "❤️ Спасибо за поддержку! Это очень помогает развивать плеер.", { inline_keyboard: [[BTN("⬅️ Меню", "n:root")]] });
   }
   const text = (m.text || "").trim();
-  if (isAdmin(env, m.from?.id) && !text.startsWith("/")) {
+  if (m.from && m.chat.type === "private" && !text.startsWith("/")) {
     const st = await getState(env, m.from.id);
-    if (st) return onAdminText(env, m, st);
+    if (st?.a === "c") return cab(env).onText(m, st);
+    if (st && isAdmin(env, m.from.id)) return onAdminText(env, m, st);
   }
+  const auth = /^\/start auth_([A-Za-z0-9_-]{8,64})$/.exec(text);
+  if (auth && m.chat.type === "private") { await setState(env, m.from.id, null); return cab(env).onStart(chat, m.from.id, auth[1]); }
   if (text.startsWith("/admin") && isAdmin(env, m.from?.id)) { const h = await adminHome(env); return send(env, chat, h.text, h.kb); }
-  if (text.startsWith("/start") || text.startsWith("/menu")) { if (isAdmin(env, m.from?.id)) await setState(env, m.from.id, null); return showNode(env, null, chat, m.from?.id, "root"); }
+  if (text.startsWith("/start") || text.startsWith("/menu")) { if (m.from) await setState(env, m.from.id, null); return showNode(env, null, chat, m.from?.id, "root"); }
 }
 
 async function onCallback(env, q) {
@@ -431,6 +440,7 @@ async function onCallback(env, q) {
   const d = q.data || "";
   const chat = q.message.chat.id;
   if (d.startsWith("a:")) { if (!isAdmin(env, q.from.id)) return ack(env, q); return onAdminCb(env, q, d); }
+  if (d.startsWith("c:")) return q.message.chat.type === "private" ? cab(env).onCallback(q) : ack(env, q);
   if (d.startsWith("n:")) { await ack(env, q); return showNode(env, q, chat, q.from.id, d.slice(2)); }
   if (d === "check") return onCheck(env, q);
   if (d.startsWith("dl:")) { await ack(env, q); return FILES[d.slice(3)] ? sendFile(env, chat, d.slice(3)) : null; }
