@@ -33,7 +33,10 @@ import {
     type PlaybackFallbackRequest,
 } from '@iptvnator/playback/util';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
-import { RuntimeCapabilitiesService, SettingsStore     closeShellStage,
+import {
+    RuntimeCapabilitiesService,
+    SettingsStore,
+    closeShellStage,
     shellStageClosable,
 } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
