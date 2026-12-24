@@ -1462,6 +1462,7 @@ fun OwnTVShell(
                                 }
                             }.apply {
                                 if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) add(VizoAction.RADIO)
+                                add(VizoAction.REMOTE)
                                 if (playlists.isNotEmpty()) add(VizoAction.SYNC)
                             },
                             firstFocus = homeFirstRowFocus,
@@ -1475,7 +1476,10 @@ fun OwnTVShell(
                                 when (action) {
                                     VizoAction.CONTINUE -> continueLastWatched()
                                     VizoAction.ACCOUNT -> onSwitchProfile()
-                                    VizoAction.REMOTE -> Unit
+                                    VizoAction.REMOTE -> {
+                                        shellSettingsPage = ShellSettingsPage.REMOTE
+                                        openShortcutSection(MainSection.SETTINGS)
+                                    }
                                     VizoAction.SEARCH -> openShortcutSection(MainSection.SEARCH)
                                     VizoAction.GUIDE -> openShortcutSection(MainSection.EPG)
                                     VizoAction.PLAYLISTS, VizoAction.GUIDE_SOURCES -> {

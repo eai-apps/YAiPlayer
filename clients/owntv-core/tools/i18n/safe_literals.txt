@@ -231,8 +231,11 @@
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountSettingsSync.kt	yai_account_settings_v1
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountSettingsSync.kt	{}
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountWatched.kt	\0
+1	json	core/src/main/java/tv/own/owntv/core/account/AccountWatched.kt	
+1	json	core/src/main/java/tv/own/owntv/core/account/AccountWatched.kt	
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountWatched.kt	$profileSid|$sourceRid
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountWatched.kt	$rev|${WatchedMerge.fingerprint(local)}
+1	json	core/src/main/java/tv/own/owntv/core/account/AccountWatched.kt	${key(it)}${it.optLong("at")}${it.optLong("pos")}
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountWatched.kt	%02x
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountWatched.kt	SHA-256
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountWatched.kt	_
@@ -1735,6 +1738,7 @@
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/HistoryDao.kt	SELECT * FROM watch_history WHERE profileId = :profileId AND mediaType = :type ORDER BY watchedAt DESC LIMIT 1
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/HistoryDao.kt	SELECT * FROM watch_history WHERE profileId = :profileId ORDER BY watchedAt DESC LIMIT 1
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/HistoryDao.kt	SELECT COUNT(*) FROM watch_history WHERE profileId = :profileId AND mediaType = :type
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/HistoryDao.kt	SELECT COUNT(*) || ':' || IFNULL(MAX(watchedAt), 0) FROM watch_history
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/HistoryDao.kt	SELECT EXISTS(SELECT 1 FROM watch_history WHERE profileId = :profileId AND mediaType = :type AND itemId = :itemId)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/HistoryDao.kt	SELECT h.profileId AS profileId, h.mediaType AS mediaType, h.itemId AS itemId,
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/HistoryDao.kt	SELECT itemId FROM watch_history WHERE profileId = :profileId AND mediaType = 'EPISODE'
