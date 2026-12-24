@@ -898,3 +898,84 @@ html.navi-tv .player-shell__viewport:has(.native-stage) {
         max-height: 340px;
     }
 }
+
+html.navi .player-shell__viewport:has(.native-stage) > app-web-player-view {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+    aspect-ratio: auto;
+}
+
+/* ───────────── TV: the short groups of the rail line up with the rest ───────────── */
+html.navi-tv .app-rail :is(a.portal-rail-link.portal-rail-link, button.rail-shortcut.nav-item.nav-item, a.rail-shortcut.nav-item.nav-item) {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    justify-content: flex-start;
+    gap: 16px;
+    width: 100%;
+    max-width: none;
+    height: 47px;
+    margin: 0;
+    padding: 0 14px;
+}
+
+html.navi-tv .app-rail .rail-links {
+    gap: 3px;
+}
+
+html.navi-tv .app-rail .rail-context-region.rail-context-region {
+    padding: 4px 0;
+    gap: 3px;
+}
+
+html.navi-tv .app-rail .rail-extras button.rail-shortcut.nav-item mat-icon.mat-icon.mat-icon {
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    font-size: 30px;
+    line-height: 30px;
+}
+
+/* A field shows one frame: its box, not the text inside it as well. */
+html.navi-tv :is(input, textarea).tv-focus:is(.search-field *, .mat-mdc-form-field *, .yai-field *, label *) {
+    outline: 0 !important;
+    box-shadow: none !important;
+}
+
+html.navi-tv :is(.search-field, .mat-mdc-text-field-wrapper):has(.tv-focus:is(input, textarea)) {
+    border-radius: 16px;
+    outline: 3px solid #7ff5e4;
+    outline-offset: 2px;
+    box-shadow: 0 0 34px rgba(82, 219, 200, 0.5);
+}
+
+/* ───────────── posters without a picture ───────────── */
+html.navi .card-thumbnail-container {
+    background: #0f1f1b;
+}
+
+/* ───────────── small tools of a list get a finger's size ───────────── */
+@media (max-width: 640px) {
+    html.navi-phone :is(.context-header__actions, .sidebar) .mat-mdc-icon-button.mat-mdc-button-base {
+        width: 38px;
+        height: 38px;
+        padding: 7px;
+    }
+}
+
+/* ───────────── account on a phone: nothing leaves the card ───────────── */
+@media (max-width: 640px) {
+    html.navi-phone .yai-acc__add {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    html.navi-phone .yai-acc__add .yai-field {
+        flex: 0 0 auto;
+    }
+
+    html.navi-phone .yai-acc__me .mat-mdc-button-base {
+        flex: 1 1 100%;
+    }
+}

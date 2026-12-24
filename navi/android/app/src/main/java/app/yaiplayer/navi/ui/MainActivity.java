@@ -499,7 +499,8 @@ public class MainActivity extends ComponentActivity {
         }
         if (server != null) {
             if (loadedConnection.isEmpty() && ShellApp.onFallbackPort()) toast(getString(R.string.port_fallback, prefs.serverPort(), server.port()));
-            server.setBoot(versionName(), Prefs.isTvDevice(this) ? "tv" : "phone");
+            // The design follows the layout the viewer chose, not only the hardware.
+            server.setBoot(versionName(), loadedLayoutWidth != ShellSite.DEVICE_VIEWPORT ? "tv" : "phone");
             server.setLayoutWidth(loadedLayoutWidth);
             server.setScreenWidth(loadedScreenWidth);
         }

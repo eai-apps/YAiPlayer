@@ -935,6 +935,8 @@
             var el = list[i].el;
             if (/mat-mdc-icon-button/.test(el.className || '')) score *= 3;
             if (scope === document && !el.closest('main,[role="main"],.cdk-overlay-pane')) score *= 2;
+            if (!lastRect && /mdc-button--unelevated/.test(el.className || '')) score *= 0.05; // the screen's main action
+            if (scope === document && el.closest('.workspace-header,.app-rail')) score *= 60;
             if (el.closest(TOAST_SELECTOR)) score *= 4;
             if (score < bestScore) {
                 bestScore = score;

@@ -508,12 +508,12 @@ public final class NativePlayerActivity extends Activity {
         if (live && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
             int code = event.getKeyCode();
             boolean picture = view != null && !view.isControllerFullyVisible() && !controls.isDialogOpen();
-            if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_MEDIA_NEXT
+            if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_MEDIA_PREVIOUS
                 || (picture && code == KeyEvent.KEYCODE_DPAD_UP)) {
                 changeChannel("up");
                 return true;
             }
-            if (code == KeyEvent.KEYCODE_CHANNEL_DOWN || code == KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            if (code == KeyEvent.KEYCODE_CHANNEL_DOWN || code == KeyEvent.KEYCODE_MEDIA_NEXT
                 || (picture && code == KeyEvent.KEYCODE_DPAD_DOWN)) {
                 changeChannel("down");
                 return true;

@@ -30,11 +30,29 @@ async function step(name, run) {
     } catch (error) {
         results.push({ name, ok: false, note: error.message });
         console.log(`FAIL ${name} — ${error.message}`);
+        await explain();
     }
     try {
         shot(name.replace(/[^\p{L}\p{N}]+/gu, '-'));
     } catch {
         /* the check itself already reported */
+    }
+}
+
+/** What a person would look at first: the open screen, what was asked for, what the app wrote to the log. */
+async function explain() {
+    const facts = {
+        top: () => top().trim(),
+        requests: () => requests.slice(-12).join(' '),
+        page: () => Promise.race([page(`location.pathname + ' | ' + (document.querySelector('.native-stage')?.innerText.replace(/\\n/g, ' ') ?? 'no stage') + ' | focus ' + (document.activeElement?.innerText ?? '').slice(0, 60).replace(/\\n/g, ' ')`), wait(4000)]),
+        log: () => sh(`logcat -d -v brief --pid=$(pidof ${PKG}) | grep -vE "chromium|cr_|OpenGLRenderer|EGL_emulation|gralloc|MediaCodec|CCodec|Codec2" | tail -40`),
+    };
+    for (const [name, read] of Object.entries(facts)) {
+        try {
+            console.log(`     ${name}: ${String(await read()).split('\n').join('\n       ')}`);
+        } catch (error) {
+            console.log(`     ${name}: ${error.message.slice(0, 200)}`);
+        }
     }
 }
 
@@ -217,9 +235,9 @@ try {
         await inPlayer('NativePlayerActivity');
         await playing();
     });
-    await step('следующий канал кнопкой CH+', async () => {
+    await step('следующий канал с пульта', async () => {
         const before = requests.filter((path) => path === '/ts').length;
-        key(166);
+        key(167); // CH-: down the list, as in YAiPlayer
         await until(() => requests.filter((path) => path === '/ts').length > before, 'second channel was not asked for');
         await inPlayer('NativePlayerActivity');
         await playing();

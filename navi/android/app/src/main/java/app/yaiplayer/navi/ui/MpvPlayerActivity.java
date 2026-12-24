@@ -261,12 +261,12 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         boolean shown = controls.getVisibility() == View.VISIBLE;
         boolean first = down && event.getRepeatCount() == 0;
         if (live && first) {
-            if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_MEDIA_NEXT
+            if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_MEDIA_PREVIOUS
                 || (!shown && code == KeyEvent.KEYCODE_DPAD_UP)) {
                 changeChannel("up");
                 return true;
             }
-            if (code == KeyEvent.KEYCODE_CHANNEL_DOWN || code == KeyEvent.KEYCODE_MEDIA_PREVIOUS
+            if (code == KeyEvent.KEYCODE_CHANNEL_DOWN || code == KeyEvent.KEYCODE_MEDIA_NEXT
                 || (!shown && code == KeyEvent.KEYCODE_DPAD_DOWN)) {
                 changeChannel("down");
                 return true;
