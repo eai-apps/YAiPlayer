@@ -42,4 +42,5 @@
     <string name="shell_view_tile">Плитка</string>
     <string name="shell_view_grid">Сітка</string>
     <string name="shell_view_poster">Плакат</string>
+    <string name="shell_fog">Канал у тумані за списком</string>
 </resources>

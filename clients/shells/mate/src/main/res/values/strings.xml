@@ -17,4 +17,8 @@
     <string name="mate_advanced">Advanced</string>
     <string name="mate_video_quality">Video quality</string>
     <string name="mate_audio">Audio</string>
+    <string name="mate_watch">Watch</string>
+    <string name="mate_favorite_on">In favorites</string>
+    <string name="mate_more">More</string>
+    <string name="mate_recent">Recent channels</string>
 </resources>

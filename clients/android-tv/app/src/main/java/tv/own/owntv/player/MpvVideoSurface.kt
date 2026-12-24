@@ -199,6 +199,8 @@ fun ExoPreviewSurface(
      */
     claim: Boolean = true,
 ) {
+    // The channel list's fog (п.250) reads the picture from this view.
+    val fog = app.yai.shells.vizo.LocalFogSource.current
     val ownSurface = remember { arrayOfNulls<Surface>(1) }
     val claimNow = androidx.compose.runtime.rememberUpdatedState(claim)
     LaunchedEffect(engine, claimKey, claim) {
@@ -236,6 +238,7 @@ fun ExoPreviewSurface(
                     modifier = viewModifier,
                     factory = { ctx ->
                         TextureView(ctx).apply {
+                            fog?.view = this
                             // The Surface is ours to make and ours to release: a TextureView hands out
                             // a SurfaceTexture, not a Surface, and leaking one keeps a decoder alive.
                             var surface: Surface? = null
@@ -271,6 +274,7 @@ fun ExoPreviewSurface(
                     modifier = viewModifier,
                     factory = { ctx ->
                         SurfaceView(ctx).apply {
+                            fog?.view = this
                             holder.addCallback(object : SurfaceHolder.Callback {
                                 override fun surfaceCreated(holder: SurfaceHolder) {
                                     ownSurface[0] = holder.surface

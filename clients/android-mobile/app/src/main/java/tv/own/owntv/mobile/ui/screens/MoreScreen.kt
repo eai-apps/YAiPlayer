@@ -159,6 +159,10 @@ fun MoreScreen(
                 // Owner 13.12 23:31 (п.205, parity with the TV): the theme next to the quick switches.
                 val shellModes = app.yai.shells.vizo.LocalShellModes.current
                 MoreItem(app.yai.shells.vizo.R.string.shell_appearance, MobileIcons.Palette, shellModes.selected.name.lowercase().replaceFirstChar { it.uppercase() }) { shellModes.openAppearance() }
+                MoreItem(
+                    app.yai.shells.vizo.R.string.shell_fog, MobileIcons.LiveTv,
+                    stringResource(if (shellModes.fog) app.yai.shells.vizo.R.string.shell_on else app.yai.shells.vizo.R.string.shell_off),
+                ) { shellModes.toggleFog() }
                 if (showQuickStart) {
                     tv.own.owntv.mobile.ui.shell.OnOffSheet(
                         title = stringResource(R.string.quick_start_title),

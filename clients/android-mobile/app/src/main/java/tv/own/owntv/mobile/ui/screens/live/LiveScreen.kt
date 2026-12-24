@@ -430,34 +430,45 @@ fun LiveScreen(
     }
     }
 
-    if (twoPane) {
-        TwoPane(
-            list = listPane,
-            detail = {
-                val current = playing
-                if (current == null) {
-                    SelectAChannel()
-                } else {
-                    // The video at 16:9 across the pane (210 dp sideways, 345 on a tablet), the programme
-                    // under it; a short screen scrolls the pane rather than cutting the programme off.
-                    LivePreview(
-                        tuner = tuner,
-                        channel = current,
-                        nowNext = playingNowNext,
-                        nowMs = nowMs,
-                        onFullscreen = openFullscreen,
-                        wide = true,
-                        tablet = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 600,
-                        modifier = Modifier.verticalScroll(rememberScrollState()).padding(top = TOOLS_TOP),
-                    )
-                }
-            },
-            // Half and half (list 390 of 791 dp).
-            listShare = 0.5f,
-            modifier = modifier,
+    // Owner 24.12 (п.250, parity with the TV): the playing channel in fog behind the list.
+    val fogSource = remember { app.yai.shells.vizo.FogSource() }
+    Box(modifier) {
+        if (shellModes.fog) app.yai.shells.vizo.VizoFog(
+            fogSource, LocalStagePalette.current.page, showPreview, Modifier.matchParentSize(),
         )
-    } else {
-        Box(modifier) { listPane() }
+        androidx.compose.runtime.CompositionLocalProvider(
+            app.yai.shells.vizo.LocalFogSource provides fogSource.takeIf { shellModes.fog },
+        ) {
+            if (twoPane) {
+                TwoPane(
+                    list = listPane,
+                    detail = {
+                        val current = playing
+                        if (current == null) {
+                            SelectAChannel()
+                        } else {
+                            // The video at 16:9 across the pane (210 dp sideways, 345 on a tablet), the programme
+                            // under it; a short screen scrolls the pane rather than cutting the programme off.
+                            LivePreview(
+                                tuner = tuner,
+                                channel = current,
+                                nowNext = playingNowNext,
+                                nowMs = nowMs,
+                                onFullscreen = openFullscreen,
+                                wide = true,
+                                tablet = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 600,
+                                modifier = Modifier.verticalScroll(rememberScrollState()).padding(top = TOOLS_TOP),
+                            )
+                        }
+                    },
+                    // Half and half (list 390 of 791 dp).
+                    listShare = 0.5f,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                listPane()
+            }
+        }
     }
 
     menuFor?.let { channel ->

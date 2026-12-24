@@ -145,6 +145,8 @@ fun VizoHome(
                             stringResource(liveViewLabel(modes.liveView)), modes::nextLiveView),
                         MenuItem(R.string.shell_frames, VizoIcon.FRAME,
                             stringResource(if (modes.frames) R.string.shell_on else R.string.shell_off), modes::toggleFrames),
+                        MenuItem(R.string.shell_fog, VizoIcon.TV,
+                            stringResource(if (modes.fog) R.string.shell_on else R.string.shell_off), modes::toggleFog),
                         MenuItem(R.string.vizo_playlists, VizoIcon.PLAYLIST) { onAction(VizoAction.PLAYLISTS) },
                         MenuItem(R.string.vizo_add, VizoIcon.PLUS) { openSources() },
                         MenuItem(R.string.vizo_epg, VizoIcon.GUIDE) { onAction(VizoAction.GUIDE_SOURCES) },

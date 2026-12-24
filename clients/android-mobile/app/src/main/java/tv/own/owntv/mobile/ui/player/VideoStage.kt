@@ -116,6 +116,8 @@ fun VideoStage(
         chosenZoom = z
     }
     val zoom = zoomOverride ?: chosenZoom
+    // The channel list's fog (п.250) reads the picture from this view.
+    val fog = app.yai.shells.vizo.LocalFogSource.current
 
     // Keeping the screen awake is MainActivity's job, not this composable's: three of these exist and
     // they hand the stream to one another, so whichever one was disposed last won.
@@ -142,7 +144,7 @@ fun VideoStage(
             }
             val exoGeneration by liveExo.surfaceGeneration.collectAsStateWithLifecycle()
             key(exoGeneration) {
-                AndroidView(modifier = viewModifier, factory = { ctx -> ExoSurfaceView(ctx, liveExo) })
+                AndroidView(modifier = viewModifier, factory = { ctx -> ExoSurfaceView(ctx, liveExo).also { fog?.view = it } })
             }
             // Live subtitles come out of the same engine, and nothing of mpv's applies here. Mounted
             // only while a subtitle track is on: a view over the SurfaceView costs the overlay path.
@@ -172,7 +174,7 @@ fun VideoStage(
         key(surfaceResetToken) {
             AndroidView(
                 modifier = viewModifier,
-                factory = { ctx -> MpvSurfaceView(ctx, player) },
+                factory = { ctx -> MpvSurfaceView(ctx, player).also { fog?.view = it } },
                 update = { it.applyVideoFrameRate(if (autoFrameRate) fps ?: 0f else 0f) },
             )
         }

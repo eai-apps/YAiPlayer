@@ -202,18 +202,20 @@ fun VizoButton(
 
 /** A round glass icon button of the header. */
 @Composable
-fun VizoIconButton(icon: VizoIcon, label: String, palette: VizoPalette, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun VizoIconButton(
+    icon: VizoIcon, label: String, palette: VizoPalette, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false,
+) {
     val interaction = remember { MutableInteractionSource() }
     val lit = rememberLit(interaction)
     Box(
         modifier
             .size(46.dp)
             .vizoLift(lit, 1.07f)
-            .vizoGlass(palette, 23.dp, lit = lit)
+            .vizoGlass(palette, 23.dp, lit = lit, selected = selected)
             .semantics { contentDescription = label }
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { VizoGlyph(icon, palette.text, Modifier.size(21.dp)) }
+    ) { VizoGlyph(icon, if (selected && !lit) palette.accent else palette.text, Modifier.size(21.dp)) }
 }
 
 /** A menu / settings line: icon, name, the current value (or a count) and a chevron. */
