@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings of the main menu (owner 25.12, п.285–297). -->
+    <string name="gate_settings">Einstellungen</string>
+    <string name="gate_settings_hint">Vor dem Start einrichten. Die Playlist-Zeilen gelten für das Profil „%1$s“.</string>
+    <string name="gate_group_look">Aussehen</string>
+    <string name="gate_group_start">Start und Wiedergabe</string>
+    <string name="gate_group_refresh">Aktualisierung und Programm</string>
+    <string name="gate_theme_profiles">Design je Profil</string>
+    <string name="gate_theme_profiles_hint">Ein Profil ohne eigenes Design nutzt das allgemeine.</string>
+    <string name="gate_theme_as_general">Wie allgemein (%1$s)</string>
+    <string name="gate_theme_own_count">Eigene: %1$d</string>
+    <string name="gate_fog">Nebel hinter den Sendern</string>
+    <string name="gate_fog_hint">Der laufende Sender ist hinter der Senderliste wie im Nebel zu sehen. Auf schwachen Geräten besser ausschalten.</string>
+    <string name="gate_sleep">Abschalttimer</string>
+    <string name="gate_sleep_hint">Startet bei jeder Wiedergabe von selbst und stoppt sie nach Ablauf.</string>
+    <string name="gate_sync">Jetzt aktualisieren</string>
+    <string name="gate_guide_source">Quelle des Programms</string>
+    <string name="gate_guide_ahead">Programm im Voraus</string>
+    <string name="gate_guide_past">Vergangenes Programm</string>
+    <string name="gate_no_playlists">Noch keine Playlist</string>
+    <string name="gate_which_profile">Für welches Profil?</string>
+    <string name="daily_mode_all">Sender und Programm</string>
+    <string name="daily_mode_channels">Nur Sender</string>
+    <string name="daily_mode_guide">Nur Programm</string>
+    <string name="daily_mode_offer">Einmal täglich fragen</string>
+    <string name="daily_mode_off">Nicht automatisch</string>
+    <string name="daily_hour_title">Uhrzeit</string>
+    <string name="daily_hour_hint">Ab dieser Stunde im Hintergrund. War das Gerät aus, wird beim Einschalten nachgeholt.</string>
+    <string name="daily_hour_value">%1$d:00</string>
+    <string name="home_auto_daily_only_guide">Das Programm wird täglich um %1$d:00 Uhr aktualisiert — in den Einstellungen änderbar</string>
+</resources>

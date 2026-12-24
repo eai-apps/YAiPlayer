@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -26,9 +27,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import java.lang.ref.WeakReference
 import kotlin.coroutines.resume
+import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
@@ -46,8 +49,10 @@ val LocalFogSource = staticCompositionLocalOf<FogSource?> { null }
 /**
  * Owner 24.12 (п.250): the playing channel behind a channel list, as if in fog. No second stream and no blur effect
  * (Android 10 has none): a few times a second the picture on screen is read at [FOG_W] x [FOG_H] px, softened and mixed
- * into the background colour, and that tiny picture is stretched over the screen. One opaque image a time, so a weak
- * box draws nothing extra between the samples; when reading is slow, it is read less often.
+ * into the background colour, and that tiny picture is stretched over the screen; when reading is slow, it is read less
+ * often. Between two readings the fog flows from one to the other in small steps (owner 25.12, п.295: it used to jump
+ * from sample to sample) — a step is 2300 px of arithmetic off the main thread and one opaque image, and a box that
+ * misses frames gets half as many steps.
  */
 @Composable
 fun VizoFog(source: FogSource, base: Color, active: Boolean, modifier: Modifier = Modifier) {
@@ -57,23 +62,40 @@ fun VizoFog(source: FogSource, base: Color, active: Boolean, modifier: Modifier 
         val grab = Bitmap.createBitmap(FOG_W, FOG_H, Bitmap.Config.ARGB_8888)
         val ring = List(3) { Bitmap.createBitmap(FOG_W, FOG_H, Bitmap.Config.ARGB_8888) }
         val mist = FogMist(base)
+        var everyMs = 300L
+        launch {
+            var costMs = 0f
+            while (true) {
+                var read = false
+                val view = source.view
+                if (view != null && view.isAttachedToWindow && view.windowVisibility == View.VISIBLE && view.width > 0) {
+                    if (view is TextureView && view.isAvailable) {
+                        val from = System.nanoTime()
+                        read = runCatching { view.getBitmap(grab) }.isSuccess
+                        costMs = costMs * 0.7f + (System.nanoTime() - from) / 1_000_000f * 0.3f
+                    } else if (view is SurfaceView && view.holder.surface?.isValid == true) read = view.copyTo(grab)
+                }
+                if (read) withContext(Dispatchers.Default) { mist.aim(grab) }
+                everyMs = if (read) (costMs * 18).toLong().coerceIn(170, 1_200) else 300
+                delay(everyMs)
+            }
+        }
         var shown = 0
-        var costMs = 0f
+        var last = 0L
+        var lastFrame = 0L
+        var frameMs = 16f
         while (true) {
-            var read = false
-            val view = source.view
-            if (view != null && view.isAttachedToWindow && view.windowVisibility == View.VISIBLE && view.width > 0) {
-                if (view is TextureView && view.isAvailable) {
-                    val from = System.nanoTime()
-                    read = runCatching { view.getBitmap(grab) }.isSuccess
-                    costMs = costMs * 0.7f + (System.nanoTime() - from) / 1_000_000f * 0.3f
-                } else if (view is SurfaceView && view.holder.surface?.isValid == true) read = view.copyTo(grab)
-            }
-            if (read) {
-                val out = ring[shown % ring.size]
-                if (withContext(Dispatchers.Default) { mist.mix(grab, out) }) { shown++; frame = out.asImageBitmap() }
-            }
-            delay(if (read) (costMs * 18).toLong().coerceIn(170, 1_200) else 300)
+            val now = withFrameNanos { it } / 1_000_000L
+            if (lastFrame != 0L) frameMs += ((now - lastFrame).coerceAtMost(100) - frameMs) * 0.05f
+            lastFrame = now
+            val passed = now - last
+            if (passed < if (frameMs > SLOW_FRAME_MS) 80 else 40) continue
+            last = now
+            // About as long as the way to the next reading: the fog arrives just as the next one is there.
+            val part = 1f - exp(-passed.coerceAtMost(200) / (everyMs * 0.9f).coerceAtLeast(260f))
+            val out = ring[shown % ring.size]
+            if (withContext(Dispatchers.Default) { mist.step(part, out) }) { shown++; frame = out.asImageBitmap() }
+            lastFrame = 0L
         }
     }
     Box(modifier.drawBehind { frame?.let { image ->
@@ -97,39 +119,60 @@ private suspend fun SurfaceView.copyTo(target: Bitmap): Boolean = suspendCancell
 internal const val FOG_W = 64
 internal const val FOG_H = 36
 
+/** Frames slower than this on average: a weak box. */
+private const val SLOW_FRAME_MS = 26f
+
 /** Softens a small picture, follows the previous ones slowly and keeps it dim enough to read text over. */
 internal class FogMist(base: Color) {
     private val back = floatArrayOf(base.red * 255f, base.green * 255f, base.blue * 255f)
     private val light = back[0] * 0.3f + back[1] * 0.59f + back[2] * 0.11f > 128f
     private val pixels = IntArray(FOG_W * FOG_H)
-    private val now = Array(3) { FloatArray(FOG_W * FOG_H) }
+    private val out = IntArray(FOG_W * FOG_H)
     private val swap = FloatArray(FOG_W * FOG_H)
     private val slow = Array(3) { FloatArray(FOG_W * FOG_H) }
+    /** The softened picture the fog is flowing to; replaced whole, so a step never sees half of it. */
+    @Volatile private var target: Array<FloatArray>? = null
     private var started = false
 
-    /** False when [from] holds no picture yet. */
-    fun mix(from: Bitmap, to: Bitmap): Boolean {
+    /** Takes a new picture as the goal. False when [from] holds none yet. */
+    fun aim(from: Bitmap): Boolean {
         from.getPixels(pixels, 0, FOG_W, 0, 0, FOG_W, FOG_H)
         if (pixels.all { it ushr 24 == 0 }) return false
+        val next = Array(3) { FloatArray(FOG_W * FOG_H) }
         for (i in pixels.indices) {
             val p = pixels[i]
-            now[0][i] = (p shr 16 and 255).toFloat(); now[1][i] = (p shr 8 and 255).toFloat(); now[2][i] = (p and 255).toFloat()
+            next[0][i] = (p shr 16 and 255).toFloat(); next[1][i] = (p shr 8 and 255).toFloat(); next[2][i] = (p and 255).toFloat()
         }
-        for (c in 0..2) {
-            repeat(3) { blur(now[c], swap, FOG_W, FOG_H, 1, FOG_W); blur(swap, now[c], FOG_H, FOG_W, FOG_W, 1) }
-            val s = slow[c]
-            for (i in s.indices) s[i] = if (started) s[i] + (now[c][i] - s[i]) * 0.45f else now[c][i]
-        }
+        for (c in 0..2) repeat(3) { blur(next[c], swap, FOG_W, FOG_H, 1, FOG_W); blur(swap, next[c], FOG_H, FOG_W, FOG_W, 1) }
+        target = next
+        return true
+    }
+
+    /** Moves [part] (0..1) of the way to the goal and draws it into [to]. False when nothing visible changed. */
+    fun step(part: Float, to: Bitmap): Boolean {
+        val goal = target ?: return false
+        val first = !started
         started = true
-        for (i in pixels.indices) {
+        var moved = 0f
+        for (c in 0..2) {
+            val s = slow[c]; val g = goal[c]
+            for (i in s.indices) {
+                val d = if (first) g[i] - s[i] else (g[i] - s[i]) * part
+                s[i] += d
+                val far = if (d < 0f) -d else d
+                if (far > moved) moved = far
+            }
+        }
+        if (!first && moved < 0.25f) return false // a still picture costs no redraw
+        for (i in out.indices) {
             val r = slow[0][i]; val g = slow[1][i]; val b = slow[2][i]
             val bright = (r * 0.3f + g * 0.59f + b * 0.11f) / 255f
             // The brighter the picture, the less of it comes through: white text must stay readable over snow.
             val k = if (light) 0.26f else 0.46f - 0.22f * bright
-            fun part(v: Float, c: Int) = (back[c] + (v - back[c]) * k).roundToInt().coerceIn(0, 255)
-            pixels[i] = (255 shl 24) or (part(r, 0) shl 16) or (part(g, 1) shl 8) or part(b, 2)
+            fun tone(v: Float, c: Int) = (back[c] + (v - back[c]) * k).roundToInt().coerceIn(0, 255)
+            out[i] = (255 shl 24) or (tone(r, 0) shl 16) or (tone(g, 1) shl 8) or tone(b, 2)
         }
-        to.setPixels(pixels, 0, FOG_W, 0, 0, FOG_W, FOG_H)
+        to.setPixels(out, 0, FOG_W, 0, 0, FOG_W, FOG_H)
         return true
     }
 

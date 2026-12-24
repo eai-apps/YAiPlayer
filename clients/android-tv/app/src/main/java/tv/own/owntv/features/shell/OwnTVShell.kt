@@ -153,6 +153,8 @@ fun OwnTVShell(
     isOffline: Boolean = false,
     onExitApp: () -> Unit,
     onSwitchProfile: () -> Unit,
+    /** Back from the home of Vizo / Mate. */
+    onMainMenu: () -> Unit = onSwitchProfile,
     modifier: Modifier = Modifier,
     // Called once the profile's start-up choice has been applied; the splash waits for it.
     onStartupSettled: () -> Unit = {},
@@ -910,6 +912,8 @@ fun OwnTVShell(
     val dailyAuto by homeSettings.backgroundResyncEnabled.collectAsStateWithLifecycle(false)
     val dailyOfferOnly by homeSettings.dailyRefreshOffer.collectAsStateWithLifecycle(false)
     val dailyWithGuide by homeSettings.dailyRefreshGuide.collectAsStateWithLifecycle(true)
+    val dailyWithChannels by homeSettings.dailyRefreshChannels.collectAsStateWithLifecycle(true)
+    val dailyHour by homeSettings.dailyRefreshHour.collectAsStateWithLifecycle(tv.own.owntv.core.sync.WeeklySchedule.DEFAULT_HOUR)
     val pastDays by homeSettings.guidePastDays.collectAsStateWithLifecycle(tv.own.owntv.core.settings.GuideRetention.PAST_DEFAULT_DAYS)
     val keepLine = androidx.compose.ui.res.stringResource(when (pastDays) {
         7 -> R.string.home_keep_7
@@ -917,7 +921,14 @@ fun OwnTVShell(
         tv.own.owntv.core.settings.GuideRetention.PAST_AS_PROVIDER -> R.string.home_keep_provider
         else -> R.string.home_keep_3
     })
-    val dailyLine = androidx.compose.ui.res.stringResource(if (dailyWithGuide) R.string.home_auto_daily_guide else R.string.home_auto_daily)
+    val dailyLine = androidx.compose.ui.res.stringResource(
+        when {
+            !dailyWithChannels -> tv.own.owntv.core.R.string.home_auto_daily_only_guide
+            dailyWithGuide -> R.string.home_auto_daily_guide
+            else -> R.string.home_auto_daily
+        },
+        dailyHour,
+    )
     val homeLines = if (activeSource != null) {
         stampLines + listOfNotNull(dailyLine.takeIf { dailyAuto && !dailyOfferOnly }, keepLine)
     } else stampLines
@@ -1126,7 +1137,9 @@ fun OwnTVShell(
                 restoreFocus = true
                 onSelectSection(MainSection.HOME)
             }
-            !classicMode || focusedLayer == ShellLayer.SIDEBAR -> showExit = true
+            // Owner 25.12 (п.284): Vizo and Mate go back to the main menu (profiles, guest, radio, settings); the app is left from there.
+            !classicMode -> onMainMenu()
+            focusedLayer == ShellLayer.SIDEBAR -> showExit = true
             else -> focusRail()
         }
     }

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings of the main menu (owner 25.12, п.285–297). -->
+    <string name="gate_settings">Settings</string>
+    <string name="gate_settings_hint">Set them up before you enter. Playlist rows are for the profile “%1$s”.</string>
+    <string name="gate_group_look">Look</string>
+    <string name="gate_group_start">Start and viewing</string>
+    <string name="gate_group_refresh">Updates and guide</string>
+    <string name="gate_theme_profiles">Theme for each profile</string>
+    <string name="gate_theme_profiles_hint">A profile without its own theme uses the general one.</string>
+    <string name="gate_theme_as_general">As everywhere (%1$s)</string>
+    <string name="gate_theme_own_count">Own: %1$d</string>
+    <string name="gate_fog">Fog behind the channels</string>
+    <string name="gate_fog_hint">The playing channel is seen behind the channel list as if in fog. Switch it off on a weak box.</string>
+    <string name="gate_sleep">Auto-off timer</string>
+    <string name="gate_sleep_hint">Starts by itself with every viewing and stops playback when the time is up.</string>
+    <string name="gate_sync">Update now</string>
+    <string name="gate_guide_source">Where the guide comes from</string>
+    <string name="gate_guide_ahead">Guide ahead</string>
+    <string name="gate_guide_past">Past guide</string>
+    <string name="gate_no_playlists">No playlist yet</string>
+    <string name="gate_which_profile">For which profile?</string>
+    <string name="daily_mode_all">Channels and guide</string>
+    <string name="daily_mode_channels">Channels only</string>
+    <string name="daily_mode_guide">Guide only</string>
+    <string name="daily_mode_offer">Ask once a day</string>
+    <string name="daily_mode_off">Do not update by itself</string>
+    <string name="daily_hour_title">Update time</string>
+    <string name="daily_hour_hint">From this hour, in the background. A box that was off catches up when it is switched on.</string>
+    <string name="daily_hour_value">%1$d:00</string>
+    <string name="home_auto_daily_only_guide">The guide updates every day at %1$d:00 — change in Settings</string>
+</resources>

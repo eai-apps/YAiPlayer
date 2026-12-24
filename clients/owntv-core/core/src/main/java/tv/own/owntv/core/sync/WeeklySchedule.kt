@@ -17,15 +17,17 @@ import java.util.TimeZone
  */
 object WeeklySchedule {
     private val GUIDE_SLOTS = listOf(0 to 18) // (days after Monday, hour)
-    private val CATALOG_SLOTS = (0..6).map { it to 6 }
+    /** Owner 25.12 (п.287): the hour is the person's choice; 06:00 unless changed. */
+    const val DEFAULT_HOUR = 6
+    private fun daily(hour: Int) = (0..6).map { it to hour.coerceIn(0, 23) }
 
     /** A catalogue (playlist or portal) refresh is due now. */
-    fun isCatalogDue(lastSyncAt: Long?, nowMs: Long, zone: TimeZone = TimeZone.getDefault()): Boolean =
-        dueAt(CATALOG_SLOTS, lastSyncAt, nowMs, zone)
+    fun isCatalogDue(lastSyncAt: Long?, nowMs: Long, zone: TimeZone = TimeZone.getDefault(), hour: Int = DEFAULT_HOUR): Boolean =
+        dueAt(daily(hour), lastSyncAt, nowMs, zone)
 
     /** Owner 6.12: «каналы и телепрограмма» every morning — a guide refresh on the catalogue's slots (06:00). */
-    fun isGuideDailyDue(lastSyncAt: Long?, nowMs: Long, zone: TimeZone = TimeZone.getDefault()): Boolean =
-        dueAt(CATALOG_SLOTS, lastSyncAt, nowMs, zone)
+    fun isGuideDailyDue(lastSyncAt: Long?, nowMs: Long, zone: TimeZone = TimeZone.getDefault(), hour: Int = DEFAULT_HOUR): Boolean =
+        dueAt(daily(hour), lastSyncAt, nowMs, zone)
 
     /** A guide refresh is due now. */
     fun isGuideDue(lastSyncAt: Long?, nowMs: Long, zone: TimeZone = TimeZone.getDefault()): Boolean =

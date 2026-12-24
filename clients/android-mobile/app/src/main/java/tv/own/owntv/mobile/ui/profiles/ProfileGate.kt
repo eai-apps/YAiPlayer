@@ -76,7 +76,6 @@ fun ProfileGate(
     onOpenTvOptimizer: (() -> Unit)? = null,
     onOpenRemote: (() -> Unit)? = null,
 ) {
-    val appearance = app.yai.shells.vizo.LocalShellModes.current
     var pinFor by remember { mutableStateOf<ProfileEntity?>(null) }
     var menuFor by remember { mutableStateOf<ProfileEntity?>(null) }
     var confirmDelete by remember { mutableStateOf<ProfileEntity?>(null) }
@@ -133,6 +132,16 @@ fun ProfileGate(
     val grouped = accountService != null
     val localProfiles = if (grouped) visibleProfiles.filter { it.id != guestId } else emptyList()
     val mainProfiles = if (grouped) visibleProfiles.filter { it.id == guestId } else visibleProfiles
+    // «Настройки» of the main menu (owner 25.12, п.285, as on the TV).
+    var showSettings by remember { mutableStateOf(false) }
+    if (showSettings) {
+        GateSettings(
+            profiles = profiles.filter { it.id == guestId || (it.id !in hiddenProfileIds && it.id !in emptyLocalIds) },
+            current = profiles.firstOrNull { it.id == activeProfileId },
+            onBack = { showSettings = false },
+        )
+        return
+    }
     var guestGroupOpen by remember { mutableStateOf(false) }
     LaunchedEffect(localProfiles.isEmpty()) { if (localProfiles.isEmpty()) guestGroupOpen = false }
     androidx.activity.compose.BackHandler(enabled = guestGroupOpen) { guestGroupOpen = false }
@@ -234,8 +243,8 @@ fun ProfileGate(
                             )
                         } else if (tile == ShellSettingsTile) {
                             AddProfileTile(
-                                onClick = appearance::openAppearance,
-                                label = stringResource(app.yai.shells.vizo.R.string.shell_appearance),
+                                onClick = { showSettings = true },
+                                label = stringResource(tv.own.owntv.core.R.string.gate_settings),
                                 icon = MobileIcons.Settings,
                             )
                         } else if (profile == null) {

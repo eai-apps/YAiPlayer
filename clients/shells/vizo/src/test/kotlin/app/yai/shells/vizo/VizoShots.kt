@@ -122,14 +122,23 @@ class VizoShots {
         val scene = android.graphics.Bitmap.createBitmap(FOG_W, FOG_H, android.graphics.Bitmap.Config.ARGB_8888)
         val out = scene.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
         val mist = FogMist(SHOT_PALETTE.background)
-        check(!mist.mix(scene, out)) // nothing drawn yet: no fog
+        check(!mist.aim(scene) && !mist.step(1f, out)) // nothing drawn yet: no fog
         android.graphics.Canvas(scene).apply {
             val paint = android.graphics.Paint()
             fun part(color: Long, l: Float, t: Float, r: Float, b: Float) { paint.color = color.toInt(); drawRect(l, t, r, b, paint) }
             part(0xFF4A90D9, 0f, 0f, 64f, 18f); part(0xFFFFFFFF, 40f, 3f, 52f, 13f)
             part(0xFF3E8E41, 0f, 18f, 64f, 36f); part(0xFFD9482B, 10f, 12f, 22f, 32f)
         }
-        check(mist.mix(scene, out))
+        check(mist.aim(scene) && mist.step(1f, out))
+        check(!mist.step(0.1f, out)) // arrived: a still picture is not redrawn
+        // п.295: the next picture is reached in many small steps, never in one jump.
+        val dark = scene.copy(android.graphics.Bitmap.Config.ARGB_8888, true).apply { eraseColor(0xFF000000.toInt()) }
+        fun red() = out.getPixel(32, 6) shr 16 and 255
+        val flow = mutableListOf(red())
+        mist.aim(dark)
+        repeat(40) { mist.step(0.12f, out); flow += red() }
+        check(flow.zipWithNext().all { (a, b) -> a >= b && a - b <= 12 } && flow.first() - flow.last() > 25) { "fog jumps: $flow" }
+        mist.aim(scene); mist.step(1f, out)
         for (y in 0 until FOG_H) for (x in 0 until FOG_W) {
             val p = out.getPixel(x, y)
             check((p shr 16 and 255) * 0.3f + (p shr 8 and 255) * 0.59f + (p and 255) * 0.11f < 90f) { "too bright for white text at $x,$y" }
@@ -147,6 +156,27 @@ class VizoShots {
             }
         }
         shot("vizo-tv-9-fog")
+    }
+
+    /** Owner 25.12 (п.292): every profile may have a theme of its own; the rest follow the general one. */
+    @Test fun profileThemes() {
+        var profile by androidx.compose.runtime.mutableStateOf(1L)
+        val seen = mutableListOf<ShellMode>()
+        compose.setContent {
+            ShellModeHost(true, SHOT_PALETTE, animate = false, profileId = profile) { modes = LocalShellModes.current; seen += modes.selected }
+        }
+        fun now(): ShellMode { compose.waitForIdle(); return modes.selected }
+        compose.runOnIdle { modes.pickGeneral(ShellMode.VIZO); modes.pickForProfile(2, ShellMode.MATE) }
+        assertEquals(ShellMode.VIZO, now())
+        seen.clear(); compose.runOnIdle { profile = 2 }
+        assertEquals(ShellMode.MATE, now())
+        assertEquals(setOf(ShellMode.MATE), seen.toSet()) // not one frame of the other theme
+        compose.runOnIdle { modes.select(ShellMode.CLASSIC) } // from inside: this profile's own
+        assertEquals(ShellMode.CLASSIC, now()); assertEquals(ShellMode.VIZO, modes.general)
+        compose.runOnIdle { profile = 1 }
+        assertEquals(ShellMode.VIZO, now())
+        compose.runOnIdle { modes.pickForProfile(2, null); profile = 2 }
+        assertEquals(ShellMode.VIZO, now())
     }
 
     @Test fun tvEmpty() { show { Home(true, sources = false) }; shot("vizo-tv-8-empty") }

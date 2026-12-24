@@ -172,6 +172,7 @@ open class MainActivity : FragmentActivity() {
                             // rotation and resize.
                             app.yai.shells.vizo.ShellModeHost(
                                 television = false,
+                                profileId = settings.activeProfileId.collectAsStateWithLifecycle(null as Long?).value,
                                 palette = tv.own.owntv.mobile.ui.nav.mobileVizoPalette(),
                                 updateContent = if (BuildConfig.SELF_UPDATE) @androidx.compose.runtime.Composable { dismiss ->
                                     tv.own.owntv.mobile.ui.screens.settings.UpdateSheet(onDismiss = dismiss, checkOnOpen = true)

@@ -83,7 +83,7 @@ val playerModule = module {
     // detaches (nothing playing), so a stop by hand no longer leaves it counting.
     single { ScreenOff(androidContext()) }
     single {
-        SleepTimer(active = get<PlaybackSession>().active, screenOff = get(), itemEnd = get<OwnTVPlayer>()).apply {
+        SleepTimer(active = get<PlaybackSession>().active, screenOff = get(), itemEnd = get<OwnTVPlayer>(), autoMinutes = get<tv.own.owntv.core.settings.SettingsRepository>().sleepAfterMinutes).apply {
             stopPlayback = {
                 if (get<LiveTuner>().channel.value != null) get<LiveTuner>().stop() else get<VodTuner>().stop()
             }

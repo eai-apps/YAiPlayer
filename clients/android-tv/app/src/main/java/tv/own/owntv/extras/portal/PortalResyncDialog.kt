@@ -28,6 +28,9 @@ fun PortalResyncDialog(
     onDismiss: () -> Unit,
     /** v4.0.1: opened from the playlist's own «Удалить телепрограмму» action — straight to the confirmation. */
     startOnClear: Boolean = false,
+    /** The main menu's settings: straight to «which guide», and nothing is deleted from there (a profile may have a PIN). */
+    startOnGuide: Boolean = false,
+    manage: Boolean = true,
 ) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { focus.requestFocus() } }
@@ -35,7 +38,7 @@ fun PortalResyncDialog(
     val control: tv.own.owntv.core.sync.RefreshControl = org.koin.compose.koinInject()
     val running by control.running.collectAsStateWithLifecycle(initialValue = null)
     // «Только телепрограмму» opens a second list: which guide (owner 13.11).
-    var guideMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var guideMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(startOnGuide) }
     var confirmClear by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(startOnClear) }
     // Owner 30.11 (п.144): when this playlist's channels and guide were last refreshed, under its name.
     val dialogContext = androidx.compose.ui.platform.LocalContext.current
@@ -48,8 +51,8 @@ fun PortalResyncDialog(
     }
     // Owner 27.11: «Ежедневное обновление» — quietly every morning (default) or offered once a day.
     val settingsRepo: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
-    val dailyOffer by settingsRepo.dailyRefreshOffer.collectAsStateWithLifecycle(initialValue = false)
-    val dailyGuide by settingsRepo.dailyRefreshGuide.collectAsStateWithLifecycle(initialValue = true)
+    val dailyFlow = remember(settingsRepo) { tv.own.owntv.core.sync.DailyRefresh.observe(settingsRepo) }
+    val daily by dailyFlow.collectAsStateWithLifecycle(initialValue = tv.own.owntv.core.sync.DailyRefresh.ALL)
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var dailyMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     // Owner 9.12 (п.181): «Удалить плейлист» right in this menu — people did not find it in Settings → Sources.
@@ -64,7 +67,7 @@ fun PortalResyncDialog(
         val pFocus = remember { FocusRequester() }
         LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { pFocus.requestFocus() } }
         StagePopup(
-            onDismiss = { pastMenu = false },
+            onDismiss = { if (startOnGuide) onDismiss() else pastMenu = false },
             title = stringResource(tv.own.owntv.core.R.string.guide_past_title),
             body = stringResource(tv.own.owntv.core.R.string.guide_past_body),
             buttons = { StageButton(stringResource(R.string.common_cancel), onClick = { pastMenu = false }, height = 56.mpx, textSize = 19) },
@@ -75,7 +78,7 @@ fun PortalResyncDialog(
                     chosen = pastDays == days,
                     onClick = {
                         scope.launch { settingsRepo.setGuidePastDays(days); pastEpgRepo.applyPastDays() }
-                        pastMenu = false
+                        if (startOnGuide) onDismiss() else pastMenu = false
                     },
                     modifier = if (pastDays == days) Modifier.focusRequester(pFocus) else Modifier,
                     leading = { StagePopupIcon(OwnTVIcon.EPG) },
@@ -93,19 +96,13 @@ fun PortalResyncDialog(
             body = null,
             buttons = { StageButton(stringResource(R.string.common_cancel), onClick = { dailyMenu = false }, height = 56.mpx, textSize = 19) },
         ) {
-            // Owner 6.12: three ways — channels only (default), channels and guide, or offered once a day.
-            listOf(
-                Triple(false, true, tv.own.owntv.core.R.string.daily_refresh_auto_guide),
-                Triple(false, false, tv.own.owntv.core.R.string.daily_refresh_auto),
-                Triple(true, false, tv.own.owntv.core.R.string.daily_refresh_offer),
-            ).forEach { (offer, withGuide, label) ->
-                val chosen = dailyOffer == offer && (offer || dailyGuide == withGuide)
+            tv.own.owntv.core.sync.DailyRefresh.entries.forEach { mode ->
                 StagePopupOption(
-                    title = stringResource(label),
-                    chosen = chosen,
-                    onClick = { scope.launch { settingsRepo.setDailyRefreshOffer(offer); if (!offer) settingsRepo.setDailyRefreshGuide(withGuide) }; dailyMenu = false },
-                    modifier = if (chosen) Modifier.focusRequester(dFocus) else Modifier,
-                    leading = { StagePopupIcon(if (offer) OwnTVIcon.INFO else if (withGuide) OwnTVIcon.EPG else OwnTVIcon.REFRESH) },
+                    title = stringResource(mode.label),
+                    chosen = mode == daily,
+                    onClick = { scope.launch { tv.own.owntv.core.sync.DailyRefresh.set(settingsRepo, mode) }; dailyMenu = false },
+                    modifier = if (mode == daily) Modifier.focusRequester(dFocus) else Modifier,
+                    leading = { StagePopupIcon(OwnTVIcon.CALENDAR) },
                 )
             }
         }
@@ -154,10 +151,10 @@ fun PortalResyncDialog(
         val gFocus = remember { FocusRequester() }
         LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { gFocus.requestFocus() } }
         StagePopup(
-            onDismiss = { guideMenu = false },
+            onDismiss = { if (startOnGuide) onDismiss() else guideMenu = false },
             title = stringResource(tv.own.owntv.core.R.string.guide_choice_title),
             body = source?.name ?: stringResource(R.string.content_all_playlists),
-            buttons = { StageButton(stringResource(R.string.common_cancel), onClick = { guideMenu = false }, height = 56.mpx, textSize = 19) },
+            buttons = { StageButton(stringResource(R.string.common_cancel), onClick = { if (startOnGuide) onDismiss() else guideMenu = false }, height = 56.mpx, textSize = 19) },
         ) {
             GuideChoice.entries.forEachIndexed { i, c ->
                 val label = when (c) {
@@ -193,7 +190,7 @@ fun PortalResyncDialog(
                 leading = { StagePopupIcon(OwnTVIcon.EPG) },
             )
             // Owner 16.11: «удалить всю загруженную программу» belongs here, under the guide choices.
-            StagePopupOption(
+            if (manage) StagePopupOption(
                 title = stringResource(tv.own.owntv.core.R.string.guide_clear_all),
                 onClick = { guideMenu = false; confirmClear = true },
                 leading = { StagePopupIcon(OwnTVIcon.TRASH) },
@@ -221,7 +218,7 @@ fun PortalResyncDialog(
                 leading = { StagePopupIcon(OwnTVIcon.CLOSE) },
             )
         }
-        options.forEachIndexed { index, option ->
+        options.filter { manage || it != PortalResyncOption.CLEAR_GUIDE }.forEachIndexed { index, option ->
             val icon = when (option) {
                 PortalResyncOption.ALL -> OwnTVIcon.REFRESH
                 PortalResyncOption.CHANNELS_ONLY -> OwnTVIcon.LIVE_TV
@@ -244,11 +241,11 @@ fun PortalResyncDialog(
         }
         StagePopupOption(
             title = stringResource(tv.own.owntv.core.R.string.daily_refresh_title),
-            subtitle = stringResource(if (dailyOffer) tv.own.owntv.core.R.string.daily_refresh_offer else if (dailyGuide) tv.own.owntv.core.R.string.daily_refresh_auto_guide else tv.own.owntv.core.R.string.daily_refresh_auto),
+            subtitle = stringResource(daily.label),
             onClick = { dailyMenu = true },
             leading = { StagePopupIcon(OwnTVIcon.CALENDAR) },
         )
-        if (source != null) {
+        if (source != null && manage) {
             StagePopupOption(
                 title = stringResource(tv.own.owntv.core.R.string.portal_resync_delete),
                 danger = true,

@@ -19,6 +19,9 @@ fun PortalResyncSheet(
     source: SourceEntity?,
     onSelectOption: (PortalResyncOption) -> Unit,
     onDismiss: () -> Unit,
+    /** The main menu's settings: straight to «which guide», and nothing is deleted from there. */
+    startOnGuide: Boolean = false,
+    manage: Boolean = true,
 ) {
     val options = PortalResyncOption.availableFor(source)
     val title = stringResource(R.string.portal_resync_submenu_title)
@@ -86,7 +89,7 @@ fun PortalResyncSheet(
         }
         return
     }
-    var guideMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var guideMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(startOnGuide) }
     if (guideMenu) {
         val gTitle = stringResource(tv.own.owntv.core.R.string.guide_choice_title)
         MobileBottomSheet(onDismissRequest = onDismiss, title = gTitle) {
@@ -120,7 +123,7 @@ fun PortalResyncSheet(
                 onClick = { pastScope.launch { settingsRepo.setServerGuideEnabled(!serverGuide) } },
                 icon = if (serverGuide) MobileIcons.Check else MobileIcons.Guide,
             )
-            StageMenuItem(
+            if (manage) StageMenuItem(
                 label = stringResource(tv.own.owntv.core.R.string.guide_clear_all),
                 onClick = { guideMenu = false; confirmClear = true },
                 icon = MobileIcons.Delete,
@@ -130,7 +133,7 @@ fun PortalResyncSheet(
     }
     MobileBottomSheet(onDismissRequest = onDismiss, title = title) {
         StageSheetHeader(title = title, subtitle = subtitle)
-        options.forEach { option ->
+        options.filter { manage || it != PortalResyncOption.CLEAR_GUIDE }.forEach { option ->
             val icon = when (option) {
                 PortalResyncOption.ALL -> MobileIcons.Refresh
                 PortalResyncOption.CHANNELS_ONLY -> MobileIcons.LiveTv
@@ -151,7 +154,7 @@ fun PortalResyncSheet(
                 icon = icon,
             )
         }
-        if (source != null) {
+        if (source != null && manage) {
             StageMenuItem(
                 label = stringResource(tv.own.owntv.core.R.string.portal_resync_delete),
                 onClick = { confirmDelete = true },

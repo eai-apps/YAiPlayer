@@ -142,4 +142,26 @@ class SleepTimerTest {
         item.stoppedAtItemEnd.tryEmit(Unit); runCurrent()
         assertEquals(0, stops)
     }
+
+    @Test
+    fun `the timer of the main menu starts once per viewing`() = runTest {
+        active.value = false
+        val t = SleepTimer(active, clock = { testScheduler.currentTime + sleptMs }, scope = backgroundScope, autoMinutes = kotlinx.coroutines.flow.flowOf(15))
+            .also { it.stopPlayback = { stops++ } }
+        runCurrent()
+        assertNull(t.remainingMs.value)
+        active.value = true; runCurrent()
+        assertEquals(15 * 60_000L, t.remainingMs.value)
+        // Another channel: a moment of nothing playing is the same viewing, and the countdown goes on.
+        advanceTimeBy(60_000L); active.value = false; runCurrent()
+        advanceTimeBy(500L); active.value = true; runCurrent()
+        assertTrue(t.remainingMs.value!! < 15 * 60_000L)
+        // Switched off by hand: off until the next viewing.
+        t.cancel(); active.value = false; runCurrent(); advanceTimeBy(500L); active.value = true; runCurrent()
+        assertNull(t.remainingMs.value)
+        active.value = false; runCurrent(); advanceTimeBy(5_000L); active.value = true; runCurrent()
+        assertEquals(15 * 60_000L, t.remainingMs.value)
+        advanceTimeBy(15 * 60_000L); runCurrent()
+        assertEquals(1, stops)
+    }
 }

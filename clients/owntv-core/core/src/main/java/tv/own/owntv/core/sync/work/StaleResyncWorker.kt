@@ -63,6 +63,8 @@ class StaleResyncWorker(
         // Owner 27.11: «Ежедневное обновление» set to «offer» — no quiet morning catalogue refresh.
         val dailyOffer = settings.dailyRefreshOffer.first()
         val dailyGuide = settings.dailyRefreshGuide.first()
+        val dailyChannels = settings.dailyRefreshChannels.first()
+        val dailyHour = settings.dailyRefreshHour.first()
         val playlists = ArrayList<tv.own.owntv.core.sync.PlaylistInfo>()
         val chosen = settings.defaultSourceId.first()
         for (profile in profiles) {
@@ -70,7 +72,7 @@ class StaleResyncWorker(
             val chosenIds = own.chosenOnly(chosen).map { it.id }.toSet()
             for (source in own) {
                 if (!seenSourceIds.add(source.id)) continue
-                val due = !dailyOffer && tv.own.owntv.core.sync.WeeklySchedule.isCatalogDue(source.lastSyncAt, nowMs)
+                val due = !dailyOffer && dailyChannels && tv.own.owntv.core.sync.WeeklySchedule.isCatalogDue(source.lastSyncAt, nowMs, hour = dailyHour)
                 val counts = if (due) importFinalizer.contentCounts(source.id) else null
                 playlists += tv.own.owntv.core.sync.PlaylistInfo(
                     source.id, profile.id == activeId && source.id in chosenIds, due,
@@ -83,7 +85,7 @@ class StaleResyncWorker(
         val firstBuiltinId = allEpg.firstOrNull { it.builtin }?.id
         val feeds = allEpg.filter { !it.builtin || it.id == firstBuiltinId }.map { src ->
             val due = tv.own.owntv.core.sync.WeeklySchedule.isGuideDue(src.lastSyncAt, nowMs) ||
-                (!dailyOffer && dailyGuide && !src.builtin && tv.own.owntv.core.sync.WeeklySchedule.isGuideDailyDue(src.lastSyncAt, nowMs))
+                (!dailyOffer && dailyGuide && !src.builtin && tv.own.owntv.core.sync.WeeklySchedule.isGuideDailyDue(src.lastSyncAt, nowMs, hour = dailyHour))
             tv.own.owntv.core.sync.GuideFeedInfo(src.id, src.url, src.builtin, due, if (due) epgDao.countForSources(listOf(src.id)) else 0, byHand = src.id in epgModes)
         }
         val jobs = tv.own.owntv.core.sync.RefreshQueuePlanner.plan(playlists, feeds, includeOtherProfiles = false)

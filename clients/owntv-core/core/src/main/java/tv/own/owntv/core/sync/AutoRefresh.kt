@@ -86,6 +86,8 @@ class AutoRefresh(
         val playlistModes = settings.playlistAutoRefresh.first()
         val dailyOffer = settings.dailyRefreshOffer.first()
         val dailyGuide = settings.dailyRefreshGuide.first()
+        val dailyChannels = settings.dailyRefreshChannels.first()
+        val dailyHour = settings.dailyRefreshHour.first()
         val epgRepository = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.repository.EpgRepository>()
         // Owner 24.12 (п.262–263): the playlist chosen in the profile, and only its guide.
         val active = chosenOf(pid)
@@ -97,7 +99,7 @@ class AutoRefresh(
             val mode = playlistModes[source.id] ?: PlaylistRefresh.OFF
             val due = shouldRefresh(mode, source.lastSyncAt, nowMs, startupRefresh) ||
                 // Owner 27.11: «Ежедневное обновление» — quietly every morning (default) or offered once a day.
-                (staleCatchUp && !dailyOffer && WeeklySchedule.isCatalogDue(source.lastSyncAt, nowMs))
+                (staleCatchUp && !dailyOffer && dailyChannels && WeeklySchedule.isCatalogDue(source.lastSyncAt, nowMs, hour = dailyHour))
             val counts = if (due) importFinalizer.contentCounts(source.id) else null
             PlaylistInfo(source.id, true, due, counts?.let { it.channels + it.movies + it.series } ?: 0, epgRepository.guideUrls(source))
         } + others.map { PlaylistInfo(it.id, false, false, 0, epgRepository.guideUrls(it)) }
@@ -113,7 +115,7 @@ class AutoRefresh(
             val due = shouldRefreshEpg(mode, src.lastSyncAt, nowMs, startupRefresh) ||
                 (staleCatchUp && WeeklySchedule.isGuideDue(src.lastSyncAt, nowMs)) ||
                 // Owner 6.12: «каналы и телепрограмма» — the playlists' own guides every morning too (not the reserve chain).
-                (staleCatchUp && !dailyOffer && dailyGuide && !src.builtin && WeeklySchedule.isGuideDailyDue(src.lastSyncAt, nowMs)) ||
+                (staleCatchUp && !dailyOffer && dailyGuide && !src.builtin && WeeklySchedule.isGuideDailyDue(src.lastSyncAt, nowMs, hour = dailyHour)) ||
                 (!src.builtin && src.url.trim().lowercase() in dueGuideUrls)
             GuideFeedInfo(src.id, src.url, src.builtin, due, if (due) epgDao.countForSources(listOf(src.id)) else 0, byHand = src.id in epgModes)
         }

@@ -54,7 +54,6 @@ import tv.own.owntv.ui.theme.mpx
  */
 @Composable
 fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Modifier = Modifier) {
-    val appearance = app.yai.shells.vizo.LocalShellModes.current
     val vm: ProfilesViewModel = koinViewModel()
     val profiles by vm.profiles.collectAsStateWithLifecycle()
     val hiddenProfileIds by vm.hiddenProfileIds.collectAsStateWithLifecycle()
@@ -98,6 +97,16 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
     var showRadio by remember { mutableStateOf(false) }
     if (showRadio) {
         tv.own.owntv.features.radio.RadioFeature.Screen(onBack = { showRadio = false })
+        return
+    }
+    // «Настройки» of the main menu (owner 25.12, п.285).
+    var showSettings by remember { mutableStateOf(false) }
+    if (showSettings) {
+        GateSettings(
+            profiles = profiles.filter { it.id == guestId || (it.id !in hiddenProfileIds && it.id !in emptyLocalIds) },
+            current = profiles.firstOrNull { it.id == lastProfileId },
+            onBack = { showSettings = false },
+        )
         return
     }
     if (showAccount) {
@@ -244,8 +253,8 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                 }
                 item {
                     AddTile(
-                        onClick = appearance::openAppearance,
-                        label = stringResource(app.yai.shells.vizo.R.string.shell_appearance),
+                        onClick = { showSettings = true },
+                        label = stringResource(tv.own.owntv.core.R.string.gate_settings),
                         icon = OwnTVIcon.SETTINGS,
                     )
                 }

@@ -370,7 +370,11 @@ open class MainActivity : ComponentActivity() {
                 gateRequired = gateRequired,
             )
             // Back from a user-requested switch returns to the shell (the cold-start gate exits the app).
-            BackHandler(enabled = switchProfileRequested && !addingProfile) {
+            // The main menu itself (Back from Vizo / Mate, or the first screen): Back asks to leave the app (п.284).
+            var askExit by remember { mutableStateOf(false) }
+            val menuShown = gateRequired && !authenticatedForActiveProfile && !addingProfile && profilesLoaded && loadedProfileId != null && loadedProfileId >= 0L
+            BackHandler(enabled = menuShown && (!switchProfileRequested || gateSession.openedAsMenu)) { askExit = true }
+            BackHandler(enabled = switchProfileRequested && !gateSession.openedAsMenu && !addingProfile) {
                 gateSession.cancelSwitchProfileRequest(loadedProfileId)
             }
             LaunchedEffect(profilesLoaded) {
@@ -448,6 +452,7 @@ open class MainActivity : ComponentActivity() {
                     tv.own.owntv.core.i18n.LocalizedContent(localeStore) {
                     app.yai.shells.vizo.ShellModeHost(
                         television = true,
+                        profileId = activeProfileId,
                         palette = tv.own.owntv.features.shell.tvVizoPalette(),
                         animate = animationLevel != tv.own.owntv.core.theme.AnimationLevel.OFF,
                         updateContent = if (BuildConfig.SELF_UPDATE) @androidx.compose.runtime.Composable { dismiss ->
@@ -519,6 +524,13 @@ open class MainActivity : ComponentActivity() {
                                 onAddProfile = { gateSession.startAddingProfile() },
                                 modifier = Modifier.fillMaxSize(),
                             )
+                            if (askExit) tv.own.owntv.features.shell.components.ExitDialog(
+                                onConfirm = {
+                                    tv.own.owntv.features.profiles.stopPlaybackForProfileGate(shellViewModel, engines)
+                                    finish()
+                                },
+                                onDismiss = { askExit = false },
+                            )
                             }
                             shellReady -> OwnTVShell(
                                 selectedSection = selectedSection,
@@ -559,6 +571,10 @@ open class MainActivity : ComponentActivity() {
                                     // skip it). requestSwitchProfile() clears the active profile
                                     // authentication and raises the request.
                                     gateSession.requestSwitchProfile()
+                                },
+                                onMainMenu = {
+                                    tv.own.owntv.features.profiles.stopPlaybackForProfileGate(shellViewModel, engines)
+                                    gateSession.requestSwitchProfile(asMenu = true)
                                 },
                                 modifier = Modifier.fillMaxSize(),
                             )

@@ -198,7 +198,9 @@ fun MobileShell(
     // With no chooser needed (one profile, no PIN) the person using the app has entered as that profile;
     // so adding a second profile keeps them in rather than throwing them to "Who's watching?".
     LaunchedEffect(gateRequired, activeId) { if (!gateRequired) gateSession.unlock(activeId) }
-    if (!shellMayCompose(
+    // Owner 25.12 (п.284, as on the TV): Back from the home of Vizo opens the main menu; Back there leaves the app.
+    var mainMenu by remember { mutableStateOf(false) }
+    if (mainMenu || !shellMayCompose(
             profiles = loadedProfiles,
             activeProfileId = activeId,
             authenticatedProfileId = gateSession.unlockedProfileId,
@@ -207,7 +209,7 @@ fun MobileShell(
     ) {
         ProfileGate(
             profiles = loadedProfiles,
-            onEntered = { gateSession.unlock(it.id) },
+            onEntered = { mainMenu = false; gateSession.unlock(it.id) },
             modifier = modifier,
             vm = profilesViewModel,
         )
@@ -236,6 +238,13 @@ fun MobileShell(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val vizoMode = LocalShellModes.current.selected == ShellMode.VIZO
+    val menuTuner: tv.own.owntv.mobile.ui.screens.live.LiveTuner = koinInject()
+    val menuVodTuner: tv.own.owntv.mobile.ui.screens.library.VodTuner = koinInject()
+    androidx.activity.compose.BackHandler(enabled = vizoMode && backStackEntry?.destination?.route == MobileDestination.HOME.route) {
+        // As on the television: nothing of the session plays on behind the main menu.
+        menuTuner.stop(); menuVodTuner.stop()
+        mainMenu = true
+    }
 
     // 600dp is Material's compact/medium boundary: below it a rail would eat the content.
     val useRail = !vizoMode && windowWidthDp >= 600

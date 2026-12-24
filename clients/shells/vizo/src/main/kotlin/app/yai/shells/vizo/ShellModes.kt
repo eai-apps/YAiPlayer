@@ -31,8 +31,49 @@ enum class ShellMode(val title: Int) {
 @Stable
 class ShellModes internal constructor(private val preferences: SharedPreferences, val television: Boolean, val canCheckUpdates: Boolean) {
     val available = if (television) ShellMode.entries else listOf(ShellMode.CLASSIC, ShellMode.VIZO)
-    var selected by mutableStateOf(available.firstOrNull { it.name == preferences.getString("mode", null) } ?: ShellMode.CLASSIC)
+    /** The theme of every profile that has none of its own. */
+    var general by mutableStateOf(modeOf(preferences.getString("mode", null)) ?: ShellMode.CLASSIC)
         private set
+    /** Owner 25.12 (п.292): profile id → the theme chosen for it alone. */
+    var ownThemes by mutableStateOf<Map<Long, ShellMode>>(
+        preferences.all.entries.mapNotNull { (key, value) ->
+            val id = key.removePrefix(OWN_THEME).takeIf { key.startsWith(OWN_THEME) }?.toLongOrNull() ?: return@mapNotNull null
+            modeOf(value as? String)?.let { id to it }
+        }.toMap(),
+    )
+        private set
+    private var profileId = -1L
+    var selected by mutableStateOf(general)
+        private set
+
+    private fun modeOf(name: String?): ShellMode? = available.firstOrNull { it.name == name }
+
+    /** The profile in use changed: its own theme, else the general one. */
+    fun enterProfile(id: Long) {
+        profileId = id
+        show(ownThemes[id] ?: general)
+    }
+
+    fun pickGeneral(mode: ShellMode) {
+        if (mode !in available) return
+        general = mode
+        preferences.edit().putString("mode", mode.name).apply()
+        show(ownThemes[profileId] ?: general)
+    }
+
+    /** [mode] null = as everywhere. */
+    fun pickForProfile(id: Long, mode: ShellMode?) {
+        ownThemes = if (mode == null) ownThemes - id else ownThemes + (id to mode)
+        preferences.edit().apply { if (mode == null) remove(OWN_THEME + id) else putString(OWN_THEME + id, mode.name) }.apply()
+        if (id == profileId) show(mode ?: general)
+    }
+
+    private fun show(mode: ShellMode) {
+        if (selected == mode) return
+        mateMenuOpen = false
+        matePage = 0
+        selected = mode
+    }
     internal var page by mutableStateOf<DialogPage?>(null)
     // Owner 14.12 (п.224): «Назад» из выбора темы закрывает окно сразу, если его открыли не из окна настроек Vizo.
     internal var appearanceFromSettings by mutableStateOf(false)
@@ -83,12 +124,13 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
         mateMenuOpen = false
         matePage = 0
         if (selected == mode) return
-        preferences.edit().putString("mode", mode.name).apply()
-        selected = mode
+        // Inside a profile with a theme of its own the choice is that profile's.
+        if (profileId in ownThemes) pickForProfile(profileId, mode) else pickGeneral(mode)
         transition++
     }
 }
 
+private const val OWN_THEME = "mode_profile_"
 private const val CHANNEL_VIEW = "channel_view_2"
 internal val LIVE_VIEWS = listOf("tile", "list", "grid", "poster")
 
@@ -108,6 +150,8 @@ fun ShellModeHost(
     television: Boolean,
     palette: VizoPalette,
     animate: Boolean = true,
+    /** The profile in use; null while it is not known yet. */
+    profileId: Long? = null,
     updateContent: (@Composable (onDismiss: () -> Unit) -> Unit)? = null,
     /**
      * Owner 14.12 (п.224): the app's own picker for the theme (title, options as value to label, the chosen value,
@@ -124,6 +168,8 @@ fun ShellModeHost(
     val modes = remember(app, television, canCheckUpdates) {
         ShellModes(app.getSharedPreferences("yai_shell_appearance", 0), television, canCheckUpdates)
     }
+    // In the composition, not in an effect: the profile's first frame is already in its own theme.
+    remember(modes, profileId) { if (profileId != null) modes.enterProfile(profileId); profileId }
     val flash = remember { Animatable(0f) }
     LaunchedEffect(modes.transition, animate) {
         if (modes.transition > 0 && animate) {

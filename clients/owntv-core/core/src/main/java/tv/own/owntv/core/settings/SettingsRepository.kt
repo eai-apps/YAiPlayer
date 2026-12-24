@@ -360,6 +360,9 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         val DAILY_REFRESH_OFFER = booleanPreferencesKey("daily_refresh_offer")
         /** Owner 6.12: true = the morning refresh takes the guide of the playlists too (default true since 6.37: channels and guide). */
         val DAILY_REFRESH_GUIDE = booleanPreferencesKey("daily_refresh_guide")
+        val DAILY_REFRESH_CHANNELS = booleanPreferencesKey("daily_refresh_channels")
+        val DAILY_REFRESH_HOUR = intPreferencesKey("daily_refresh_hour")
+        val SLEEP_AFTER_MINUTES = intPreferencesKey("sleep_after_minutes")
         val STALE_OFFERED_DAYS = stringPreferencesKey("stale_offered_days")
         val SYNC_HIDDEN_CATEGORIES = booleanPreferencesKey("sync_hidden_categories")
         val BACKGROUND_RESYNC_HOURS = intPreferencesKey("background_resync_hours")
@@ -2397,6 +2400,29 @@ class SettingsRepository(private val context: Context, private val localeStore: 
 
     suspend fun setDailyRefreshGuide(withGuide: Boolean) {
         context.dataStore.edit { it[Keys.DAILY_REFRESH_GUIDE] = withGuide }
+    }
+
+    /** Owner 25.12 (п.286): the daily refresh loads the channels (default), or the guide alone. */
+    val dailyRefreshChannels: Flow<Boolean> = prefsFlow { it[Keys.DAILY_REFRESH_CHANNELS] ?: true }
+
+    suspend fun setDailyRefreshChannels(withChannels: Boolean) {
+        context.dataStore.edit { it[Keys.DAILY_REFRESH_CHANNELS] = withChannels }
+    }
+
+    /** Owner 25.12 (п.287): from which hour (device time) the daily refresh is due. */
+    val dailyRefreshHour: Flow<Int> = prefsFlow {
+        (it[Keys.DAILY_REFRESH_HOUR] ?: tv.own.owntv.core.sync.WeeklySchedule.DEFAULT_HOUR).coerceIn(0, 23)
+    }
+
+    suspend fun setDailyRefreshHour(hour: Int) {
+        context.dataStore.edit { it[Keys.DAILY_REFRESH_HOUR] = hour.coerceIn(0, 23) }
+    }
+
+    /** Owner 25.12 (п.293): the sleep timer that starts by itself with every viewing, in minutes; 0 = off. */
+    val sleepAfterMinutes: Flow<Int> = prefsFlow { (it[Keys.SLEEP_AFTER_MINUTES] ?: 0).coerceAtLeast(0) }
+
+    suspend fun setSleepAfterMinutes(minutes: Int) {
+        context.dataStore.edit { it[Keys.SLEEP_AFTER_MINUTES] = minutes.coerceAtLeast(0) }
     }
 
     /**

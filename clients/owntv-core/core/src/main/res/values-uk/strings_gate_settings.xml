@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings of the main menu (owner 25.12, п.285–297). -->
+    <string name="gate_settings">Налаштування</string>
+    <string name="gate_settings_hint">Налаштуйте заздалегідь, до входу в плеєр. Рядки про плейлист — для профілю «%1$s».</string>
+    <string name="gate_group_look">Зовнішній вигляд</string>
+    <string name="gate_group_start">Запуск і перегляд</string>
+    <string name="gate_group_refresh">Оновлення й телепрограма</string>
+    <string name="gate_theme_profiles">Тема для кожного профілю</string>
+    <string name="gate_theme_profiles_hint">Профіль без власної теми відкривається в загальній.</string>
+    <string name="gate_theme_as_general">Як загальна (%1$s)</string>
+    <string name="gate_theme_own_count">Своїх: %1$d</string>
+    <string name="gate_fog">Туман за каналами</string>
+    <string name="gate_fog_hint">Канал, що йде, видно за списком каналів, ніби в тумані. На слабкій приставці краще вимкнути.</string>
+    <string name="gate_sleep">Таймер вимкнення</string>
+    <string name="gate_sleep_hint">Вмикається сам при кожному перегляді й зупиняє його, коли час вийшов.</string>
+    <string name="gate_sync">Синхронізація: оновити зараз</string>
+    <string name="gate_guide_source">Звідки брати телепрограму</string>
+    <string name="gate_guide_ahead">Телепрограма вперед</string>
+    <string name="gate_guide_past">Минула телепрограма</string>
+    <string name="gate_no_playlists">Плейлиста ще немає</string>
+    <string name="gate_which_profile">Для якого профілю?</string>
+    <string name="daily_mode_all">Канали й телепрограма</string>
+    <string name="daily_mode_channels">Лише канали</string>
+    <string name="daily_mode_guide">Лише телепрограма</string>
+    <string name="daily_mode_offer">Питати раз на день</string>
+    <string name="daily_mode_off">Не оновлювати самому</string>
+    <string name="daily_hour_title">Час оновлення</string>
+    <string name="daily_hour_hint">З цієї години, у фоні. Якщо приставка була вимкнена, оновить, коли ввімкнете.</string>
+    <string name="daily_hour_value">%1$d:00</string>
+    <string name="home_auto_daily_only_guide">Телепрограма оновлюється щодня о %1$d:00 — змінити в Налаштуваннях</string>
+</resources>

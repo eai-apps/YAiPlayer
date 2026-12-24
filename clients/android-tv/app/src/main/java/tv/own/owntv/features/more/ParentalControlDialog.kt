@@ -32,13 +32,14 @@ private enum class ParentalStep { PIN, MAIN, SOURCE, NEW_PIN }
  * and «Сменить PIN». The work is [ParentalControl]'s.
  */
 @Composable
-fun ParentalControlDialog(onDismiss: () -> Unit) {
+fun ParentalControlDialog(onDismiss: () -> Unit, forProfile: Long? = null) {
     val parental = koinInject<ParentalControl>()
     val settings = koinInject<SettingsRepository>()
     val sourceDao = koinInject<SourceDao>()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val profileId by settings.activeProfileId.collectAsStateWithLifecycle(initialValue = -1L)
+    val activeId by settings.activeProfileId.collectAsStateWithLifecycle(initialValue = -1L)
+    val profileId = forProfile ?: activeId
     var step by remember { mutableStateOf(ParentalStep.PIN) }
     var source by remember { mutableStateOf<SourceEntity?>(null) }
     val wrongPin = stringResource(tv.own.owntv.core.R.string.parental_wrong_pin)
