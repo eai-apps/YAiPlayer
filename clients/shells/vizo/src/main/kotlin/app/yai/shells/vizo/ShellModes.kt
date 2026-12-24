@@ -48,9 +48,10 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
         private set
     /**
      * How Live TV shows channels: `tile`, `list`, `grid` or `poster` (the app's LiveViewMode keys). Owner 24.12 (п.264):
-     * tiles unless picked otherwise — a new key, so a list left over from the old default does not stay.
+     * tiles unless picked otherwise. A new key (23:18, п.283): the grid or list picked while the page was
+     * being made does not stay — everybody starts from tiles once.
      */
-    var liveView by mutableStateOf(preferences.getString("channel_view", null) ?: LIVE_VIEWS.first())
+    var liveView by mutableStateOf(preferences.getString(CHANNEL_VIEW, null) ?: LIVE_VIEWS.first())
         private set
 
     /** Owner 24.12 (п.250): the playing channel behind every channel list, as if in fog. Off until switched on; every theme. */
@@ -60,7 +61,7 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     fun toggleFog() { fog = !fog; preferences.edit().putBoolean("fog", fog).apply() }
     fun toggleFrames() { frames = !frames; preferences.edit().putBoolean("frames", frames).apply() }
     fun toggleCategoryList() { categoryList = !categoryList; preferences.edit().putBoolean("category_list", categoryList).apply() }
-    fun pickLiveView(key: String) { liveView = key; preferences.edit().putString("channel_view", key).apply() }
+    fun pickLiveView(key: String) { liveView = key; preferences.edit().putString(CHANNEL_VIEW, key).apply() }
     fun nextLiveView() = pickLiveView(LIVE_VIEWS[(LIVE_VIEWS.indexOf(liveView) + 1) % LIVE_VIEWS.size])
 
     /** Where the person was, for the way back: the category opened last, its place in the list, Mate's menu. */
@@ -88,6 +89,7 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     }
 }
 
+private const val CHANNEL_VIEW = "channel_view_2"
 internal val LIVE_VIEWS = listOf("tile", "list", "grid", "poster")
 
 /** The name of a [ShellModes.liveView] value. */
