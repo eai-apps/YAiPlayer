@@ -1238,6 +1238,11 @@
 
     /** Select on the picture: go fullscreen (Back leaves it again). */
     function toggleFullscreen(media) {
+        // A film or a channel opened over a list: Back returns to the list first.
+        if (document.querySelector('.native-stage') && typeof window.__yaiCloseStage === 'function' && window.__yaiCloseStage()) {
+            scheduleRefocus();
+            return true;
+        }
         if (document.fullscreenElement) {
             document.exitFullscreen().catch(function () { /* ignore */ });
             return;

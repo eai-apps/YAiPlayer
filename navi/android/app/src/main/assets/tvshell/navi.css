@@ -524,3 +524,377 @@ html.navi-tv .app-rail .tv-focus mat-icon {
     color: #04211c;
     filter: none;
 }
+
+/* ───────────── which buttons glow: one main action per screen ───────────── */
+html.navi .mat-mdc-button-base.mat-mdc-unelevated-button:not([disabled]):not(.app-destructive-button) {
+    color: #dffff9;
+    background: linear-gradient(160deg, rgba(82, 219, 200, 0.24), rgba(82, 219, 200, 0.08));
+    box-shadow: inset 0 1px 0 rgba(200, 255, 247, 0.32), inset 0 0 0 1px rgba(82, 219, 200, 0.28);
+}
+
+html.navi :is(.mat-mdc-dialog-actions, .welcome, .native-stage, .unsaved-bar, form) .mat-mdc-button-base.mat-mdc-unelevated-button:not([disabled]):not(.app-destructive-button),
+html.navi .mat-mdc-button-base.yai-btn--main.yai-btn--main.mat-mdc-unelevated-button:not([disabled]) {
+    color: var(--n-ink);
+    background: linear-gradient(180deg, #8ff3e4, #52dbc8 46%, #35bda9);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 6px 22px rgba(82, 219, 200, 0.34);
+}
+
+html.navi .mat-mdc-button-base.mat-mdc-unelevated-button[disabled] {
+    color: rgba(223, 255, 249, 0.42);
+    background: rgba(82, 219, 200, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(82, 219, 200, 0.16);
+}
+
+/* ───────────── the stage of a stream that plays full screen ───────────── */
+html.navi .native-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    padding: 20px;
+    text-align: center;
+    background: radial-gradient(70% 90% at 50% 40%, rgba(82, 219, 200, 0.16), transparent 70%);
+}
+
+html.navi .native-stage__title {
+    max-width: 100%;
+    color: #f2f7f5;
+    font: 700 20px/1.3 'Unbounded', 'Onest', sans-serif;
+    text-wrap: balance;
+}
+
+html.navi .native-stage__status {
+    color: #a8bdb6;
+    font-size: 15px;
+}
+
+html.navi .native-stage__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+html.navi .native-stage__actions .mat-mdc-button-base {
+    min-height: 50px;
+    padding: 0 22px;
+}
+
+html.navi app-web-player-view,
+html.navi .video-player:has(.native-stage) {
+    background: transparent;
+}
+
+/* ───────────── posters ───────────── */
+html.navi :is(.poster, .card-poster, .poster-placeholder, .cover) {
+    border-radius: 18px;
+}
+
+/* ───────────── rail icons, whatever the component says ───────────── */
+html.navi-tv .app-rail .rail-links a.portal-rail-link,
+html.navi-tv .app-rail .rail-shortcut.nav-item {
+    box-sizing: border-box;
+    min-width: 0;
+}
+
+html.navi-tv .app-rail .rail-shortcut.nav-item mat-icon.mat-icon,
+html.navi-tv .app-rail .portal-rail-link mat-icon.mat-icon {
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    font-size: 30px;
+}
+
+html.navi-tv .app-rail {
+    background: linear-gradient(170deg, #1d312c, #0c1613 55%, #0f2722);
+}
+
+html.navi .search-field .command-trigger {
+    display: none !important;
+}
+
+@media (max-width: 640px) {
+    /* tab bar: links take the bar, settings sits at its end */
+    html.navi-phone .app-rail > app-workspace-shell-rail-links {
+        grid-column: 1 / -1;
+        padding: 0 74px 0 14px;
+    }
+
+    html.navi-phone .app-rail > .rail-footer {
+        grid-column: 1 / -1;
+        justify-self: end;
+        padding-right: 14px;
+    }
+
+    html.navi-phone .app-rail > .rail-footer .rail-shortcut.nav-item {
+        width: 60px;
+        flex-basis: 60px;
+    }
+
+    html.navi-phone .app-rail > app-workspace-shell-rail-links a.portal-rail-link,
+    html.navi-phone .app-rail > .rail-footer .rail-shortcut.nav-item {
+        padding: 0;
+        font-size: 10px;
+        letter-spacing: -0.015em;
+    }
+
+    /* chips fade out where they go on */
+    html.navi-phone .app-rail > .rail-context-region:not(.rail-extras) {
+        mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent);
+        padding-right: 26px;
+    }
+
+    html.navi-phone .app-rail > .rail-extras:not(.rail-context-region + .rail-extras) {
+        justify-self: start;
+        padding-left: 12px;
+    }
+
+    html.navi-phone .app-rail > .rail-extras:not(.rail-context-region + .rail-extras) .rail-shortcut.nav-item {
+        width: auto;
+        padding: 0 14px 0 11px;
+    }
+
+    html.navi-phone .app-rail > .rail-extras:not(.rail-context-region + .rail-extras) .rail-label {
+        display: block;
+    }
+
+    /* header: the search needs the room more than the source name */
+    html.navi-phone .workspace-header .playlist-switcher {
+        flex: 0 1 132px;
+        width: auto;
+        min-width: 0;
+    }
+
+    html.navi-phone .search-field {
+        min-width: 0;
+        padding: 0 10px;
+    }
+
+    /* A channel list owns the screen: the picture opens full screen. */
+    html.navi-phone app-video-player .content-container:not(:has(.native-stage, video, app-audio-player, app-m3u-vod-detail, .epg-guide-host)) {
+        display: none;
+    }
+
+    html.navi-phone app-video-player .content-container:has(.native-stage) {
+        flex: 0 0 auto;
+        height: auto;
+        min-height: 0;
+    }
+
+    html.navi-phone app-video-player:has(.native-stage) > .sidebar,
+    html.navi-phone app-video-player:not(:has(.content-container :is(video, app-audio-player, app-m3u-vod-detail, .epg-guide-host))) > .sidebar {
+        flex: 1 1 auto;
+        height: 0;
+        min-height: 0;
+        border-top: 0;
+    }
+
+    html.navi-phone .native-stage {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 6px 12px;
+        height: auto;
+        margin: 0 12px 10px;
+        width: auto;
+        padding: 12px 14px;
+        text-align: start;
+        border-radius: 20px;
+        background: linear-gradient(160deg, rgba(82, 219, 200, 0.24), rgba(82, 219, 200, 0.07));
+        box-shadow: inset 0 1px 0 rgba(200, 255, 247, 0.4), inset 0 0 0 1px rgba(82, 219, 200, 0.3), 0 0 26px rgba(82, 219, 200, 0.18);
+    }
+
+    html.navi-phone .native-stage__title {
+        flex: 1 1 45%;
+        font: 600 15px/1.25 var(--app-font-family);
+    }
+
+    html.navi-phone .native-stage__actions {
+        margin: 0;
+        gap: 8px;
+    }
+
+    html.navi-phone .native-stage__actions .mat-mdc-button-base {
+        min-height: 42px;
+        padding: 0 16px;
+    }
+
+    html.navi-phone :is(.video-player, app-web-player-view, .web-player-view):has(.native-stage) {
+        height: auto;
+        min-height: 0;
+        aspect-ratio: auto;
+        flex: 0 0 auto;
+    }
+}
+
+/* ───────────── welcome ───────────── */
+html.navi .welcome__glyph {
+    width: 92px;
+    height: 92px;
+    background: url('logo.svg') center / contain no-repeat;
+    border-radius: 24px;
+    filter: drop-shadow(0 0 26px rgba(82, 219, 200, 0.4));
+}
+
+html.navi .welcome__glyph > * {
+    display: none;
+}
+
+html.navi .welcome__links {
+    gap: 10px;
+}
+
+html.navi .welcome__account.mat-mdc-button-base.mat-mdc-button {
+    min-height: 50px;
+    margin: 4px 0 10px;
+    padding: 0 22px;
+    color: #dffff9;
+    background: linear-gradient(160deg, rgba(82, 219, 200, 0.24), rgba(82, 219, 200, 0.08));
+    box-shadow: inset 0 1px 0 rgba(200, 255, 247, 0.32), inset 0 0 0 1px rgba(82, 219, 200, 0.28);
+}
+
+html.navi .welcome .mat-mdc-unelevated-button.mat-mdc-button-base {
+    min-height: 52px;
+    padding: 0 26px;
+    border-radius: 18px;
+}
+
+@media (max-width: 640px) {
+    html.navi-phone .welcome :is(.mat-mdc-button-base, .welcome__links, .welcome__links li) {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    html.navi-phone .welcome__links {
+        padding: 0;
+    }
+
+    /* The form first, the account after it; one row of buttons. */
+    html.navi-phone .apd .app-dialog__body {
+        display: flex;
+        flex-direction: column;
+    }
+
+    html.navi-phone .apd app-settings-account-section {
+        order: 5;
+        margin-top: 18px;
+    }
+
+    html.navi-phone .apd .app-dialog__footer {
+        flex-direction: row;
+        flex-wrap: nowrap;
+        gap: 10px;
+        padding: 12px 16px;
+    }
+
+    html.navi-phone .apd .app-dialog__footer [appdialogfooterstart],
+    html.navi-phone .apd .app-dialog__footer .app-dialog__footer-spacer {
+        display: none;
+    }
+
+    html.navi-phone .apd .app-dialog__footer [appdialogfooter] {
+        display: flex;
+        flex: 1 1 auto;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 10px;
+        width: 100%;
+    }
+
+    html.navi-phone .apd .app-dialog__footer .mat-mdc-button-base {
+        flex: 1 1 0;
+        min-width: 118px;
+        margin: 0;
+        padding: 0 10px;
+        white-space: normal;
+        line-height: 1.15;
+    }
+
+    html.navi-phone .apd .app-dialog__footer .app-dialog__secondary {
+        order: 5;
+        flex-basis: 100%;
+    }
+}
+
+html.navi .apd-method {
+    min-height: 52px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--n-glass);
+    box-shadow: var(--n-edge);
+}
+
+html.navi .apd-method.active {
+    color: #dffff9;
+    background: linear-gradient(160deg, rgba(82, 219, 200, 0.34), rgba(82, 219, 200, 0.12));
+    box-shadow: inset 0 1px 0 rgba(200, 255, 247, 0.5), inset 0 0 0 1px var(--n-neon-line), 0 0 18px rgba(82, 219, 200, 0.24);
+}
+
+/* ───────────── one accent everywhere ───────────── */
+html.navi body.dark-theme,
+html.navi .dark-theme {
+    --mat-sys-primary: #52dbc8;
+    --mat-sys-on-primary: #04211c;
+    --mat-sys-primary-container: #14493f;
+    --mat-sys-on-primary-container: #dffff9;
+    --mat-sys-secondary-container: #16302b;
+    --mat-sys-on-secondary-container: #dffff9;
+    --mat-sys-tertiary: #7ff5e4;
+    --app-cta-bg: #52dbc8;
+    --app-cta-fg: #04211c;
+    --app-cta-hover-bg: #6be6d5;
+    --app-cta-meta-fg: rgba(4, 33, 28, 0.74);
+}
+
+@media (max-width: 640px) {
+    html.navi-phone .apd .app-dialog__body > * {
+        flex: 0 0 auto;
+    }
+}
+
+/* ───────────── films ───────────── */
+html.navi .play-btn:not(.play-btn--secondary):not([disabled]) {
+    min-width: max-content;
+    color: var(--n-ink);
+    background: linear-gradient(180deg, #8ff3e4, #52dbc8 46%, #35bda9);
+    border: 0;
+    border-radius: 18px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 6px 22px rgba(82, 219, 200, 0.34);
+}
+
+/* The stage already says what plays: the frame around it goes. */
+html.navi .player-shell:has(.native-stage) .player-shell__header {
+    display: none;
+}
+
+html.navi .player-shell:has(.native-stage),
+html.navi .player-shell__viewport:has(.native-stage) {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+html.navi-tv .player-shell__viewport:has(.native-stage) {
+    height: 240px;
+    aspect-ratio: auto;
+}
+
+@media (max-width: 640px) {
+    html.navi-phone .player-shell__viewport:has(.native-stage) {
+        height: auto;
+        aspect-ratio: auto;
+    }
+
+    /* The guide takes the room the picture does not need. */
+    html.navi-phone .content-container:has(.native-stage) > .epg--inline:not(.epg-collapsed) {
+        flex: 1 1 auto;
+        max-height: 340px;
+    }
+}

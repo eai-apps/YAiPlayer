@@ -97,7 +97,9 @@ export class PwaService extends DataService {
     corsProxyUrl = this.backendUrl.replace(/\/+$/, '');
 
     getAppVersion(): string {
-        return AppConfig.version;
+        // The Android shell has a version of its own.
+        const shell = window as unknown as { __NAVI_VERSION__?: string };
+        return shell.__NAVI_VERSION__ ?? AppConfig.version;
     }
 
     override async fetchPlaylistDefinition(

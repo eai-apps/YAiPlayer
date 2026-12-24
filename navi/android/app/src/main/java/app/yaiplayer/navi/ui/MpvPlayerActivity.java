@@ -80,8 +80,9 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         titleView.setBackgroundResource(R.drawable.navi_player_shade);
         root.addView(titleView, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP));
-        progress = new android.widget.ProgressBar(this);
-        progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(0xFF52DBC8));
+        android.widget.ProgressBar spinner = new android.widget.ProgressBar(this);
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(0xFF52DBC8));
+        progress = spinner;
         root.addView(progress, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         root.addView(bar, new FrameLayout.LayoutParams(

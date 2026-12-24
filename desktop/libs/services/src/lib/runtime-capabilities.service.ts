@@ -218,7 +218,8 @@ export class RuntimeCapabilitiesService {
      * shows its players play the REST MPEG-TS archive URL.
      */
     get supportsProviderCatchUp(): boolean {
-        return this.isElectron;
+        // The Android shell plays it in its own full-screen player.
+        return this.isElectron || 'TvShell' in window;
     }
 
     get supportsM3uFavoriteMutations(): boolean {

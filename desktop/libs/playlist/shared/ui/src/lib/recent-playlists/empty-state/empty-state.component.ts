@@ -6,7 +6,9 @@ import {
 } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
+import { RouterLink } from '@angular/router';
 import { TranslatePipe } from '@ngx-translate/core';
+import { yaiAccountBridge } from '@iptvnator/services';
 import { SOURCE_TYPE_ICONS } from '@iptvnator/shared/interfaces';
 import { StateViewComponent } from '@iptvnator/ui/state';
 import type { PlaylistType } from '../../add-playlist-menu/playlist-type';
@@ -107,7 +109,7 @@ const SOURCE_CARDS: readonly SourceCard[] = [
     templateUrl: './empty-state.component.html',
     styleUrl: './empty-state.component.scss',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MatButton, MatIcon, StateViewComponent, TranslatePipe],
+    imports: [RouterLink, MatButton, MatIcon, StateViewComponent, TranslatePipe],
 })
 export class EmptyStateComponent {
     readonly type = input.required<EmptyStateType>();
@@ -121,6 +123,10 @@ export class EmptyStateComponent {
     onAddPlaylist(type?: PlaylistType): void {
         this.addPlaylistClicked.emit(type);
     }
+
+    /** The Android shell offers the account right on the first screen. */
+    readonly accountAvailable =
+        typeof window !== 'undefined' && !window.electron && !!yaiAccountBridge();
 
     isFeatureCardVisible(card: FeatureCard): boolean {
         return !card.electronOnly || this.showElectronOnlyValueProps();

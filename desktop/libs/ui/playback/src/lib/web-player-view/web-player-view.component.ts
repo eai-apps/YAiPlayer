@@ -33,7 +33,9 @@ import {
     type PlaybackFallbackRequest,
 } from '@iptvnator/playback/util';
 import { PORTAL_EXTERNAL_PLAYBACK } from '@iptvnator/portal/shared/util';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore     closeShellStage,
+    shellStageClosable,
+} from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
     VideoPlayer,
@@ -407,6 +409,8 @@ export class WebPlayerViewComponent implements OnDestroy {
         captions: this.showCaptions,
         surface: this.fullscreenSurface,
     });
+    readonly stageClosable = shellStageClosable;
+    readonly closeStage = closeShellStage;
     private readonly ownership = createWebPlayerApplicationOwnership({
         sourceRevision: this.playbackSourceRevisionToken,
         token: this.playbackApplicationToken,

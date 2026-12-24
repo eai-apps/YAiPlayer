@@ -79,13 +79,21 @@ const nav = {
 
 /** Words the shared interface has no key for. English is the fallback of the other languages. */
 const words = {
-    'en.json': { OPENING: 'Opening…', FAILED: 'The stream did not start', LINK_FAILED: 'The provider gave no link', WATCH: 'Watch', RETRY: 'Try again', PAGE_PLAYER: 'Simple player', EXTERNAL: 'Another app' },
-    'ru.json': { OPENING: 'Открываю…', FAILED: 'Поток не запустился', LINK_FAILED: 'Провайдер не дал ссылку', WATCH: 'Смотреть', RETRY: 'Повторить', PAGE_PLAYER: 'Простой плеер', EXTERNAL: 'Другое приложение' },
-    'de.json': { OPENING: 'Wird geöffnet…', FAILED: 'Der Stream startet nicht', LINK_FAILED: 'Der Anbieter gab keinen Link', WATCH: 'Ansehen', RETRY: 'Erneut versuchen', PAGE_PLAYER: 'Einfacher Player', EXTERNAL: 'Andere App' },
-    'uk.json': { OPENING: 'Відкриваю…', FAILED: 'Потік не запустився', LINK_FAILED: 'Провайдер не дав посилання', WATCH: 'Дивитися', RETRY: 'Повторити', PAGE_PLAYER: 'Простий плеєр', EXTERNAL: 'Інший застосунок' },
+    'en.json': { OPENING: 'Opening…', FAILED: 'The stream did not start', LINK_FAILED: 'The provider gave no link', WATCH: 'Watch', RETRY: 'Try again', PAGE_PLAYER: 'Simple player', EXTERNAL: 'Another app', CLOSE: 'Close' },
+    'ru.json': { OPENING: 'Открываю…', FAILED: 'Поток не запустился', LINK_FAILED: 'Провайдер не дал ссылку', WATCH: 'Смотреть', RETRY: 'Повторить', PAGE_PLAYER: 'Простой плеер', EXTERNAL: 'Другое приложение', CLOSE: 'Закрыть' },
+    'de.json': { OPENING: 'Wird geöffnet…', FAILED: 'Der Stream startet nicht', LINK_FAILED: 'Der Anbieter gab keinen Link', WATCH: 'Ansehen', RETRY: 'Erneut versuchen', PAGE_PLAYER: 'Einfacher Player', EXTERNAL: 'Andere App', CLOSE: 'Schließen' },
+    'uk.json': { OPENING: 'Відкриваю…', FAILED: 'Потік не запустився', LINK_FAILED: 'Провайдер не дав посилання', WATCH: 'Дивитися', RETRY: 'Повторити', PAGE_PLAYER: 'Простий плеєр', EXTERNAL: 'Інший застосунок', CLOSE: 'Закрити' },
+};
+
+const deviceWords = {
+    'en.json': ['Full-screen player and screen', 'Open'],
+    'ru.json': ['Полноэкранный плеер и экран', 'Открыть настройки плеера'],
+    'de.json': ['Vollbild-Player und Bildschirm', 'Player-Einstellungen öffnen'],
 };
 
 function patchNavigation(name, data) {
+    const device = deviceWords[name];
+    if (device && data.SETTINGS) [data.SETTINGS.ANDROID_EXTERNAL_PLAYER, data.SETTINGS.ANDROID_EXTERNAL_PLAYER_SETTINGS] = device;
     const words = nav[name];
     const shell = data.WORKSPACE?.SHELL;
     if (!words || !shell) return;
@@ -95,7 +103,7 @@ function patchNavigation(name, data) {
     ] = words;
     shell.RAIL_RECENT = words[3];
     if (data.HOME?.PLAYLISTS) data.HOME.PLAYLISTS.GLOBAL_FAVORITES = words[2];
-    if (data.WORKSPACE?.DASHBOARD?.WELCOME_TITLE) data.WORKSPACE.DASHBOARD.WELCOME_TITLE = words[9];
+    if (data.HOME?.PLAYLISTS) data.HOME.PLAYLISTS.WELCOME_TITLE = words[9];
 }
 
 function patchLocale(name, text) {

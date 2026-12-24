@@ -318,6 +318,17 @@
                         {{ 'NAVI.EXTERNAL' | translate }}
                     </button>
                 }
+                @if (stageClosable()) {
+                    <button
+                        mat-button
+                        type="button"
+                        data-test-id="native-stage-close"
+                        (click)="closeStage()"
+                    >
+                        <mat-icon aria-hidden="true">close</mat-icon>
+                        {{ 'NAVI.CLOSE' | translate }}
+                    </button>
+                }
             }
         </div>
     </div>

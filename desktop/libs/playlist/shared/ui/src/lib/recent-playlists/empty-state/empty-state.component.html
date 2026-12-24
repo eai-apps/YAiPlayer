@@ -89,6 +89,16 @@
         </svg>
 
         @if (type() === 'welcome-dashboard') {
+            @if (accountAvailable) {
+                <a
+                    mat-button
+                    class="welcome__account"
+                    routerLink="/workspace/settings/account"
+                >
+                    <mat-icon aria-hidden="true">person</mat-icon>
+                    {{ 'SETTINGS.ACCOUNT.TITLE' | translate }}
+                </a>
+            }
             <ul class="welcome__links" role="list">
                 @for (card of sourceCards; track card.type) {
                     <li>
