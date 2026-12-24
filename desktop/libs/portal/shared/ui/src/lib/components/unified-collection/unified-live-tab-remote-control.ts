@@ -6,7 +6,10 @@ import {
     getAdjacentChannelItem,
     getChannelItemByNumber,
 } from '@iptvnator/portal/shared/util';
-import { RuntimeCapabilitiesService } from '@iptvnator/services';
+import {
+    RuntimeCapabilitiesService,
+    onShellChannelChange,
+} from '@iptvnator/services';
 import { isCatalogUnavailable } from '@iptvnator/shared/interfaces';
 import { LiveEpgPanelSummary } from '@iptvnator/ui/shared-portals';
 
@@ -46,6 +49,26 @@ export function setupUnifiedLiveTabRemoteControl(
     const runtime = inject(RuntimeCapabilitiesService);
     const destroyRef = inject(DestroyRef);
 
+    const changeChannel = (direction: 'up' | 'down') => {
+        const activeUid = host.activeUid();
+        if (!activeUid) {
+            return;
+        }
+
+        const nextChannel = getAdjacentChannelItem(
+            host
+                .visibleChannels()
+                .filter((channel) => !isCatalogUnavailable(channel)),
+            activeUid,
+            direction,
+            (channel) => channel.uid
+        );
+        if (nextChannel) {
+            host.playChannel(nextChannel);
+        }
+    };
+    destroyRef.onDestroy(onShellChannelChange(changeChannel));
+
     if (!runtime.supportsRemoteControl) {
         return;
     }
@@ -59,24 +82,9 @@ export function setupUnifiedLiveTabRemoteControl(
         return;
     }
 
-    const unsubscribeChannelChange = bridge.onChannelChange((data) => {
-        const activeUid = host.activeUid();
-        if (!activeUid) {
-            return;
-        }
-
-        const nextChannel = getAdjacentChannelItem(
-            host
-                .visibleChannels()
-                .filter((channel) => !isCatalogUnavailable(channel)),
-            activeUid,
-            data.direction,
-            (channel) => channel.uid
-        );
-        if (nextChannel) {
-            host.playChannel(nextChannel);
-        }
-    });
+    const unsubscribeChannelChange = bridge.onChannelChange((data) =>
+        changeChannel(data.direction)
+    );
 
     const unsubscribeCommand = bridge.onRemoteControlCommand((command) => {
         if (command.type !== 'channel-select-number' || !command.number) {

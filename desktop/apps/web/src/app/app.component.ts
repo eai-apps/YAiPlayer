@@ -27,6 +27,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
     EpgSourceSettingsService,
+    yaiAccountBridge,
 } from '@iptvnator/services';
 import {
     Language,
@@ -108,7 +109,7 @@ export class AppComponent implements OnInit {
     constructor() {
         startAppMenuActions();
         syncDocumentLanguage();
-        if (typeof window.electron?.yaiAccount === 'function') {
+        if (yaiAccountBridge()) {
             inject(YaiAccountSyncService).start();
         }
 

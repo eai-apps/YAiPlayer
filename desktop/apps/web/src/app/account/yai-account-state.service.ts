@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { PlaylistActions } from '@iptvnator/m3u-state';
+import { yaiAccountBridge } from '@iptvnator/services';
 import type { YaiAccountCommand, YaiAccountResult } from '@iptvnator/shared/interfaces';
 
 export interface YaiProfile {
@@ -30,7 +31,7 @@ export class YaiAccountState {
     readonly signedIn = computed(() => this.status()?.phase === 'signedIn');
 
     get available(): boolean {
-        return typeof window.electron?.yaiAccount === 'function';
+        return !!yaiAccountBridge();
     }
 
     /** Takes a status from any account command and updates the lists. */
@@ -52,7 +53,7 @@ export class YaiAccountState {
     }
 
     async run(command: YaiAccountCommand): Promise<YaiAccountStatus | null> {
-        const bridge = window.electron?.yaiAccount;
+        const bridge = yaiAccountBridge();
         if (typeof bridge !== 'function') return null;
         const result = await bridge(command);
         this.apply(result);

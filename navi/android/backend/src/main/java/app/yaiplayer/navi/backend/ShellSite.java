@@ -122,6 +122,9 @@ public class ShellSite {
         if (path.startsWith("/tvshell/")) {
             String name = path.substring("/tvshell/".length());
             if (name.isEmpty() || name.indexOf('/') >= 0) return text(404, "missing");
+            if (name.equals("boot.js")) {
+                return new Resource(200, MIME.get("js"), bootScript(versionName, deviceKind).getBytes(UTF8), "no-store");
+            }
             byte[] file = assets.read("tvshell/" + name);
             if (file == null) return text(404, "missing");
             return new Resource(200, mimeFor(name), file, "no-store");
@@ -140,10 +143,16 @@ public class ShellSite {
             // SPA fallback: every unknown route is the app itself.
             byte[] index = assets.read("www/index.html");
             if (index == null) return text(503, "YAiPlayer web app is missing from the APK (www/index.html)");
-            return new Resource(200, MIME.get("html"), injectTvLayer(new String(index, UTF8), layoutWidth, screenWidth, versionName, deviceKind).getBytes(UTF8), "no-store");
+            return new Resource(200, MIME.get("html"), injectTvLayer(new String(index, UTF8), layoutWidth, screenWidth).getBytes(UTF8), "no-store");
         }
         String cache = HASHED_FILE.matcher(path).matches() ? "public, max-age=31536000, immutable" : "no-store";
         return new Resource(200, mimeFor(relative), data, cache);
+    }
+
+    static String bootScript(String versionName, String deviceKind) {
+        return "window.__NAVI_VERSION__=" + Json.write(versionName)
+            + ";window.__NAVI_DEVICE_KIND__=" + Json.write(deviceKind)
+            + ";document.documentElement.classList.add(\"navi\",\"navi-" + ("tv".equals(deviceKind) ? "tv" : "phone") + "\");\n";
     }
 
     private static Resource text(int status, String message) {
@@ -169,10 +178,6 @@ public class ShellSite {
     }
 
     public static String injectTvLayer(String html, int layoutWidth, int screenWidth) {
-        return injectTvLayer(html, layoutWidth, screenWidth, "0.1.0", "phone");
-    }
-
-    public static String injectTvLayer(String html, int layoutWidth, int screenWidth, String versionName, String deviceKind) {
         int width = layoutWidth;
         html = html.replaceFirst("<base href=\"[^\"]*\"\\s*/?>", "<base href=\"/\">");
         html = html.replaceFirst("<meta name=\"viewport\"[^>]*>",
@@ -180,8 +185,9 @@ public class ShellSite {
         String shellScript = width == DEVICE_VIEWPORT
             ? "<script src=\"tvshell/tv.js\" data-layout=\"touch\" defer></script>"
             : "<script src=\"tvshell/tv.js\" defer></script>";
-        String boot = "<script>window.__NAVI_VERSION__=" + Json.write(versionName)
-            + ";window.__NAVI_DEVICE_KIND__=" + Json.write(deviceKind) + ";</script>\n        "
+        // Files only: the page's script-src 'self' blocks inline scripts, so the boot values
+        // (version, device kind) come from /tvshell/boot.js, which serve() writes.
+        String boot = "<script src=\"tvshell/boot.js\"></script>\n        "
             + "<script src=\"tvshell/navi-account.js\" defer></script>\n        " + shellScript;
         String marker = "<script src=\"assets/app-config.js\"";
         int at = html.indexOf(marker);
@@ -190,6 +196,8 @@ public class ShellSite {
         } else {
             html = html.replaceFirst("</head>", boot + "</head>");
         }
+        // Last in the head: Navi's look goes over the bundle's own styles.
+        html = html.replaceFirst("</head>", "<link rel=\"stylesheet\" href=\"tvshell/navi.css\" />\n    </head>");
         return html;
     }
 }

@@ -16,7 +16,7 @@ import app.yaiplayer.navi.ui.MainActivity;
 
 /** Loopback-only bridge: account HTTP with pinned relays, and a QR image for TV sign-in. */
 public final class NaviAccountBridge {
-    private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final ExecutorService EXECUTOR = Executors.newFixedThreadPool(3);
 
     private NaviAccountBridge() {}
 
@@ -43,7 +43,8 @@ public final class NaviAccountBridge {
                 }
             } catch (Exception e) {
                 try {
-                    reply.put("ok", false).put("error", "unavailable");
+                    // The class name only: a message could carry an address or a token.
+                    reply.put("ok", false).put("error", e.getClass().getSimpleName());
                 } catch (org.json.JSONException ignored) {
                     reply = new JSONObject();
                 }

@@ -38,6 +38,13 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     private boolean paused;
     private Button playButton;
     private Surface pendingSurface;
+    private View controls;
+    private android.widget.TextView titleView;
+    private View progress;
+    private String zap;
+    private int liveRetries;
+    private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable hideControls = () -> showControls(false);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -60,6 +67,23 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         root.addView(surface, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         LinearLayout bar = controlBar(surfaceId);
+        controls = bar;
+        titleView = new android.widget.TextView(this);
+        titleView.setText(getIntent().getStringExtra("title"));
+        titleView.setTextColor(0xFFF2F7F5);
+        titleView.setTextSize(20);
+        titleView.setMaxLines(1);
+        titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        titleView.setTypeface(getResources().getFont(R.font.onest_semibold));
+        int inset = Math.round(20 * getResources().getDisplayMetrics().density);
+        titleView.setPadding(inset, inset, inset, inset * 2);
+        titleView.setBackgroundResource(R.drawable.navi_player_shade);
+        root.addView(titleView, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        progress = new android.widget.ProgressBar(this);
+        progress.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(0xFF52DBC8));
+        root.addView(progress, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         root.addView(bar, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
         setContentView(root);
@@ -77,12 +101,22 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         surface.setFocusable(true);
         surface.getHolder().addCallback(this);
         surface.requestFocus();
-        surface.setOnClickListener(v -> togglePause());
+        surface.setOnClickListener(v -> showControls(controls.getVisibility() != View.VISIBLE));
         CURRENT.set(this);
         try {
             MPVLib.create(this);
-            MPVLib.setOptionString("force-window", "yes");
-            MPVLib.setOptionString("hwdec", "auto");
+            MPVLib.setOptionString("vo", "gpu");
+            MPVLib.setOptionString("gpu-context", "android");
+            MPVLib.setOptionString("opengl-es", "yes");
+            MPVLib.setOptionString("hwdec", "mediacodec-copy");
+            MPVLib.setOptionString("ao", "audiotrack,opensles");
+            MPVLib.setOptionString("force-window", "no");
+            // Stays alive between a failed file and the next one, so the end is reported.
+            MPVLib.setOptionString("idle", "yes");
+            MPVLib.setOptionString("cache", "yes");
+            MPVLib.setOptionString("network-timeout", "20");
+            // Provider boxes often carry self-signed certificates.
+            MPVLib.setOptionString("tls-verify", "no");
             Bundle headers = getIntent().getBundleExtra("headers");
             String agent = headers == null ? null : headers.getString("user-agent");
             MPVLib.setOptionString("user-agent", agent == null || agent.isEmpty() ? "YAiPlayer Navi" : agent);
@@ -116,7 +150,11 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
         pendingSurface = null;
-        if (created) MPVLib.setPropertyString("vo", "null");
+        if (created) {
+            MPVLib.setPropertyString("vo", "null");
+            MPVLib.setOptionString("force-window", "no");
+            MPVLib.detachSurface();
+        }
     }
 
     private LinearLayout controlBar(int surfaceId) {
@@ -187,36 +225,75 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     }
 
     private void attach(Surface surface) {
-        if (created && surface != null) MPVLib.attachSurface(surface);
+        if (!created || surface == null) return;
+        MPVLib.attachSurface(surface);
+        MPVLib.setOptionString("force-window", "yes");
+        MPVLib.setPropertyString("vo", "gpu");
+    }
+
+    /** Buttons and title hide by themselves while the picture plays. */
+    private void showControls(boolean visible) {
+        ui.removeCallbacks(hideControls);
+        controls.setVisibility(visible ? View.VISIBLE : View.GONE);
+        titleView.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (visible) {
+            playButton.requestFocus();
+            ui.postDelayed(hideControls, 5_000);
+        }
+    }
+
+    private void changeChannel(String direction) {
+        zap = direction;
+        finish();
+        overridePendingTransition(0, 0);
     }
 
     @Override
-    public boolean onKeyDown(int keyCode, KeyEvent event) {
-        if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE) {
-            finish();
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        int code = event.getKeyCode();
+        boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
+        if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE || code == KeyEvent.KEYCODE_MEDIA_STOP) {
+            if (event.getAction() == KeyEvent.ACTION_UP) finish();
             return true;
         }
-        if (!created) return super.onKeyDown(keyCode, event);
-        boolean onSurface = !(getCurrentFocus() instanceof Button);
-        if (onSurface && keyCode == KeyEvent.KEYCODE_DPAD_UP && playButton != null) {
-            playButton.requestFocus();
+        if (!created || controls == null) return super.dispatchKeyEvent(event);
+        boolean shown = controls.getVisibility() == View.VISIBLE;
+        boolean first = down && event.getRepeatCount() == 0;
+        if (live && first) {
+            if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_MEDIA_NEXT
+                || (!shown && code == KeyEvent.KEYCODE_DPAD_UP)) {
+                changeChannel("up");
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_CHANNEL_DOWN || code == KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                || (!shown && code == KeyEvent.KEYCODE_DPAD_DOWN)) {
+                changeChannel("down");
+                return true;
+            }
+        }
+        if (code == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+            if (first) togglePause();
             return true;
         }
-        if (!onSurface) return super.onKeyDown(keyCode, event);
-        if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER
-            || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
-            togglePause();
+        if (!live && (code == KeyEvent.KEYCODE_MEDIA_REWIND || (!shown && code == KeyEvent.KEYCODE_DPAD_LEFT))) {
+            if (down) seek(-10);
             return true;
         }
-        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_MEDIA_REWIND) {
-            seek(-10);
+        if (!live && (code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || (!shown && code == KeyEvent.KEYCODE_DPAD_RIGHT))) {
+            if (down) seek(10);
             return true;
         }
-        if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT || keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD) {
-            seek(10);
+        if (!shown) {
+            if (first) showControls(true);
             return true;
         }
-        return super.onKeyDown(keyCode, event);
+        showControlsLonger();
+        return super.dispatchKeyEvent(event);
+    }
+
+    private void showControlsLonger() {
+        ui.removeCallbacks(hideControls);
+        ui.postDelayed(hideControls, 5_000);
     }
 
     private void seek(int seconds) {
@@ -245,18 +322,37 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             runOnUiThread(() -> {
                 if (!created) return;
                 started = true;
+                if (progress != null) progress.setVisibility(View.GONE);
+                showControlsLonger();
                 if (startedAt == 0) startedAt = System.currentTimeMillis();
                 if (resumeMs > 0) MPVLib.command(new String[] {"seek", String.valueOf(resumeMs / 1000.0), "absolute"});
             });
         } else if (eventId == MPVLib.MPV_EVENT_END_FILE) {
-            ended = true;
+            runOnUiThread(this::onFileEnded);
         } else if (eventId == MPVLib.MPV_EVENT_SHUTDOWN) {
             runOnUiThread(this::finish);
         }
     }
 
+    /** A file that never loaded has failed; a film that ended is done; a live channel is opened again. */
+    private void onFileEnded() {
+        if (!created || isFinishing()) return;
+        if (started && live && liveRetries < 5) {
+            liveRetries++;
+            if (progress != null) progress.setVisibility(View.VISIBLE);
+            ui.postDelayed(() -> {
+                if (created && !isFinishing()) MPVLib.command(new String[] {"loadfile", url});
+            }, 700L * liveRetries);
+            return;
+        }
+        if (started && !live) ended = true;
+        else failed = true;
+        finish();
+    }
+
     @Override
     public void finish() {
+        ui.removeCallbacksAndMessages(null);
         snapshot();
         long played = startedAt == 0 ? 0 : Math.max(0, System.currentTimeMillis() - startedAt);
         setResult(RESULT_OK, new Intent()
@@ -265,6 +361,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             .putExtra("duration", duration)
             .putExtra("played", played)
             .putExtra("started", started)
+            .putExtra("zap", zap)
             .putExtra("ended", ended && !live)
             .putExtra("failed", failed));
         super.finish();
@@ -280,6 +377,13 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         } catch (Throwable ignored) {
             // The file may already be gone.
         }
+    }
+
+    /** Home or another app: the sound must not go on in the background. */
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (!isFinishing() && !isChangingConfigurations()) finish();
     }
 
     @Override

@@ -420,6 +420,7 @@ public class SettingsActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        NaviUpdates.resumed(this);
         if (prefs != null) updateConnectionActions();
     }
 

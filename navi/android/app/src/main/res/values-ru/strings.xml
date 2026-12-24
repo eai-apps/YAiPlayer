@@ -28,4 +28,74 @@
     <string name="mpv_rewind">−10 с</string>
     <string name="mpv_forward">+10 с</string>
     <string name="done">Готово</string>
+    <string name="load_error_title">Не удалось загрузить плеер</string>
+    <string name="load_error">Ошибка: %1$s (код %2$s)</string>
+    <string name="server_error">Не запустилась внутренняя часть приложения (нет свободного порта).</string>
+    <string name="load_timeout">Интерфейс не запустился вовремя. Возможно, на устройстве старый Android System WebView: нужна версия 94 или новее. Обновите его в Google Play. Подробности ниже.</string>
+    <string name="webview_unavailable">Системный WebView недоступен: обновляется или отключён. Повторите через минуту или обновите Android System WebView в Google Play.</string>
+    <string name="webview_bridge_unavailable">Обновите Android System WebView в Google Play: без этого вход в аккаунт и плеер не работают.</string>
+    <string name="port_fallback">Порт %1$d занят другим приложением, временно работает порт %2$d. Плейлисты вернутся, когда порт %1$d освободится.</string>
+    <string name="no_stream_to_open">Нет потока для открытия</string>
+    <string name="renderer_restarted">Интерфейс перезапущен: не хватило памяти.</string>
+    <string name="renderer_gone_loop">Интерфейс постоянно останавливается, не хватает памяти. Возьмите плейлист поменьше или очистите данные в настройках.</string>
+    <string name="retry">Повторить</string>
+    <string name="device_settings_shortcut">Настройки устройства</string>
+    <string name="cannot_open_link">Нет приложения, которое откроет эту ссылку.</string>
+    <string name="press_back_again">Нажмите «Назад» ещё раз, чтобы выйти</string>
+    <string name="no_external_player">Другие видеоплееры не найдены. Можно установить VLC.</string>
+    <string name="external_prompt_title">Открыть в другом плеере?</string>
+    <string name="external_prompt_title_error">Этот поток здесь не играет</string>
+    <string name="external_prompt_message">%1$s\n\nОткрыть в установленном видеоплеере (VLC и другие)?</string>
+    <string name="external_prompt_open">Открыть в плеере</string>
+    <string name="external_prompt_cancel">Отмена</string>
+    <string name="file_picker_unavailable">На этом устройстве нет выбора файлов.</string>
+    <string name="setting_width">Размер интерфейса</string>
+    <string name="setting_width_hint">Чем крупнее, тем меньше помещается на экран.</string>
+    <string name="width_960">Крупный</string>
+    <string name="width_1280">Обычный</string>
+    <string name="width_1600">Мелкий</string>
+    <string name="setting_external">Другой плеер</string>
+    <string name="setting_prompt_external">Предлагать другой плеер, если поток не играет</string>
+    <string name="setting_player_hint">В каком плеере открывать:</string>
+    <string name="player_system_chooser">Спрашивать каждый раз</string>
+    <string name="setting_advanced">Дополнительно</string>
+    <string name="setting_web_debug">Отладка интерфейса по ADB</string>
+    <string name="reset_title">Стереть данные YAiPlayer</string>
+    <string name="reset_message">С этого устройства удалятся плейлисты, порталы, избранное и настройки. Данные в аккаунте останутся.</string>
+    <string name="reset_confirm">Стереть</string>
+    <string name="reset_done">Данные стёрты</string>
+    <string name="setting_diagnostics">Диагностика</string>
+    <string name="diagnostics">WebView: %1$s %2$s\nУстройство: %3$s, Android %4$s\nПорт: %5$s\nЭкран: %6$s</string>
+    <string name="setting_layout_mode">Вид</string>
+    <string name="layout_auto">Автоматически</string>
+    <string name="layout_touch">Телефон и планшет</string>
+    <string name="layout_tv">Телевизор</string>
+    <string name="phone_playback">Воспроизведение</string>
+    <string name="phone_preferred_player">Другой плеер</string>
+    <string name="phone_preferred_player_value">Другой плеер\n%1$s</string>
+    <string name="phone_player_ask">Спрашивать каждый раз</string>
+    <string name="settings_expand">Показать: %1$s</string>
+    <string name="settings_collapse">Скрыть: %1$s</string>
+    <string name="setting_native_playback">Полноэкранный плеер (ExoPlayer и MPV)</string>
+    <string name="native_playback_failed">Поток не запустился. Нажмите «Назад».</string>
+    <string name="native_playback_mute">Выключить звук</string>
+    <string name="native_playback_unmute">Включить звук</string>
+    <string name="native_playback_back">Назад</string>
+    <string name="native_playback_audio">Звук</string>
+    <string name="native_playback_subtitles">Субтитры</string>
+    <string name="native_playback_quality">Качество</string>
+    <string name="native_playback_picture">Картинка</string>
+    <string name="native_playback_original">Исходное</string>
+    <string name="native_playback_subtitles_on">Субтитры включены</string>
+    <string name="native_playback_subtitles_off">Субтитры выключены</string>
+    <string name="native_playback_picture_description">Картинка: %1$s</string>
+    <string name="channel_up">Следующий канал</string>
+    <string name="channel_down">Предыдущий канал</string>
+    <string-array name="native_picture_modes">
+        <item>Вписать</item>
+        <item>Обрезать</item>
+        <item>Растянуть</item>
+        <item>16:9</item>
+        <item>4:3</item>
+    </string-array>
 </resources>

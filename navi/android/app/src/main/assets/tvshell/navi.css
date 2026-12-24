@@ -1,0 +1,526 @@
+/*
+ * YAiPlayer Navi: liquid glass and neon over the player interface.
+ * html.navi-phone: tab bar at the bottom, chips under the header.
+ * html.navi-tv:    a wide rail that opens with names while the remote is on it.
+ * Blur is used on a few fixed surfaces only, and never on a TV: boxes are slow.
+ */
+
+/* ───────────── tokens ───────────── */
+html.navi {
+    --n-neon: #52dbc8;
+    --n-neon-soft: rgba(82, 219, 200, 0.16);
+    --n-neon-line: rgba(82, 219, 200, 0.55);
+    --n-neon-glow: 0 0 22px rgba(82, 219, 200, 0.38);
+    --n-ink: #04211c;
+    --n-line: rgba(255, 255, 255, 0.1);
+    --n-line-top: rgba(255, 255, 255, 0.22);
+    --n-glass: linear-gradient(160deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.035) 55%, rgba(82, 219, 200, 0.05));
+    --n-glass-strong: linear-gradient(160deg, rgba(38, 58, 53, 0.94), rgba(12, 22, 19, 0.96) 60%, rgba(14, 34, 30, 0.96));
+    --n-edge: inset 0 1px 0 var(--n-line-top), inset 0 0 0 1px var(--n-line);
+    --n-radius: 18px;
+    --n-tap: 48px;
+    --n-tabs: 68px;
+    background: #040e0b;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html.navi body.dark-theme,
+html.navi .dark-theme {
+    --app-shell-bg: transparent;
+    --app-rail-bg: transparent;
+    --app-content-bg: transparent;
+    --app-header-bg: transparent;
+    --app-widget-bg: #0f1a17;
+    --app-widget-header-bg: transparent;
+    --app-search-bg: rgba(255, 255, 255, 0.06);
+    --app-search-border: rgba(255, 255, 255, 0.12);
+    --app-content-shadow: transparent;
+    --app-separator: rgba(255, 255, 255, 0.08);
+    --app-line-strong: rgba(255, 255, 255, 0.14);
+    --app-popover-backdrop: rgba(2, 8, 7, 0.62);
+    --app-popover-shadow: 0 24px 70px rgba(0, 0, 0, 0.6), 0 0 40px rgba(82, 219, 200, 0.1);
+}
+
+html.navi body.dark-theme {
+    background:
+        radial-gradient(60vmax 42vmax at 108% -8%, rgba(82, 219, 200, 0.2), transparent 62%),
+        radial-gradient(52vmax 44vmax at -14% 34%, rgba(33, 118, 160, 0.2), transparent 64%),
+        radial-gradient(56vmax 40vmax at 88% 112%, rgba(104, 78, 190, 0.17), transparent 62%),
+        #040e0b !important;
+}
+
+html.navi .workspace-content-frame,
+html.navi .workspace-content-frame::before {
+    border-radius: 0;
+    box-shadow: none;
+}
+
+html.navi .workspace-content-frame::before {
+    display: none;
+}
+
+html.navi .workspace-header {
+    border-bottom: 0;
+}
+
+/* ───────────── buttons ───────────── */
+html.navi .mat-mdc-button-base.mat-mdc-button,
+html.navi .mat-mdc-button-base.mat-mdc-outlined-button,
+html.navi .mat-mdc-button-base.mat-mdc-unelevated-button,
+html.navi .mat-mdc-button-base.mat-mdc-raised-button {
+    min-height: 44px;
+    border-radius: 15px;
+    font-weight: 600;
+    letter-spacing: 0;
+    transition: box-shadow 0.18s ease, background-color 0.18s ease, transform 0.12s ease;
+}
+
+html.navi .mat-mdc-button-base.mat-mdc-button,
+html.navi .mat-mdc-button-base.mat-mdc-outlined-button {
+    border: 0;
+    background: var(--n-glass);
+    box-shadow: var(--n-edge);
+}
+
+html.navi .mat-mdc-button-base.mat-mdc-unelevated-button:not([disabled]),
+html.navi .mat-mdc-button-base.mat-mdc-raised-button:not([disabled]) {
+    color: var(--n-ink);
+    background: linear-gradient(180deg, #8ff3e4, #52dbc8 46%, #35bda9);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 6px 22px rgba(82, 219, 200, 0.34);
+}
+
+html.navi .app-destructive-button.mat-mdc-button-base.mat-mdc-button-base:not([disabled]) {
+    color: var(--app-danger-text);
+    background: linear-gradient(160deg, rgba(255, 110, 110, 0.2), rgba(255, 110, 110, 0.07));
+    box-shadow: inset 0 1px 0 rgba(255, 190, 190, 0.3), inset 0 0 0 1px rgba(255, 120, 120, 0.26);
+}
+
+html.navi .mat-mdc-button-base:active {
+    transform: scale(0.97);
+}
+
+html.navi .mat-mdc-icon-button.mat-mdc-button-base {
+    border-radius: 14px;
+}
+
+html.navi .workspace-header .mat-mdc-icon-button.mat-mdc-button-base {
+    background: var(--n-glass);
+    box-shadow: var(--n-edge);
+    color: #eafffb;
+}
+
+/* ───────────── surfaces ───────────── */
+html.navi .mat-mdc-dialog-container .mat-mdc-dialog-surface {
+    background: var(--n-glass-strong);
+    border: 0;
+    border-radius: 26px;
+    box-shadow: var(--n-edge), 0 30px 90px rgba(0, 0, 0, 0.65), 0 0 60px rgba(82, 219, 200, 0.12);
+}
+
+html.navi .workspace-command-palette-overlay .mat-mdc-dialog-surface,
+html.navi .yai-glass-dialog .mat-mdc-dialog-surface {
+    background: transparent;
+    box-shadow: none !important;
+}
+
+html.navi .cdk-overlay-pane .mat-mdc-menu-panel.mat-mdc-menu-panel,
+html.navi div.mat-mdc-select-panel.mat-mdc-select-panel.mat-mdc-select-panel {
+    background: var(--n-glass-strong);
+    border: 0;
+    border-radius: 20px;
+    padding: 8px;
+    box-shadow: var(--n-edge), 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 34px rgba(82, 219, 200, 0.12);
+}
+
+html.navi .cdk-overlay-pane .mat-mdc-menu-item,
+html.navi div.mat-mdc-select-panel .mat-mdc-option {
+    min-height: var(--n-tap);
+    border-radius: 13px;
+}
+
+html.navi .mat-mdc-snack-bar-container .mat-mdc-snackbar-surface {
+    border: 0;
+    border-radius: 18px;
+    background: var(--n-glass-strong);
+    box-shadow: var(--n-edge), 0 14px 44px rgba(0, 0, 0, 0.55);
+}
+
+html.navi .mat-form-field-appearance-outline .mat-mdc-text-field-wrapper {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 15px;
+}
+
+html.navi .mat-mdc-form-field {
+    --mat-form-field-outlined-container-shape: 15px;
+}
+
+html.navi .mat-mdc-form-field.mat-focused .mat-mdc-text-field-wrapper {
+    box-shadow: 0 0 0 3px rgba(82, 219, 200, 0.13), var(--n-neon-glow);
+}
+
+html.navi .search-field {
+    height: 44px;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+html.navi .search-field:focus-within {
+    box-shadow: 0 0 0 3px rgba(82, 219, 200, 0.13), var(--n-neon-glow);
+}
+
+/* ───────────── navigation: shared ───────────── */
+html.navi .app-rail {
+    border: 0;
+    background: transparent;
+}
+
+html.navi .app-rail .rail-label {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+html.navi .app-rail .rail-context-region {
+    animation: none;
+}
+
+html.navi .app-rail .rail-context-region::before {
+    display: none;
+}
+
+html.navi .app-rail a.portal-rail-link,
+html.navi .app-rail .rail-shortcut.nav-item {
+    animation: none;
+    transform: none;
+    color: #b9cbc5;
+}
+
+html.navi .app-rail a.portal-rail-link.is-active,
+html.navi .app-rail .rail-shortcut.nav-item.is-active {
+    color: #dffff9;
+    background: linear-gradient(160deg, rgba(82, 219, 200, 0.34), rgba(82, 219, 200, 0.12));
+    box-shadow: inset 0 1px 0 rgba(200, 255, 247, 0.5), inset 0 0 0 1px var(--n-neon-line), var(--n-neon-glow);
+}
+
+html.navi .app-rail .is-active mat-icon {
+    color: #8ff3e4;
+    filter: drop-shadow(0 0 7px rgba(82, 219, 200, 0.85));
+}
+
+/* ───────────── phone ───────────── */
+html.navi-phone,
+html.navi-phone body {
+    max-width: 100%;
+    overflow-x: hidden;
+    touch-action: manipulation;
+}
+
+html.navi-phone :is(a, button, [role='button'], input, select, textarea) {
+    touch-action: manipulation;
+}
+
+html.navi-phone :is(input, select, textarea) {
+    font-size: 16px;
+}
+
+@media (max-width: 640px) {
+    html.navi-phone .workspace-shell {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: 60px auto minmax(0, 1fr) auto auto;
+    }
+
+    /* The rail's groups become cells of the shell: chips above, tabs below. */
+    html.navi-phone app-workspace-shell-rail,
+    html.navi-phone .app-rail {
+        display: contents;
+    }
+
+    html.navi-phone app-workspace-shell-header {
+        grid-column: 1 / -1;
+        grid-row: 1;
+    }
+
+    html.navi-phone .workspace-body {
+        grid-column: 1 / -1;
+        grid-row: 3;
+    }
+
+    html.navi-phone .workspace-now-playing {
+        grid-column: 1 / -1;
+        grid-row: 4;
+    }
+
+    html.navi-phone .workspace-header {
+        gap: 8px;
+        padding: 8px 12px;
+    }
+
+    html.navi-phone .workspace-header .header-back {
+        margin: 0;
+    }
+
+    html.navi-phone .workspace-header .mat-mdc-icon-button.mat-mdc-button-base {
+        width: 44px;
+        height: 44px;
+        padding: 10px;
+    }
+
+    /* chips */
+    html.navi-phone .app-rail > .rail-context-region {
+        grid-row: 2;
+        grid-column: 1;
+        display: flex;
+        align-self: center;
+        gap: 8px;
+        max-width: none;
+        min-width: 0;
+        margin: 0;
+        padding: 2px 12px 10px;
+        overflow-x: auto;
+        scrollbar-width: none;
+        background: none;
+        border: 0;
+        border-radius: 0;
+    }
+
+    html.navi-phone .app-rail > .rail-context-region.rail-extras {
+        grid-column: 2;
+        padding-left: 0;
+    }
+
+    html.navi-phone .app-rail > .rail-extras:not(.rail-context-region + .rail-extras) {
+        grid-column: 1 / -1;
+        justify-self: end;
+    }
+
+    html.navi-phone .rail-context-region .rail-links {
+        gap: 8px;
+    }
+
+    html.navi-phone .rail-context-region .rail-divider {
+        display: none;
+    }
+
+    html.navi-phone .app-rail .rail-context-region a.portal-rail-link,
+    html.navi-phone .app-rail .rail-context-region .rail-shortcut.nav-item {
+        flex: 0 0 auto;
+        width: auto;
+        height: 40px;
+        padding: 0 14px 0 11px;
+        gap: 7px;
+        border-radius: 14px;
+        font: 600 13px/1 var(--app-font-family);
+    }
+
+    html.navi-phone .app-rail .rail-context-region a.portal-rail-link:not(.is-active),
+    html.navi-phone .app-rail .rail-context-region .rail-shortcut.nav-item:not(.is-active) {
+        background: var(--n-glass);
+        box-shadow: var(--n-edge);
+        color: #d9e7e2;
+    }
+
+    html.navi-phone .rail-extras.rail-context-region .rail-shortcut.nav-item {
+        width: 44px;
+        padding: 0;
+    }
+
+    html.navi-phone .rail-extras .rail-label {
+        display: none;
+    }
+
+    /* tab bar */
+    html.navi-phone .workspace-shell::after {
+        content: '';
+        grid-column: 1 / -1;
+        grid-row: 5;
+        margin: 6px 10px 10px;
+        height: var(--n-tabs);
+        border-radius: 26px;
+        background: var(--n-glass-strong);
+        box-shadow: var(--n-edge), 0 12px 40px rgba(0, 0, 0, 0.55), 0 0 34px rgba(82, 219, 200, 0.13);
+    }
+
+    html.navi-phone .app-rail > app-workspace-shell-rail-links,
+    html.navi-phone .app-rail > .rail-footer {
+        grid-row: 5;
+        z-index: 1;
+        align-self: center;
+        margin: 6px 0 10px;
+        min-width: 0;
+        height: var(--n-tabs);
+    }
+
+    html.navi-phone .app-rail > app-workspace-shell-rail-links {
+        grid-column: 1;
+        width: 100%;
+        padding-left: 16px;
+        box-sizing: border-box;
+    }
+
+    html.navi-phone .app-rail > app-workspace-shell-rail-links .rail-links {
+        width: 100%;
+        height: 100%;
+        gap: 2px;
+        justify-content: space-around;
+        align-items: center;
+    }
+
+    html.navi-phone .app-rail > .rail-footer {
+        grid-column: 2;
+        display: flex;
+        align-items: center;
+        padding-right: 16px;
+    }
+
+    html.navi-phone .app-rail > app-workspace-shell-rail-links a.portal-rail-link,
+    html.navi-phone .app-rail > .rail-footer .rail-shortcut.nav-item {
+        flex: 1 1 0;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+        width: auto;
+        height: 56px;
+        padding: 0 2px;
+        border-radius: 19px;
+        font: 600 10.5px/1.1 var(--app-font-family);
+    }
+
+    html.navi-phone .app-rail > .rail-footer .rail-shortcut.nav-item {
+        width: 62px;
+        flex: 0 0 62px;
+    }
+
+    html.navi-phone .app-rail mat-icon.mat-icon {
+        width: 24px;
+        height: 24px;
+        font-size: 24px;
+    }
+
+    html.navi-phone .app-rail .rail-context-region mat-icon.mat-icon {
+        width: 20px;
+        height: 20px;
+        font-size: 20px;
+    }
+
+    html.navi-phone .rail-label {
+        max-width: 100%;
+    }
+
+    html.navi-phone .cdk-overlay-pane {
+        max-width: calc(100vw - 16px) !important;
+    }
+}
+
+/* ───────────── TV ───────────── */
+html.navi-tv {
+    --n-rail: 92px;
+    --n-rail-open: 248px;
+}
+
+html.navi-tv .workspace-shell {
+    grid-template-columns: var(--n-rail) 1fr;
+    grid-template-rows: 72px minmax(0, 1fr) auto;
+}
+
+html.navi-tv app-workspace-shell-rail {
+    position: relative;
+    z-index: 30;
+}
+
+html.navi-tv .app-rail {
+    position: absolute;
+    top: 14px;
+    bottom: 14px;
+    left: 14px;
+    width: calc(var(--n-rail) - 18px);
+    height: auto;
+    padding: 10px 8px;
+    gap: 6px;
+    align-items: stretch;
+    border-radius: 28px;
+    background: var(--n-glass-strong);
+    box-shadow: var(--n-edge), 0 16px 50px rgba(0, 0, 0, 0.45);
+}
+
+html.navi-tv .app-rail:focus-within {
+    width: var(--n-rail-open);
+    box-shadow: var(--n-edge), 0 20px 70px rgba(0, 0, 0, 0.7), 0 0 50px rgba(82, 219, 200, 0.2);
+}
+
+html.navi-tv .app-rail .rail-links {
+    align-items: stretch;
+    gap: 6px;
+}
+
+html.navi-tv .app-rail .rail-context-region {
+    max-width: none;
+    align-items: stretch;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 6px 0;
+    gap: 6px;
+    border: 0;
+    border-top: 1px solid var(--n-line);
+    border-radius: 0;
+    background: none;
+}
+
+html.navi-tv .app-rail a.portal-rail-link,
+html.navi-tv .app-rail .rail-shortcut.nav-item {
+    width: 100%;
+    height: 54px;
+    padding: 0 14px;
+    gap: 16px;
+    justify-content: flex-start;
+    border-radius: 18px;
+    font: 600 17px/1 var(--app-font-family);
+    transition: none;
+}
+
+html.navi-tv .app-rail mat-icon.mat-icon {
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    font-size: 30px;
+}
+
+html.navi-tv .app-rail .rail-label {
+    opacity: 0;
+}
+
+html.navi-tv .app-rail:focus-within .rail-label {
+    opacity: 1;
+}
+
+html.navi-tv .workspace-header .mat-mdc-icon-button.mat-mdc-button-base {
+    width: 52px;
+    height: 52px;
+    padding: 14px;
+}
+
+html.navi-tv .search-field {
+    height: 52px;
+}
+
+html.navi-tv .command-trigger {
+    display: none;
+}
+
+/* The remote's focus: a neon frame that reads from a sofa. */
+html.navi-tv .tv-focus {
+    outline: 3px solid #7ff5e4 !important;
+    outline-offset: 2px !important;
+    box-shadow: 0 0 0 7px rgba(82, 219, 200, 0.2), 0 0 34px rgba(82, 219, 200, 0.6) !important;
+}
+
+html.navi-tv .app-rail .tv-focus.tv-focus {
+    outline-offset: 0 !important;
+    color: #04211c;
+    background: linear-gradient(180deg, #8ff3e4, #52dbc8 60%, #3cc7b3);
+}
+
+html.navi-tv .app-rail .tv-focus mat-icon {
+    color: #04211c;
+    filter: none;
+}

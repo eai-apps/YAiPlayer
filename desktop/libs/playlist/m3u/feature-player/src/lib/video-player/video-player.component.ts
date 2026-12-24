@@ -130,6 +130,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
     TmdbEnrichmentService,
+    onShellChannelChange,
 } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
@@ -1125,6 +1126,9 @@ export class VideoPlayerComponent
                 this.unsubscribeRemoteChannelChange = unsubscribe;
             }
         }
+        this.unsubscribeRemoteChannelChange ??= onShellChannelChange(
+            (direction) => this.handleRemoteChannelChange(direction)
+        );
         if (remoteControl?.onRemoteControlCommand) {
             const unsubscribe = remoteControl.onRemoteControlCommand(
                 (command) => {

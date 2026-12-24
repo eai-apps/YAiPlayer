@@ -1,0 +1,4 @@
+android/app/src/main/assets/tvshell/navi-account.js
+android/app/src/main/assets/www/*
+!android/app/src/main/assets/www/.gitkeep
+dev/out/

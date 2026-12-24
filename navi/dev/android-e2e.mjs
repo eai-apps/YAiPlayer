@@ -1,0 +1,290 @@
+// Runs the built APK on an emulator the way a viewer does and fails on the first thing that does not work.
+// usage: node android-e2e.mjs <apk> <out folder>
+import { spawn, spawnSync, execFileSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const [apk, out] = process.argv.slice(2);
+const PKG = 'app.yaiplayer.navi';
+const MAIN = `${PKG}/.ui.MainActivity`;
+const media = join(out, 'media');
+mkdirSync(media, { recursive: true });
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 << 20 });
+const sh = (command) => adb('shell', command);
+const results = [];
+let shots = 0;
+
+function shot(name) {
+    const png = execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 << 20 });
+    writeFileSync(join(out, `${String(++shots).padStart(2, '0')}-${name}.png`), png);
+}
+
+async function step(name, run) {
+    const started = Date.now();
+    try {
+        const note = await run();
+        results.push({ name, ok: true, note });
+        console.log(`OK   ${name}${note ? ` — ${note}` : ''} (${Date.now() - started} ms)`);
+    } catch (error) {
+        results.push({ name, ok: false, note: error.message });
+        console.log(`FAIL ${name} — ${error.message}`);
+    }
+    try {
+        shot(name.replace(/[^\p{L}\p{N}]+/gu, '-'));
+    } catch {
+        /* the check itself already reported */
+    }
+}
+
+async function until(check, what, ms = 30_000) {
+    const end = Date.now() + ms;
+    let last;
+    while (Date.now() < end) {
+        try {
+            last = await check();
+            if (last) return last;
+        } catch (error) {
+            last = error.message;
+        }
+        await wait(400);
+    }
+    throw new Error(`${what}: ${typeof last === 'string' ? last : 'not in time'}`);
+}
+
+// ─── streams a provider would send ───
+const pattern = (freq) => ['-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25', '-f', 'lavfi', '-i', `sine=frequency=${freq}`];
+const x264 = ['-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-g', '25'];
+const hls = spawn('ffmpeg', ['-loglevel', 'error', '-re', ...pattern(440), ...x264, '-c:a', 'aac', '-f', 'hls', '-hls_time', '2',
+    '-hls_list_size', '6', '-hls_flags', 'delete_segments', join(media, 'live.m3u8')], { stdio: 'inherit' });
+spawnSync('ffmpeg', ['-loglevel', 'error', '-y', ...pattern(660), '-t', '90', '-c:v', 'wmv2', '-c:a', 'wmav2', join(media, 'film.wmv')], { stdio: 'inherit' });
+spawnSync('ffmpeg', ['-loglevel', 'error', '-y', ...pattern(550), '-t', '60', ...x264, '-c:a', 'ac3', '-f', 'mpegts', join(media, 'loop.ts')], { stdio: 'inherit' });
+const names = ['Канал HLS', 'Канал TS', 'Канал WMV'];
+const playlist = ['#EXTM3U',
+    `#EXTINF:-1 group-title="Тест",${names[0]}`, 'http://10.0.2.2:18090/live.m3u8',
+    `#EXTINF:-1 group-title="Тест",${names[1]}`, 'http://10.0.2.2:18090/ts',
+    `#EXTINF:-1 group-title="Тест",${names[2]}`, 'http://10.0.2.2:18090/film.wmv', ''].join('\n');
+const requests = [];
+const server = createServer((request, response) => {
+    const path = new URL(request.url, 'http://x').pathname;
+    requests.push(path);
+    if (path === '/list.m3u') return response.writeHead(200, { 'content-type': 'audio/x-mpegurl' }).end(playlist);
+    if (path === '/ts') {
+        response.writeHead(200, { 'content-type': 'video/mp2t' });
+        const feed = spawn('ffmpeg', ['-loglevel', 'quiet', '-re', '-stream_loop', '-1', '-i', join(media, 'loop.ts'), '-c', 'copy', '-f', 'mpegts', 'pipe:1']);
+        feed.stdout.pipe(response);
+        response.on('close', () => feed.kill('SIGKILL'));
+        return undefined;
+    }
+    const file = join(media, path.slice(1));
+    if (!/^\/[\w.]+$/.test(path) || !existsSync(file)) return response.writeHead(404).end();
+    const size = statSync(file).size;
+    const range = /bytes=(\d+)-(\d*)/.exec(request.headers.range ?? '');
+    const from = range ? Number(range[1]) : 0;
+    const to = range && range[2] ? Number(range[2]) : size - 1;
+    response.writeHead(range ? 206 : 200, {
+        'content-type': path.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'application/octet-stream',
+        'accept-ranges': 'bytes', 'content-length': to - from + 1,
+        ...(range ? { 'content-range': `bytes ${from}-${to}/${size}` } : {}),
+    });
+    return createReadStream(file, { start: from, end: to }).pipe(response);
+}).listen(18090, '0.0.0.0');
+
+// ─── the page inside the app ───
+let socket;
+let calls = 0;
+const pending = new Map();
+async function attach() {
+    socket?.close();
+    await until(() => {
+        const pid = sh(`pidof ${PKG}`).trim();
+        if (!pid) return false;
+        adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`);
+        return true;
+    }, 'app process');
+    const target = await until(async () => {
+        const list = await (await fetch('http://127.0.0.1:9333/json')).json();
+        return list.find((item) => item.type === 'page' && item.url.startsWith('http://127.0.0.1'));
+    }, 'web page of the app', 60_000);
+    socket = new WebSocket(target.webSocketDebuggerUrl);
+    await new Promise((resolve, reject) => {
+        socket.onopen = resolve;
+        socket.onerror = () => reject(new Error('devtools socket'));
+    });
+    socket.onmessage = ({ data }) => {
+        const message = JSON.parse(data);
+        pending.get(message.id)?.(message);
+        pending.delete(message.id);
+    };
+}
+function page(expression) {
+    return new Promise((resolve, reject) => {
+        const id = ++calls;
+        const timer = setTimeout(() => reject(new Error('page does not answer')), 100_000);
+        pending.set(id, ({ result, error }) => {
+            clearTimeout(timer);
+            if (error) reject(new Error(error.message));
+            else if (result.exceptionDetails) reject(new Error(result.exceptionDetails.exception?.description ?? 'page error'));
+            else resolve(result.result.value);
+        });
+        socket.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } }));
+    });
+}
+const press = (text, within = 'body') => until(() => page(`(() => {
+    const nodes = [...(document.querySelector(${JSON.stringify(within)}) ?? document.createElement('i')).querySelectorAll('button,a,[role=button]')];
+    const shown = nodes.filter((n) => n.getBoundingClientRect().width > 0 && !n.disabled);
+    const hit = shown.find((n) => (n.getAttribute('aria-label') ?? '') === ${JSON.stringify(text)}) ?? shown.findLast((n) => n.innerText.includes(${JSON.stringify(text)}));
+    hit?.click();
+    return !!hit;
+})()`), `button "${text}"`);
+const top = () => sh('dumpsys activity activities | grep -E "ResumedActivity" | head -2');
+const inPlayer = (name) => until(() => top().includes(name), name, 45_000);
+const playing = () => until(() => {
+    const audio = sh('dumpsys audio | grep -E "u/pid.*state:started|state:started" || true');
+    return audio.includes('state:started');
+}, 'sound is not playing', 40_000);
+const key = (code) => sh(`input keyevent ${code}`);
+
+function preferences(values) {
+    sh(`am force-stop ${PKG}`);
+    const file = `/data/data/${PKG}/shared_prefs/tvshell.xml`;
+    let xml = '';
+    try {
+        xml = sh(`cat ${file}`);
+    } catch {
+        /* first start */
+    }
+    const rows = Object.entries(values).map(([name, value]) => typeof value === 'boolean'
+        ? `<boolean name="${name}" value="${value}" />` : `<string name="${name}">${value}</string>`);
+    const kept = [...xml.matchAll(/^\s*<(?:int|boolean|string|long) name="([^"]+)".*$/gm)].filter((m) => !(m[1] in values)).map((m) => m[0].trim());
+    writeFileSync(join(out, 'tvshell.xml'), `<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n${[...kept, ...rows].join('\n')}\n</map>\n`);
+    adb('push', join(out, 'tvshell.xml'), '/data/local/tmp/tvshell.xml');
+    const owner = sh(`stat -c %U /data/data/${PKG}`).trim();
+    sh(`mkdir -p /data/data/${PKG}/shared_prefs && cp /data/local/tmp/tvshell.xml ${file} && chown -R ${owner}:${owner} /data/data/${PKG}/shared_prefs && restorecon -R /data/data/${PKG}/shared_prefs`);
+}
+async function start() {
+    sh(`am start -W -n ${MAIN}`);
+    await attach();
+    await until(() => page(`!document.getElementById('initial-splash') && document.querySelector('app-root')?.childElementCount > 0`), 'interface', 60_000);
+    await wait(1500);
+}
+
+adb('logcat', '-c');
+const log = spawn('sh', ['-c', `adb logcat -v time > ${join(out, 'logcat.txt')}`]);
+try {
+    adb('root');
+    await wait(3000);
+    adb('wait-for-device');
+    adb('install', '-r', '-g', apk);
+
+    await step('первый запуск', async () => {
+        sh(`am start -W -n ${MAIN}`);
+        await wait(6000);
+        preferences({ webDebug: true });
+        await start();
+        return page('navigator.userAgent.match(/Chrome\\/[\\d.]+/)?.[0]');
+    });
+    await step('страница не считает себя компьютером', async () => {
+        const facts = await page('JSON.stringify([typeof window.electron, typeof window.yaiShellAccount, window.__NAVI_DEVICE_KIND__, window.__NAVI_VERSION__, window.yaiplayerAndroidPlaybackEnabled])');
+        const [electron, account, kind, version, native] = JSON.parse(facts);
+        if (electron !== 'undefined' || account !== 'function' || kind !== 'phone' || !/^\d/.test(version) || native !== true) throw new Error(facts);
+        return facts;
+    });
+    await step('сервер аккаунта отвечает', async () => {
+        // A login that does not exist: the server must answer with its own refusal, not a network error.
+        const status = await page(`window.yaiShellAccount({ cmd: 'login', login: 'navi-ci-check-${Date.now()}', password: 'not-a-password' }).then(JSON.stringify)`);
+        const code = JSON.parse(status).error?.code;
+        if (!code || code === 'network') throw new Error(`${status}\n${await page('window.__naviAccountLog()')}`);
+        return code;
+    });
+    await step('код и QR для входа', async () => {
+        const status = JSON.parse(await page(`window.yaiShellAccount({ cmd: 'pairStart' }).then(JSON.stringify)`));
+        await page(`window.yaiShellAccount({ cmd: 'pairCancel' }).then(() => 1)`);
+        if (!status.pair?.code || !status.pair.qrDataUrl.startsWith('data:image/png')) throw new Error(JSON.stringify(status).slice(0, 300));
+    });
+    await step('плейлист по ссылке', async () => {
+        await press('Add source').catch(() => press('Добавить источник'));
+        await until(() => page(`!!document.querySelector('mat-dialog-container input[type=url]')`), 'address field');
+        await page(`(() => { const f = document.querySelector('mat-dialog-container input[type=url]'); f.focus(); f.value = 'http://10.0.2.2:18090/list.m3u'; f.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+        await wait(500);
+        shot('форма');
+        await press('Add source', 'mat-dialog-container').catch(() => press('Добавить источник', 'mat-dialog-container'));
+        await until(() => page(`document.body.innerText.includes('${names[1]}')`), 'channels');
+    });
+    await step('канал HLS в ExoPlayer', async () => {
+        await press(names[0]);
+        await inPlayer('NativePlayerActivity');
+        await playing();
+    });
+    await step('следующий канал кнопкой CH+', async () => {
+        const before = requests.filter((path) => path === '/ts').length;
+        key(166);
+        await until(() => requests.filter((path) => path === '/ts').length > before, 'second channel was not asked for');
+        await inPlayer('NativePlayerActivity');
+        await playing();
+        key(23);
+        await wait(700);
+    });
+    await step('кнопки плеера', async () => {
+        sh('uiautomator dump /sdcard/ui.xml');
+        const ui = sh('cat /sdcard/ui.xml');
+        if (!ui.includes(names[1])) throw new Error('no channel name in the player');
+    });
+    await step('назад к списку', async () => {
+        key(4);
+        await wait(300);
+        if (!top().includes('MainActivity')) key(4);
+        await inPlayer('MainActivity');
+        await until(() => page(`document.body.innerText.includes('${names[2]}')`), 'list');
+    });
+    await step('формат не для ExoPlayer идёт в MPV', async () => {
+        await press(names[2]);
+        await inPlayer('MpvPlayerActivity');
+        await playing();
+        await wait(1500);
+    });
+    await step('выход из MPV', async () => {
+        key(4);
+        await inPlayer('MainActivity');
+    });
+    await step('плейлист остаётся после перезапуска', async () => {
+        sh(`am force-stop ${PKG}`);
+        await start();
+        await until(() => page(`document.body.innerText.includes('list.m3u')`), 'saved playlist');
+    });
+    await step('настройки устройства', async () => {
+        await page(`window.TvShell.postMessage(JSON.stringify(['openSettings']))`);
+        await inPlayer('SettingsActivity');
+        key(4);
+    });
+    await step('телевизор: запуск', async () => {
+        sh('wm size 1920x1080; wm density 320; settings put system accelerometer_rotation 0; settings put system user_rotation 0');
+        preferences({ webDebug: true, layoutMode: 'TV' });
+        await start();
+        const facts = JSON.parse(await page('JSON.stringify([window.__NAVI_DEVICE_KIND__, innerWidth, innerHeight])'));
+        if (facts[0] !== 'tv') throw new Error(JSON.stringify(facts));
+        return facts.join(' ');
+    });
+    await step('телевизор: пульт ходит по меню', async () => {
+        const seen = new Set();
+        for (const code of [21, 21, 20, 20, 19]) {
+            key(code);
+            await wait(500);
+            seen.add(await page(`document.activeElement?.getAttribute('aria-label') || document.activeElement?.innerText?.slice(0, 40) || ''`));
+        }
+        if (seen.size < 3) throw new Error([...seen].join(' | '));
+        return [...seen].join(' | ');
+    });
+} finally {
+    hls.kill('SIGKILL');
+    log.kill();
+    server.close();
+    socket?.close();
+}
+const crash = sh('logcat -d -b crash').split('\n').filter((line) => line.includes(PKG)).slice(0, 5);
+if (crash.length) results.push({ name: 'без вылетов', ok: false, note: crash.join('\n') });
+writeFileSync(join(out, 'result.json'), JSON.stringify(results, null, 2));
+const failed = results.filter((item) => !item.ok);
+console.log(`\n${results.length - failed.length} of ${results.length} passed`);
+process.exit(failed.length ? 1 : 0);

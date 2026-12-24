@@ -43,12 +43,23 @@ public final class NaviUpdates {
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final String PREFS = "navi-update";
+    private static final String INSTALL_STATUS = "app.yaiplayer.navi.INSTALL_STATUS";
     private static boolean busy;
+    /** The update the viewer accepted before Android asked to allow installs. */
+    private static Manifest waitingForPermission;
 
     private NaviUpdates() {}
 
     public static void schedule(Activity activity) {
         MAIN.postDelayed(() -> check(activity, false), 8000);
+    }
+
+    /** Back from the "allow installs" screen: go on with the update the viewer already accepted. */
+    public static void resumed(Activity activity) {
+        Manifest manifest = waitingForPermission;
+        if (manifest == null || !canInstall(activity)) return;
+        waitingForPermission = null;
+        download(activity, manifest);
     }
 
     public static void check(Activity activity, boolean manual) {
@@ -94,30 +105,46 @@ public final class NaviUpdates {
 
     private static void download(Activity activity, Manifest manifest) {
         if (!canInstall(activity)) {
-            explainPermission(activity);
+            explainPermission(activity, manifest);
             return;
         }
-        toast(activity, activity.getString(R.string.update_downloading));
+        android.widget.ProgressBar bar = new android.widget.ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(100);
+        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xFF52DBC8));
+        int pad = Math.round(24 * activity.getResources().getDisplayMetrics().density);
+        android.widget.FrameLayout frame = new android.widget.FrameLayout(activity);
+        frame.setPadding(pad, pad, pad, pad);
+        frame.addView(bar);
+        AlertDialog progress = new AlertDialog.Builder(activity)
+            .setTitle(R.string.update_downloading)
+            .setView(frame)
+            .setCancelable(false)
+            .show();
         EXECUTOR.execute(() -> {
             File file = new File(activity.getCacheDir(), NaviConfig.APK_FILE_NAME);
+            int failure = 0;
             try {
-                downloadVerified(manifest, file);
-                MAIN.post(() -> {
-                    if (activity.isFinishing() || activity.isDestroyed()) return;
-                    try {
-                        install(activity, file);
-                    } catch (Exception e) {
-                        toast(activity, activity.getString(R.string.update_install_failed));
-                    }
-                });
+                downloadVerified(manifest, file, percent -> MAIN.post(() -> bar.setProgress(percent)));
             } catch (Exception e) {
                 file.delete();
-                toast(activity, activity.getString(R.string.update_verify_failed));
+                failure = R.string.update_verify_failed;
             }
+            if (failure == 0) {
+                try {
+                    install(activity.getApplicationContext(), file);
+                } catch (Exception e) {
+                    failure = R.string.update_install_failed;
+                }
+            }
+            int message = failure;
+            MAIN.post(() -> {
+                if (!activity.isFinishing() && !activity.isDestroyed()) progress.dismiss();
+                if (message != 0) toast(activity, activity.getString(message));
+            });
         });
     }
 
-    static void downloadVerified(Manifest manifest, File file) throws Exception {
+    static void downloadVerified(Manifest manifest, File file, java.util.function.IntConsumer onPercent) throws Exception {
         Request request = new Request.Builder().url(manifest.apkUrl).build();
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         try (Response response = HTTP.newCall(request).execute()) {
@@ -130,6 +157,7 @@ public final class NaviUpdates {
                     out.write(buffer, 0, read);
                     digest.update(buffer, 0, read);
                     total += read;
+                    if (manifest.size > 0) onPercent.accept((int) Math.min(100, total * 100 / manifest.size));
                 }
                 if (manifest.size > 0 && total != manifest.size) throw new IOException("size");
             }
@@ -138,26 +166,59 @@ public final class NaviUpdates {
         if (!got.equals(manifest.sha256)) throw new IOException("sha256");
     }
 
-    private static void install(Activity activity, File file) throws IOException {
-        PackageInstaller installer = activity.getPackageManager().getPackageInstaller();
+    private static void install(Context context, File file) throws IOException {
+        listenForStatus(context);
+        PackageInstaller installer = context.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(context.getPackageName());
         if (Build.VERSION.SDK_INT >= 31) {
-            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
+            // Android still asks the first time; later updates may go without a question.
+            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
         }
         int sessionId = installer.createSession(params);
-        try (PackageInstaller.Session session = installer.openSession(sessionId);
-             InputStream in = new FileInputStream(file);
-             OutputStream out = session.openWrite("navi", 0, file.length())) {
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
-            session.fsync(out);
-            Intent callback = new Intent(activity, activity.getClass());
-            PendingIntent pending = PendingIntent.getActivity(
-                activity, sessionId, callback,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            session.commit(pending.getIntentSender());
+        try (PackageInstaller.Session session = installer.openSession(sessionId)) {
+            try (InputStream in = new FileInputStream(file);
+                 OutputStream out = session.openWrite("navi", 0, file.length())) {
+                byte[] buffer = new byte[65536];
+                int read;
+                while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+                session.fsync(out);
+            }
+            // Mutable: Android puts the status and its own confirmation screen into this intent.
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+            PendingIntent status = PendingIntent.getBroadcast(context, sessionId,
+                new Intent(INSTALL_STATUS).setPackage(context.getPackageName()), flags);
+            session.commit(status.getIntentSender());
         }
+    }
+
+    private static boolean listening;
+
+    private static void listenForStatus(Context context) {
+        if (listening) return;
+        listening = true;
+        android.content.BroadcastReceiver receiver = new android.content.BroadcastReceiver() {
+            @Override
+            public void onReceive(Context received, Intent intent) {
+                int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+                if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                    Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
+                    if (confirm == null) return;
+                    try {
+                        received.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        return;
+                    } catch (RuntimeException e) {
+                        status = PackageInstaller.STATUS_FAILURE;
+                    }
+                }
+                if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED) {
+                    Toast.makeText(received, R.string.update_install_failed, Toast.LENGTH_LONG).show();
+                }
+            }
+        };
+        android.content.IntentFilter filter = new android.content.IntentFilter(INSTALL_STATUS);
+        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        else context.registerReceiver(receiver, filter);
     }
 
     private static boolean canInstall(Activity activity) {
@@ -165,7 +226,7 @@ public final class NaviUpdates {
         return activity.getPackageManager().canRequestPackageInstalls();
     }
 
-    private static void explainPermission(Activity activity) {
+    private static void explainPermission(Activity activity, Manifest manifest) {
         new AlertDialog.Builder(activity)
             .setTitle(R.string.update_permission_title)
             .setMessage(R.string.update_permission_body)
@@ -173,6 +234,7 @@ public final class NaviUpdates {
                 Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + activity.getPackageName()));
                 try {
+                    waitingForPermission = manifest;
                     activity.startActivity(intent);
                 } catch (Exception e) {
                     toast(activity, activity.getString(R.string.update_permission_missing));

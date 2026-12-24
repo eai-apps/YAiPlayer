@@ -28,4 +28,57 @@
     <string name="mpv_rewind">−10 s</string>
     <string name="mpv_forward">+10 s</string>
     <string name="done">Fertig</string>
+    <string name="load_error_title">Der Player konnte nicht geladen werden</string>
+    <string name="load_error">Fehler: %1$s (Code %2$s)</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="device_settings_shortcut">Geräteeinstellungen</string>
+    <string name="press_back_again">Zum Beenden erneut Zurück drücken</string>
+    <string name="load_timeout">Die Oberfläche startete nicht rechtzeitig. Android System WebView ist möglicherweise zu alt (ab Version 94). Bitte in Google Play aktualisieren.</string>
+    <string name="setting_width">Größe der Oberfläche</string>
+    <string name="setting_width_hint">Je größer, desto weniger passt auf den Bildschirm.</string>
+    <string name="width_960">Groß</string>
+    <string name="width_1280">Normal</string>
+    <string name="width_1600">Klein</string>
+    <string name="setting_external">Anderer Player</string>
+    <string name="setting_prompt_external">Anderen Player anbieten, wenn ein Stream nicht läuft</string>
+    <string name="setting_player_hint">Streams öffnen mit:</string>
+    <string name="player_system_chooser">Jedes Mal fragen</string>
+    <string name="no_external_player">Kein anderer Videoplayer gefunden.</string>
+    <string name="setting_advanced">Erweitert</string>
+    <string name="setting_web_debug">Oberfläche per ADB debuggen</string>
+    <string name="reset_title">YAiPlayer-Daten löschen</string>
+    <string name="reset_message">Playlists, Portale, Favoriten und Einstellungen werden von diesem Gerät gelöscht. Die Daten im Konto bleiben.</string>
+    <string name="reset_confirm">Löschen</string>
+    <string name="reset_done">Daten gelöscht</string>
+    <string name="setting_diagnostics">Diagnose</string>
+    <string name="setting_layout_mode">Ansicht</string>
+    <string name="layout_auto">Automatisch</string>
+    <string name="layout_touch">Telefon und Tablet</string>
+    <string name="layout_tv">Fernseher</string>
+    <string name="phone_playback">Wiedergabe</string>
+    <string name="phone_preferred_player">Anderer Player</string>
+    <string name="phone_preferred_player_value">Anderer Player\n%1$s</string>
+    <string name="phone_player_ask">Jedes Mal fragen</string>
+    <string name="setting_native_playback">Vollbild-Player (ExoPlayer und MPV)</string>
+    <string name="native_playback_failed">Der Stream startet nicht. Drücken Sie Zurück.</string>
+    <string name="native_playback_mute">Ton aus</string>
+    <string name="native_playback_unmute">Ton an</string>
+    <string name="native_playback_back">Zurück</string>
+    <string name="native_playback_audio">Ton</string>
+    <string name="native_playback_subtitles">Untertitel</string>
+    <string name="native_playback_quality">Qualität</string>
+    <string name="native_playback_picture">Bild</string>
+    <string name="native_playback_original">Original</string>
+    <string name="native_playback_subtitles_on">Untertitel an</string>
+    <string name="native_playback_subtitles_off">Untertitel aus</string>
+    <string name="native_playback_picture_description">Bild: %1$s</string>
+    <string name="channel_up">Nächster Sender</string>
+    <string name="channel_down">Vorheriger Sender</string>
+    <string-array name="native_picture_modes">
+        <item>Einpassen</item>
+        <item>Zuschneiden</item>
+        <item>Strecken</item>
+        <item>16:9</item>
+        <item>4:3</item>
+    </string-array>
 </resources>

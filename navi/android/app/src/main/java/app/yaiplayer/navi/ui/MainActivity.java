@@ -1007,8 +1007,9 @@ public class MainActivity extends ComponentActivity {
 
     private Intent playbackIntent(String id, Object payload) {
         if (!prefs.nativePlayback() || !resumed || !pageReady || nativePlaybackId != null) return null;
-        // The default engine is ExoPlayer. MPV starts only when that engine is selected.
-        if ("mpv".equals(prefs.playerEngine())) return mpvIntent(id, payload);
+        // ExoPlayer first. MPV when the viewer chose it, or when the page asks for it after ExoPlayer failed.
+        boolean second = payload instanceof java.util.Map<?, ?> && "mpv".equals(((java.util.Map<?, ?>) payload).get("engine"));
+        if (second || "mpv".equals(prefs.playerEngine())) return mpvIntent(id, payload);
         return NativePlaybackRequest.toIntent(this, payload);
     }
 
@@ -1040,7 +1041,9 @@ public class MainActivity extends ComponentActivity {
             + ",savedAt:" + result.getLongExtra("savedAt", 0)
             + ",started:" + result.getBooleanExtra("started", false)
             + ",ended:" + result.getBooleanExtra("ended", false)
-            + ",failed:" + result.getBooleanExtra("failed", false) + "}";
+            + ",failed:" + result.getBooleanExtra("failed", false)
+            + ("up".equals(result.getStringExtra("zap")) ? ",zap:'up'" : "")
+            + ("down".equals(result.getStringExtra("zap")) ? ",zap:'down'" : "") + "}";
         js("window.dispatchEvent(new CustomEvent('yaiplayer:android-playback-result',{detail:{id:"
             + JSONObject.quote(id) + ",result:" + data + "}}))");
     }
@@ -1394,6 +1397,7 @@ public class MainActivity extends ComponentActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        NaviUpdates.resumed(this);
         acceptSettingsPairing(getIntent());
         resumed = true;
         updatePresentation();

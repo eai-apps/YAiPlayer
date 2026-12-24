@@ -7,6 +7,7 @@ ffmpeg_sha256=d4fcb164028dd3beee5d92c0ac72e46aac6973c75ea12dc14de07bf8f407370a
 ndk=$1
 api=$2
 output=$3
+abis=${4:-arm64-v8a armeabi-v7a}
 
 case "$(uname -s)" in
     Darwin) host=darwin-x86_64 ;;
@@ -51,7 +52,7 @@ build_abi() (
         --libdir="$libs" --incdir="$PWD/include" --enable-shared --disable-static --disable-autodetect --disable-symver \
         --disable-programs --disable-doc --disable-everything --disable-x86asm \
         --disable-avdevice --disable-avformat --disable-avfilter --disable-swscale --disable-postproc \
-        --enable-decoder=ac3
+        --enable-decoder=ac3,eac3,dca,mp2,mp3,aac,truehd,vorbis,opus,flac
     make -j "$jobs"
     make install-libs install-headers
 
@@ -61,8 +62,14 @@ build_abi() (
         -o "$libs/libffmpegJNI.so"
 )
 
-build_abi arm64-v8a aarch64 armv8-a aarch64-linux-android
-build_abi armeabi-v7a arm armv7-a armv7a-linux-androideabi
+for abi in $abis; do
+    case "$abi" in
+        arm64-v8a) build_abi arm64-v8a aarch64 armv8-a aarch64-linux-android ;;
+        armeabi-v7a) build_abi armeabi-v7a arm armv7-a armv7a-linux-androideabi ;;
+        x86_64) build_abi x86_64 x86_64 x86-64 x86_64-linux-android ;; # the emulator check in CI
+        *) echo "Unknown ABI: $abi" >&2; exit 1 ;;
+    esac
+done
 
 rm -rf "$output"
 mkdir -p "$(dirname "$output")"

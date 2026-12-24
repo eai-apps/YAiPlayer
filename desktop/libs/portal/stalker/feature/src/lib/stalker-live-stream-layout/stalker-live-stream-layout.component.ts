@@ -49,6 +49,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
     injectTranslationTick,
+    onShellChannelChange,
 } from '@iptvnator/services';
 import { PlaylistEpgToolsService } from '@iptvnator/playlist/shared/ui';
 import { XtreamXmltvFallbackService } from '@iptvnator/portal/xtream/data-access';
@@ -1131,6 +1132,9 @@ export class StalkerLiveStreamLayoutComponent
                 this.unsubscribeRemoteChannelChange = unsubscribe;
             }
         }
+        this.unsubscribeRemoteChannelChange ??= onShellChannelChange(
+            (direction) => this.handleRemoteChannelChange(direction)
+        );
         if (remoteControl?.onRemoteControlCommand) {
             const unsubscribe = remoteControl.onRemoteControlCommand(
                 (command) => {

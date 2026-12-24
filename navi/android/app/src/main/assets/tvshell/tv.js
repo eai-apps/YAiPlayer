@@ -86,8 +86,7 @@
         var style = document.createElement('style');
         style.setAttribute('data-tvshell', '');
         style.textContent =
-            '.' + FOCUS_CLASS + '{outline:3px solid var(--app-focus-ring,#9af6e8)!important;outline-offset:3px!important;' +
-            'scroll-margin:32px;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 3px rgba(0,0,0,.55)!important}' +
+            '.' + FOCUS_CLASS + '{scroll-margin:32px}' +
             'video.' + FOCUS_CLASS + '{outline-offset:-3px!important}' +
             // In fullscreen the picture fills the screen, so a ring on it (or on the fullscreen
             // root itself) is a frame around the TV, not a focus cue. Controls inside keep theirs.
@@ -2042,52 +2041,12 @@
     // ------------------------------------------------------------- init
     function init() {
         if (isAndroid) document.documentElement.classList.add('android-tv-shell');
-        installBrandFonts();
-        installGlassControls();
-        if (touchLayout) installPhoneLayout();
         installNetworkTracking();
         installClipboardHook();
         installHistoryTracking();
         if (!touchLayout) installRouteTracking();
         if (!touchLayout) installTvNavigation();
         watchReadiness();
-    }
-
-    function installBrandFonts() {
-        var style = document.createElement('style');
-        style.textContent = '@font-face{font-family:Onest;src:url("tvshell/Onest-Regular.ttf") format("truetype");font-weight:400;font-display:swap}'
-            + '@font-face{font-family:Onest;src:url("tvshell/Onest-SemiBold.ttf") format("truetype");font-weight:600;font-display:swap}'
-            + '@font-face{font-family:Unbounded;src:url("tvshell/Unbounded-Bold.ttf") format("truetype");font-weight:700;font-display:swap}'
-            + 'body{font-family:Onest,sans-serif}';
-        (document.head || document.documentElement).appendChild(style);
-    }
-
-    function installGlassControls() {
-        var style = document.createElement('style');
-        style.setAttribute('data-navi-glass', '');
-        style.textContent = ''
-            + 'html.android-tv-shell button,html.android-tv-shell [role="button"],html.android-tv-shell .mat-mdc-button-base{'
-            + 'box-shadow:inset 0 0 0 1.5px rgba(242,247,245,.42),inset 0 1px 0 rgba(255,255,255,.38),0 8px 18px rgba(4,14,11,.28)!important;'
-            + 'background-image:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,0) 48%)!important}'
-            + 'html.android-tv-shell button:active,html.android-tv-shell [role="button"]:active,html.android-tv-shell .mat-mdc-button-base:active{'
-            + 'box-shadow:inset 0 0 0 2px #9af6e8,inset 0 1px 0 rgba(255,255,255,.55)!important}'
-            + 'html.android-tv-shell .mat-mdc-icon-button{background-color:rgba(14,21,19,.5)!important}'
-            + 'html.android-tv-shell .mat-mdc-dialog-surface,html.android-tv-shell .mat-mdc-menu-panel{'
-            + 'background-color:rgba(14,21,19,.78)!important;backdrop-filter:blur(18px) saturate(1.4);'
-            + '-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid rgba(242,247,245,.3);'
-            + 'box-shadow:inset 0 1px 0 rgba(255,255,255,.24)!important}'
-            + 'html.android-tv-shell .mat-mdc-dialog-actions button{min-height:48px;margin:4px}';
-        (document.head || document.documentElement).appendChild(style);
-    }
-
-    function installPhoneLayout() {
-        var style = document.createElement('style');
-        style.textContent = 'html,body{max-width:100%;overflow-x:hidden;touch-action:manipulation}'
-            + 'a,button,[role="button"],input,select,textarea{touch-action:manipulation}'
-            + '.cdk-overlay-pane{max-width:calc(100vw - 16px)!important}'
-            + '.cdk-overlay-pane .mat-mdc-dialog-surface,.cdk-overlay-pane .mat-mdc-dialog-container{max-height:calc(100vh - 24px);overflow:auto}'
-            + 'input,select,textarea{font-size:16px}';
-        document.head.appendChild(style);
     }
 
     function installTvNavigation() {

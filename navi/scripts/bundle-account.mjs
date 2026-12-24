@@ -1,12 +1,33 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+// Bundles the account engine (navi/account/entry.ts + the desktop engine) for the shell page.
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
-const root = new URL('..', import.meta.url);
-const crypto = readFileSync(new URL('account/crypto.mjs', root), 'utf8').replace(/^export /gm, '');
-const engine = readFileSync(new URL('account/engine.mjs', root), 'utf8')
-    .replace(/^import[\s\S]*?from '\.\/crypto\.mjs';\r?\n/, '')
-    .replace(/^export /gm, '')
-    .replace('const enc = new TextEncoder();', 'const textEnc = new TextEncoder();')
-    .replaceAll('enc.encode', 'textEnc.encode');
-const out = `(function () {\n${crypto}\n${engine}\nbootNaviAccount();\n})();\n`;
-writeFileSync(new URL('android/app/src/main/assets/tvshell/navi-account.js', root), out);
-console.log('navi-account.js', out.length);
+const navi = fileURLToPath(new URL('..', import.meta.url));
+const desktop = join(navi, '..', 'desktop');
+const { build } = createRequire(join(desktop, 'package.json'))('esbuild');
+const out = process.argv[2] || join(navi, 'android/app/src/main/assets/tvshell/navi-account.js');
+const shim = (name) => join(navi, 'account/shims', name);
+await build({
+    entryPoints: [join(navi, 'account/entry.ts')],
+    bundle: true,
+    format: 'iife',
+    platform: 'browser',
+    target: 'chrome90',
+    minifyWhitespace: true,
+    legalComments: 'none',
+    outfile: out,
+    nodePaths: [join(desktop, 'node_modules')],
+    tsconfigRaw: '{"compilerOptions":{"useDefineForClassFields":true}}',
+    alias: {
+        'node:crypto': shim('node-crypto.js'),
+        'node:fs': shim('node-none.js'),
+        'node:fs/promises': shim('node-none.js'),
+        'node:path': shim('node-none.js'),
+        'node:tls': shim('node-none.js'),
+        'node:https': shim('node-none.js'),
+    },
+    external: ['electron'],
+    define: { __dirname: '""', 'process.platform': '"android"' },
+});
+console.log('navi-account.js ready');

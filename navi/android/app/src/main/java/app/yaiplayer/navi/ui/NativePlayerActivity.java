@@ -69,6 +69,9 @@ public final class NativePlayerActivity extends Activity {
     private boolean hls;
     private boolean autoplay = true;
     private boolean failed;
+    private String zap;
+    private int liveRetries;
+    private long playingSince;
     private boolean ended;
     private boolean started;
     private boolean positionVerified;
@@ -113,6 +116,7 @@ public final class NativePlayerActivity extends Activity {
         audibleVolume = nativeVolume > 0f ? nativeVolume : getIntent().getFloatExtra("audibleVolume", 0.5f);
         if (audibleVolume == 0f) audibleVolume = 0.5f;
         live = getIntent().getBooleanExtra("live", false);
+        controls.setTitle(getIntent().getStringExtra("title"), live, this::changeChannel);
         hls = getIntent().getBooleanExtra("hls", false);
         seedCaptions = getIntent().getBooleanExtra("captions", false);
         position = live ? 0 : getIntent().getLongExtra("position", 0);
@@ -189,6 +193,9 @@ public final class NativePlayerActivity extends Activity {
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(this)
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
         player = new ExoPlayer.Builder(this, renderers)
+            // Channels start sooner than with the defaults; a stall still waits for a real buffer.
+            .setLoadControl(new androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                .setBufferDurationsMs(15_000, 50_000, 1_000, 2_500).build())
             .setMediaSourceFactory(mediaSources)
             .setSeekBackIncrementMs(15_000)
             .setSeekForwardIncrementMs(30_000)
@@ -210,6 +217,7 @@ public final class NativePlayerActivity extends Activity {
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
                 started |= isPlaying;
+                playingSince = isPlaying ? android.os.SystemClock.elapsedRealtime() : 0;
                 if (isPlaying) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             }
@@ -221,7 +229,7 @@ public final class NativePlayerActivity extends Activity {
                     || hasUnsupportedTrack(tracks, C.TRACK_TYPE_AUDIO)) {
                     failed = true;
                     player.stop();
-                    showError();
+                    leaveOrShowError();
                     return;
                 }
                 selectInitialCaption(tracks);
@@ -237,6 +245,10 @@ public final class NativePlayerActivity extends Activity {
                 }
                 if (state == Player.STATE_ENDED && player.getPlaybackState() == Player.STATE_ENDED
                     && !isFinishing()) {
+                    // A live server that closes the connection has not ended the channel.
+                    if (reconnectLive()) return;
+                    // A single-use portal link cannot be reopened here: the page asks for a new one.
+                    if (live && started && temporaryEntry != null) failed = true;
                     ended = true;
                     finish();
                 }
@@ -254,12 +266,13 @@ public final class NativePlayerActivity extends Activity {
                     }
                     retryNeedsFreshLink = true;
                 }
+                if (reconnectLive()) return;
                 failed = true;
                 if (retryNeedsFreshLink) {
                     finish();
                     return;
                 }
-                showError();
+                leaveOrShowError();
             }
         });
         view.setPlayer(live ? new ForwardingPlayer(player) {
@@ -395,6 +408,32 @@ public final class NativePlayerActivity extends Activity {
             ? R.string.native_playback_unmute : R.string.native_playback_mute));
     }
 
+    /** A channel that was playing and dropped: open it again a few times before giving up. */
+    private boolean reconnectLive() {
+        if (!live || !started || retryNeedsFreshLink || temporaryEntry != null || isFinishing()) return false;
+        if (playingSince > 0 && android.os.SystemClock.elapsedRealtime() - playingSince > 30_000) liveRetries = 0;
+        if (liveRetries >= 5) return false;
+        liveRetries++;
+        checkpointHandler.postDelayed(() -> {
+            if (player != null && !isFinishing() && !failed) prepareStream(stream);
+        }, 700L * liveRetries);
+        return true;
+    }
+
+    /** The page opens the stream in the second engine when this one cannot. */
+    private void leaveOrShowError() {
+        if (getIntent().getBooleanExtra("fallback", false) && !started) finish();
+        else showError();
+    }
+
+    /** Channel up or down: the page knows the list, so it opens the next channel. */
+    private void changeChannel(String direction) {
+        if (!live || isFinishing()) return;
+        zap = direction;
+        finish();
+        overridePendingTransition(0, 0);
+    }
+
     private void showError() {
         view.setCustomErrorMessage(getString(R.string.native_playback_failed));
         view.setUseController(false);
@@ -466,6 +505,20 @@ public final class NativePlayerActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (view != null && findViewById(R.id.native_controls).hasFocus()) view.showController();
+        if (live && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+            int code = event.getKeyCode();
+            boolean picture = view != null && !view.isControllerFullyVisible() && !controls.isDialogOpen();
+            if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_MEDIA_NEXT
+                || (picture && code == KeyEvent.KEYCODE_DPAD_UP)) {
+                changeChannel("up");
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_CHANNEL_DOWN || code == KeyEvent.KEYCODE_MEDIA_PREVIOUS
+                || (picture && code == KeyEvent.KEYCODE_DPAD_DOWN)) {
+                changeChannel("down");
+                return true;
+            }
+        }
         if (controls != null && controls.handleKeyEvent(event)) return true;
         return handleExitKey(event) || super.dispatchKeyEvent(event);
     }
@@ -539,7 +592,8 @@ public final class NativePlayerActivity extends Activity {
             .putExtra("position", savePosition ? position : 0)
             .putExtra("duration", savePosition ? duration : 0)
             .putExtra("played", playedMs()).putExtra("started", started)
-            .putExtra("ended", completed || (live && ended)).putExtra("failed", failed);
+            .putExtra("ended", completed || (live && ended)).putExtra("failed", failed)
+            .putExtra("zap", zap);
     }
 
     private long playedMs() {

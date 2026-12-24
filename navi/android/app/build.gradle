@@ -3,6 +3,8 @@ plugins {
 }
 
 def ffmpegBuildScript = rootProject.file('../scripts/build-media3-ffmpeg.sh')
+// Release: ARM boxes and phones. The emulator check in CI passes -PnaviAbis=x86_64.
+def naviAbis = (project.findProperty('naviAbis') ?: 'armeabi-v7a,arm64-v8a').split(',') as List
 def ffmpegOutput = layout.buildDirectory.dir('generated/media3Ffmpeg')
 
 android {
@@ -21,7 +23,7 @@ android {
         versionName naviVersion.getProperty('versionName')
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         ndk {
-            abiFilters 'armeabi-v7a', 'arm64-v8a'
+            abiFilters(*naviAbis)
         }
     }
 
@@ -72,11 +74,12 @@ configurations { hostedTestRuntime }
 tasks.register('buildMedia3Ffmpeg', Exec) {
     inputs.file ffmpegBuildScript
     inputs.property 'ndkVersion', android.ndkVersion
+    inputs.property 'abis', naviAbis.join(' ')
     inputs.property 'minSdk', android.defaultConfig.minSdk
     outputs.dir ffmpegOutput
     doFirst {
         commandLine 'bash', ffmpegBuildScript, android.ndkDirectory, android.defaultConfig.minSdk,
-            ffmpegOutput.get().asFile
+            ffmpegOutput.get().asFile, naviAbis.join(' ')
     }
 }
 tasks.named('preBuild').configure { dependsOn 'buildMedia3Ffmpeg' }

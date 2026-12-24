@@ -9,6 +9,7 @@
         android:id="@+id/native_player"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        app:show_buffering="when_playing"
         app:show_next_button="false"
         app:show_previous_button="false"
         app:show_subtitle_button="false" />
@@ -18,37 +19,73 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="top"
-        android:background="@drawable/navi_glass_bar"
+        android:background="@drawable/navi_player_shade"
         android:focusable="false"
-        android:orientation="horizontal"
+        android:orientation="vertical"
         android:padding="8dp"
         android:visibility="gone">
 
-        <ImageButton
-            android:id="@+id/native_back"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_gravity="center_vertical"
-            android:layout_marginEnd="8dp"
-            android:background="@drawable/navi_glass_icon"
-            android:clickable="true"
-            android:contentDescription="@string/native_playback_back"
-            android:focusable="true"
-            android:src="@drawable/native_back"
-            android:tint="@color/navi_glass_icon_tint" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/native_back"
+                style="@style/NativePlayerIcon"
+                android:contentDescription="@string/native_playback_back"
+                android:src="@drawable/native_back" />
+
+            <TextView
+                android:id="@+id/native_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFamily="@font/onest_semibold"
+                android:maxLines="1"
+                android:shadowColor="#CC000000"
+                android:shadowRadius="6"
+                android:textColor="#F2F7F5"
+                android:textSize="20sp" />
+
+            <ImageButton
+                android:id="@+id/native_channel_down"
+                style="@style/NativePlayerIcon"
+                android:contentDescription="@string/channel_down"
+                android:src="@drawable/native_channel_down"
+                android:visibility="gone" />
+
+            <ImageButton
+                android:id="@+id/native_channel_up"
+                style="@style/NativePlayerIcon"
+                android:contentDescription="@string/channel_up"
+                android:src="@drawable/native_channel_up"
+                android:visibility="gone" />
+
+            <ImageButton
+                android:id="@+id/native_mute"
+                style="@style/NativePlayerIcon"
+                android:contentDescription="@string/native_playback_mute" />
+        </LinearLayout>
 
         <HorizontalScrollView
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
+            android:layout_marginTop="6dp"
             android:descendantFocusability="afterDescendants"
             android:focusable="false"
-            android:scrollbars="horizontal">
+            android:scrollbars="none">
 
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp">
 
                 <Button
                     android:id="@+id/native_audio"
@@ -68,17 +105,5 @@
                     android:text="@string/native_playback_picture" />
             </LinearLayout>
         </HorizontalScrollView>
-
-        <ImageButton
-            android:id="@+id/native_mute"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_gravity="center_vertical"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/navi_glass_icon"
-            android:clickable="true"
-            android:contentDescription="@string/native_playback_mute"
-            android:focusable="true"
-            android:tint="@color/navi_glass_icon_tint" />
     </LinearLayout>
 </FrameLayout>

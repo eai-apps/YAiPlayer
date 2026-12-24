@@ -110,7 +110,7 @@ public final class NaviHttp {
 
     private static OkHttpClient client(Relay relay) {
         OkHttpClient.Builder builder = new OkHttpClient.Builder()
-            .connectTimeout(15, TimeUnit.SECONDS)
+            .connectTimeout(8, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .followRedirects(false)
             .followSslRedirects(false);

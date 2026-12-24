@@ -132,6 +132,9 @@ export function createAndroidNativePlaybackMessage(options: {
     captions: boolean;
     volume: number;
     audibleVolume: number;
+    engine?: 'mpv';
+    /** Leave a failed stream at once: the page opens it in the second engine. */
+    fallback?: boolean;
 }): string {
     const {
         playback,
@@ -143,6 +146,8 @@ export function createAndroidNativePlaybackMessage(options: {
         captions,
         volume,
         audibleVolume,
+        engine,
+        fallback,
     } = options;
     const extension = getPlaybackMediaExtensionFromUrl(playback.streamUrl);
     const path = decodeURIComponent(
@@ -167,6 +172,9 @@ export function createAndroidNativePlaybackMessage(options: {
         id,
         {
             url: playback.streamUrl,
+            title: (playback.title ?? '').slice(0, 300),
+            ...(engine ? { engine } : {}),
+            ...(fallback ? { fallback } : {}),
             hls: !dash && isHlsManifest(path, extension),
             dash,
             live,

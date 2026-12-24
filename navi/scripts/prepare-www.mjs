@@ -69,10 +69,41 @@ const copy = {
     },
 };
 
+/** Short names: the phone's tab bar and the TV rail show them under or beside the icons. */
+const nav = {
+    'en.json': ['Home', 'Sources', 'Favorites', 'Recent', 'Channels', 'Settings', 'Update', 'Radio', 'New', 'Welcome to YAiPlayer Navi'],
+    'ru.json': ['Главная', 'Источники', 'Избранное', 'Недавние', 'Каналы', 'Настройки', 'Обновить', 'Радио', 'Новинки', 'Добро пожаловать в YAiPlayer Navi'],
+    'de.json': ['Start', 'Quellen', 'Favoriten', 'Zuletzt', 'Sender', 'Optionen', 'Aktualisieren', 'Radio', 'Neu', 'Willkommen bei YAiPlayer Navi'],
+    'uk.json': ['Головна', 'Джерела', 'Обране', 'Недавні', 'Канали', 'Налаштування', 'Оновити', 'Радіо', 'Новинки', 'Ласкаво просимо до YAiPlayer Navi'],
+};
+
+/** Words the shared interface has no key for. English is the fallback of the other languages. */
+const words = {
+    'en.json': { OPENING: 'Opening…', FAILED: 'The stream did not start', LINK_FAILED: 'The provider gave no link', WATCH: 'Watch', RETRY: 'Try again', PAGE_PLAYER: 'Simple player', EXTERNAL: 'Another app' },
+    'ru.json': { OPENING: 'Открываю…', FAILED: 'Поток не запустился', LINK_FAILED: 'Провайдер не дал ссылку', WATCH: 'Смотреть', RETRY: 'Повторить', PAGE_PLAYER: 'Простой плеер', EXTERNAL: 'Другое приложение' },
+    'de.json': { OPENING: 'Wird geöffnet…', FAILED: 'Der Stream startet nicht', LINK_FAILED: 'Der Anbieter gab keinen Link', WATCH: 'Ansehen', RETRY: 'Erneut versuchen', PAGE_PLAYER: 'Einfacher Player', EXTERNAL: 'Andere App' },
+    'uk.json': { OPENING: 'Відкриваю…', FAILED: 'Потік не запустився', LINK_FAILED: 'Провайдер не дав посилання', WATCH: 'Дивитися', RETRY: 'Повторити', PAGE_PLAYER: 'Простий плеєр', EXTERNAL: 'Інший застосунок' },
+};
+
+function patchNavigation(name, data) {
+    const words = nav[name];
+    const shell = data.WORKSPACE?.SHELL;
+    if (!words || !shell) return;
+    [
+        shell.RAIL_DASHBOARD, shell.RAIL_SOURCES, shell.RAIL_GLOBAL_FAVORITES, shell.RAIL_GLOBAL_RECENT,
+        shell.RAIL_ALL_CHANNELS, shell.RAIL_SETTINGS, shell.SYNC_MENU, shell.RADIO, shell.RAIL_RECENTLY_ADDED,
+    ] = words;
+    shell.RAIL_RECENT = words[3];
+    if (data.HOME?.PLAYLISTS) data.HOME.PLAYLISTS.GLOBAL_FAVORITES = words[2];
+    if (data.WORKSPACE?.DASHBOARD?.WELCOME_TITLE) data.WORKSPACE.DASHBOARD.WELCOME_TITLE = words[9];
+}
+
 function patchLocale(name, text) {
     const next = copy[name];
-    if (!next) return text;
     const data = JSON.parse(text);
+    data.NAVI = words[name] ?? words['en.json'];
+    patchNavigation(name, data);
+    if (!next) return JSON.stringify(data);
     const settings = data.SETTINGS;
     if (settings) {
         settings.YAI_INFO_TITLE = next.title;
@@ -106,7 +137,7 @@ function walk(dir) {
         const raw = readFileSync(path);
         if (raw.includes(0)) continue;
         let text = clean(raw.toString('utf8'));
-        if (copy[name]) text = patchLocale(name, text);
+        if (/[\\/]i18n$/.test(dir) && name.endsWith('.json')) text = patchLocale(name, text);
         writeFileSync(path, text);
     }
 }

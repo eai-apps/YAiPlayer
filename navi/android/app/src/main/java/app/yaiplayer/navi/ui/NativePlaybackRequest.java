@@ -64,6 +64,8 @@ final class NativePlaybackRequest {
         Bundle headers = providerHeaders(request.get("headers"));
         return new Intent(context, NativePlayerActivity.class)
             .putExtra("url", stream.toString())
+            .putExtra("title", text(request.get("title")))
+            .putExtra("fallback", Boolean.TRUE.equals(request.get("fallback")))
             .putExtra("hls", hls)
             .putExtra("dash", dash)
             .putExtra("live", Boolean.TRUE.equals(request.get("live")))

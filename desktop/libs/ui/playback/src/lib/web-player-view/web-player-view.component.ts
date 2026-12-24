@@ -2,6 +2,7 @@ import { AndroidPlayerMenuActions } from './android-player-menu-actions';
 import { AndroidPlayerMenuComponent } from './android-player-menu.component';
 import { AndroidTvExternalPlayback } from './android-tv-external-playback';
 import { AndroidTvPlayback } from './android-tv-playback';
+import { AndroidNativeFirst } from './android-native-first';
 import type { FreshLivePlaybackResolver } from './android-native-playback-request';
 import { AudioDecodeNoticeDirective } from './audio-decode-notice.directive';
 import { SecondStreamFloatingDirective } from '../second-stream/second-stream-floating.directive';
@@ -26,6 +27,7 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 import {
     type PlaybackDiagnosticCode,
     type PlaybackFallbackRequest,
@@ -100,6 +102,7 @@ import {
         FullscreenProgrammePanelComponent,
         HtmlVideoPlayerComponent,
         MatButtonModule,
+        MatIconModule,
         AndroidPlayerMenuComponent,
         PlaybackDiagnosticPanelComponent,
         VjsPlayerComponent,
@@ -394,13 +397,24 @@ export class WebPlayerViewComponent implements OnDestroy {
         captions: this.showCaptions,
         surface: this.fullscreenSurface,
     });
+    /** Android shell: the full-screen player opens first (see the class). */
+    readonly nativeFirst = new AndroidNativeFirst({
+        native: this.androidPlayback,
+        playback: this.resolvedPlayback,
+        token: this.playbackApplicationToken,
+        live: this.resolvedIsLive,
+        startTime: this.effectiveStartTime,
+        captions: this.showCaptions,
+        surface: this.fullscreenSurface,
+    });
     private readonly ownership = createWebPlayerApplicationOwnership({
         sourceRevision: this.playbackSourceRevisionToken,
         token: this.playbackApplicationToken,
         binding: this.activeBinding,
         selectedPlayer: this.selectedPlayer,
         isLive: this.resolvedIsLive,
-        renderable: () => !this.sourceSniff.busy(),
+        renderable: () =>
+            !this.sourceSniff.busy() && !this.nativeFirst.active(),
         suspended: this.androidPlayback.suspended,
         handoff: this.applicationHandoff,
     });

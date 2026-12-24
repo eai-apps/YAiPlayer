@@ -63,6 +63,23 @@ final class NativePlayerControls {
         updatePicture();
     }
 
+    /** The channel or film name, and channel buttons while a live channel plays. */
+    void setTitle(String text, boolean live, java.util.function.Consumer<String> changeChannel) {
+        android.widget.TextView title = activity.findViewById(R.id.native_title);
+        title.setText(text == null ? "" : text);
+        title.setVisibility(text == null || text.isEmpty() ? View.GONE : View.VISIBLE);
+        View up = activity.findViewById(R.id.native_channel_up);
+        View down = activity.findViewById(R.id.native_channel_down);
+        up.setVisibility(live ? View.VISIBLE : View.GONE);
+        down.setVisibility(live ? View.VISIBLE : View.GONE);
+        up.setOnClickListener(button -> changeChannel.accept("up"));
+        down.setOnClickListener(button -> changeChannel.accept("down"));
+    }
+
+    boolean isDialogOpen() {
+        return dialog != null;
+    }
+
     void updateTracks(Tracks tracks) {
         if (failed) return;
         audio.setEnabled(supportedTracks(tracks, C.TRACK_TYPE_AUDIO) > 0);

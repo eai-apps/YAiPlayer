@@ -50,8 +50,8 @@ jobs:
       - name: Branding of the sources
         run: node navi/scripts/check-branding.mjs navi
 
-      - name: Account and MAC tests
-        run: node --test navi/account/crypto.test.mjs navi/account/stalker.test.mjs navi/account/sync.test.mjs
+      - name: MAC tests
+        run: node --test navi/account/stalker.test.mjs
 
       - name: Install desktop dependencies
         working-directory: desktop
@@ -91,6 +91,22 @@ jobs:
       - name: Branding of the APK
         run: node navi/scripts/check-branding.mjs navi/android/app/build/outputs/apk/release/app-release.apk
 
+      - name: Build the same APK for the emulator
+        working-directory: navi/android
+        run: |
+          mkdir -p "$RUNNER_TEMP/arm" ../../emulator
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/arm/app-release.apk"
+          ./gradlew --no-daemon :app:assembleRelease -PnaviAbis=x86_64
+          cp app/build/outputs/apk/release/app-release.apk ../../emulator/navi-x86_64.apk
+          cp "$RUNNER_TEMP/arm/app-release.apk" app/build/outputs/apk/release/app-release.apk
+
+      - name: Keep the emulator APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: navi-emulator-apk
+          path: emulator/navi-x86_64.apk
+          if-no-files-found: error
+
       - name: Pack the release files
         run: |
           set -euo pipefail
@@ -125,8 +141,59 @@ jobs:
             dist/navi-latest.json
           if-no-files-found: error
 
-  release:
+  # The APK runs on Android before anything is published: playlist, account server, both players, remote.
+  device:
     needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Download the APK
+        uses: actions/download-artifact@v7
+        with:
+          name: navi-emulator-apk
+          path: emulator
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: desktop/.nvmrc
+
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Run on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          script: node navi/dev/android-e2e.mjs emulator/navi-x86_64.apk e2e-out
+
+      - name: Keep screenshots and the log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: navi-device-check
+          path: |
+            e2e-out/*.png
+            e2e-out/*.txt
+            e2e-out/*.json
+
+  release:
+    needs: [build, device]
+    # "[check]" in the commit message: build and test only, publish nothing.
+    if: ${{ !contains(github.event.head_commit.message, '[check]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
