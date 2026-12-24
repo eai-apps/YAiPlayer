@@ -46,7 +46,8 @@ build_abi() (
     mkdir -p "$work/$abi" "$libs"
     cd "$work/$abi"
 
-    "$ffmpeg/configure" --target-os=android --enable-cross-compile --arch="$arch" --cpu="$cpu" \
+    # The second player (libmpv) packs its own libavcodec.so: equal names would replace one another in the APK.
+    "$ffmpeg/configure" --build-suffix=_exo --target-os=android --enable-cross-compile --arch="$arch" --cpu="$cpu" \
         --cc="$toolchain/$target$api-clang" --ar="$toolchain/llvm-ar" \
         --ranlib="$toolchain/llvm-ranlib" --nm="$toolchain/llvm-nm" --strip="$toolchain/llvm-strip" \
         --libdir="$libs" --incdir="$PWD/include" --enable-shared --disable-static --disable-autodetect --disable-symver \
@@ -58,7 +59,7 @@ build_abi() (
 
     "$toolchain/$target$api-clang++" -std=c++11 -shared -fPIC -fvisibility=hidden \
         -static-libstdc++ -Wl,--no-undefined -Wl,-soname,libffmpegJNI.so \
-        -I "$PWD/include" "$work/ffmpeg_jni.cc" -L "$libs" -lavcodec -lswresample -lavutil -llog \
+        -I "$PWD/include" "$work/ffmpeg_jni.cc" -L "$libs" -lavcodec_exo -lswresample_exo -lavutil_exo -llog \
         -o "$libs/libffmpegJNI.so"
 )
 
