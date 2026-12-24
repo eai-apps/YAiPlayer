@@ -24,6 +24,14 @@ function shot(name) {
     writeFileSync(join(out, `${String(++shots).padStart(2, '0')}-${name}.png`), png);
 }
 
+/** Artifacts cannot always be fetched: a small picture goes into the log itself. */
+function shotToLog(name) {
+    shot(name);
+    const file = join(out, `${String(shots).padStart(2, '0')}-${name}.png`);
+    const small = execFileSync('ffmpeg', ['-loglevel', 'quiet', '-i', file, '-vf', 'scale=960:-1', '-q:v', '7', '-f', 'mjpeg', 'pipe:1'], { maxBuffer: 8 << 20 }).toString('base64');
+    for (let i = 0; i < small.length; i += 4000) console.log(`SHOT ${name} ${small.slice(i, i + 4000)}`);
+}
+
 async function step(name, run) {
     const started = Date.now();
     try {
@@ -230,7 +238,7 @@ async function toList() {
 async function tap(pattern, what, ms = 40_000, wake = () => {}) {
     await until(() => {
         const node = [...screenXml().matchAll(/<node [^>]*>/g)].map(([tag]) => tag).find((tag) =>
-            /enabled="true"/.test(tag) && pattern.test(/ text="([^"]*)"/.exec(tag)?.[1] ?? ''));
+            /enabled="true"/.test(tag) && (pattern.test(/ text="([^"]*)"/.exec(tag)?.[1] ?? '') || pattern.test(/ content-desc="([^"]*)"/.exec(tag)?.[1] ?? '')));
         const at = node && /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node);
         if (!at) {
             wake();
@@ -396,6 +404,8 @@ try {
     await step('кнопки плеера', async () => {
         clearNotices();
         await until(() => screenXml().includes(names[1]), 'no channel name in the player', 40_000);
+        if (!screenXml().includes(names[1])) key(23);
+        shotToLog('player-phone');
     });
     await step('назад к списку', async () => {
         if (!top().includes('MainActivity')) key(4);
@@ -413,7 +423,7 @@ try {
         // Reading the screen takes seconds here, so they may be gone again by the time of the press.
         await until(async () => {
             if (top().includes('MpvPlayerActivity')) return true;
-            await tap(/^MPV$/i, 'button MPV', 30_000, () => sh('input tap 540 700')).catch(() => {});
+            await tap(/^(Open in MPV|Открыть в MPV)$/i, 'button MPV', 30_000, () => sh('input tap 540 300')).catch(() => {});
             for (let i = 0; i < 8 && !top().includes('MpvPlayerActivity'); i++) await wait(2000);
             return top().includes('MpvPlayerActivity');
         }, 'MpvPlayerActivity after the press', 150_000);
@@ -504,6 +514,22 @@ try {
         }
         if (seen.size < 3) throw new Error([...seen].join(' | '));
         return [...seen].join(' | ');
+    });
+    await step('телевизор: плеер', async () => {
+        await toList();
+        await press(names[1]);
+        await until(() => /NativePlayerActivity|MpvPlayerActivity/.test(top()), 'player', 45_000);
+        await playing();
+        key(23);
+        await wait(1200);
+        shotToLog('player-tv');
+        // One press of Back leaves the player, two more reach the question about leaving the app.
+        key(4);
+        await inPlayer('MainActivity');
+        await wait(1500);
+        key(4);
+        await until(() => page(`!!document.activeElement?.closest('.app-rail')`), 'the menu after Back', 8000);
+        shotToLog('menu-tv');
     });
     if (next) await step('приложение обновляет себя само', () => updateItself(1000));
     }

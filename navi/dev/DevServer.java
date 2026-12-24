@@ -34,6 +34,7 @@ public class DevServer {
         HttpFetcher fetcher = new HttpFetcher();
         WebBackend backend = new WebBackend(fetcher, "/api", args.length < 5 ? null : new EpgService(
             new PipeSql(new File(args[4]), new File(args[5])), fetcher, 1000));
+        backend.withIcons(new app.yaiplayer.navi.backend.epg.IconService(fetcher, new File(args.length < 6 ? "/tmp/navi/icons.tsv" : args[5] + ".icons"), 0));
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         server.setExecutor(Executors.newCachedThreadPool());
         server.createContext("/", exchange -> {

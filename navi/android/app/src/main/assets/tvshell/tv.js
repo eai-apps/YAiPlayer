@@ -250,6 +250,8 @@
             var el = nodes[i];
             if (el === exclude || !el.isConnected) continue;
             if (el.tagName === 'INPUT' && el.type === 'hidden') continue;
+            // A mouse drags the edge of a column; for a remote it is a stop that does nothing.
+            if (el.classList.contains('resize-handle') || el.getAttribute('role') === 'separator') continue;
             var r = el.getBoundingClientRect();
             if (!inView(r)) continue;
             if (!lazy && !qualifies(el)) continue;
@@ -784,6 +786,18 @@
             reach.top = reach.right = reach.bottom = reach.left = 0;
             if (heldBar) heldBar.removeAttribute('inert');
         }
+        if (next && exclude && (dir === 'up' || dir === 'down')) {
+            // The menu is one column: Up and Down never leave it, however far its last entry is.
+            var column = exclude.closest('.app-rail');
+            if (column && !column.contains(next.el)) {
+                next = findNext(dir, src, column, exclude);
+                if (!next) return true;
+            } else if (!column && !shellBar(exclude) && !beamsOverlap(dir, src, next.rect)) {
+                // Past the end of a list the nearest thing may stand in another column: not where the viewer looks.
+                var own = scrollableAncestor(exclude, dir);
+                if (own !== scrollableAncestor(next.el, dir)) next = null;
+            }
+        }
         // Down from the page's last control goes to Save, not across into the settings nav.
         var barPage = heldBar && heldBar.closest('main');
         if (barPage && next && exclude && barPage.contains(exclude) && !barPage.contains(next.el)) next = null;
@@ -1001,6 +1015,8 @@
         if (tag === 'TEXTAREA') return caretCanMove(el, dir);
         if (el.isContentEditable) return true; // no value/selection to inspect
         if (role === 'slider') return horizontal;
+        // The source list leaves its keys to a search field the TV does not show.
+        if (el.closest('app-source-row')) return false;
         if (el.closest('[role="menu"],[role="menubar"],[role="listbox"],mat-option,.mat-mdc-autocomplete-panel')) return !horizontal || !!el.closest('[role="menubar"]');
         if (el.closest('.mat-mdc-slider,mat-slider')) return horizontal;
         if (el.closest('[data-tv-passthrough]')) return true;
@@ -1230,6 +1246,7 @@
                 } else toggleFullscreen(active);
                 return;
             }
+            if (active.closest && active.closest('.app-rail')) leaveRail(active);
             var catItem = active.closest && active.closest('.category-item');
             if (catItem && liveRoute(location.pathname)) {
                 focusChannelsAfterCategory(active);
@@ -1266,10 +1283,11 @@
             }
             // Android's DPAD_CENTER maps to Enter. Native checkboxes/radios only activate
             // with Space in a browser, so handle OK explicitly and prevent form submission.
-            if (active.classList.contains('epg-guide-row__block') || (active.tagName === 'INPUT' && /^(checkbox|radio)$/.test(active.type)) || active.hasAttribute(MADE_FOCUSABLE)) {
+            if (active.classList.contains('epg-guide-row__block') || (active.tagName === 'INPUT' && /^(checkbox|radio)$/.test(active.type)) || active.hasAttribute(MADE_FOCUSABLE) || active.matches('app-source-row')) {
                 event.preventDefault();
                 event.stopImmediatePropagation();
-                active.click();
+                // A source row listens on the box inside its host element.
+                (active.matches('app-source-row') && active.querySelector('.source-row') || active).click();
             }
             return;
         }
@@ -1347,7 +1365,88 @@
         }
     }
 
+    /** A choice in the menu closes it at once, and the remote goes on in the page that opens. */
+    var RAIL_CLOSED = 'navi-rail-closed';
+    function showVersion() {
+        var foot = document.querySelector('.app-rail .rail-footer');
+        var version = window.__NAVI_VERSION__;
+        if (foot && version && foot.getAttribute('data-version') !== version) foot.setAttribute('data-version', version);
+    }
+    function leaveRail(link) {
+        var root = document.documentElement;
+        var from = location.pathname;
+        var started = performance.now(), lastCount = -1, keys = keyPresses;
+        root.classList.add(RAIL_CLOSED);
+        (function settle() {
+            var active = document.activeElement;
+            var waited = performance.now() - started;
+            var overlay = document.querySelector('.cdk-overlay-pane [role="dialog"],.cdk-overlay-pane [role="menu"],mat-dialog-container');
+            if (overlay || (active && active !== document.body && !active.closest('.app-rail'))) return root.classList.remove(RAIL_CLOSED);
+            var content = contentScope(document);
+            var count = content ? candidates(content, null, true).length : 0;
+            var ready = waited > 200 && count > 0 && count === lastCount && (location.pathname !== from || waited > 500);
+            lastCount = count;
+            if (ready && enterPage(content)) return root.classList.remove(RAIL_CLOSED);
+            if (waited > 4000 || keyPresses > keys + 1) return root.classList.remove(RAIL_CLOSED);
+            setTimeout(settle, 90);
+        })();
+    }
+
+    /** Where the remote starts on a page: what is chosen there, else its first row, card or button. */
+    function enterPage(content) {
+        var first = content.querySelector('.channel-list-item.active .channel-content,.settings-nav .is-active,.category-item.selected,' +
+            '.nav-item.active,.nav-item.is-active,[aria-current="page"],.source-row__body[aria-current],.source-row__body');
+        if (first && isVisible(first) && ensureFocusable(first) && qualifies(first)) {
+            setFocus(first, { silent: true });
+            return true;
+        }
+        lastRect = null;
+        return focusFirst(content);
+    }
+
+    /** The menu's current section: Back from a page comes here, and from here it leaves the app. */
+    function enterRail() {
+        var link = document.querySelector('.app-rail .is-active') || document.querySelector('.app-rail a[href],.app-rail button');
+        if (!link || !isVisible(link)) return false;
+        setFocus(link, { silent: true });
+        return true;
+    }
+
     // --------------------------------------------------------- public API
+    /** The channel on screen as the list shows it: for the card of the full-screen player. */
+    api.nowPlaying = function () {
+        var row = document.querySelector('.channel-list-item.active');
+        if (!row) return null;
+        var text = function (selector) {
+            var node = row.querySelector(selector);
+            return node ? node.textContent.trim() : '';
+        };
+        var times = row.querySelectorAll('.epg-time');
+        var logo = row.querySelector('img.channel-logo');
+        return {
+            title: text('.channel-name'),
+            programme: times.length ? text('.epg-title') : '',
+            start: times.length > 1 ? times[0].textContent.trim() : '',
+            stop: times.length > 1 ? times[1].textContent.trim() : '',
+            logo: logo && logo.style.display !== 'none' ? logo.src : ''
+        };
+    };
+
+    /** The archive button of the player: the programme list of the channel that was on. */
+    api.openArchive = function () {
+        var tries = 0;
+        (function find() {
+            var list = document.querySelector('.epg--inline .epg-list button,.epg--inline [role="button"],.epg--inline button.program,app-epg-list button,app-epg-list [tabindex]');
+            if (list && isVisible(list)) {
+                if (!touchLayout) focusFirst(list.closest('.epg--inline,app-epg-list') || document);
+                return;
+            }
+            if (++tries < 12) return setTimeout(find, 250);
+            var guide = document.querySelector('[data-test-id="epg-guide-toggle"],[data-test-id="open-epg-guide"]');
+            if (guide) guide.click();
+        })();
+    };
+
     api.move = function (dir) {
         return move(dir);
     };
@@ -1399,18 +1498,24 @@
             lastRect = rectOf(active);
             if (!touchLayout && focusFirst(null, active)) return true;
         }
-        // The app's own page-level Back lives in the workspace header. Match it by its
-        // stable hooks (component class and the test id upstream relies on), not by the
-        // aria-label, which is translated and overridden on detail pages.
-        var headerBack = document.querySelector('[data-tv-back],.header-back,[data-test-id="workspace-header-back"]');
-        if (headerBack && isVisible(headerBack) && !isDisabled(headerBack)) {
+        // A film, a series or another page of its own registers Back in the header. Without one the
+        // header offers the browser's history: every section walked through before, one press each.
+        // The remote's Back never goes that way.
+        var headerBack = document.querySelector('[data-tv-back],[data-test-id="workspace-header-back"]:not([data-history])');
+        if (headerBack && isVisible(headerBack) && !isDisabled(headerBack) && !/^\/workspace\/settings/.test(location.pathname)) {
             headerBack.click();
             scheduleRefocus();
             return true;
         }
-        if (canGoBackInApp()) {
-            history.back(); // popstate decrements the fallback counter
-            scheduleRefocus();
+        var home = '/workspace/dashboard';
+        if (touchLayout) {
+            // Phone: any section goes to the first one, and from there out.
+            var first = document.querySelector('.app-rail a[href$="' + home + '"]');
+            if (first && location.pathname.indexOf(home) !== 0) {
+                first.click();
+                return true;
+            }
+        } else if (!(active && active.closest('.app-rail')) && enterRail()) {
             return true;
         }
         var now = Date.now();
@@ -2165,6 +2270,7 @@
             var rendered = !document.getElementById('initial-splash') && (!root || root.childElementCount > 0);
             if (!rendered) return;
             clearInterval(readyTimer);
+            if (!touchLayout) setInterval(showVersion, 3000);
             native('onReady', location.href);
             // The shell kept the screen on through the splash and stops at onReady: a player
             // that started before (a restored route) says so right after.

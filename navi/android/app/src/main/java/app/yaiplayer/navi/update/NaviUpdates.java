@@ -266,7 +266,30 @@ public final class NaviUpdates {
         if (!got.equals(manifest.sha256)) throw new IOException("sha256");
     }
 
+    private static File lastFile;
+
+    /** Android's ordinary install window with the downloaded file. */
+    private static boolean openInstaller(Context context) {
+        File file = lastFile;
+        if (file == null || !file.isFile()) return false;
+        try {
+            Uri uri = androidx.core.content.FileProvider.getUriForFile(context, context.getPackageName() + ".updates", file);
+            context.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION));
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** These phones turn away an update that an app installs over itself; their own window accepts the same file. */
+    private static boolean needsWindow() {
+        return Build.MANUFACTURER.matches("(?i)xiaomi|redmi|poco");
+    }
+
     private static void install(Context context, File file) throws IOException {
+        lastFile = file;
+        if (needsWindow() && openInstaller(context)) return;
         listenForStatus(context);
         PackageInstaller installer = context.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
@@ -311,6 +334,8 @@ public final class NaviUpdates {
                         status = PackageInstaller.STATUS_FAILURE;
                     }
                 }
+                if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED
+                    && openInstaller(received)) return;
                 if (status == PackageInstaller.STATUS_FAILURE_ABORTED) publishLater("available", found, null);
                 else if (status != PackageInstaller.STATUS_SUCCESS)
                     publishLater("error", found, received.getString(R.string.update_install_failed));

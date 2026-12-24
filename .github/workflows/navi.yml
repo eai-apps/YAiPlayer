@@ -130,6 +130,7 @@ jobs:
               'sha256': hashlib.sha256(apk).hexdigest(),
               'size': len(apk),
               'added': notes.get('added', []),
+              'changed': notes.get('changed', []),
               'fixed': notes.get('fixed', []),
           }
           pathlib.Path('dist/navi-latest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')

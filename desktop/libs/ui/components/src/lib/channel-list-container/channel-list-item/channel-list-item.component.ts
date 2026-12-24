@@ -26,6 +26,7 @@ import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import { favoriteIcon } from '../../app-icons/app-icons';
 import { isM3uChannelListFastPathEnabled } from '../epg-enrichment.util';
 import { VisibleEpgKeys } from '../visible-epg-keys';
+import { shellChannelIcon } from './shell-channel-icons';
 
 @Component({
     selector: 'app-channel-list-item',
@@ -203,11 +204,22 @@ export class ChannelListItemComponent {
         this.contextMenuRequested.emit(event);
     }
 
+    /** The playlist's picture; without one, or when it is dead, the shell's reserve. */
+    protected readonly shownLogo = computed(() => {
+        const own = this.logo();
+        if (own && !this.logoFailed()) return own;
+        return shellChannelIcon(this.name());
+    });
+    protected readonly reserveFailed = signal('');
+
     showLogoFallback(): boolean {
-        return !this.logo() || this.logoFailed();
+        const shown = this.shownLogo();
+        return !shown || shown === this.reserveFailed();
     }
 
     onLogoError(): void {
-        this.logoFailed.set(true);
+        const shown = this.shownLogo();
+        if (shown && shown !== this.logo()) this.reserveFailed.set(shown);
+        else this.logoFailed.set(true);
     }
 }

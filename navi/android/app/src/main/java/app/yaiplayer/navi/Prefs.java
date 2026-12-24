@@ -79,6 +79,15 @@ public class Prefs {
         prefs.edit().putInt(KEY_LAYOUT_WIDTH, width).apply();
     }
 
+    /** Share of the screen kept free at every edge of a TV, in percent. */
+    public int edgePercent() {
+        return Math.max(0, Math.min(8, prefs.getInt("edgePercent", 4)));
+    }
+
+    public void setEdgePercent(int percent) {
+        prefs.edit().putInt("edgePercent", percent).apply();
+    }
+
     public boolean nativePlayback() {
         return prefs.getBoolean(KEY_NATIVE_PLAYBACK, true);
     }

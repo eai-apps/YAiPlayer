@@ -103,4 +103,23 @@
         <item>16:9</item>
         <item>4:3</item>
     </string-array>
+    <string name="player_now">Сейчас</string>
+    <string name="player_seek">Перемотка</string>
+    <string name="player_archive">Архив и телепрограмма</string>
+    <string name="player_starting">Запускаю…</string>
+    <string name="player_second">Пробую второй плеер…</string>
+    <string name="player_reconnecting">Восстанавливаю связь…</string>
+    <string name="player_rewind">Назад 10 секунд</string>
+    <string name="player_forward">Вперёд 10 секунд</string>
+    <string name="player_play">Пуск и пауза</string>
+    <string name="player_live">Эфир</string>
+    <string name="edges_title">Края экрана</string>
+    <string name="edges_hint">Если телевизор обрезает края, выберите отступ больше.</string>
+    <string name="edges_none">Без отступа</string>
+    <string name="edges_small">Небольшой</string>
+    <string name="edges_normal">Обычный</string>
+    <string name="edges_wide">Большой</string>
+    <string name="log_title">Отчёт об ошибке</string>
+    <string name="log_hint">Наведите камеру телефона в той же сети Wi-Fi и отправьте открывшийся текст разработчику.</string>
+    <string name="log_no_network">Приставка не в сети, отчёт передать нельзя.</string>
 </resources>

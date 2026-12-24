@@ -185,4 +185,23 @@
     <string name="channel_down">Previous channel</string>
     <string name="engine_mpv_short" translatable="false">MPV</string>
     <string name="engine_exo_short" translatable="false">ExoPlayer</string>
+    <string name="player_now">Now</string>
+    <string name="player_seek">Seek</string>
+    <string name="player_archive">Archive and guide</string>
+    <string name="player_starting">Video starts…</string>
+    <string name="player_second">Trying the second player…</string>
+    <string name="player_reconnecting">Reconnecting…</string>
+    <string name="player_rewind">Rewind 10 s</string>
+    <string name="player_forward">Forward 10 s</string>
+    <string name="player_play">Play or pause</string>
+    <string name="player_live">Live</string>
+    <string name="edges_title">Screen edges</string>
+    <string name="edges_hint">If the TV cuts the edges off, choose a wider margin.</string>
+    <string name="edges_none">No margin</string>
+    <string name="edges_small">Small</string>
+    <string name="edges_normal">Normal</string>
+    <string name="edges_wide">Wide</string>
+    <string name="log_title">Problem report</string>
+    <string name="log_hint">Scan the code with a phone in the same Wi-Fi network and send the text to the developer.</string>
+    <string name="log_no_network">The box has no network, so the report cannot be passed on.</string>
 </resources>

@@ -340,7 +340,7 @@ public final class EpgService {
     }
 
     /** Guides come plain, as .gz or as .zip, whatever the address says. */
-    private static InputStream document(InputStream raw) throws IOException {
+    static InputStream document(InputStream raw) throws IOException {
         InputStream in = new BufferedInputStream(raw, 64 * 1024);
         in.mark(4);
         int first = in.read();

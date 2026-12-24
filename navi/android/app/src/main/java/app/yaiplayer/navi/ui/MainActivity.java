@@ -238,6 +238,7 @@ public class MainActivity extends ComponentActivity {
         }
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         root.addView(webView, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        applyEdges();
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -252,7 +253,7 @@ public class MainActivity extends ComponentActivity {
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
         s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setUserAgentString(s.getUserAgentString() + " YAiPlayer-Navi/" + versionName());
-        webView.setBackgroundColor(Color.BLACK);
+        webView.setBackgroundColor(0xFF040E0B);
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
         webView.setWebViewClient(new WebViewClient() {
@@ -392,6 +393,7 @@ public class MainActivity extends ComponentActivity {
                 if (message.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
                     lastConsoleError = DiagnosticRedactor.redact(message.message() + " (" + message.sourceId() + ":" + message.lineNumber() + ")");
                     Log.w(ShellApp.TAG, "[console] " + lastConsoleError);
+                    NaviLog.add("page: " + lastConsoleError);
                     // A bundle this engine cannot parse: show the diagnostics now rather than after the timeout.
                     if (!pageReady && message.message().startsWith("Uncaught SyntaxError")) {
                         handler.removeCallbacks(readyWatchdog);
@@ -443,6 +445,14 @@ public class MainActivity extends ComponentActivity {
 
     private boolean isDebugBuild() {
         return (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+    }
+
+    static String appVersion(android.content.Context context) {
+        try {
+            return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return "?";
+        }
     }
 
     private String versionName() {
@@ -1009,6 +1019,38 @@ public class MainActivity extends ComponentActivity {
         return true;
     }
 
+    private static boolean archiveNext;
+
+    /** What the page's channel list shows for the channel on screen: the player card has no guide of its own. */
+    static void nowPlaying(java.util.function.Consumer<java.util.Map<?, ?>> answer) {
+        MainActivity activity = shown.get();
+        if (activity == null || activity.webView == null || !activity.pageReady) return;
+        activity.webView.evaluateJavascript("window.__tvShell && window.__tvShell.nowPlaying ? window.__tvShell.nowPlaying() : null", raw -> {
+            try {
+                Object parsed = app.yaiplayer.navi.backend.Json.parse(raw);
+                if (parsed instanceof java.util.Map<?, ?>) answer.accept((java.util.Map<?, ?>) parsed);
+            } catch (RuntimeException ignored) {
+                // The card shows the name alone.
+            }
+        });
+    }
+
+    /** The player closes and the page opens the guide with the archive of this channel. */
+    static void openArchiveNext() {
+        archiveNext = true;
+    }
+
+    /** The picture may be cut at the edges of a TV: the page is drawn inside them. */
+    private void applyEdges() {
+        if (webView == null) return;
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) webView.getLayoutParams();
+        int across = Edges.horizontal(this);
+        int along = Edges.vertical(this);
+        if (params.leftMargin == across && params.topMargin == along) return;
+        params.setMargins(across, along, across, along);
+        webView.setLayoutParams(params);
+    }
+
     static void changeHeldChannel(HeldPlayer player, String direction) {
         MainActivity activity = shown.get();
         if (activity == null || activity.heldPlayer != player) return;
@@ -1481,6 +1523,7 @@ public class MainActivity extends ComponentActivity {
         acceptSettingsPairing(getIntent());
         resumed = true;
         updatePresentation();
+        applyEdges();
         // The device settings may have changed it.
         ShellApp.setPlayerEngine(prefs.playerEngine());
         if (webView != null && pageReady && !loadsRemotePage()) js("window.__NAVI_ENGINE__='" + prefs.playerEngine() + "'");
@@ -1589,6 +1632,10 @@ public class MainActivity extends ComponentActivity {
                 deliverNativePlaybackCheckpoint();
             }
             if (webView != null) webView.requestFocus(View.FOCUS_DOWN);
+            if (archiveNext) {
+                archiveNext = false;
+                js("window.__tvShell && window.__tvShell.openArchive && window.__tvShell.openArchive()");
+            }
             return;
         }
         if (!fileChooser.onActivityResult(requestCode, resultCode, data)

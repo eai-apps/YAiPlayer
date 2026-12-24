@@ -193,6 +193,7 @@ public class SettingsActivity extends Activity {
         nativePlayback.setOnCheckedChangeListener((button, checked) -> prefs.setNativePlayback(checked));
         addPlayerEngine(nativePlayback);
         addUpdateCheck();
+        if (tvDevice) addEdges();
 
         // External player on playback error
         CompoundButton prompt = findViewById(R.id.prompt_external);
@@ -283,6 +284,40 @@ public class SettingsActivity extends Activity {
         group.setOnCheckedChangeListener((g, id) -> prefs.setPlayerEngine((String) g.findViewById(id).getTag()));
         parent.addView(heading, at);
         parent.addView(group, at + 1);
+    }
+
+    /** How much of the screen this TV cuts off differs from set to set. */
+    private void addEdges() {
+        View anchor = findViewById(R.id.width_group);
+        if (anchor == null || !(anchor.getParent() instanceof LinearLayout)) return;
+        LinearLayout parent = (LinearLayout) anchor.getParent();
+        int at = parent.indexOfChild(anchor) + 1;
+        TextView heading = new TextView(this, null, 0, R.style.SettingsSection);
+        heading.setText(R.string.edges_title);
+        heading.setPadding(0, (int) (20 * getResources().getDisplayMetrics().density), 0, 0);
+        TextView hint = new TextView(this, null, 0, R.style.SettingsHint);
+        hint.setText(R.string.edges_hint);
+        RadioGroup group = new RadioGroup(this);
+        int[] percents = { 0, 2, 4, 6 };
+        int[] labels = { R.string.edges_none, R.string.edges_small, R.string.edges_normal, R.string.edges_wide };
+        for (int i = 0; i < percents.length; i++) {
+            RadioButton option = choice(labels[i]);
+            option.setTag(percents[i]);
+            group.addView(option, new RadioGroup.LayoutParams(RadioGroup.LayoutParams.MATCH_PARENT, RadioGroup.LayoutParams.WRAP_CONTENT));
+            if (percents[i] == prefs.edgePercent()) group.check(option.getId());
+        }
+        View root = findViewById(R.id.settings_root);
+        Runnable apply = () -> {
+            if (root != null) root.setPadding(Edges.horizontal(this), Edges.vertical(this), Edges.horizontal(this), Edges.vertical(this));
+        };
+        apply.run();
+        group.setOnCheckedChangeListener((g, id) -> {
+            prefs.setEdgePercent((Integer) g.findViewById(id).getTag());
+            apply.run();
+        });
+        parent.addView(heading, at);
+        parent.addView(hint, at + 1);
+        parent.addView(group, at + 2);
     }
 
     private RadioButton choice(int label) {

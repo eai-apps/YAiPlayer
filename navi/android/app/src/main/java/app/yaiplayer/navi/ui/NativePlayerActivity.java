@@ -7,7 +7,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.KeyEvent;
 import android.view.WindowManager;
-import android.widget.ImageButton;
 
 import androidx.annotation.OptIn;
 import androidx.core.view.WindowCompat;
@@ -57,7 +56,11 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
     private MediaSession mediaSession;
     private NativePlayerView view;
     private NativePlayerControls controls;
-    private ImageButton muteButton;
+    private PlayerPanel panel;
+    private long startSince;
+    private int lastFrames;
+    private long frozenSince;
+    private long stalledSince;
     private float nativeVolume;
     private float audibleVolume;
     private PlaybackStatsListener stats;
@@ -116,8 +119,10 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
         setContentView(R.layout.activity_native_player);
         view = findViewById(R.id.native_player);
         if (savedState != null) view.setPictureMode(savedState.getInt("pictureMode"));
-        controls = new NativePlayerControls(this, view);
-        muteButton = findViewById(R.id.native_mute);
+        panel = new PlayerPanel(this, panelHost, getString(R.string.engine_exo_short));
+        ((android.view.ViewGroup) findViewById(R.id.native_root)).addView(panel);
+        controls = new NativePlayerControls(this, view, panel);
+        view.setOnClickListener(picture -> panel.toggle());
         readRequest();
         if (savedState != null) {
             nativeVolume = savedState.getFloat("volume", nativeVolume);
@@ -138,17 +143,8 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
                 return;
             }
         }
-        muteButton.setOnClickListener(button -> {
-            if (player == null) return;
-            nativeVolume = nativeVolume == 0f ? audibleVolume : 0f;
-            player.setVolume(nativeVolume);
-            updateMuteButton();
-            view.showController();
-        });
-        updateMuteButton();
-        view.setShowRewindButton(!live);
-        view.setShowFastForwardButton(!live);
-        view.requestFocus();
+        panel.muted(nativeVolume == 0f);
+        panel.open(getIntent().getStringExtra("title"), live, getString(R.string.engine_exo_short));
     }
 
     private boolean readStream() {
@@ -165,8 +161,6 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
         audibleVolume = nativeVolume > 0f ? nativeVolume : getIntent().getFloatExtra("audibleVolume", 0.5f);
         if (audibleVolume == 0f) audibleVolume = 0.5f;
         live = getIntent().getBooleanExtra("live", false);
-        controls.setTitle(getIntent().getStringExtra("title"), live, this::changeChannel);
-        controls.setSwitch(getCallingActivity() == null ? null : this::switchEngine);
         hls = getIntent().getBooleanExtra("hls", false);
         seedCaptions = getIntent().getBooleanExtra("captions", false);
         position = live ? 0 : getIntent().getLongExtra("position", 0);
@@ -247,11 +241,13 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
                 playingSince = isPlaying ? android.os.SystemClock.elapsedRealtime() : 0;
                 if (isPlaying) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                if (isPlaying) panel.busy(0);
             }
 
             @Override
             public void onRenderedFirstFrame() {
                 firstFrame = true;
+                panel.quality(player == null ? 0 : player.getVideoSize().height);
             }
 
             @Override
@@ -266,8 +262,17 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
             }
 
             @Override
+            public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+                panel.playing(playWhenReady);
+                panel.pin(!playWhenReady && started);
+            }
+
+            @Override
             public void onPlaybackStateChanged(int state) {
                 if (failed) return;
+                stalledSince = state == Player.STATE_BUFFERING ? android.os.SystemClock.elapsedRealtime() : 0;
+                if (state == Player.STATE_BUFFERING && started) panel.busy(R.string.player_reconnecting);
+                if (state == Player.STATE_READY) panel.busy(0);
                 if (state == Player.STATE_READY) {
                     if (lacksSoundOrPicture()) {
                         cannotDecode();
@@ -304,6 +309,7 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
                     cannotDecode();
                     return;
                 }
+                NaviLog.add("ExoPlayer: " + error.getErrorCodeName());
                 if (reconnectLive()) return;
                 failed = true;
                 if (retryNeedsFreshLink) {
@@ -329,7 +335,52 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
                 return getAvailableCommands().contains(command);
             }
         } : player);
+        startSince = android.os.SystemClock.elapsedRealtime();
         prepareStream(stream);
+        checkpointHandler.removeCallbacks(watchProgress);
+        checkpointHandler.postDelayed(watchProgress, 1000);
+    }
+
+    /** A stream that neither starts nor fails, or whose picture stands still, must not leave the viewer waiting. */
+    private final Runnable watchProgress = new Runnable() {
+        @Override
+        public void run() {
+            if (player == null || failed || waiting || isFinishing()) return;
+            checkpointHandler.postDelayed(this, 1000);
+            if (!player.getPlayWhenReady()) {
+                startSince = android.os.SystemClock.elapsedRealtime();
+                frozenSince = 0;
+                stalledSince = player.getPlaybackState() == Player.STATE_BUFFERING ? startSince : 0;
+                return;
+            }
+            long now = android.os.SystemClock.elapsedRealtime();
+            if (!started) {
+                if (now - startSince > (canHandOver() ? 8_000 : 25_000)) giveUp("no start");
+                return;
+            }
+            if (stalledSince > 0 && now - stalledSince > 12_000) {
+                stalledSince = now;
+                if (!reconnectLive()) giveUp("stalled");
+                return;
+            }
+            // The sound goes on and the picture does not: the box's decoder gave up without a word.
+            int frames = rendered(player.getVideoDecoderCounters());
+            boolean moving = !player.isPlaying() || frames != lastFrames
+                || !player.getCurrentTracks().isTypeSelected(C.TRACK_TYPE_VIDEO);
+            lastFrames = frames;
+            if (moving) frozenSince = 0;
+            else if (frozenSince == 0) frozenSince = now;
+            else if (now - frozenSince > 5_000 && canHandOver()) cannotDecode();
+        }
+    };
+
+    private void giveUp(String why) {
+        android.util.Log.i("NaviPlayer", why);
+        NaviLog.add("ExoPlayer: " + why);
+        if (canHandOver()) EngineMemory.remember(this, EngineMemory.key(getIntent()));
+        failed = true;
+        player.stop();
+        leaveOrShowError();
     }
 
     @Override
@@ -443,13 +494,85 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
         return tracks.containsType(type) && !tracks.isTypeSupported(type, true);
     }
 
-    private void updateMuteButton() {
-        boolean muted = nativeVolume == 0f;
-        muteButton.setImageResource(muted
-            ? android.R.drawable.ic_lock_silent_mode : android.R.drawable.ic_lock_silent_mode_off);
-        muteButton.setContentDescription(getString(muted
-            ? R.string.native_playback_unmute : R.string.native_playback_mute));
-    }
+    private final PlayerPanel.Host panelHost = new PlayerPanel.Host() {
+        @Override
+        public void togglePlay() {
+            if (player != null) player.setPlayWhenReady(!player.getPlayWhenReady());
+        }
+
+        @Override
+        public void seekBy(int seconds) {
+            if (player == null || live) return;
+            seekTo(player.getCurrentPosition() + seconds * 1000L);
+            panel.show(false);
+        }
+
+        @Override
+        public void seekTo(long to) {
+            if (player == null || live) return;
+            long length = player.getDuration();
+            player.seekTo(Math.max(0, length > 0 ? Math.min(to, length - 1000) : to));
+        }
+
+        @Override
+        public long positionMs() {
+            return player == null ? 0 : player.getCurrentPosition();
+        }
+
+        @Override
+        public long durationMs() {
+            return player == null ? 0 : Math.max(0, player.getDuration());
+        }
+
+        @Override
+        public void changeChannel(String direction) {
+            NativePlayerActivity.this.changeChannel(direction);
+        }
+
+        @Override
+        public void chooseAudio(android.view.View anchor) {
+            controls.showAudio(anchor);
+        }
+
+        @Override
+        public void chooseSubtitles(android.view.View anchor) {
+            controls.showSubtitles(anchor);
+        }
+
+        @Override
+        public Runnable quality(android.view.View anchor) {
+            return () -> controls.showQuality(anchor);
+        }
+
+        @Override
+        public Runnable picture(android.view.View anchor) {
+            return () -> controls.showPicture(anchor);
+        }
+
+        @Override
+        public Runnable engine() {
+            return getCallingActivity() == null ? null : NativePlayerActivity.this::switchEngine;
+        }
+
+        @Override
+        public void toggleMute() {
+            if (player == null) return;
+            nativeVolume = nativeVolume == 0f ? audibleVolume : 0f;
+            player.setVolume(nativeVolume);
+            panel.muted(nativeVolume == 0f);
+        }
+
+        @Override
+        public void openArchive() {
+            MainActivity.openArchiveNext();
+            finish();
+        }
+
+        @Override
+        public void leave() {
+            finish();
+        }
+    };
 
     /** A channel that was playing and dropped: open it again a few times before giving up. */
     private boolean reconnectLive() {
@@ -465,7 +588,7 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
 
     /** The page opens the stream in the second engine when this one cannot. */
     private void leaveOrShowError() {
-        if (!canHandOver() || started) {
+        if (!canHandOver()) {
             showError();
             return;
         }
@@ -500,6 +623,7 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
             return;
         }
         android.util.Log.i("NaviPlayer", "no sound or picture in this engine, handing over");
+        NaviLog.add("ExoPlayer: no sound or picture, MPV takes over");
         EngineMemory.remember(this, EngineMemory.key(getIntent()));
         if (!live || !hold()) finish();
     }
@@ -531,7 +655,7 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
     private static int rendered(androidx.media3.exoplayer.DecoderCounters counters) {
         if (counters == null) return 0;
         counters.ensureUpdated();
-        return counters.renderedOutputBufferCount;
+        return counters.renderedOutputBufferCount + counters.skippedOutputBufferCount + counters.droppedBufferCount;
     }
 
     /** The viewer wants the same stream in the other player. */
@@ -567,7 +691,8 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
         controls.dismiss();
         releaseMediaSession();
         releasePlayer();
-        findViewById(R.id.native_waiting).setVisibility(android.view.View.VISIBLE);
+        panel.pin(false);
+        panel.busy(failed || switchEngine ? R.string.player_second : R.string.player_starting);
         return true;
     }
 
@@ -599,12 +724,13 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
         played = 0;
         trackPreferences = null;
         readRequest();
-        updateMuteButton();
-        findViewById(R.id.native_waiting).setVisibility(android.view.View.GONE);
-        view.setUseController(true);
+        frozenSince = 0;
+        stalledSince = 0;
+        lastFrames = 0;
+        panel.muted(nativeVolume == 0f);
+        panel.open(getIntent().getStringExtra("title"), live, getString(R.string.engine_exo_short));
         openPlayer();
         resumePlayer();
-        view.showController();
         return true;
     }
 
@@ -619,8 +745,8 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
 
     private void showError() {
         view.setCustomErrorMessage(getString(R.string.native_playback_failed));
-        view.setUseController(false);
-        controls.showError();
+        panel.busy(0);
+        panel.show(true);
         releaseMediaSession();
     }
 
@@ -700,10 +826,9 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
             }
             return handleExitKey(event) || isMoveKey(event.getKeyCode()) || super.dispatchKeyEvent(event);
         }
-        if (view != null && findViewById(R.id.native_controls).hasFocus()) view.showController();
         if (live && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
             int code = event.getKeyCode();
-            boolean picture = view != null && !view.isControllerFullyVisible() && !controls.isDialogOpen();
+            boolean picture = view != null && !panel.isUp() && !controls.isDialogOpen();
             if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_MEDIA_PREVIOUS
                 || (picture && code == KeyEvent.KEYCODE_DPAD_UP)) {
                 changeChannel("up");
@@ -715,8 +840,33 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
                 return true;
             }
         }
-        if (controls != null && controls.handleKeyEvent(event)) return true;
-        return handleExitKey(event) || super.dispatchKeyEvent(event);
+        if (handleExitKey(event)) return true;
+        if (panel == null || controls.isDialogOpen()) return super.dispatchKeyEvent(event);
+        int key = event.getKeyCode();
+        boolean press = event.getAction() == KeyEvent.ACTION_DOWN;
+        if (key == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || key == KeyEvent.KEYCODE_MEDIA_PLAY || key == KeyEvent.KEYCODE_MEDIA_PAUSE) {
+            if (press && event.getRepeatCount() == 0 && player != null) {
+                player.setPlayWhenReady(key == KeyEvent.KEYCODE_MEDIA_PLAY || (key != KeyEvent.KEYCODE_MEDIA_PAUSE && !player.getPlayWhenReady()));
+                panel.show(false);
+            }
+            return true;
+        }
+        if (!live && (key == KeyEvent.KEYCODE_MEDIA_REWIND || (!panel.isUp() && key == KeyEvent.KEYCODE_DPAD_LEFT))) {
+            if (press) panelHost.seekBy(-10);
+            return true;
+        }
+        if (!live && (key == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || (!panel.isUp() && key == KeyEvent.KEYCODE_DPAD_RIGHT))) {
+            if (press) panelHost.seekBy(10);
+            return true;
+        }
+        if (!panel.isUp()) {
+            if (!isMoveKey(key) && key != KeyEvent.KEYCODE_ENTER && key != KeyEvent.KEYCODE_MENU && key != KeyEvent.KEYCODE_INFO)
+                return super.dispatchKeyEvent(event);
+            if (press && event.getRepeatCount() == 0) panel.show(true);
+            return true;
+        }
+        if (press) panel.keep();
+        return super.dispatchKeyEvent(event);
     }
 
     private static boolean isMoveKey(int code) {
@@ -769,6 +919,7 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
     @Override
     protected void onDestroy() {
         if (current.get() == this) current.clear();
+        if (panel != null) panel.close();
         super.onDestroy();
     }
 

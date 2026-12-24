@@ -1312,3 +1312,176 @@ html.navi-tv .app-rail .rail-shortcut.nav-item:not(.is-active):is(.tv-focus, :ho
         display: none;
     }
 }
+
+/* ───────────── 0.5: a TV box draws every frame of this, so its glass is painted, not computed ─────────────
+ * No blur, no wide glow, no see-through layers one over another, no motion on every step: those are what a
+ * remote feels as lag. The look comes from flat gradients and one bright edge. */
+html.navi-tv,
+html.navi-tv body.dark-theme {
+    background: #040e0b !important;
+}
+
+html.navi-tv *,
+html.navi-tv *::before,
+html.navi-tv *::after {
+    backdrop-filter: none !important;
+    transition-duration: 0s !important;
+    text-shadow: none !important;
+    scroll-behavior: auto !important;
+}
+
+html.navi-tv :is(.mat-ripple-element, .mat-mdc-button-persistent-ripple, .mat-mdc-focus-indicator::before, .mdc-list-item__ripple) {
+    display: none !important;
+}
+
+html.navi-tv .tv-focus {
+    outline: 3px solid #7ff5e4 !important;
+    outline-offset: 2px !important;
+    box-shadow: none !important;
+}
+
+html.navi-tv :is(.nav-item, .row, a:not(.portal-rail-link), .channel-content, [role="option"], [role="menuitem"]).tv-focus {
+    outline-offset: -3px !important;
+    box-shadow: none !important;
+    background-color: #17423b;
+}
+
+html.navi-tv .channel-list-item:has(.channel-content.tv-focus) {
+    outline: 3px solid #7ff5e4;
+    outline-offset: -3px;
+    border-radius: 16px;
+    background: #17423b;
+    box-shadow: none;
+}
+
+html.navi-tv .channel-list-item .channel-content.tv-focus {
+    outline: none !important;
+    background: none;
+}
+
+html.navi-tv .channel-list-item {
+    contain: layout paint;
+}
+
+/* side menu: at the very edge of the page, names only while the remote is on it */
+html.navi-tv {
+    --n-rail: 78px;
+    --n-rail-open: 236px;
+}
+
+html.navi-tv .workspace-shell {
+    grid-template-rows: 64px minmax(0, 1fr) auto;
+}
+
+html.navi-tv .app-rail {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 66px;
+    padding: 8px 6px;
+    border-radius: 22px;
+    background: linear-gradient(170deg, #17302a, #0b1613 55%, #0e241f);
+    box-shadow: inset 0 0 0 1px rgba(191, 255, 244, 0.14);
+}
+
+html.navi-tv .app-rail:focus-within {
+    width: var(--n-rail-open);
+    box-shadow: inset 0 0 0 1px rgba(191, 255, 244, 0.3);
+}
+
+html.navi-tv.navi-rail-closed .app-rail {
+    width: 66px;
+    box-shadow: inset 0 0 0 1px rgba(191, 255, 244, 0.14);
+}
+
+html.navi-tv.navi-rail-closed .app-rail .rail-label {
+    opacity: 0;
+}
+
+html.navi-tv .app-rail :is(a.portal-rail-link.portal-rail-link, button.rail-shortcut.nav-item.nav-item, a.rail-shortcut.nav-item.nav-item) {
+    padding: 0 12px;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: none;
+}
+
+html.navi-tv .app-rail .is-active {
+    background: rgba(82, 219, 200, 0.18);
+}
+
+html.navi-tv .app-rail .is-active :is(mat-icon, .rail-label) {
+    color: #a9fff2;
+}
+
+html.navi-tv .app-rail .tv-focus.tv-focus {
+    outline: 0 !important;
+    color: #04211c !important;
+    background: linear-gradient(180deg, #a6fbee, #52dbc8 60%, #3cc7b3) !important;
+}
+
+html.navi-tv .app-rail .tv-focus.tv-focus :is(mat-icon.mat-icon, .rail-label) {
+    color: #04211c !important;
+}
+
+/* the browser's history has no place on a remote: Back opens the menu */
+html.navi-tv .header-back[data-history],
+html.navi-tv .resize-handle,
+html.navi-tv .cdk-drag-handle {
+    display: none !important;
+}
+
+/* source list: no field to fall into, bigger rows */
+html.navi :is(.switcher__hints, .switcher__search kbd) {
+    display: none;
+}
+
+html.navi-tv .switcher__search {
+    display: none;
+}
+
+html.navi-tv app-source-row[role='option'] {
+    display: block;
+    border-radius: 16px;
+}
+
+html.navi-tv app-source-row[role='option'].tv-focus .source-row {
+    background: #17423b;
+}
+
+/* dialogs and menus: solid */
+html.navi-tv :is(.mat-mdc-dialog-surface, .mat-mdc-menu-panel.mat-mdc-menu-panel, .mat-mdc-select-panel, .switcher) {
+    background: linear-gradient(160deg, #1b332d, #0b1613 60%, #0f2722) !important;
+    box-shadow: inset 0 0 0 1px rgba(191, 255, 244, 0.22) !important;
+}
+
+/* one card per block: glass edge on top, no glow */
+html.navi-tv :is(.settings-card, .source-row, .native-stage) {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* The version stands at the foot of the menu. */
+html.navi-tv .rail-footer::after {
+    content: attr(data-version);
+    display: block;
+    padding: 6px 0 2px;
+    text-align: center;
+    font: 600 11px/1 var(--app-font-family);
+    color: #7fa198;
+}
+
+html.navi-tv .app-rail {
+    justify-content: flex-start;
+}
+
+html.navi-tv .app-rail .rail-footer {
+    margin-top: auto;
+}
+
+html.navi-tv .app-rail .rail-shortcut.nav-item.tv-focus.tv-focus:is(.is-active, :not(.is-active)) :is(mat-icon.mat-icon, .rail-label) {
+    color: #04211c !important;
+}
+
+/* A hint under a mouse pointer; a remote has none, the name stands in the menu. */
+html.navi-tv .mat-mdc-tooltip-panel {
+    display: none !important;
+}

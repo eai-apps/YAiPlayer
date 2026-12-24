@@ -84,6 +84,8 @@ public class WebBackend {
     private final PlaylistDownloads playlistDownloads = new PlaylistDownloads();
 
     private final EpgService guide;
+    private final RadioCatalog radio;
+    private app.yaiplayer.navi.backend.epg.IconService icons;
 
     public WebBackend(HttpFetcher fetcher, String runtimeBackendUrl) {
         this(fetcher, runtimeBackendUrl, null);
@@ -93,6 +95,13 @@ public class WebBackend {
         this.fetcher = fetcher;
         this.runtimeBackendUrl = runtimeBackendUrl;
         this.guide = guide;
+        this.radio = new RadioCatalog(fetcher);
+    }
+
+    /** Pictures for channels without one. */
+    public WebBackend withIcons(app.yaiplayer.navi.backend.epg.IconService icons) {
+        this.icons = icons;
+        return this;
     }
 
     // ---------------------------------------------------------------- entry
@@ -133,6 +142,19 @@ public class WebBackend {
         if (path.startsWith("/epg/")) {
             if (guide == null || !"POST".equals(method)) return json(501, error("The programme guide is not available", 501));
             return guide(path.substring("/epg/".length()), body);
+        }
+        if ("POST".equals(method) && path.equals("/icons")) {
+            if (icons == null) return json(501, error("Channel pictures are not available", 501));
+            Object names = Json.parse(body == null || body.isEmpty() ? "[]" : body);
+            return names instanceof List ? json(200, icons.find((List<?>) names)) : json(400, error("Names expected", 400));
+        }
+        if ("GET".equals(method) && path.startsWith("/radio/")) {
+            try {
+                String list = path.equals("/radio/catalog") ? radio.catalog() : path.equals("/radio/search") ? radio.search(query) : null;
+                return list == null ? json(404, error("Not found", 404)) : new Response(200, JSON_TYPE, list.getBytes(UTF8));
+            } catch (ProviderException e) {
+                return json(502, error("The radio list is not available", 502));
+            }
         }
         if ("GET".equals(method) && path.equals("/xtream")) return xtream(query);
         if ("GET".equals(method) && path.equals("/stalker")) return stalker(query);

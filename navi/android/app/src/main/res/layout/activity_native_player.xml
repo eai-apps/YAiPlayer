@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/native_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@android:color/black">
@@ -9,114 +10,7 @@
         android:id="@+id/native_player"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        app:show_buffering="when_playing"
-        app:show_next_button="false"
-        app:show_previous_button="false"
-        app:show_subtitle_button="false" />
-
-    <ProgressBar
-        android:id="@+id/native_waiting"
-        android:layout_width="56dp"
-        android:layout_height="56dp"
-        android:layout_gravity="center"
-        android:indeterminateTint="#52DBC8"
-        android:visibility="gone" />
-
-    <LinearLayout
-        android:id="@+id/native_controls"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top"
-        android:background="@drawable/navi_player_shade"
         android:focusable="false"
-        android:orientation="vertical"
-        android:padding="8dp"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageButton
-                android:id="@+id/native_back"
-                style="@style/NativePlayerIcon"
-                android:contentDescription="@string/native_playback_back"
-                android:src="@drawable/native_back" />
-
-            <TextView
-                android:id="@+id/native_title"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:layout_marginEnd="8dp"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:fontFamily="@font/onest_semibold"
-                android:maxLines="1"
-                android:shadowColor="#CC000000"
-                android:shadowRadius="6"
-                android:textColor="#F2F7F5"
-                android:textSize="20sp" />
-
-            <ImageButton
-                android:id="@+id/native_channel_down"
-                style="@style/NativePlayerIcon"
-                android:contentDescription="@string/channel_down"
-                android:src="@drawable/native_channel_down"
-                android:visibility="gone" />
-
-            <ImageButton
-                android:id="@+id/native_channel_up"
-                style="@style/NativePlayerIcon"
-                android:contentDescription="@string/channel_up"
-                android:src="@drawable/native_channel_up"
-                android:visibility="gone" />
-
-            <ImageButton
-                android:id="@+id/native_mute"
-                style="@style/NativePlayerIcon"
-                android:contentDescription="@string/native_playback_mute" />
-        </LinearLayout>
-
-        <HorizontalScrollView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:descendantFocusability="afterDescendants"
-            android:focusable="false"
-            android:scrollbars="none">
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:paddingStart="4dp"
-                android:paddingEnd="4dp">
-
-                <Button
-                    android:id="@+id/native_audio"
-                    style="@style/NativePlayerAction"
-                    android:text="@string/native_playback_audio" />
-                <Button
-                    android:id="@+id/native_subtitles"
-                    style="@style/NativePlayerAction"
-                    android:text="@string/native_playback_subtitles" />
-                <Button
-                    android:id="@+id/native_engine"
-                    style="@style/NativePlayerAction"
-                    android:contentDescription="@string/switch_to_mpv"
-                    android:text="@string/engine_mpv_short" />
-                <Button
-                    android:id="@+id/native_quality"
-                    style="@style/NativePlayerAction"
-                    android:text="@string/native_playback_quality" />
-                <Button
-                    android:id="@+id/native_picture"
-                    style="@style/NativePlayerAction"
-                    android:text="@string/native_playback_picture" />
-            </LinearLayout>
-        </HorizontalScrollView>
-    </LinearLayout>
+        app:show_buffering="never"
+        app:use_controller="false" />
 </FrameLayout>

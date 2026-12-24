@@ -86,4 +86,23 @@
         <item>16:9</item>
         <item>4:3</item>
     </string-array>
+    <string name="player_now">Jetzt</string>
+    <string name="player_seek">Spulen</string>
+    <string name="player_archive">Archiv und Programm</string>
+    <string name="player_starting">Wird gestartet…</string>
+    <string name="player_second">Zweiter Player…</string>
+    <string name="player_reconnecting">Verbinde neu…</string>
+    <string name="player_rewind">10 s zurück</string>
+    <string name="player_forward">10 s vor</string>
+    <string name="player_play">Wiedergabe oder Pause</string>
+    <string name="player_live">Live</string>
+    <string name="edges_title">Bildschirmrand</string>
+    <string name="edges_hint">Wenn der Fernseher den Rand abschneidet, wähle mehr Abstand.</string>
+    <string name="edges_none">Kein Abstand</string>
+    <string name="edges_small">Klein</string>
+    <string name="edges_normal">Normal</string>
+    <string name="edges_wide">Groß</string>
+    <string name="log_title">Problembericht</string>
+    <string name="log_hint">Scanne den Code mit einem Telefon im selben WLAN und sende den Text an den Entwickler.</string>
+    <string name="log_no_network">Die Box ist nicht im Netz, der Bericht kann nicht übergeben werden.</string>
 </resources>

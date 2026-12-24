@@ -82,6 +82,17 @@
                     </div>
                 } @else if (appUpdateStatus()) {
                     <div class="settings-hero__actions">
+                        @if (inShell) {
+                            <button
+                                mat-button
+                                type="button"
+                                (click)="shareLog()"
+                                data-test-id="share-log"
+                            >
+                                <mat-icon>bug_report</mat-icon>
+                                {{ 'NAVI.LOG_SHARE' | translate }}
+                            </button>
+                        }
                         @if (canOpenAppUpdateReleaseNotes()) {
                             <button
                                 mat-button

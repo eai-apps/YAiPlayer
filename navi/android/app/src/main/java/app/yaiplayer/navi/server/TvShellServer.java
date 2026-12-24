@@ -57,7 +57,7 @@ public final class TvShellServer extends NanoHTTPD {
             }
         }, "/api", prefs.useTvLayout(context) ? prefs.layoutWidth() : ShellSite.DEVICE_VIEWPORT);
         AndroidHttpFetcher fetcher = new AndroidHttpFetcher();
-        this.backend = new WebBackend(fetcher, "/api", guide(context.getApplicationContext(), fetcher));
+        this.backend = new WebBackend(fetcher, "/api", guide(context.getApplicationContext(), fetcher)).withIcons(icons(context.getApplicationContext(), fetcher));
         setAsyncRunner(new DefaultAsyncRunner() {
             @Override
             public void exec(ClientHandler handler) {
@@ -76,6 +76,14 @@ public final class TvShellServer extends NanoHTTPD {
     }
 
     /** Without a guide database (full or broken storage) the player still works, only the guide is missing. */
+    private static app.yaiplayer.navi.backend.epg.IconService icons;
+
+    private static synchronized app.yaiplayer.navi.backend.epg.IconService icons(Context context, AndroidHttpFetcher fetcher) {
+        if (icons == null) icons = new app.yaiplayer.navi.backend.epg.IconService(fetcher,
+            new java.io.File(context.getNoBackupFilesDir(), "channel-icons.tsv"), 20_000);
+        return icons;
+    }
+
     private static synchronized EpgService guide(Context context, AndroidHttpFetcher fetcher) {
         if (guide == null) {
             try {

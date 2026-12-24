@@ -3,7 +3,7 @@
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#000000">
+    android:background="#040E0B">
 
     <!-- The WebView is created in code and inserted first (MainActivity.onCreate): inflating one
          while the system WebView is being updated would throw before the error panel can show. -->

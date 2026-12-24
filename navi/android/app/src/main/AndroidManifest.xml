@@ -110,6 +110,16 @@
                 <data android:scheme="yaiplayer" android:host="pair" />
             </intent-filter>
         </activity>
+        <!-- Hands the checked update file to Android's own install window. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
         <!-- No emoji font from Google services: Android stops an app bound to them together with them. -->
         <provider
             android:name="androidx.startup.InitializationProvider"

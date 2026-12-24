@@ -41,6 +41,9 @@ final class TvShellBridge {
             case "setPlayerEngine":
                 activity.setPlayerEngine(stringAt(args, 1));
                 break;
+            case "shareLog":
+                NaviLog.share(activity);
+                break;
             case "appUpdate":
                 app.yaiplayer.navi.update.NaviUpdates.fromPage(activity, stringAt(args, 1));
                 break;

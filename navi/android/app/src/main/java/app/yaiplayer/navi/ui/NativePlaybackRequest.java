@@ -47,6 +47,16 @@ final class NativePlaybackRequest {
             return response.newBuilder().body(ResponseBody.create(new byte[0], null)).build();
         }).build();
 
+    /** Providers let known players in and turn unknown ones away: the same name as in the main app. */
+    static final String USER_AGENT = "VLC/3.0.20 LibVLC/3.0.20";
+    private static final String BROWSER_AGENT =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36";
+
+    static String userAgent(Bundle headers) {
+        String own = headers == null ? null : headers.getString("user-agent");
+        return own == null || own.isEmpty() ? USER_AGENT : own;
+    }
+
     private NativePlaybackRequest() {}
 
     @OptIn(markerClass = UnstableApi.class)
@@ -103,8 +113,19 @@ final class NativePlaybackRequest {
         // The network interceptor runs for each redirect, segment and HLS key request.
         // Provider headers never become part of OkHttp's request for another origin.
         String initialCookies = headers == null ? null : headers.getString("cookie");
+        String agent = userAgent(headers);
         OkHttpClient.Builder client = HTTP.newBuilder()
-            .cookieJar(new PlaybackCookies(stream, initialCookies));
+            .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+            .cookieJar(new PlaybackCookies(stream, initialCookies))
+            .addInterceptor(chain -> {
+                Request request = chain.request().newBuilder().header("User-Agent", agent).build();
+                Response response = chain.proceed(request);
+                boolean refused = response.code() == 401 || response.code() == 403 || response.code() == 406;
+                if (!refused || entry != null || !agent.equals(USER_AGENT)) return response;
+                response.close();
+                return chain.proceed(request.newBuilder().header("User-Agent", BROWSER_AGENT).build());
+            });
         if (entry != null) {
             // Start the lease on a connection that did not outlive another playback.
             client.connectionPool(new ConnectionPool())

@@ -4,17 +4,13 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
-import android.view.WindowInsets;
 import android.view.WindowManager;
-import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
 
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -41,11 +37,10 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         if (level <= 40) android.util.Log.w("NaviMpv", prefix + ": " + text.trim().replaceAll("[a-z]+://\\S+", "[address]"));
     };
     private boolean paused;
-    private Button playButton;
+    private PlayerPanel panel;
+    private boolean muted;
+    private int pictureMode;
     private Surface pendingSurface;
-    private View controls;
-    private android.widget.TextView titleView;
-    private View progress;
     private String zap;
     private boolean switchEngine;
     private int liveRetries;
@@ -64,7 +59,6 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         finish();
     };
     private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
-    private final Runnable hideControls = () -> showControls(false);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -86,43 +80,13 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         surface.setId(surfaceId);
         root.addView(surface, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        LinearLayout bar = controlBar(surfaceId);
-        controls = bar;
-        titleView = new android.widget.TextView(this);
-        titleView.setText(getIntent().getStringExtra("title"));
-        titleView.setTextColor(0xFFF2F7F5);
-        titleView.setTextSize(20);
-        titleView.setMaxLines(1);
-        titleView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        titleView.setTypeface(getResources().getFont(R.font.onest_semibold));
-        int inset = Math.round(20 * getResources().getDisplayMetrics().density);
-        titleView.setPadding(inset, inset, inset, inset * 2);
-        titleView.setBackgroundResource(R.drawable.navi_player_shade);
-        root.addView(titleView, new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP));
-        android.widget.ProgressBar spinner = new android.widget.ProgressBar(this);
-        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(0xFF52DBC8));
-        progress = spinner;
-        root.addView(progress, new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
-        root.addView(bar, new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        panel = new PlayerPanel(this, panelHost, getString(R.string.engine_mpv_short));
+        root.addView(panel);
         setContentView(root);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            getWindow().setDecorFitsSystemWindows(false);
-            int pad = Math.round(8 * getResources().getDisplayMetrics().density);
-            root.setOnApplyWindowInsetsListener((view, insets) -> {
-                android.graphics.Insets safe = insets.getInsets(WindowInsets.Type.systemBars()
-                    | WindowInsets.Type.displayCutout());
-                bar.setPadding(pad + safe.left, pad, pad + safe.right, pad + safe.bottom);
-                return insets;
-            });
-        }
-        surface.setNextFocusUpId(playButton.getId());
-        surface.setFocusable(true);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) getWindow().setDecorFitsSystemWindows(false);
         surface.getHolder().addCallback(this);
-        surface.requestFocus();
-        surface.setOnClickListener(v -> showControls(controls.getVisibility() != View.VISIBLE));
+        surface.setOnClickListener(v -> panel.toggle());
+        panel.open(getIntent().getStringExtra("title"), live, getString(R.string.engine_mpv_short));
         CURRENT.set(this);
         startEngine(0);
     }
@@ -216,8 +180,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             MPVLib.setOptionString("network-timeout", "20");
             // Provider boxes often carry self-signed certificates.
             MPVLib.setOptionString("tls-verify", "no");
-            String agent = headers == null ? null : headers.getString("user-agent");
-            MPVLib.setOptionString("user-agent", agent == null || agent.isEmpty() ? "YAiPlayer Navi" : agent);
+            MPVLib.setOptionString("user-agent", NativePlaybackRequest.userAgent(headers));
             MPVLib.init();
             created = true;
             engineOwner = this;
@@ -265,70 +228,109 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         }
     }
 
-    private LinearLayout controlBar(int surfaceId) {
-        int pad = Math.round(8 * getResources().getDisplayMetrics().density);
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundResource(R.drawable.navi_glass_bar);
-        bar.setPadding(pad, pad, pad, pad);
-        bar.setFocusable(false);
-        Button back = playerButton(R.string.mpv_back, surfaceId, v -> finish());
-        playButton = playerButton(R.string.mpv_pause, surfaceId, v -> togglePause());
-        Button rewind = playerButton(R.string.mpv_rewind, surfaceId, v -> seek(-10));
-        Button forward = playerButton(R.string.mpv_forward, surfaceId, v -> seek(10));
-        Button audio = playerButton(R.string.native_playback_audio, surfaceId, v -> nextTrack("audio"));
-        Button subtitles = playerButton(R.string.native_playback_subtitles, surfaceId, v -> nextTrack("sub"));
-        java.util.List<Button> all = new java.util.ArrayList<>(java.util.Arrays.asList(back, playButton));
-        // A live channel has nowhere to seek.
-        if (!live) all.addAll(java.util.Arrays.asList(rewind, forward));
-        all.addAll(java.util.Arrays.asList(audio, subtitles));
-        if (getCallingActivity() != null) {
-            Button other = playerButton(R.string.engine_exo_short, surfaceId, v -> {
+    private final PlayerPanel.Host panelHost = new PlayerPanel.Host() {
+        @Override
+        public void togglePlay() {
+            togglePause();
+        }
+
+        @Override
+        public void seekBy(int seconds) {
+            if (live) return;
+            seek(seconds);
+            panel.show(false);
+        }
+
+        @Override
+        public void seekTo(long to) {
+            if (!live) command(new String[] {"seek", String.valueOf(to / 1000.0), "absolute"});
+        }
+
+        @Override
+        public long positionMs() {
+            return (long) (timePos * 1000);
+        }
+
+        @Override
+        public long durationMs() {
+            return (long) (length * 1000);
+        }
+
+        @Override
+        public void changeChannel(String direction) {
+            MpvPlayerActivity.this.changeChannel(direction);
+        }
+
+        @Override
+        public void chooseAudio(View anchor) {
+            nextTrack("audio");
+        }
+
+        @Override
+        public void chooseSubtitles(View anchor) {
+            nextTrack("sub");
+        }
+
+        @Override
+        public Runnable quality(View anchor) {
+            return null;
+        }
+
+        @Override
+        public Runnable picture(View anchor) {
+            return () -> nextPicture();
+        }
+
+        @Override
+        public Runnable engine() {
+            return getCallingActivity() == null ? null : () -> {
                 if (waiting) return;
                 switchEngine = true;
-                EngineMemory.forget(this, EngineMemory.key(getIntent()));
+                EngineMemory.forget(MpvPlayerActivity.this, EngineMemory.key(getIntent()));
                 if (live && hold()) return;
                 finish();
                 overridePendingTransition(0, 0);
-            });
-            other.setContentDescription(getString(R.string.switch_to_exo));
-            all.add(other);
+            };
         }
-        Button[] row = all.toArray(new Button[0]);
-        for (int i = 0; i < row.length; i++) {
-            row[i].setNextFocusLeftId(row[Math.max(0, i - 1)].getId());
-            row[i].setNextFocusRightId(row[Math.min(row.length - 1, i + 1)].getId());
-            row[i].setNextFocusUpId(row[i].getId());
-            bar.addView(row[i]);
+
+        @Override
+        public void toggleMute() {
+            muted = !muted;
+            property("mute", muted ? "yes" : "no");
+            panel.muted(muted);
         }
-        return bar;
+
+        @Override
+        public void openArchive() {
+            MainActivity.openArchiveNext();
+            finish();
+        }
+
+        @Override
+        public void leave() {
+            finish();
+        }
+    };
+
+    /** The same five shapes as in ExoPlayer: whole, cropped, stretched, 16:9, 4:3. */
+    private void nextPicture() {
+        pictureMode = (pictureMode + 1) % 5;
+        property("panscan", pictureMode == 1 ? "1.0" : "0.0");
+        property("keepaspect", pictureMode == 2 ? "no" : "yes");
+        property("video-aspect-override", pictureMode == 3 ? "16:9" : pictureMode == 4 ? "4:3" : "no");
+        android.widget.Toast.makeText(this, getResources().getStringArray(R.array.native_picture_modes)[pictureMode],
+            android.widget.Toast.LENGTH_SHORT).show();
     }
 
-    private Button playerButton(int label, int surfaceId, android.view.View.OnClickListener action) {
-        Button button = new Button(this);
-        button.setId(View.generateViewId());
-        button.setText(label);
-        button.setNextFocusDownId(surfaceId);
-        button.setAllCaps(false);
-        button.setFocusable(true);
-        button.setClickable(true);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) button.setDefaultFocusHighlightEnabled(false);
-        button.setTypeface(getResources().getFont(R.font.onest_semibold));
-        int min = Math.round(48 * getResources().getDisplayMetrics().density);
-        button.setMinHeight(min);
-        button.setMinimumHeight(min);
-        int side = Math.round(8 * getResources().getDisplayMetrics().density);
-        button.setPadding(side, 0, side, 0);
-        button.setBackgroundResource(R.drawable.navi_player_button);
-        button.setTextColor(getResources().getColorStateList(R.color.navi_player_button_text, getTheme()));
-        button.setOnClickListener(action);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        int gap = Math.round(6 * getResources().getDisplayMetrics().density);
-        params.setMarginEnd(gap);
-        button.setLayoutParams(params);
-        return button;
-    }
+    /** A stream that neither starts nor fails ends here, so the viewer gets an answer. */
+    private final Runnable giveUpStart = () -> {
+        if (started || waiting || !created) return;
+        android.util.Log.i("NaviMpv", "no start");
+        NaviLog.add("MPV: no start");
+        failed = true;
+        EngineMemory.forget(this, EngineMemory.key(getIntent()));
+        finish();
+    };
 
     /** The next sound or subtitle track of the file; subtitles also have "off". */
     private void nextTrack(String kind) {
@@ -355,14 +357,15 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
                 });
             });
         }, 250);
-        showControlsLonger();
+        panel.keep();
     }
 
     private void togglePause() {
         if (!created) return;
         command(new String[] {"cycle", "pause"});
         paused = !paused;
-        if (playButton != null) playButton.setText(paused ? R.string.mpv_play : R.string.mpv_pause);
+        panel.playing(!paused);
+        panel.pin(paused);
     }
 
     private void applyHeaders(Bundle headers) {
@@ -395,6 +398,8 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     private void load() {
         fileOpen = true;
         command(new String[] {"loadfile", url});
+        ui.removeCallbacks(giveUpStart);
+        if (!started) ui.postDelayed(giveUpStart, 25_000);
     }
 
     /** Stays open and black while the page picks the next stream. */
@@ -407,8 +412,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         if (fileOpen) endsToSkip++;
         fileOpen = false;
         command(new String[] {"stop"});
-        progress.setVisibility(View.VISIBLE);
-        controls.setVisibility(View.GONE);
+        panel.busy(switchEngine ? R.string.player_second : R.string.player_starting);
         return true;
     }
 
@@ -434,14 +438,12 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         liveRetries = 0;
         zap = null;
         switchEngine = false;
-        titleView.setText(next.getStringExtra("title"));
         Bundle headers = next.getBundleExtra("headers");
-        String agent = headers == null ? null : headers.getString("user-agent");
-        property("user-agent", agent == null || agent.isEmpty() ? "YAiPlayer Navi" : agent);
+        property("user-agent", NativePlaybackRequest.userAgent(headers));
         command(new String[] {"change-list", "http-header-fields", "clr", ""});
         applyHeaders(headers);
         if (paused) togglePause();
-        showControls(true);
+        panel.open(next.getStringExtra("title"), live, getString(R.string.engine_mpv_short));
         load();
         return true;
     }
@@ -452,17 +454,6 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         waiting = false;
         if (!isFinishing()) finish();
         overridePendingTransition(0, 0);
-    }
-
-    /** Buttons and title hide by themselves while the picture plays. */
-    private void showControls(boolean visible) {
-        ui.removeCallbacks(hideControls);
-        controls.setVisibility(visible ? View.VISIBLE : View.GONE);
-        titleView.setVisibility(visible ? View.VISIBLE : View.GONE);
-        if (visible) {
-            playButton.requestFocus();
-            ui.postDelayed(hideControls, 5_000);
-        }
     }
 
     private void changeChannel(String direction) {
@@ -484,8 +475,8 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             if (event.getAction() == KeyEvent.ACTION_UP) finish();
             return true;
         }
-        if (!created || controls == null) return super.dispatchKeyEvent(event);
-        boolean shown = controls.getVisibility() == View.VISIBLE;
+        if (!created || panel == null) return super.dispatchKeyEvent(event);
+        boolean shown = panel.isUp();
         boolean first = down && event.getRepeatCount() == 0;
         if (live && first) {
             if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_MEDIA_PREVIOUS
@@ -504,24 +495,19 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             return true;
         }
         if (!live && (code == KeyEvent.KEYCODE_MEDIA_REWIND || (!shown && code == KeyEvent.KEYCODE_DPAD_LEFT))) {
-            if (down) seek(-10);
+            if (down) panelHost.seekBy(-10);
             return true;
         }
         if (!live && (code == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || (!shown && code == KeyEvent.KEYCODE_DPAD_RIGHT))) {
-            if (down) seek(10);
+            if (down) panelHost.seekBy(10);
             return true;
         }
         if (!shown) {
-            if (first) showControls(true);
+            if (first) panel.show(true);
             return true;
         }
-        showControlsLonger();
+        if (down) panel.keep();
         return super.dispatchKeyEvent(event);
-    }
-
-    private void showControlsLonger() {
-        ui.removeCallbacks(hideControls);
-        ui.postDelayed(hideControls, 5_000);
     }
 
     private void seek(int seconds) {
@@ -554,8 +540,8 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             runOnUiThread(() -> {
                 if (!created || waiting) return;
                 started = true;
-                if (progress != null) progress.setVisibility(View.GONE);
-                showControlsLonger();
+                panel.busy(0);
+                panel.keep();
                 if (startedAt == 0) startedAt = System.currentTimeMillis();
                 if (resumeMs > 0) command(new String[] {"seek", String.valueOf(resumeMs / 1000.0), "absolute"});
             });
@@ -577,7 +563,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         if (waiting) return;
         if (started && live && liveRetries < 5) {
             liveRetries++;
-            if (progress != null) progress.setVisibility(View.VISIBLE);
+            panel.busy(R.string.player_reconnecting);
             ui.postDelayed(() -> {
                 if (created && !isFinishing() && !waiting) load();
             }, 700L * liveRetries);
@@ -586,6 +572,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         if (started && !live) ended = true;
         else {
             failed = true;
+            NaviLog.add("MPV: the stream did not open");
             EngineMemory.forget(this, EngineMemory.key(getIntent()));
         }
         finish();
@@ -641,6 +628,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     @Override
     protected void onDestroy() {
         CURRENT.compareAndSet(this, null);
+        if (panel != null) panel.close();
         tearDown();
         super.onDestroy();
     }

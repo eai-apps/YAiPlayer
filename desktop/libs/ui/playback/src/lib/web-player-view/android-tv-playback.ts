@@ -276,6 +276,7 @@ export class AndroidTvPlayback {
                         return;
                     }
                     window.iptvnatorAndroidCheckpointRequestId = id;
+                    window.dispatchEvent(new Event('yaiplayer:shell-play'));
                     bridge.postMessage(message);
                     this.profile.postedId = id;
                 } catch {
