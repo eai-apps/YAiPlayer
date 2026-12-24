@@ -228,6 +228,8 @@ try {
     adb('root');
     await wait(3000);
     adb('wait-for-device');
+    // The image's Google services crash on the CI host, and Android stops every app whose page asked them for a font.
+    sh('pm disable-user --user 0 com.google.android.gms || true');
     // System notices would take the keys meant for the app.
     sh('settings put secure immersive_mode_confirmations confirmed; settings put global hide_error_dialogs 1');
     adb('install', '-r', '-g', apk);
