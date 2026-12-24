@@ -62,6 +62,8 @@ export default [
         Request: "readonly",
         Response: "readonly",
         AbortController: "readonly",
+        setInterval: "readonly",
+        clearInterval: "readonly",
         setTimeout: "readonly"
       }
     }
