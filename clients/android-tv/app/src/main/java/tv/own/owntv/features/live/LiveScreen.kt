@@ -112,6 +112,8 @@ fun LiveScreen(
     /** Guide view (Live TV tool row): opens the TV Guide until an in-place guide exists. */
     onOpenGuide: () -> Unit = {},
     mateLayout: Boolean = false,
+    /** Mate: the theme's settings straight from the channels (owner 24.12, п.248). */
+    onOpenSettings: (() -> Unit)? = null,
 ) {
     val vm: LiveViewModel = koinViewModel()
     val lockVm: tv.own.owntv.features.categorylock.CategoryLockViewModel = koinViewModel()
@@ -187,10 +189,12 @@ fun LiveScreen(
     // Preview runs only when the player isn't busy (previewEnabled) AND the user hasn't turned it off.
     // Owner 23.12: tiles, grid and posters take the whole width, so there is no window for a preview — and none may
     // go on sounding behind them (after full screen the channel would otherwise continue as a preview).
-    val noPreviewPane = !mateLayout && app.yai.shells.vizo.LocalShellModes.current.let {
+    // With the fog on there is something to look at behind them, so the channel plays on (п.250).
+    val fogOn = app.yai.shells.vizo.LocalShellModes.current.fog
+    val noPreviewPane = !fogOn && !mateLayout && app.yai.shells.vizo.LocalShellModes.current.let {
         it.selected == app.yai.shells.vizo.ShellMode.VIZO && LiveViewMode.of(it.liveView) != LiveViewMode.LIST
     }
-    val effectivePreview = previewEnabled && livePreviewSetting && !noPreviewPane
+    val effectivePreview = previewEnabled && (livePreviewSetting || fogOn) && !noPreviewPane
     LaunchedEffect(noPreviewPane, previewEnabled) { if (noPreviewPane && previewEnabled) vm.silencePreview() }
 
     // NOTE: do NOT stop the player when LiveScreen leaves composition — going fullscreen disposes
@@ -623,6 +627,8 @@ fun LiveScreen(
     val railCounts by (if (categoriesVisible) vm.railCounts else remember { kotlinx.coroutines.flow.MutableStateFlow(emptyMap<LiveKey, Int>()) })
         .collectAsStateWithLifecycle()
     val scheduleFocus = remember { FocusRequester() }
+    val mateFooterFocus = remember { FocusRequester() }
+    val fogSource = remember { app.yai.shells.vizo.FogSource() }
     var openProgramme by remember { mutableStateOf<Pair<ChannelEntity, tv.own.owntv.core.parser.XtEpgEntry>?>(null) }
     LaunchedEffect(categoriesOpen) {
         if (categoriesOpen) { withFrameNanos { }; runCatching { railFocus.requestFocus() } }
@@ -746,6 +752,7 @@ fun LiveScreen(
             stageW = when { mateLayout -> row - gapStage - listW; separate -> fx(766); else -> fx(912) }
         }
         val listX = if (separate) margin + colW + gapCat else margin
+        if (fogOn) LiveFog(fogSource, vm.previewEngine, show = effectivePreview, ownSurface = !previewShown)
         val listWidth = if (previewShown) listW else row - (listX - margin)
 
         if (separate) {
@@ -904,6 +911,7 @@ fun LiveScreen(
                         icon = OwnTVIcon.GRID,
                         onClick = onOpenGuide,
                     )
+                    if (onOpenSettings != null) tv.own.owntv.ui.stage.StageTool(text = null, icon = OwnTVIcon.SETTINGS, onClick = onOpenSettings)
                 }
                 Spacer(Modifier.height(20.mpx))
                 if (channels.itemCount == 0) {
@@ -1009,7 +1017,10 @@ fun LiveScreen(
                                                 else -> { openCategories(); true }
                                             }
                                             // ▶ Schedule: next / later under the stage; nothing else to the right.
-                                            androidx.compose.ui.input.key.Key.DirectionRight -> { runCatching { scheduleFocus.requestFocus() }; true }
+                                            androidx.compose.ui.input.key.Key.DirectionRight -> {
+                                                if (!runCatching { scheduleFocus.requestFocus() }.getOrDefault(false) && mateLayout) runCatching { mateFooterFocus.requestFocus() }
+                                                true
+                                            }
                                             // ▲/▼ step by row number, not by focus search: a held key outran the
                                             // lazy list at the edge or a page boundary and stopped.
                                             androidx.compose.ui.input.key.Key.DirectionDown -> (stepTarget ?: index).let { from -> from + 1 < channels.itemCount && run { stepTo(from + 1); true } }
@@ -1071,7 +1082,20 @@ fun LiveScreen(
                     } else emptyList()
                 }
             }
+            androidx.compose.runtime.CompositionLocalProvider(app.yai.shells.vizo.LocalFogSource provides fogSource.takeIf { fogOn }) {
             LiveStagePane(
+                fog = fogOn,
+                mateFooter = { programme ->
+                    if (pc != null) MateFooter(
+                        vm = vm, channel = pc, programme = programme, onAir = programme != null && programme.startMs == nn?.now?.startMs,
+                        favorite = pc.id in favoriteIds, focus = mateFooterFocus,
+                        onWatch = { channel, list ->
+                            vm.watchFullscreen(channel, list ?: channels.itemSnapshotList.items.filterNotNull())
+                            if (!externalPlayerOn) onFullscreen()
+                        },
+                        onMore = { contextChannel = pc; contextChannelId = pc.id },
+                    )
+                },
                 channel = pc,
                 archive = archive,
                 videoChannel = target,
@@ -1091,6 +1115,7 @@ fun LiveScreen(
                     .fillMaxHeight()
                     .padding(bottom = if (mateLayout) 32.mpx else 100.mpx),
             )
+            }
             }
         }
 

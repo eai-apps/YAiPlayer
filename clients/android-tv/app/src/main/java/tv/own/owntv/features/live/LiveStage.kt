@@ -265,7 +265,12 @@ internal fun LiveStagePane(
     modifier: Modifier = Modifier,
     mateLayout: Boolean = false,
     archive: List<XtEpgEntry> = emptyList(),
+    /** Mate: what stands under the picture, for the programme on air or under the cursor. */
+    mateFooter: @Composable (XtEpgEntry?) -> Unit = {},
+    /** The fog reads the picture from a TextureView on every box (п.250). */
+    fog: Boolean = false,
 ) {
+    val onSurfaceView = tv.own.owntv.player.PreviewOnSurfaceView && !fog
     val previewState by previewEngine.state.collectAsStateWithLifecycle()
     val streamChips by previewEngine.streamChips.collectAsStateWithLifecycle()
     val playing = showVideo && previewState != tv.own.owntv.player.LivePreviewEngine.State.ERROR &&
@@ -283,7 +288,7 @@ internal fun LiveStagePane(
                 }
                 .clip(RoundedCornerShape(videoR))
                 // A SurfaceView sits behind the window: an opaque black behind it would hide the picture.
-                .background(if (tv.own.owntv.player.PreviewOnSurfaceView && playing) Color.Transparent else Color.Black),
+                .background(if (onSurfaceView && playing) Color.Transparent else Color.Black),
             contentAlignment = Alignment.Center,
         ) {
             if (videoChannel != null) {
@@ -299,7 +304,7 @@ internal fun LiveStagePane(
             // collection on the main thread (~0.9 s, SurfaceView.releaseSurfaces). The pane comes and goes
             // on every channel opened and closed; a TextureView leaves without that. Full screen keeps the
             // SurfaceView (hardware video plane).
-            useTextureView = !tv.own.owntv.player.PreviewOnSurfaceView,
+            useTextureView = !onSurfaceView,
         )
             if (loading) OwnTVSpinner(sizeDp = 28)
             if (!mateLayout) {
@@ -445,15 +450,7 @@ internal fun LiveStagePane(
                 verticalArrangement = Arrangement.spacedBy(18.mpx),
             ) {
                 video()
-                val programme = inspectedProgramme ?: now
-                val title = programme?.title ?: channelName
-                if (!title.isNullOrBlank()) {
-                    Text(title, style = stageText(26, 750), color = StageColors.Text, maxLines = 2,
-                        overflow = TextOverflow.Ellipsis)
-                }
-                programme?.description?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, style = stageText(25, 400), color = StageColors.Muted)
-                }
+                mateFooter(inspectedProgramme ?: now)
             }
         }
     } else {

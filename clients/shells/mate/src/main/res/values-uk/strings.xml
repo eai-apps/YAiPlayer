@@ -16,4 +16,8 @@
     <string name="mate_advanced">Додатково</string>
     <string name="mate_video_quality">Якість відео</string>
     <string name="mate_audio">Аудіо</string>
+    <string name="mate_watch">Дивитися</string>
+    <string name="mate_favorite_on">В обраному</string>
+    <string name="mate_more">Ще</string>
+    <string name="mate_recent">Нещодавні канали</string>
 </resources>

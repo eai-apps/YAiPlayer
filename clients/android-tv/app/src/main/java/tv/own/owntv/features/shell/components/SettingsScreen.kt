@@ -612,6 +612,13 @@ fun SettingsScreen(
             chip = shellModes.selected.name.lowercase().replaceFirstChar { it.uppercase() },
             onClick = { shellModes.openAppearance() },
         ),
+        // Owner 24.12 (п.250): the playing channel behind the channel lists, in every theme.
+        RootRow(
+            "channel_fog", if (shellModes.fog) TileTone.PRIMARY else TileTone.SECONDARY, OwnTVIcon.LIVE_TV,
+            title = stringResource(app.yai.shells.vizo.R.string.shell_fog),
+            chip = stringResource(if (shellModes.fog) app.yai.shells.vizo.R.string.shell_on else app.yai.shells.vizo.R.string.shell_off),
+            onClick = shellModes::toggleFog,
+        ),
         RootRow(
             "theme", TileTone.PRIMARY, OwnTVIcon.THEME,
             title = stringResource(R.string.settings_theme), desc = stringResource(R.string.settings_theme_description),

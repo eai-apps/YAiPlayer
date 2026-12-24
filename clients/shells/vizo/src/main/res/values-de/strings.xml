@@ -42,4 +42,5 @@
     <string name="shell_view_tile">Kacheln</string>
     <string name="shell_view_grid">Raster</string>
     <string name="shell_view_poster">Poster</string>
+    <string name="shell_fog">Sender im Nebel hinter der Liste</string>
 </resources>

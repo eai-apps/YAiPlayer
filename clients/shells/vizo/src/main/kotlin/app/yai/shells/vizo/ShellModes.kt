@@ -50,6 +50,11 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     var liveView by mutableStateOf(preferences.getString("live_view", null) ?: LIVE_VIEWS.first())
         private set
 
+    /** Owner 24.12 (п.250): the playing channel behind every channel list, as if in fog. Off until switched on; every theme. */
+    var fog by mutableStateOf(preferences.getBoolean("fog", false))
+        private set
+
+    fun toggleFog() { fog = !fog; preferences.edit().putBoolean("fog", fog).apply() }
     fun toggleFrames() { frames = !frames; preferences.edit().putBoolean("frames", frames).apply() }
     fun toggleCategoryList() { categoryList = !categoryList; preferences.edit().putBoolean("category_list", categoryList).apply() }
     fun pickLiveView(key: String) { liveView = key; preferences.edit().putString("live_view", key).apply() }
@@ -60,6 +65,8 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     var homeScroll = 0
     var mateMenuOpen by mutableStateOf(false)
     var matePage by mutableIntStateOf(0)
+    /** Mate's settings were opened straight from the channels, so Back returns to them and not to the menu. */
+    var mateFromChannels = false
 
     fun openSettings() { page = DialogPage.SETTINGS }
     fun openAppearance() { appearanceFromSettings = false; page = DialogPage.APPEARANCE }

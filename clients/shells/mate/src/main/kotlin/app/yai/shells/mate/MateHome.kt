@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.yai.shells.vizo.LocalShellModes
 import app.yai.shells.vizo.R as ShellR
+import app.yai.shells.vizo.ShellModes
 import app.yai.shells.vizo.VizoButton
 import app.yai.shells.vizo.VizoGlassRow
 import app.yai.shells.vizo.VizoIcon
@@ -80,7 +81,7 @@ fun MateHome(
 ) {
     val modes = LocalShellModes.current
     val page = MatePage.entries[modes.matePage]
-    fun open(next: MatePage) { modes.matePage = next.ordinal }
+    fun open(next: MatePage) { modes.matePage = next.ordinal; modes.mateFromChannels = false }
     val panelFocus = remember { FocusRequester() }
     var sourceParent by rememberSaveable { mutableStateOf(MatePage.GUIDE) }
     val showingGuide = hasSources && page == MatePage.GUIDE && !modes.mateMenuOpen
@@ -95,6 +96,7 @@ fun MateHome(
     BackHandler(active && (showingGuide || page != MatePage.GUIDE)) {
         when {
             showingGuide -> modes.mateMenuOpen = true
+            page == MatePage.SETTINGS && modes.mateFromChannels -> closeMenu()
             page == MatePage.ADD_SOURCE -> open(sourceParent)
             else -> { modes.mateMenuOpen = true; open(MatePage.GUIDE) }
         }
@@ -214,6 +216,7 @@ fun MateHome(
                         }
                         row(ShellR.string.shell_appearance, VizoIcon.PALETTE, text = "Mate") { onAction(MateAction.APPEARANCE) }
                         row(ShellR.string.shell_frames, VizoIcon.FRAME, value = if (modes.frames) ShellR.string.shell_on else ShellR.string.shell_off, onClick = modes::toggleFrames)
+                        row(ShellR.string.shell_fog, VizoIcon.TV, value = if (modes.fog) ShellR.string.shell_on else ShellR.string.shell_off, onClick = modes::toggleFog)
                         row(ShellR.string.vizo_playlists, VizoIcon.PLAYLIST) { onAction(MateAction.PLAYLISTS) }
                         row(ShellR.string.vizo_add, VizoIcon.PLUS, onClick = ::openSources)
                         row(ShellR.string.vizo_epg, VizoIcon.GUIDE) { onAction(MateAction.GUIDE_SOURCES) }
@@ -243,6 +246,13 @@ fun MateHome(
 
 @Composable
 private fun Spacer24() = Box(Modifier.height(24.dp))
+
+/** Owner 24.12 (п.248): the settings page in one press from the channels. */
+fun ShellModes.openMateSettings() {
+    matePage = MatePage.SETTINGS.ordinal
+    mateMenuOpen = true
+    mateFromChannels = true
+}
 
 /** Sections a build or profile may not have. */
 private val OPTIONAL = setOf(MateAction.MOVIES, MateAction.SERIES, MateAction.RADIO, MateAction.SPORTS, MateAction.DOWNLOADS, MateAction.FAVORITES)

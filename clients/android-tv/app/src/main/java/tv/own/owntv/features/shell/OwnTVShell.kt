@@ -41,10 +41,10 @@ import app.yai.shells.vizo.ShellMode
 import app.yai.shells.vizo.VizoSource
 import app.yai.shells.mate.MateAction
 import app.yai.shells.mate.MateHome
+import app.yai.shells.mate.openMateSettings
 import tv.own.owntv.features.shell.components.SettingsGroup
 import tv.own.owntv.features.shell.components.SettingsStart
 import tv.own.owntv.features.shell.components.ShellSettingsPage
-import app.yai.shells.vizo.VizoScheduleButton
 import tv.own.owntv.core.model.SourceType
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
@@ -1588,6 +1588,7 @@ fun OwnTVShell(
                                 restoreFocus = restoreFocus && playerMode == PlayerMode.NONE,
                                 onRestored = { restoreFocus = false },
                                 onOpenGuide = { openShortcutSection(MainSection.EPG) },
+                                onOpenSettings = { modes.openMateSettings() },
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -1719,6 +1720,7 @@ fun OwnTVShell(
                             mateLayout = mateEnabled,
                             onFullscreen = { openFullscreen() },
                             onOpenGuide = { setShellLiveView(LiveView.GUIDE) },
+                            onOpenSettings = if (mateEnabled) ({ modes.openMateSettings(); onSelectSection(MainSection.HOME) }) else null,
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT },
                             previewEnabled = playerMode == PlayerMode.NONE,
                             restoreFocus = restoreFocus,
@@ -2478,14 +2480,10 @@ fun OwnTVShell(
                 onLeave = leaveGuide,
                 hint = if (vizoEnabled) stringResource(app.yai.shells.vizo.R.string.vizo_split_hint) else null,
             )
-        } else if (guideChannel != null && !vizoEnabled) {
-            // Owner 13.12 (п.198): in Vizo the «Телепрограмма» plate stayed over the picture in full screen — a bug. Vizo
-            // brings the panel back with ▶ (the HUD's own guide key); Mate keeps its button.
-            VizoScheduleButton(
-                tvVizoPalette(), { channelGuideVisible = true; focusChannelGuide = true },
-                Modifier.align(Alignment.TopEnd).padding(14.dp),
-            )
         }
+        // Owner 24.12 (п.247): no «Телепрограмма» button over a full-screen picture in Mate either — it only covered the
+        // picture. The programme opens with the HUD's own guide key, as in Vizo.
+      }
       }
 
     // Owner 26.11: a profile not opened for 2+ days — offer to refresh its playlists/portals and guides

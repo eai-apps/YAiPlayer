@@ -2,6 +2,12 @@
 package app.yai.shells.vizo
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -104,6 +110,38 @@ class VizoShots {
         shot("vizo-tv-7-sources")
         compose.onNode(hasText("Портал Stalker")).performClick()
         assertEquals(VizoSource.STALKER, opened.last())
+    }
+
+    /** Owner 24.12 (п.250): a bright picture turned into fog, with a list over it. */
+    @Test fun fog() {
+        val scene = android.graphics.Bitmap.createBitmap(FOG_W, FOG_H, android.graphics.Bitmap.Config.ARGB_8888)
+        val out = scene.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+        val mist = FogMist(SHOT_PALETTE.background)
+        check(!mist.mix(scene, out)) // nothing drawn yet: no fog
+        android.graphics.Canvas(scene).apply {
+            val paint = android.graphics.Paint()
+            fun part(color: Long, l: Float, t: Float, r: Float, b: Float) { paint.color = color.toInt(); drawRect(l, t, r, b, paint) }
+            part(0xFF4A90D9, 0f, 0f, 64f, 18f); part(0xFFFFFFFF, 40f, 3f, 52f, 13f)
+            part(0xFF3E8E41, 0f, 18f, 64f, 36f); part(0xFFD9482B, 10f, 12f, 22f, 32f)
+        }
+        check(mist.mix(scene, out))
+        for (y in 0 until FOG_H) for (x in 0 until FOG_W) {
+            val p = out.getPixel(x, y)
+            check((p shr 16 and 255) * 0.3f + (p shr 8 and 255) * 0.59f + (p and 255) * 0.11f < 90f) { "too bright for white text at $x,$y" }
+        }
+        show {
+            androidx.compose.foundation.Image(
+                out.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
+            )
+            Column(Modifier.padding(30.dp).width(420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("Первый канал", "Россия 1", "Матч ТВ", "Кинозал 1", "Культура", "Наука").forEachIndexed { i, name ->
+                    VizoGlassRow(name, SHOT_PALETTE, {}, icon = VizoIcon.TV, value = "20:3$i")
+                    if (i == 0) VizoText("Новости · осталось 12 мин", SHOT_PALETTE.muted)
+                }
+            }
+        }
+        shot("vizo-tv-9-fog")
     }
 
     @Test fun tvEmpty() { show { Home(true, sources = false) }; shot("vizo-tv-8-empty") }
