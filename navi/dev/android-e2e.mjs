@@ -45,6 +45,8 @@ async function step(name, run) {
 /** What a person would look at first: the open screen, what was asked for, what the app wrote to the log. */
 async function explain() {
     const facts = {
+        screen: () => [...sh('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml').matchAll(/ text="([^"]+)"/g)].map((m) => m[1]).join(' | ').slice(0, 600),
+        install: () => sh('logcat -d -v time | grep -iE "PackageInstaller|INSTALL_FAILED|INSTALL_PARSE" | tail -12'),
         top: () => sh('dumpsys window | grep -E "mCurrentFocus|mFocusedApp"').trim(),
         requests: () => requests.slice(-12).join(' '),
         page: () => Promise.race([page(`location.pathname + ' | ' + (document.querySelector('.native-stage')?.innerText.replace(/\\n/g, ' ') ?? 'no stage') + ' | focus ' + (document.activeElement?.innerText ?? '').slice(0, 60).replace(/\\n/g, ' ')`), wait(4000)]),
@@ -229,8 +231,8 @@ async function updateItself(code) {
     await tap(/^(Update|Обновить|Install|Установить)$/i, 'the offer of the new version', 90_000);
     await until(async () => {
         if (installedCode() === code) return true;
-        // Android's own question, when it asks one.
-        if (/packageinstaller/i.test(sh('dumpsys window | grep mCurrentFocus'))) await tap(/^(Update|Install|Обновить|Установить)$/i, 'the question of Android', 3000).catch(() => {});
+        // Android's own question, when it asks one; or the offer itself, when a busy emulator lost the touch.
+        await tap(/^(Update|Install|Обновить|Установить)$/i, 'the question of Android', 3000).catch(() => {});
         return false;
     }, 'the new version is installed', 300_000);
     await wait(3000);
