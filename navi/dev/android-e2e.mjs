@@ -195,13 +195,16 @@ function clearNotices() {
     sh('sleep 2');
 }
 /** Taps what the screen of Android itself shows (not the page). */
-async function tap(pattern, what, ms = 40_000) {
+async function tap(pattern, what, ms = 40_000, wake = () => {}) {
     await until(() => {
         sh('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true');
         const node = [...sh('cat /sdcard/ui.xml').matchAll(/<node [^>]*>/g)].map(([tag]) => tag).find((tag) =>
             /enabled="true"/.test(tag) && pattern.test(/ text="([^"]*)"/.exec(tag)?.[1] ?? ''));
         const at = node && /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node);
-        if (!at) return false;
+        if (!at) {
+            wake();
+            return false;
+        }
         const [x0, y0, x1, y1] = at.slice(1).map(Number);
         sh(`input tap ${(x0 + x1) >> 1} ${(y0 + y1) >> 1}`);
         return true;
@@ -355,8 +358,8 @@ try {
         await press(names[1], '.channel-list-item.active'); // the channel chosen before opens again
         await inPlayer('NativePlayerActivity');
         await playing();
-        key(23);
-        await tap(/^MPV$/, 'button MPV');
+        // The controls hide by themselves: a touch on the picture brings them back.
+        await tap(/^MPV$/i, 'button MPV', 60_000, () => sh('input tap 540 700'));
         await inPlayer('MpvPlayerActivity');
         await playing();
         key(4);

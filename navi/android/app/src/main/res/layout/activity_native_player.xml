@@ -96,6 +96,11 @@
                     style="@style/NativePlayerAction"
                     android:text="@string/native_playback_subtitles" />
                 <Button
+                    android:id="@+id/native_engine"
+                    style="@style/NativePlayerAction"
+                    android:contentDescription="@string/switch_to_mpv"
+                    android:text="@string/engine_mpv_short" />
+                <Button
                     android:id="@+id/native_quality"
                     style="@style/NativePlayerAction"
                     android:text="@string/native_playback_quality" />
@@ -103,11 +108,6 @@
                     android:id="@+id/native_picture"
                     style="@style/NativePlayerAction"
                     android:text="@string/native_playback_picture" />
-                <Button
-                    android:id="@+id/native_engine"
-                    style="@style/NativePlayerAction"
-                    android:contentDescription="@string/switch_to_mpv"
-                    android:text="@string/engine_mpv_short" />
             </LinearLayout>
         </HorizontalScrollView>
     </LinearLayout>
