@@ -438,7 +438,9 @@ class CompanionHttpServer(
                     DONE.takeIf { ok }
                 }
                 else -> CompanionHttpProtocol.readBody(input, headers, CompanionHttpProtocol.FORM_BODY_LIMIT)?.let { body ->
-                    if (path == "/playlist") CompanionHttpProtocol.parsePayload("application/json", body, SourceType.M3U)?.let { DONE.takeIf { _ -> api.playlist(it) } }
+                    if (path == "/playlist") CompanionHttpProtocol.parsePayload("application/json", body, SourceType.M3U)
+                        // Only an uploaded file is a path; an address typed on the page never names a file of this device.
+                        ?.takeIf { !it.server.trim().startsWith("/") }?.let { DONE.takeIf { _ -> api.playlist(it) } }
                     else DONE.takeIf { api.post(path, org.json.JSONObject(body)) }
                 }
             }

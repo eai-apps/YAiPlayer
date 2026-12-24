@@ -16,6 +16,7 @@ import app.yai.shells.mate.MateNow
 import app.yai.shells.mate.MateNowPane
 import app.yai.shells.vizo.FogSource
 import app.yai.shells.vizo.LocalFogSource
+import app.yai.shells.vizo.LocalShellModes
 import app.yai.shells.vizo.VizoFog
 import app.yai.shells.vizo.vizoBackdrop
 import tv.own.owntv.R
@@ -29,7 +30,9 @@ import tv.own.owntv.features.shell.tvVizoPalette
 import tv.own.owntv.player.ExoPreviewSurface
 import tv.own.owntv.player.LivePreviewEngine
 import tv.own.owntv.ui.format.rememberSystemTimeFormatter
+import tv.own.owntv.ui.theme.LocalStagePalette
 import tv.own.owntv.ui.theme.mpx
+import tv.own.owntv.ui.theme.overFog
 
 /**
  * Owner 24.12 (п.250): the playing channel in fog behind the channel list. The picture is the preview's own; the views
@@ -48,6 +51,14 @@ internal fun LiveFog(source: FogSource, engine: LivePreviewEngine, show: Boolean
         Box(Modifier.fillMaxSize().vizoBackdrop(palette))
     }
     VizoFog(source, palette.background, active, Modifier.fillMaxSize())
+}
+
+/** The channel section with its quiet texts lifted while the fog is on; without the fog nothing changes. */
+@Composable
+internal fun OverFog(content: @Composable () -> Unit) {
+    val palette = LocalStagePalette.current
+    val fog = LocalShellModes.current.fog
+    CompositionLocalProvider(LocalStagePalette provides remember(palette, fog) { if (fog) palette.overFog() else palette }, content)
 }
 
 /** Mate's pane under the picture (п.249), fed from the channel's guide and the history. */

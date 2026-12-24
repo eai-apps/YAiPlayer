@@ -131,6 +131,8 @@ private fun SignedOut(account: AccountService) {
     var password by remember { mutableStateOf("") }
     var password2 by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
+    var telegramReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { runCatching { telegramReady = account.serverKnowsTelegram() } }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var recovery by remember { mutableStateOf<String?>(null) }
@@ -201,7 +203,7 @@ private fun SignedOut(account: AccountService) {
         if (mode != Mode.REGISTER) TextButton(onClick = { mode = Mode.REGISTER; error = null }) { Text(stringResource(R.string.account_register)) }
         if (mode != Mode.RECOVER) TextButton(onClick = { mode = Mode.RECOVER; error = null }) { Text(stringResource(R.string.account_recover)) }
     }
-    if (mode != Mode.REGISTER) OutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+    if (telegramReady && mode != Mode.REGISTER) OutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
         error = null
         question = if (mode == Mode.RECOVER) AccountService.TelegramPurpose.RECOVER else AccountService.TelegramPurpose.LOGIN
     }) { Text(stringResource(if (mode == Mode.RECOVER) R.string.account_tg_new_password else R.string.account_tg_sign_in), color = palette.text) }
@@ -335,7 +337,7 @@ private fun SignedIn(account: AccountService, login: String, profiles: List<Prof
     var question by remember { mutableStateOf<AccountService.TelegramPurpose?>(null) }
     var reset by remember { mutableStateOf<AccountService.TelegramAnswer?>(null) }
     var newPassword by remember { mutableStateOf("") }
-    LaunchedEffect(Unit) { runCatching { telegram = account.telegramLabel(); telegramKnown = true } }
+    LaunchedEffect(Unit) { runCatching { if (account.serverKnowsTelegram()) { telegram = account.telegramLabel(); telegramKnown = true } } }
     val asked = question
     val toReset = reset
     if (toReset != null) {

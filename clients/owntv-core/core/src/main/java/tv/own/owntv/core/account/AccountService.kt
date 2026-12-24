@@ -167,6 +167,20 @@ class AccountService(
     /** [status]: "waiting", "denied", "expired" or "ok"; for RECOVER "ok" brings the right to set a new password once. */
     class TelegramAnswer(val status: String, val login: String? = null, val resetToken: String? = null)
 
+    @Volatile private var serverVersion: List<Int>? = null
+
+    /**
+     * Telegram and the history came to the server with version 1.2. With an older one (or while it cannot be reached)
+     * the app shows no Telegram buttons and sends no history, so there is never a button that only gives an error.
+     */
+    suspend fun serverKnowsTelegram(): Boolean {
+        val v = serverVersion ?: api.obj("GET", "/v1/health").optString("version").split('.').map { it.toIntOrNull() ?: 0 }
+        val known = v.getOrElse(0) { 0 } > 1 || (v.getOrElse(0) { 0 } == 1 && v.getOrElse(1) { 0 } >= 2)
+        // Only a «yes» is kept: the server may be renewed while the app is open.
+        if (known) serverVersion = v
+        return known
+    }
+
     /** The address to open (or show as a QR); the bot asks «Да / Нет» there and [pollTelegram] hears the answer. */
     suspend fun startTelegram(purpose: TelegramPurpose, deviceName: String, deviceKind: String): TelegramRequest {
         val r = api.obj("POST", "/v1/auth/telegram/start", JSONObject().put("purpose", purpose.wire).put("device", api.device(deviceName, deviceKind)),
@@ -537,6 +551,7 @@ class AccountService(
     /** Watch history and resume positions, both ways (see [AccountWatched]). */
     private suspend fun syncWatched(t: String, records: Map<String, JSONObject>) {
         val w = watched ?: return
+        if (!serverKnowsTelegram()) return
         var gone: List<JSONObject>? = null
         val ridByLocal = store.sourceLinks.entries.associate { it.value.localId to it.key }
         val rows = HashMap<Long, Map<Pair<Long, AccountWatched.Kind>, List<JSONObject>>>()

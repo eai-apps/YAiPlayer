@@ -127,6 +127,8 @@ private fun SignedOutTv(account: AccountService) {
     var recovery by remember { mutableStateOf<String?>(null) }
     var pairing by remember { mutableStateOf<AccountService.Pairing?>(null) }
     val first = remember { FocusRequester() }
+    var telegramReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { runCatching { telegramReady = account.serverKnowsTelegram() } }
     val deviceName = (android.os.Build.MODEL ?: "TV").take(60)
 
     recovery?.let { rc ->
@@ -145,8 +147,10 @@ private fun SignedOutTv(account: AccountService) {
             modifier = Modifier.focusRequester(first))
         StageButton(stringResource(R.string.account_sign_in), onClick = { mode = TvMode.SIGN_IN; error = null }, tinted = mode == TvMode.SIGN_IN)
         StageButton(stringResource(R.string.account_register), onClick = { mode = TvMode.REGISTER; error = null }, tinted = mode == TvMode.REGISTER)
-        StageButton(stringResource(R.string.account_tg_sign_in), onClick = { mode = TvMode.TELEGRAM; error = null }, tinted = mode == TvMode.TELEGRAM)
-        StageButton(stringResource(R.string.account_recover), onClick = { mode = TvMode.FORGOT; error = null }, tinted = mode == TvMode.FORGOT)
+        if (telegramReady) {
+            StageButton(stringResource(R.string.account_tg_sign_in), onClick = { mode = TvMode.TELEGRAM; error = null }, tinted = mode == TvMode.TELEGRAM)
+            StageButton(stringResource(R.string.account_recover), onClick = { mode = TvMode.FORGOT; error = null }, tinted = mode == TvMode.FORGOT)
+        }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
 
@@ -266,7 +270,7 @@ private fun SignedInTv(account: AccountService, login: String, profiles: List<Pr
     var asking by remember { mutableStateOf<List<AccountService.KeyRequest>>(emptyList()) }
     val deviceName = (android.os.Build.MODEL ?: "TV").take(60)
     LaunchedEffect(Unit) {
-        runCatching { telegram = account.telegramLabel(); telegramKnown = true }
+        runCatching { if (account.serverKnowsTelegram()) { telegram = account.telegramLabel(); telegramKnown = true } }
         while (true) { runCatching { asking = account.keyRequests() }; delay(5_000) }
     }
     val newPasswordLabel = stringResource(R.string.account_new_password)
