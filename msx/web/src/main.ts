@@ -17,6 +17,7 @@ import { settingsScreen, diagScreen } from "./screens/settings";
 import * as player from "./player/player";
 import { script, isTv } from "./player/engines";
 import { sync, AccountApiError } from "./account/account";
+import { wakeGateway } from "./data/net";
 import { signOut } from "./app/state";
 
 var root = document.getElementById("app") as HTMLElement;
@@ -43,6 +44,7 @@ if (!S.token && !S.welcomed) reset("link", { first: true });
 else if (S.token && S.profiles.length > 1 && !S.profileId) reset("who");
 else { reset("home"); if (want && /^(tv|guide|movies|series|favs|search|settings|diag|sources|add)$/.test(want)) go(want); }
 
+if (S.token) wakeGateway();
 if (S.token) sync().then(function () { if (!player.isOpen() && !hasDialog() && route().name === "home") repaint(); }, function (e) {
   if (e instanceof AccountApiError || (e && e.status)) if (e.status === 401 || e.code === "account_blocked") { signOut(); save(); if (player.isOpen()) player.close(); reset("link", { first: true }); }
 });

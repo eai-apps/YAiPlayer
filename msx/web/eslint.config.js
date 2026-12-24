@@ -15,6 +15,8 @@ export default [
         localStorage: "readonly",
         fetch: "readonly",
         console: "readonly",
+        setInterval: "readonly",
+        clearInterval: "readonly",
         setTimeout: "readonly",
         clearTimeout: "readonly",
         setInterval: "readonly",

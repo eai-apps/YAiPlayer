@@ -140,3 +140,37 @@ test("player buttons all answer", async ({ page }) => {
   await page.keyboard.press("Escape"); await id(page, "p-ext").click(); await id(page, "opt-0").click();
   expect((await dl).suggestedFilename()).toContain(".m3u");
 });
+
+test.describe("Samsung TV", () => {
+  test.use({ userAgent: "Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.5) AppleWebKit/537.36 (KHTML, like Gecko) 85.0.4183.93/6.5 TV Safari/537.36", viewport: { width: 1920, height: 1080 } });
+  const type = async (p: Page, i: string, t: string) => { await id(p, i).click(); await expect(p.locator(".kb")).toBeVisible(); await p.keyboard.type(t); await id(p, "k-ok").click(); };
+  const sound = (p: Page) => p.evaluate(() => { const v = document.querySelector("video") as any; return v ? v.webkitAudioDecodedByteCount : 0; });
+  async function enterTv(p: Page) {
+    await p.goto(T);
+    await type(p, "in-user", "demo"); await type(p, "in-pass", "demo-pass"); await id(p, "in-go").click();
+    await id(p, "pf-0").click(); await expect(p.locator(".hero")).toBeVisible();
+  }
+  test("Astra streams play with sound and survive a cut line", async ({ page }) => {
+    await enterTv(page);
+    await page.goto(T + "#/add"); await page.reload();
+    await type(page, "a-url", "http://iptv.test/astra.m3u"); await id(page, "a-save").click();
+    await id(page, "c-0").click(); await playing(page);
+    await expect.poll(() => sound(page)).toBeGreaterThan(1000);
+    await leave(page);
+    await id(page, "c-1").click(); await playing(page);
+    await expect.poll(() => page.evaluate(() => document.querySelector("video")!.currentTime), { timeout: 40000 }).toBeGreaterThan(20);
+    await expect(page.locator(".err.dlg")).toHaveCount(0);
+  });
+  test("an MKV film with AC3 plays, seeks and changes the sound track", async ({ page }) => {
+    await enterTv(page);
+    await id(page, "nav-movies").click(); await id(page, "v-1").click(); await id(page, "t-play").click(); await playing(page);
+    await expect.poll(() => sound(page), { timeout: 15000 }).toBeGreaterThan(1000);
+    await expect(page.locator(".p-time")).toContainText("/ 3:00");
+    await id(page, "p-seek").hover(); for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+    await expect.poll(async () => (await page.locator(".p-time").textContent())!.split(" ")[0], { timeout: 20000 }).toMatch(/^2:0[4-9]/);
+    await id(page, "p-audio").click(); await expect(page.locator(".opt")).toHaveCount(2); await id(page, "opt-1").click();
+    await expect.poll(async () => (await page.locator(".p-time").textContent())!.split(" ")[0], { timeout: 20000 }).toMatch(/^2:(0[8-9]|[1-5])/);
+    await id(page, "p-play").click(); await leave(page);
+    await expect(id(page, "t-play")).toContainText("Продолжить");
+  });
+});

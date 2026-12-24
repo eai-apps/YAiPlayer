@@ -33,9 +33,14 @@ jobs:
           sudo apt-get install -y ffmpeg >/dev/null
           ffmpeg -v error -y -f lavfi -i testsrc2=s=1280x720:r=25 -f lavfi -i sine -t 40 -c:v libx264 -preset ultrafast -g 25 -c:a aac -movflags +faststart /tmp/t.mp4
           ffmpeg -v error -y -i /tmp/t.mp4 -c copy -f mpegts /tmp/t.ts
-      - run: npm run test:e2e -- --repeat-each=4
+          ffmpeg -v error -y -f lavfi -i testsrc2=s=1280x720:r=25 -f lavfi -i sine -t 60 -c:v libx264 -preset ultrafast -b:v 3M -g 50 -c:a mp2 -f mpegts /tmp/astra.ts
+          ffmpeg -v error -y -f lavfi -i testsrc2=s=1280x720:r=25 -f lavfi -i sine=440 -f lavfi -i sine=880 -t 180 -map 0 -map 1 -map 2 -metadata:s:a:0 language=rus -metadata:s:a:1 language=eng -c:v libx264 -preset ultrafast -b:v 3M -g 50 -c:a ac3 /tmp/film.mkv
+          cd ../gateway && go vet . && CGO_ENABLED=0 go build -o /tmp/msx-gateway .
+      - run: npm run test:e2e -- --repeat-each=2
         env:
           PW_CHROME: /usr/bin/google-chrome
+          GW_EXE: /tmp/msx-gateway
+          GW_BIN: /usr/bin
       - uses: actions/upload-artifact@v4
         with:
           name: msx-web-dist

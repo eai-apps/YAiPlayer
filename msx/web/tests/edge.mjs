@@ -7,7 +7,13 @@ import "./server.mjs";
 import * as v1 from "../functions/api/v1/[[path]].js";
 import * as ticket from "../functions/api/ticket.js";
 import * as get from "../functions/api/get.js";
+import { spawn } from "node:child_process";
+import * as check from "../functions/api/check.js";
 import * as portal from "../functions/api/portal.js";
+
+const gw = spawn(process.env.GW_EXE || "/tmp/gw/msx-gateway", ["-listen", "127.0.0.1:4186", "-inner", "127.0.0.1:18891", "-check", "http://127.0.0.1:4173/api/check", "-bin", process.env.GW_BIN || "/tmp/gw/bin", "-tmp", "/tmp/gwseg", "-test-allow-loopback"], { stdio: "inherit" });
+process.on("exit", () => gw.kill());
+for (const s of ["SIGTERM", "SIGINT"]) process.on(s, () => process.exit());
 
 const real = globalThis.fetch;
 globalThis.fetch = (u, i) => real(String(u).replace(/^http:\/\/(iptv|portal)\.test/, "http://127.0.0.1:4180"), i);
@@ -70,6 +76,7 @@ http.createServer(async (q, r) => {
     let res;
     if (u.pathname.startsWith("/api/v1/")) { c.params.path = u.pathname.slice(8).split("/"); res = await v1.onRequest(c); }
     else if (u.pathname === "/api/ticket") res = await ticket.onRequestPost(c);
+    else if (u.pathname === "/api/check") res = await check.onRequestGet(c);
     else if (u.pathname === "/api/get") res = await get.onRequestGet(c);
     else res = await portal.onRequestPost(c);
     r.writeHead(res.status, Object.fromEntries(res.headers));

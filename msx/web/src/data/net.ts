@@ -43,9 +43,23 @@ export function getTicket(): Promise<string> {
   return asking;
 }
 
+var gwUp = false;
+var gwAsked = 0;
+export function gateway(): boolean { return gwUp; }
+/** Is our stream server there? Asked again every few minutes; without it Cloudflare helps as far as it can. */
+export function wakeGateway(): Promise<boolean> {
+  if (gwAsked && Date.now() - gwAsked < (gwUp ? 300000 : 30000)) return Promise.resolve(gwUp);
+  gwAsked = Date.now();
+  return timed(config.gw + "/health", 6000).then(function (r) { gwUp = r.ok; return gwUp; }, function () { gwUp = false; return false; });
+}
+export function gwUrl(path: string, url: string, more?: string): string {
+  return config.gw + path + "?t=" + encodeURIComponent(ticket) + "&u=" + b64u(new TextEncoder().encode(url)) + (more || "");
+}
+
 /** Relay address if a ticket is already in hand (for pictures), else "". */
 export function relayNow(url: string, stream?: boolean): string {
   if (!ticket) return "";
+  if (gwUp) return gwUrl("/get", url, stream ? "&m=stream" : "");
   return config.api + "/get?" + (stream ? "m=stream&" : "") + "t=" + encodeURIComponent(ticket) + "&u=" + b64u(new TextEncoder().encode(url));
 }
 export function relay(url: string, stream?: boolean): Promise<string> {
@@ -71,7 +85,10 @@ export async function open(url: string, ms?: number): Promise<Response> {
   if (!/^https?:\/\/[^\s/]+/i.test(url)) throw new NetError("bad_url");
   var wait = ms || 45000;
   if (S.token) {
-    var r = await timed(await relay(url), wait);
+    await wakeGateway();
+    var r: Response;
+    try { r = await timed(await relay(url), wait); }
+    catch (e) { if (!gwUp || (e as any).netCode !== "network") throw e; gwUp = false; r = await timed(await relay(url), wait); }
     if (r.ok) return r;
     var code = "http_" + r.status;
     try { var j = await r.json(); if (j && j.error) code = j.error.code; } catch (e) { /* no body */ }
@@ -92,13 +109,21 @@ export async function getJson(url: string): Promise<any> {
 
 export async function portalCall(api: string, mac: string, token: string | null, params: any): Promise<{ js: any; api: string }> {
   var t = await getTicket();
+  await wakeGateway();
   var tz = "";
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { tz = ""; }
   var r: Response;
-  try {
-    r = await fetch(config.api + "/portal", { method: "POST", headers: { "Content-Type": "application/json", "X-Ticket": t }, body: JSON.stringify({ api: api, mac: mac, token: token, tz: tz, params: params }) });
-  } catch (e) { throw new NetError("network"); }
+  var o = { method: "POST", headers: { "Content-Type": "application/json", "X-Ticket": t }, body: JSON.stringify({ api: api, mac: mac, token: token || "", tz: tz, params: params }) };
+  // portal and stream must come from one address: many portals tie the link to it
+  try { r = await fetch((gwUp ? config.gw : config.api) + "/portal", o); }
+  catch (e) { throw new NetError("network"); }
   var j: any = await r.json().catch(function () { return null; });
   if (!r.ok || !j) throw new NetError((j && j.error && j.error.code) || "http_" + r.status);
   return j;
+}
+
+/** Tells our server in a few words what this screen could not play. No addresses. */
+export function report(msg: string): void {
+  if (!gwUp || !ticket) return;
+  fetch(config.gw + "/log?t=" + encodeURIComponent(ticket), { method: "POST", body: JSON.stringify({ msg: msg.replace(/https?:\/\/\S+/g, "<url>").slice(0, 380), ua: navigator.userAgent }) }).then(undefined, function () { /* only a hint */ });
 }

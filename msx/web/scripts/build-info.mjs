@@ -16,7 +16,7 @@ if (bump) ver.n = (ver.n || 0) + 1;
 if (!ver.n) ver.n = 0;
 fs.writeFileSync(verFile, JSON.stringify(ver, null, 2));
 
-const version = "0.2." + ver.n;
+const version = "0.3." + ver.n;
 const date = new Date().toISOString();
 const msxHost = process.env.MSX_HOST || process.env.VITE_MSX_HOST || "__MSX_HOST__";
 const webHost = process.env.WEB_HOST || process.env.VITE_WEB_HOST || "__WEB_HOST__";

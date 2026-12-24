@@ -1,6 +1,5 @@
 // Every way this page can play a stream. "auto" walks through the suitable ones until a picture appears.
 import { S } from "../app/state";
-import { relayNow, getTicket } from "../data/net";
 
 export interface Track { id: number; label: string }
 export interface Engine {
@@ -32,24 +31,69 @@ export function hasAvplay(): boolean { var w = (window as any).webapis; return !
 export function nativeHls(): boolean { return !!document.createElement("video").canPlayType("application/vnd.apple.mpegurl"); }
 export function isTv(): boolean { return /tizen|web0?s|smart-?tv|hbbtv|netcast|viera|vidaa/i.test(navigator.userAgent); }
 
-export function order(url: string, choice: string): Kind[] {
-  var k = kindOf(url);
-  var auto: Kind[] = [];
-  if (hasAvplay()) auto.push("avplay");
-  if (k === "hls") auto = auto.concat(isTv() && nativeHls() ? ["native", "hls"] : ["hls", "native"]);
-  else if (k === "ts") auto = auto.concat(isTv() ? ["native", "ts", "hls"] : ["ts", "hls", "native"]);
-  else if (k === "dash") auto = auto.concat(["dash", "native"]);
-  else auto = auto.concat(["native", "hls"]);
-  auto = auto.filter(function (x) { return x === "native" || x === "avplay" || mse(); });
-  if (choice && choice !== "auto" && (choice !== "avplay" || hasAvplay())) return [choice as Kind].concat(auto.filter(function (x) { return x !== choice; }));
-  return auto;
+/** Sound formats this screen can play: inside its own player, or through MSE. */
+export function sounds(kind: Kind): string[] {
+  var v = document.createElement("video"), M = (window as any).MediaSource, own = kind === "native" || kind === "avplay";
+  var can = function (c: string): boolean {
+    var t = 'audio/mp4; codecs="' + c + '"';
+    return own ? !!v.canPlayType(t) : !!(M && M.isTypeSupported && M.isTypeSupported(t));
+  };
+  var o = ["aac"];
+  if (can("ac-3") || (own && isTv())) o.push("ac3");
+  if (can("ec-3") || (own && isTv())) o.push("eac3");
+  if (own) o.push("mp3", "opus", "vorbis", "flac");
+  return o;
 }
 
-/** The address the page may really open: plain http inside an https page goes through the account's relay. */
-export async function playable(url: string): Promise<string> {
-  if (!/^https?:/.test(url)) return url;
-  if (S.token) { await getTicket(); return location.origin + relayNow(url, true); }
-  return url;
+/** pass: the stream as it is; hls / ts: repacked by our server (picture untouched, sound made playable). */
+export interface Step { url: string; kind: Kind; how: "direct" | "pass" | "hls" | "ts" | "cf" }
+export interface World { tv: boolean; avplay: boolean; mse: boolean; hls: boolean; https: boolean; token: boolean; gw: boolean }
+export function world(token: boolean, gw: boolean): World {
+  return { tv: isTv(), avplay: hasAvplay(), mse: mse(), hls: nativeHls() || isTv(), https: location.protocol === "https:", token: token, gw: gw && token };
+}
+
+/**
+ * What to try and in which order. A TV page plays HLS and plain files, but not an endless MPEG-TS (Astra),
+ * so there it goes straight to the repacked stream instead of waiting for attempts that cannot work.
+ */
+export function plan(urls: string[], live: boolean, choice: string, w: World, audioOk: boolean): Step[] {
+  var out: Step[] = [];
+  urls.forEach(function (u) {
+    var k = kindOf(u), http = u.indexOf("http:") === 0 && w.https, add = function (kind: Kind, how: Step["how"]): void {
+      if (kind === "avplay" && !w.avplay) return;
+      if (kind !== "native" && kind !== "avplay" && !w.mse) return;
+      if ((how === "pass" || how === "hls" || how === "ts") && !w.gw) return;
+      if (how === "cf" && (!w.token || w.gw)) return;
+      if (how === "direct" && http && kind !== "avplay") return;
+      out.push({ url: u, kind: kind, how: how });
+    };
+    var abs = /^https?:/.test(u);
+    add("avplay", "direct");
+    if (k === "hls") {
+      var one: Kind = w.tv && w.hls ? "native" : "hls", two: Kind = one === "native" ? "hls" : "native";
+      if (!http) { add(one, "direct"); add(two, "direct"); }
+      if (abs) { add(one, "pass"); add(two, "pass"); add(one, "cf"); add(two, "cf"); }
+    } else if (k === "dash") {
+      add("dash", "direct");
+      if (abs) { add("dash", "pass"); add("dash", "cf"); }
+    } else if (k === "file") {
+      if (audioOk) { add("native", "direct"); if (abs) { add("native", "pass"); add("native", "cf"); } }
+    } else if (!w.tv) {
+      add("ts", "direct");
+      if (abs) { if (audioOk) add("ts", "pass"); add("ts", "cf"); }
+    }
+    if (abs && k !== "dash") {
+      // live on a TV: its own HLS player first; films: a plain TS first, it can start at any minute
+      if (live && w.tv && w.hls) { add("native", "hls"); add("ts", "ts"); add("hls", "hls"); }
+      else { add("ts", "ts"); add(w.tv && w.hls ? "native" : "hls", "hls"); }
+    }
+    if (k === "ts" && w.tv && abs) { add("ts", "pass"); add("ts", "cf"); }
+  });
+  if (choice && choice !== "auto") {
+    var first = out.filter(function (s) { return s.kind === choice; });
+    out = first.concat(out.filter(function (s) { return s.kind !== choice; }));
+  }
+  return out;
 }
 
 abstract class Base implements Engine {
@@ -90,7 +134,17 @@ abstract class Base implements Engine {
 
 class Native extends Base {
   name = "native";
-  start(url: string): Promise<void> { var r = this.ready(20000); this.v.src = url; this.v.load(); return r; }
+  late: (() => void) | null = null;
+  async start(url: string): Promise<void> {
+    var r = this.ready(15000), self = this;
+    this.v.src = url;
+    this.v.load();
+    await r;
+    // it can also break after the first picture
+    this.late = function () { self.onFatal("media " + (self.v.error ? self.v.error.code : "")); };
+    this.v.addEventListener("error", this.late);
+  }
+  destroy(): void { if (this.late) this.v.removeEventListener("error", this.late); this.late = null; super.destroy(); }
 }
 
 class Hls extends Base {

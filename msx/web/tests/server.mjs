@@ -8,6 +8,18 @@ http.createServer((q, r) => {
   const u = new URL(q.url, "http://x");
   const send = (b, type = "application/json", code = 200) => { r.writeHead(code, { ...cors, "Content-Type": type }); r.end(typeof b === "string" || Buffer.isBuffer(b) ? b : JSON.stringify(b)); };
   if (u.pathname === "/list.m3u") return send(M3U, "audio/x-mpegurl");
+  if (u.pathname === "/astra.m3u") return send('#EXTM3U\n#EXTINF:-1,Астра 1\nhttp://127.0.0.1:4180/play/a01\n#EXTINF:-1,Астра с обрывом\nhttp://127.0.0.1:4180/play/drop\n#EXTINF:-1,Фильм\nhttp://127.0.0.1:4180/film.mkv\n', "audio/x-mpegurl");
+  if (u.pathname.startsWith("/play/")) { // Astra: endless TS in real time, MP2 sound; "drop" cuts the line every 10 s
+    const b = fs.readFileSync("/tmp/astra.ts"), n = 188 * 260, t0 = Date.now(); let i = 0;
+    r.writeHead(200, { "Content-Type": "video/MP2T" });
+    const t = setInterval(() => { r.write(b.subarray(i, i + n)); i = (i + n) % (b.length - b.length % 188); if (u.pathname.endsWith("drop") && Date.now() - t0 > 10000) { clearInterval(t); r.destroy(); } }, 110);
+    q.on("close", () => clearInterval(t)); r.on("error", () => clearInterval(t)); return;
+  }
+  if (u.pathname === "/film.mkv" || /^\/movie\/.*\.mkv$/.test(u.pathname)) {
+    const f = "/tmp/film.mkv", s = fs.statSync(f).size, m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ""), a = m ? +m[1] : 0, b = m && m[2] ? +m[2] : s - 1;
+    r.writeHead(m ? 206 : 200, { "Content-Length": b - a + 1, "Accept-Ranges": "bytes", ...(m ? { "Content-Range": `bytes ${a}-${b}/${s}` } : {}) });
+    fs.createReadStream(f, { start: a, end: b }).pipe(r); return;
+  }
   if (u.pathname === "/page") return send("<!doctype html><html>hi</html>", "text/html");
   if (u.pathname === "/epg.xml") { const n = Date.now(); return send(`<?xml version="1.0"?><tv><channel id="ch1"><display-name>Канал 1</display-name></channel><programme start="${t(n - 1.8e6)}" stop="${t(n + 1.8e6)}" channel="ch1"><title>Передача сейчас</title><desc>О чём</desc></programme><programme start="${t(n + 1.8e6)}" stop="${t(n + 5.4e6)}" channel="ch1"><title>Передача потом</title></programme></tv>`, "text/xml"); }
   if (u.pathname === "/player_api.php") {
@@ -16,7 +28,7 @@ http.createServer((q, r) => {
     if (!a) return send({ user_info: { auth: 1 } });
     if (a.endsWith("categories")) return send([{ category_id: "1", category_name: "Первая" }]);
     if (a === "get_live_streams") return send([{ num: 1, name: "Икс 1", stream_id: 11, category_id: "1" }]);
-    if (a === "get_vod_streams") return send([{ name: "Кино 1", stream_id: 21, category_id: "1", container_extension: "mp4", rating: "7.5" }]);
+    if (a === "get_vod_streams") return send([{ name: "Кино 1", stream_id: 21, category_id: "1", container_extension: "mp4", rating: "7.5" }, { name: "Кино MKV", stream_id: 22, category_id: "1", container_extension: "mkv" }]);
     if (a === "get_series") return send([{ name: "Сериал 1", series_id: 31, category_id: "1" }]);
     if (a === "get_series_info") return send({ info: {}, episodes: { 1: [{ id: "41", episode_num: 1, title: "Пилот", season: 1 }] } });
     return send({ epg_listings: [] });

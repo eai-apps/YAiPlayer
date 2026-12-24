@@ -2,5 +2,5 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "tests/e2e", timeout: 90000, retries: 0, workers: 1,
   use: { baseURL: "http://127.0.0.1:4173", viewport: { width: 1280, height: 720 }, headless: true, launchOptions: process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {} },
-  webServer: { command: "npm run build && node tests/edge.mjs", url: "http://127.0.0.1:4173/tv/", reuseExistingServer: true, timeout: 180000 }
+  webServer: { command: "VITE_GW=http://127.0.0.1:4186 npm run build && node tests/edge.mjs", url: "http://127.0.0.1:4173/tv/", reuseExistingServer: true, timeout: 180000 }
 });

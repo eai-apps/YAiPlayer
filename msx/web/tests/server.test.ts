@@ -3,7 +3,7 @@ import { describe, it, expect } from "vitest";
 import { safeTarget, makeTicket, readTicket } from "../functions/_lib/common.js";
 // @ts-expect-error plain JS module
 import { rewriteManifest } from "../functions/api/get.js";
-import { order, kindOf } from "../src/player/engines";
+import { plan, kindOf, World } from "../src/player/engines";
 import { m3uCatchup } from "../src/data/catchup";
 import { candidates, strip } from "../src/data/portal";
 import { normalize } from "../src/data/catalog";
@@ -28,6 +28,19 @@ describe("relay", () => {
   });
 });
 describe("playing", () => {
+  const tv: World = { tv: true, avplay: false, mse: true, hls: true, https: true, token: true, gw: true }, pc: World = { ...tv, tv: false, hls: false };
+  const says = (u: string, live: boolean, w: World, ok = true) => plan([u], live, "auto", w, ok).map((s) => s.how + "/" + s.kind);
+  it("chooses a working way first", () => {
+    expect(says("http://1.2.3.4:8000/play/a1", true, tv)[0]).toBe("hls/native"); // Astra on Samsung
+    expect(says("http://1.2.3.4:8000/play/a1", true, pc)[0]).toBe("pass/ts");
+    expect(says("http://a.b/x.m3u8", true, tv)[0]).toBe("pass/native");
+    expect(says("https://a.b/x.m3u8", true, tv)[0]).toBe("direct/native");
+    expect(says("http://a.b/f.mkv", false, tv)).toEqual(["pass/native", "ts/ts", "hls/native"]);
+    expect(says("http://a.b/f.mkv", false, tv, false)[0]).toBe("ts/ts"); // sound the TV cannot decode
+    expect(says("http://a.b/f.mkv", false, { ...tv, gw: false })).toEqual(["cf/native"]);
+    expect(says("http://a.b/f.mkv", false, { ...tv, token: false, gw: false })).toEqual([]);
+    expect(says("http://a.b/1.ts", true, { ...tv, avplay: true })[0]).toBe("direct/avplay");
+  });
   it("knows formats", () => {
     expect(kindOf("http://a/x.m3u8?t=1")).toBe("hls"); expect(kindOf("http://a/live/u/p/1.ts")).toBe("ts");
     expect(kindOf("http://a/m.mpd")).toBe("dash"); expect(kindOf("http://a/f.mkv?x")).toBe("file"); expect(kindOf("http://a/u/p/12")).toBe("ts");
@@ -53,4 +66,3 @@ describe("sources", () => {
     expect(Object.keys(r)).toEqual(["~первый"]);
   });
 });
-void order;

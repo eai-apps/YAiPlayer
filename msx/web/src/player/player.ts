@@ -2,14 +2,15 @@ import { S, save, Source, isFav, toggleFav, remember, recentOf } from "../app/st
 import { Channel, Episode } from "../data/catalog";
 import * as portal from "../data/portal";
 import { ask, nowNext, onEpg } from "../data/epg";
-import { NetError, netText, pic } from "../data/net";
+import { NetError, netText, pic, getTicket, gateway, wakeGateway, gwUrl, relay, report } from "../data/net";
+import { config } from "../app/config";
 import { L } from "../app/i18n";
 import { h, f, FEl, clear, fmt, hm, art } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { current, focus, focusId, move } from "../ui/nav";
 import { menu, Opt, toast, dialog, closeTop, hasDialog } from "../ui/layers";
 import { vlist } from "../ui/vlist";
-import { Engine, Kind, make, order, playable, hasAvplay, isTv } from "./engines";
+import { Engine, Step, make, plan, world, sounds, hasAvplay, isTv, kindOf } from "./engines";
 import { externals } from "./external";
 
 export interface Item {
@@ -20,6 +21,12 @@ export interface Item {
 var root: HTMLElement, box: FEl | null = null, v: HTMLVideoElement, osd: FEl, bar: FEl, fill: FEl, time: FEl, title: FEl, sub: FEl, state: FEl, btns: FEl, num: FEl, logo: FEl;
 var item: Item, eng: Engine | null = null, run = 0, tries = 0, hideT = 0, tick = 0, numT = 0, digits = "", direct = "", offEpg: (() => void) | null = null, closed: () => void = function () { /* set on open */ }, opening: () => void = closed;
 var lastSave = 0, used = "", want = false, seenAt = 0, seenT = -1, nudged = 0;
+var screen = "d" + Math.random().toString(36).slice(2, 12);
+/** What our server says about a film: length and sound tracks. */
+interface Info { dur: number; streams: { kind: string; codec: string; h?: number; label?: string }[] }
+var about: Info | null = null, base = 0, total = 0, step0: Step | null = null, aud = 0, jobId = "", pausedAt = 0, bad: { [k: string]: boolean } = {}, firstT = 0;
+/** Ways that failed on this screen once go to the end of the queue until the page is closed. */
+var slow: { [k: string]: boolean } = {};
 
 export function initPlayer(r: HTMLElement, onOpen: () => void, onClose: () => void): void { root = r; opening = onOpen; closed = onClose; }
 export function isOpen(): boolean { return !!box; }
@@ -74,6 +81,7 @@ export function open(i: Item): void {
   else persist();
   item = i;
   tries = 0;
+  about = null; aud = 0; bad = {}; base = 0; total = 0; step0 = null;
   texts();
   buttons();
   wake("p-play");
@@ -92,7 +100,12 @@ export function close(): void {
   root.classList.remove("playing");
   closed();
 }
-function stop(): void { if (eng) eng.destroy(); eng = null; }
+function stop(): void {
+  if (eng) eng.destroy();
+  eng = null;
+  if (jobId) { fetch(gwUrl("/stop", "", "&j=" + jobId)).then(undefined, function () { /* it ends by itself in 40 s */ }); jobId = ""; }
+}
+function converted(): boolean { return !!step0 && (step0.how === "ts" || step0.how === "hls"); }
 
 /** Addresses worth trying, in order. Direct first where the browser allows it: less traffic through the relay. */
 async function addresses(i: Item): Promise<string[]> {
@@ -106,67 +119,120 @@ async function addresses(i: Item): Promise<string[]> {
   return urls;
 }
 
-async function start(force: string): Promise<void> {
-  var my = ++run, last: any = null, i = item;
+async function start(force: string, at?: number, only?: Step): Promise<void> {
+  var my = ++run, last: any = null, i = item, notes: string[] = [];
+  if (at === undefined) at = i.live ? 0 : i.at !== undefined ? i.at : resumeOf(i);
   stop();
   busy(true);
   used = "";
   try {
     var urls = await addresses(i);
+    if (S.token) { await getTicket(); await wakeGateway(); }
     if (my !== run) return;
-    var plan: { url: string; kind: Kind; relay: boolean }[] = [];
-    urls.forEach(function (u) {
-      var kinds = order(u, force || S.settings.player);
-      var http = u.indexOf("http:") === 0 && location.protocol === "https:";
-      if (!http) kinds.forEach(function (k) { plan.push({ url: u, kind: k, relay: false }); });
-      else kinds.forEach(function (k) { if (k === "avplay" || (k === "native" && isTv())) plan.push({ url: u, kind: k, relay: false }); });
-      if (S.token && /^https?:/.test(u)) kinds.forEach(function (k) { if (k !== "avplay") plan.push({ url: u, kind: k, relay: true }); });
-    });
-    if (!plan.length) throw new NetError("need_login");
-    for (var n = 0; n < plan.length; n++) {
-      var p = plan[n];
+    var w = world(!!S.token, gateway());
+    // a film with sound this screen cannot decode would play silently, so its make-up is asked first
+    if (w.gw && !i.live && !about && /^https?:/.test(urls[0]) && kindOf(urls[0]) !== "hls") {
+      about = await fetch(gwUrl("/probe", urls[0])).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; });
+      if (my !== run) return;
+    }
+    var tracks = about ? about.streams.filter(function (x) { return x.kind === "audio"; }) : [];
+    var audioOk = !aud && (!tracks.length || sounds("native").indexOf(tracks[0].codec) >= 0);
+    if (only && urls.indexOf(only.url) < 0) only = { url: urls[0], kind: only.kind, how: only.how }; // portal links are new each time
+    var steps = only ? [only] : plan(urls, i.live, force || S.settings.player, w, audioOk);
+    if (!only) {
+      var left = steps.filter(function (x) { return !bad[x.how + x.kind + kindOf(x.url)]; });
+      left = left.filter(function (x) { return !slow[x.how + x.kind + kindOf(x.url)]; }).concat(left.filter(function (x) { return slow[x.how + x.kind + kindOf(x.url)]; }));
+      if (left.length) steps = left; else if (steps.length) { bad = {}; throw new Error(L("все способы испробованы", "every way was tried", "alle Wege versucht")); }
+    }
+    if (!steps.length) throw new NetError("need_login");
+    for (var n = 0; n < steps.length; n++) {
+      var p = steps[n];
       try {
-        var url = p.relay ? await playable(p.url) : p.url;
+        base = 0; total = 0;
+        var url = p.url;
+        if (p.how === "pass" || p.how === "cf") url = await relay(p.url, true);
+        if (p.how === "hls" || p.how === "ts") {
+          var more = "&d=" + screen + "&a=" + aud + "&ac=" + sounds(p.how === "ts" ? "ts" : p.kind).join(",") + (i.live ? "&live=1" : "&ss=" + at);
+          if (!i.live) { base = at; total = about ? about.dur : 0; }
+          if (p.how === "ts") url = gwUrl("/ts", p.url, more);
+          else {
+            var r = await fetch(gwUrl("/start", p.url, more)), j: any = await r.json().catch(function () { return null; });
+            if (my !== run) return;
+            if (!r.ok || !j || !j.url) throw new Error("server " + ((j && j.error && j.error.code) || r.status));
+            url = config.gw + j.url;
+            jobId = j.url.split("/")[2];
+          }
+        }
         if (my !== run) return;
+        if (url.charAt(0) === "/") url = location.origin + url;
         eng = make(p.kind, v);
         await eng.start(url, i.live);
         if (my !== run) return;
         eng.onFatal = function (m) { if (my === run) lost(m); };
         used = p.kind;
+        step0 = p;
+        firstT = v.currentTime || 0;
         play();
-        begin(i);
+        begin(i, at - base, !!only);
+        if (notes.length) report("ok " + p.how + "/" + p.kind + " after " + notes.join("; "));
         return;
       } catch (e) {
         if (my !== run) return;
         last = e;
+        notes.push(p.how + "/" + p.kind + ": " + String((e as any).message || e).slice(0, 60));
         stop();
-        if ((e as any).netCode) throw e;
+        if ((e as any).netCode === "need_login" || (e as any).netCode === "ticket") throw e;
       }
     }
     throw last;
-  } catch (e) { if (my === run) broken(e); }
+  } catch (e) { if (my === run) { report("failed " + (i.live ? "live " : "film ") + notes.join("; ")); broken(e); } }
 }
 
-function begin(i: Item): void {
+function resumeOf(i: Item): number {
+  var r = recentOf(i.src.id, i.t, i.rid);
+  return r && r.pos && r.dur && r.pos > 30 && r.pos < r.dur * 0.95 ? r.pos : 0;
+}
+
+function begin(i: Item, skip: number, quiet: boolean): void {
   busy(false);
   tries = 0;
   aspect();
   buttons();
-  var r = i.live ? null : recentOf(i.src.id, i.t, i.rid);
-  var at = i.at !== undefined ? i.at : r && r.pos && r.dur && r.pos > 30 && r.pos < r.dur * 0.95 ? r.pos : 0;
-  if (at) { seekTo(at); toast(L("Продолжаем с ", "Resuming at ", "Weiter ab ") + fmt(at)); }
+  var at = i.live ? 0 : base + skip;
+  if (skip > 1) seekTo(at);
+  if (at > 30 && i.at === undefined && !quiet) toast(L("Продолжаем с ", "Resuming at ", "Weiter ab ") + fmt(at));
   if (!i.archive) remember({ src: i.src.id, t: i.t, rid: i.rid, name: i.name, url: i.url, img: i.img, at: Date.now(), pos: at || 0, dur: dur() });
 }
 
+/** This way opens the stream but cannot show it: never again for this title. */
+function useless(m: string): boolean {
+  if (!step0 || (eng && eng.own) || Math.abs((v.currentTime || 0) - firstT) > 3) return false;
+  bad[step0.how + step0.kind + kindOf(step0.url)] = slow[step0.how + step0.kind + kindOf(step0.url)] = true;
+  report("dropped " + step0.how + "/" + step0.kind + ": " + m);
+  return true;
+}
 function lost(m: string): void {
-  if (!item.live) { if (m === "ended") ended(); else broken(new Error(m)); return; }
+  if (m !== "ended" && useless(m)) { start("", item.live ? 0 : now()); return; }
+  if (!item.live) {
+    if (m === "ended" || (dur() && now() > dur() - 5)) { ended(); return; }
+    if (converted() && tries++ < 3) { again(now()); return; }
+    broken(new Error(m));
+    return;
+  }
   if (tries++ >= 5) { broken(new Error(m)); return; }
   busy(true);
   var my = run;
-  setTimeout(function () { if (my === run) start(""); }, Math.min(8000, 700 * tries * tries));
+  setTimeout(function () { if (my === run) start("", 0, tries < 3 && step0 ? step0 : undefined); }, Math.min(8000, 700 * tries * tries));
+}
+/** The same film from another minute or with another sound track: the server starts it anew. */
+function again(at: number, conv?: boolean): void {
+  var s0 = step0;
+  if (conv && s0 && !converted()) s0 = { url: s0.url, kind: "ts", how: "ts" };
+  if (s0) start("", Math.max(0, at), s0);
 }
 function ended(): void {
   if (item.live) return;
+  if (converted() && total && now() < total - 20) { again(now()); return; } // the line broke, the film did not end
   persist();
   if (item.eps && step(1)) return;
   close();
@@ -178,10 +244,11 @@ function broken(e: any): void {
   state.className = "p-state";
   var need = e && e.netCode === "need_login";
   var http = !need && e && !e.netCode;
+  var pic0 = about ? about.streams.filter(function (x) { return x.kind === "video"; })[0] : null;
   dialog("ask err", [
     h("h2", L("Не удалось открыть", "Could not open", "Konnte nicht geöffnet werden")),
     h("txt", http ? L("Ни один встроенный плеер не смог показать этот поток: он недоступен или в формате, который браузер не понимает.", "No built-in player could show this stream: it is unavailable or in a format the browser does not support.", "Kein eingebauter Player konnte diesen Stream zeigen: nicht verfügbar oder ein nicht unterstütztes Format.") : netText(e)),
-    http && e ? h("dim small", String(e.message || e).slice(0, 90)) : null,
+    http && e ? h("dim small", (pic0 ? L("Видео: ", "Video: ", "Video: ") + pic0.codec.toUpperCase() + (pic0.h ? " " + pic0.h + "p" : "") + " · " : "") + String(e.message || e).slice(0, 90)) : null,
     h("row",
       f("btn pri", "er-again", function () { closeTop(); tries = 0; start(""); }, icon("refresh"), L("Повторить", "Try again", "Erneut")),
       externals().length ? f("btn", "er-ext", function () { closeTop(); external(); }, icon("out"), L("Внешний плеер", "External player", "Externer Player")) : null,
@@ -195,15 +262,27 @@ function persist(): void {
   var t = now(), d = dur();
   if (t > 5 && d) remember({ src: item.src.id, t: item.t, rid: item.rid, name: item.name, url: item.url, img: item.img, at: Date.now(), pos: t, dur: d });
 }
-function now(): number { return eng && eng.own ? eng.own.time() : v.currentTime || 0; }
-function dur(): number { var d = eng && eng.own ? eng.own.dur() : v.duration; return isFinite(d) ? d : 0; }
+function now(): number { return eng && eng.own ? eng.own.time() : base + (v.currentTime || 0); }
+function dur(): number { if (total) return total; var d = eng && eng.own ? eng.own.dur() : v.duration; return isFinite(d) ? d : 0; }
 function paused(): boolean { return eng && eng.own ? eng.own.paused() : v.paused; }
 export function play(): void {
+  var late = pausedAt && Date.now() - pausedAt > (item.live ? 12000 : 30000);
+  pausedAt = 0;
   want = true; seenAt = Date.now(); seenT = -1; nudged = 0;
   if (!eng) return;
+  if (late && converted()) { again(now()); return; } // the server did not wait that long
   if (eng.own) eng.own.play();
   else { var p: any = v.play(); if (p && p["catch"]) p["catch"](function (e: any) { if (e && e.name === "NotAllowedError") want = false; drawPlay(); wake("p-play"); }); }
   drawPlay();
+}
+/** Picture without sound: this screen does not know the track, so our server repacks it as AAC. */
+var mute = 0;
+function deaf(): void {
+  if (!eng || eng.own || converted() || !gateway() || item.live || !about || v.muted || v.paused) return;
+  var a = (v as any).webkitAudioDecodedByteCount, p = (v as any).webkitVideoDecodedByteCount;
+  if (a === undefined || !(p > 0) || !about.streams.some(function (x) { return x.kind === "audio"; })) return;
+  if (a > 0) { mute = 0; return; }
+  if (++mute > 6) { mute = 0; report("no sound " + about.streams.map(function (x) { return x.codec; }).join(",")); again(now(), true); }
 }
 /** A picture that should move but does not: step over a gap, press play again, and at last reconnect. */
 function watchdog(): void {
@@ -217,12 +296,22 @@ function watchdog(): void {
     var b = v.buffered;
     for (var i = 0; i < b.length; i++) if (b.end(i) > t + 0.3) { if (b.start(i) > t - 0.01) { try { v.currentTime = b.start(i) + 0.1; } catch (e) { /* not seekable */ } } break; }
     var p: any = v.play(); if (p && p["catch"]) p["catch"](function () { /* the next step will reconnect */ });
-  } else if (still > 14000 && item.live) { seenAt = Date.now(); lost("stall"); }
+  } else if (still > 11000 && (item.live || Math.abs((v.currentTime || 0) - firstT) < 3)) { seenAt = Date.now(); lost("stall"); }
 }
-export function pause(): void { want = false; if (!eng) return; if (eng.own) eng.own.pause(); else v.pause(); drawPlay(); }
+export function pause(): void { want = false; pausedAt = Date.now(); if (!eng) return; if (eng.own) eng.own.pause(); else v.pause(); drawPlay(); }
 export function toggle(): void { if (paused()) play(); else pause(); }
-function seekTo(t: number): void { var d = dur(); t = Math.max(0, d ? Math.min(t, d - 2) : t); if (eng && eng.own) eng.own.seek(t); else try { v.currentTime = t; } catch (e) { /* not seekable */ } progress(); }
-export function seek(by: number): void { if (item.live) return; seekTo(now() + by); wake(); }
+function seekTo(t: number): void { var d = dur(); t = Math.max(0, d ? Math.min(t, d - 2) : t); if (eng && eng.own) eng.own.seek(t); else if (converted() && !item.live && !loaded(t - base)) { again(t); return; } else try { v.currentTime = t - base; } catch (e) { /* not seekable */ } progress(); }
+function loaded(t: number): boolean { var b = v.buffered; for (var i = 0; i < b.length; i++) if (t >= b.start(i) - 0.2 && t <= b.end(i)) return true; return false; }
+/** Quick presses add up: +10 +10 +10 is one jump, not three restarts. */
+var jumpT = 0, jumpTo = -1;
+export function seek(by: number): void {
+  if (item.live) return;
+  jumpTo = Math.max(0, Math.min((jumpTo >= 0 ? jumpTo : now()) + by, dur() ? dur() - 2 : 1e9));
+  clearTimeout(jumpT);
+  jumpT = window.setTimeout(function () { var t = jumpTo; jumpTo = -1; if (box) seekTo(t); }, converted() ? 550 : 120);
+  progress();
+  wake();
+}
 
 function texts(): void {
   if (!box) return;
@@ -239,12 +328,13 @@ function texts(): void {
 function progress(): void {
   if (!box) return;
   watchdog();
+  deaf();
   var a = 0, text = "";
   if (item.live) {
     var e = item.ch ? nowNext(item.src.id, item.ch).now : null;
     if (e) a = (Date.now() - e.a) / (e.b - e.a);
     text = hm(Date.now());
-  } else { var d = dur(); a = d ? now() / d : 0; text = d ? fmt(now()) + " / " + fmt(d) : fmt(now()); }
+  } else { var d = dur(), t = jumpTo >= 0 ? jumpTo : now(); a = d ? t / d : 0; text = d ? fmt(t) + " / " + fmt(d) : fmt(t); }
   fill.style.width = Math.max(0, Math.min(1, a)) * 100 + "%";
   if (time.textContent !== text) time.textContent = text;
   if (!item.live && Date.now() - lastSave > 15000) { lastSave = Date.now(); persist(); }
@@ -289,6 +379,13 @@ function buttons(): void {
 
 function tracks(kind: "audio" | "subs"): void {
   if (!eng) return;
+  var known = about ? about.streams.filter(function (x) { return x.kind === "audio"; }) : [];
+  if (kind === "audio" && known.length > 1 && (converted() || eng.audio().length < 2) && gateway()) {
+    menu(L("Звуковая дорожка", "Audio track", "Tonspur"), known.map(function (t, i) {
+      return { label: t.label || L("Дорожка ", "Track ", "Spur ") + (i + 1), note: t.codec.toUpperCase(), on: i === aud, run: function () { if (i === aud) return; var p = now(); aud = i; again(p, true); } };
+    }));
+    return;
+  }
   var e = eng, a = kind === "audio", list = a ? e.audio() : e.subs(), cur = a ? e.audioNow() : e.subNow();
   if (!list.length) { toast(a ? L("В этом потоке одна звуковая дорожка", "This stream has one audio track", "Nur eine Tonspur") : L("В этом потоке нет субтитров", "This stream has no subtitles", "Keine Untertitel")); return; }
   var o: Opt[] = list.map(function (t, i) { return { label: t.label || L("Дорожка ", "Track ", "Spur ") + (i + 1), on: t.id === cur, run: function () { if (a) e.setAudio(t.id); else e.setSub(t.id); } }; });
@@ -309,7 +406,7 @@ function sizes(): void {
 }
 function engines(): void {
   menu(L("Каким плеером смотреть", "Which player to use", "Welcher Player"), engineList().map(function (x) {
-    return { label: x.name, note: x.note, on: S.settings.player === x.id, run: function () { S.settings.player = x.id; save(); tries = 0; if (!item.live) item.at = now(); start(x.id); } };
+    return { label: x.name, note: x.note, on: S.settings.player === x.id, run: function () { S.settings.player = x.id; save(); tries = 0; start(x.id, item.live ? 0 : now()); } };
   }), used ? L("Сейчас играет: ", "Now playing with: ", "Spielt gerade mit: ") + engineName(used) : "");
 }
 function external(): void {
