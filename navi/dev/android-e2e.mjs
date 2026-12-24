@@ -208,11 +208,28 @@ function clearNotices() {
     sh(`am force-stop ${owner}`);
     sh('sleep 2');
 }
+/** What Android's own screen shows. The reader itself crashes now and then on the emulator. */
+function screenXml() {
+    for (let i = 0; i < 5; i++) {
+        const xml = sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; cat /sdcard/ui.xml 2>/dev/null || true');
+        if (xml.includes('<node')) return xml;
+    }
+    return '';
+}
+/** Back to the channel list, wherever the check before ended. */
+async function toList() {
+    for (let i = 0; i < 4 && !top().includes('MainActivity'); i++) {
+        key(4);
+        await wait(3000);
+    }
+    if (await page(`document.body.innerText.includes('${names[2]}')`)) return;
+    await press('list.m3u');
+    await until(() => page(`document.body.innerText.includes('${names[2]}')`), 'list');
+}
 /** Taps what the screen of Android itself shows (not the page). */
 async function tap(pattern, what, ms = 40_000, wake = () => {}) {
     await until(() => {
-        sh('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true');
-        const node = [...sh('cat /sdcard/ui.xml').matchAll(/<node [^>]*>/g)].map(([tag]) => tag).find((tag) =>
+        const node = [...screenXml().matchAll(/<node [^>]*>/g)].map(([tag]) => tag).find((tag) =>
             /enabled="true"/.test(tag) && pattern.test(/ text="([^"]*)"/.exec(tag)?.[1] ?? ''));
         const at = node && /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node);
         if (!at) {
@@ -378,18 +395,17 @@ try {
     });
     await step('кнопки плеера', async () => {
         clearNotices();
-        sh('uiautomator dump /sdcard/ui.xml');
-        const ui = sh('cat /sdcard/ui.xml');
-        if (!ui.includes(names[1])) throw new Error('no channel name in the player');
+        await until(() => screenXml().includes(names[1]), 'no channel name in the player', 40_000);
     });
     await step('назад к списку', async () => {
-        key(4);
+        if (!top().includes('MainActivity')) key(4);
         await wait(300);
         if (!top().includes('MainActivity')) key(4);
         await inPlayer('MainActivity');
         await until(() => page(`document.body.innerText.includes('${names[2]}')`), 'list');
     });
     await step('кнопка второго плеера', async () => {
+        await toList();
         await press(names[1], '.channel-list-item.active'); // the channel chosen before opens again
         await inPlayer('NativePlayerActivity');
         await playing();
@@ -405,6 +421,7 @@ try {
         await inPlayer('MainActivity');
     });
     await step('нет звука в ExoPlayer: MPV сам', async () => {
+        await toList();
         await press(names[3]);
         await until(() => seenAt['/pcm'], 'the channel was not asked for');
         const asked = seenAt['/pcm'];
@@ -434,6 +451,7 @@ try {
     await step('выбор плеера: сначала MPV', async () => {
         await page(`window.TvShell.postMessage(JSON.stringify(['setPlayerEngine', 'mpv']))`);
         await wait(700);
+        await toList();
         await press(names[0]);
         await inPlayer('MpvPlayerActivity');
         await playing();
@@ -445,6 +463,7 @@ try {
         if (!/>mpv</.test(kept)) throw new Error('the choice is not stored');
     });
     await step('формат не для ExoPlayer идёт в MPV', async () => {
+        await toList();
         await press(names[2]);
         await inPlayer('MpvPlayerActivity');
         await playing();
