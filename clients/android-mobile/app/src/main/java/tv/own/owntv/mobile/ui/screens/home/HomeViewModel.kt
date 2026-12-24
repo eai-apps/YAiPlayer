@@ -1,5 +1,6 @@
 package tv.own.owntv.mobile.ui.screens.home
 
+import tv.own.owntv.core.home.GuideSliceState
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -80,6 +81,27 @@ class HomeViewModel(
     private val customize: CustomizationStore,
     libraryLoading: LibraryLoading,
 ) : ViewModel() {
+
+    /** Owner 18.12 (п.233): the channels of one category, for a category opened right on Home (the first 400). */
+    suspend fun channelsOfCategory(categoryId: Long): List<tv.own.owntv.core.database.entity.ChannelEntity> =
+        channelDao.channelsAfterCategory(categoryId, Int.MIN_VALUE, -1L, 400)
+
+    /** Owner 18.12 (parity with the TV): the quick switch beside the category heading. */
+    fun setCategoryTap(tap: tv.own.owntv.core.model.HomeCategoryTap) {
+        viewModelScope.launch {
+            val pid = profileId.value
+            if (pid >= 0) {
+                settings.updateHomeConfig(pid) { it.copy(categoryTap = tap) }
+                refresh()
+            }
+        }
+    }
+
+    /** The same channels with what is on now, for a category opened right on Home. */
+    suspend fun guideOfChannels(channels: List<tv.own.owntv.core.database.entity.ChannelEntity>): GuideSliceState {
+        val pid = profileId.value
+        return if (pid < 0) GuideSliceState() else reader.guideOf(pid, channels)
+    }
 
     /** Titles stored so far while one of this profile's playlists still loads after setup; 0 once none does. */
     val libraryLoadingTitles: StateFlow<Int> = libraryLoading.titles

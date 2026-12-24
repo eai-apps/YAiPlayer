@@ -10,7 +10,8 @@ sealed interface RefreshJob {
     val id: Long
 
     /** Channels, categories and VOD of a playlist or portal. */
-    data class Catalog(override val id: Long, val baseItemCount: Int) : RefreshJob
+    /** [liveOnly]: just the channels — the light refresh at switch-on leaves a portal's films and series alone. */
+    data class Catalog(override val id: Long, val baseItemCount: Int, val liveOnly: Boolean = false) : RefreshJob
 
     /** One guide feed (an XMLTV URL, a portal's own guide, or the first built-in feed). */
     data class Guide(override val id: Long, val baseProgrammes: Int) : RefreshJob
@@ -34,6 +35,8 @@ data class PlaylistInfo(
     val baseItemCount: Int,
     /** Guide URLs this playlist offers (`stalker://<id>` for a portal's own guide). */
     val guideUrls: List<String>,
+    /** Only its channels are due (see [RefreshJob.Catalog.liveOnly]). */
+    val liveOnly: Boolean = false,
 )
 
 /**
@@ -54,7 +57,7 @@ object RefreshQueuePlanner {
         val activeUrls = playlists.filter { it.active }.flatMap { it.guideUrls }.map(::key).toSet()
         val otherUrls = playlists.filterNot { it.active }.flatMap { it.guideUrls }.map(::key).toSet()
         val jobs = ArrayList<RefreshJob>()
-        playlists.filter { it.active && it.due }.forEach { jobs += RefreshJob.Catalog(it.id, it.baseItemCount) }
+        playlists.filter { it.active && it.due }.forEach { jobs += RefreshJob.Catalog(it.id, it.baseItemCount, it.liveOnly) }
         val due = feeds.filter { it.due }
         due.filter { !it.builtin && key(it.url) in activeUrls }.forEach { jobs += RefreshJob.Guide(it.id, it.baseProgrammes) }
         due.filter { !it.builtin && key(it.url) !in activeUrls && key(it.url) !in otherUrls }
@@ -74,7 +77,7 @@ object RefreshQueuePlanner {
      * go to the end; a first load keeps its place, the guide needs its channels.
      */
     fun catalogsLast(jobs: List<RefreshJob>, ids: Set<Long>): List<RefreshJob> {
-        val (late, rest) = jobs.partition { it is RefreshJob.Catalog && it.id in ids && it.baseItemCount > 0 }
+        val (late, rest) = jobs.partition { it is RefreshJob.Catalog && !it.liveOnly && it.id in ids && it.baseItemCount > 0 }
         return rest + late
     }
 

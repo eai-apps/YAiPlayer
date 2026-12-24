@@ -64,4 +64,7 @@
     <string name="mip_fb_movie_wish">Betreiber bitten, einen Film hinzuzufügen</string>
     <string name="mip_phone_qr">Handy-App</string>
     <string name="mip_phone_qr_sub">Auch IPTV schauen und als Fernbedienung nutzen</string>
+    <string name="mip_startup_title">Beim Einschalten aktualisieren</string>
+    <string name="mip_startup_on">ja: Sender und Programm, im Hintergrund</string>
+    <string name="mip_startup_off">nein</string>
 </resources>

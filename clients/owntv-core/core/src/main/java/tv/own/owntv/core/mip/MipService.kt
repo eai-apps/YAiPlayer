@@ -326,6 +326,9 @@ class MipService(
                 val source = sourceDao.getById(sid)
                 if (!offer && source != null && !tv.own.owntv.core.sync.syncedToday(source.lastSyncAt, System.currentTimeMillis())) {
                     koin.get<tv.own.owntv.core.sync.AutoRefresh>().refreshNow(listOf(source))
+                } else {
+                    // Already refreshed today: the light refresh of a switch-on, for the source that was opened (owner 24.12).
+                    koin.get<tv.own.owntv.core.sync.AutoRefresh>().check(includeStartup = false)
                 }
             }
         }

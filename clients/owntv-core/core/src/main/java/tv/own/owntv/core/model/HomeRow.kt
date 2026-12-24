@@ -55,6 +55,15 @@ enum class HomeTrendingStyle {
     POSTERS,
 }
 
+/**
+ * Owner 18.12 (п.233): what pressing a category tile on Home does. [OPEN_LIVE] jumps to Channels with that
+ * category on (what it did until now); [EXPAND_HERE] opens the category's channels under the tiles, on Home.
+ */
+enum class HomeCategoryTap {
+    OPEN_LIVE,
+    EXPAND_HERE,
+}
+
 enum class HeroKind {
     LIVE, MOVIES, SERIES,
 }
@@ -63,13 +72,18 @@ enum class HeroKind {
 data class HomeConfig(
     val order: List<HomeRow> = HomeRow.entries.toList(),
     // Owner 17.11: «Сейчас в тренде» is off until turned on in Settings → Home screen.
-    val hidden: Set<HomeRow> = setOf(HomeRow.RECENT_CHANNELS, HomeRow.TRENDING),
+    // Owner 14.12 (п.221): Home keeps «Продолжить просмотр» and the category tiles — «Сейчас в эфире» and «Все каналы» are off.
+    // Owner 18.12 (п.234): «Избранные каналы» also leaves Home (the Favourites tab has them).
+    val hidden: Set<HomeRow> = setOf(
+        HomeRow.RECENT_CHANNELS, HomeRow.TRENDING, HomeRow.NOW_ON_AIR, HomeRow.ALL_CHANNELS, HomeRow.FAVORITE_CHANNELS,
+    ),
     val heroIncludeLive: Boolean = true,
     val heroIncludeMovies: Boolean = true,
     val heroIncludeSeries: Boolean = true,
     val recentLiveMode: HomeLiveRowMode = HomeLiveRowMode.CARDS,
     val favoriteLiveMode: HomeLiveRowMode = HomeLiveRowMode.ON_NOW,
     val trendingStyle: HomeTrendingStyle = HomeTrendingStyle.HERO,
+    val categoryTap: HomeCategoryTap = HomeCategoryTap.OPEN_LIVE,
 ) {
     val visibleOrder: List<HomeRow>
         get() = buildList {
@@ -91,15 +105,25 @@ data class HomeConfig(
         put("recentLiveMode", recentLiveMode.name)
         put("favoriteLiveMode", favoriteLiveMode.name)
         put("trendingStyle", trendingStyle.name)
+        put("categoryTap", categoryTap.name)
+        put("v", CONFIG_VERSION)
     }
 
     companion object {
+        private const val CONFIG_VERSION = 3
+
         fun fromJson(raw: String?): HomeConfig {
             if (raw.isNullOrBlank()) return HomeConfig()
             val obj = runCatching { JSONObject(raw) }.getOrNull() ?: return HomeConfig()
             val storedOrder = obj.optJSONArray("order").toHomeRows()
-            val hidden = if (obj.has("hidden")) obj.optJSONArray("hidden").toHomeRows().toSet()
+            var hidden = if (obj.has("hidden")) obj.optJSONArray("hidden").toHomeRows().toSet()
                 else HomeConfig().hidden
+            // Owner 14.12 (п.221): once, for a config saved before version 2, hide the two rows he asked to remove.
+            // They can be turned back on in Settings → Home screen; the version is written on the next save.
+            val savedVersion = obj.optInt("v", 1)
+            if (savedVersion < 2) hidden = hidden + setOf(HomeRow.NOW_ON_AIR, HomeRow.ALL_CHANNELS)
+            // Owner 18.12 (п.234): once, for a config saved before version 3, hide «Избранные каналы» too.
+            if (savedVersion < 3) hidden = hidden + HomeRow.FAVORITE_CHANNELS
             return HomeConfig(
                 order = mergeOrder(storedOrder),
                 hidden = hidden,
@@ -112,6 +136,8 @@ data class HomeConfig(
                 // taken then — those all read as the hero, which is what they were showing.
                 trendingStyle = runCatching { HomeTrendingStyle.valueOf(obj.optString("trendingStyle")) }
                     .getOrDefault(HomeTrendingStyle.HERO),
+                categoryTap = runCatching { HomeCategoryTap.valueOf(obj.optString("categoryTap")) }
+                    .getOrDefault(HomeCategoryTap.OPEN_LIVE),
             )
         }
 

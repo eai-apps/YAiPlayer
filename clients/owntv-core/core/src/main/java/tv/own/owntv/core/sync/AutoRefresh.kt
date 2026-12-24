@@ -53,6 +53,8 @@ class AutoRefresh(
     private var lastResumeCheckAtElapsed = 0L
 
     suspend fun check(includeStartup: Boolean) {
+        // miptv: the first seconds after switching on belong to the menu and the first channel.
+        if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) kotlinx.coroutines.delay(SWITCH_ON_DELAY_MS)
         if (includeStartup) {
             runCatching {
                 org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.repository.EpgRepository>().checkup("app-start")
@@ -65,7 +67,8 @@ class AutoRefresh(
                 coldStartCheckDone = true
             } else if (!pausedForBackground) {
                 val now = SystemClock.elapsedRealtime()
-                if (now - lastResumeCheckAtElapsed < RESUME_THROTTLE_MS) return
+                // miptv: opening a source asks too, right after the start's own check; its gaps already hold it back.
+                if (now - lastResumeCheckAtElapsed < RESUME_THROTTLE_MS && !tv.own.owntv.core.CoreBuildInfo.operatorEdition) return
                 lastResumeCheckAtElapsed = now
             }
         }
@@ -90,13 +93,29 @@ class AutoRefresh(
         if (active.isEmpty()) return
         val activeIds = active.map { it.id }.toSet()
         val others = runCatching { sourceDaoAll() }.getOrDefault(emptyList()).filter { it.id !in activeIds }
+        // miptv (owner 24.12): every time the box is switched on (a start, or a return from standby) the channels and the guide
+        // of the open source refresh quietly; off with «Обновлять при включении». The gaps only keep a quick exit and
+        // return from starting it all over. A portal cannot say «nothing changed», so its guide comes at most every 6 h.
+        val switchOn = tv.own.owntv.core.CoreBuildInfo.operatorEdition && settings.autoRefreshOnStartup.first()
+        fun olderThan(at: Long?, gapMs: Long) = nowMs - (at ?: 0L) !in 0 until gapMs
+        val switchOnPrefs = org.koin.core.context.GlobalContext.get().get<android.content.Context>()
+            .getSharedPreferences("mip_switch_on", android.content.Context.MODE_PRIVATE)
         val playlists = active.map { source ->
             val mode = playlistModes[source.id] ?: PlaylistRefresh.OFF
             val due = shouldRefresh(mode, source.lastSyncAt, nowMs, startupRefresh) ||
                 // Owner 27.11: «Ежедневное обновление» — quietly every morning (default) or offered once a day.
                 (staleCatchUp && !dailyOffer && WeeklySchedule.isCatalogDue(source.lastSyncAt, nowMs))
-            val counts = if (due) importFinalizer.contentCounts(source.id) else null
-            PlaylistInfo(source.id, true, due, counts?.let { it.channels + it.movies + it.series } ?: 0, epgRepository.guideUrls(source))
+            val portal = source.type == tv.own.owntv.core.model.SourceType.STALKER
+            // A portal's films and series stay with the morning refresh; a source never loaded yet is not this refresh's job.
+            val lightDue = switchOn && !due && source.lastSyncAt != null &&
+                olderThan(if (portal) switchOnPrefs.getLong("live_" + source.id, 0L) else source.lastSyncAt, SWITCH_ON_GAP_MS)
+            if (lightDue && portal) switchOnPrefs.edit().putLong("live_" + source.id, nowMs).apply()
+            val counts = if (due || lightDue) importFinalizer.contentCounts(source.id) else null
+            PlaylistInfo(
+                source.id, true, due || lightDue,
+                counts?.let { if (lightDue && portal) it.channels else it.channels + it.movies + it.series } ?: 0,
+                epgRepository.guideUrls(source), liveOnly = lightDue && portal,
+            )
         } + others.map { PlaylistInfo(it.id, false, false, 0, epgRepository.guideUrls(it)) }
         val epgModes = settings.epgAutoRefresh.first()
         val all = epgSourceStore.getAll()
@@ -104,7 +123,7 @@ class AutoRefresh(
         val firstBuiltinId = all.firstOrNull { it.builtin }?.id
         // Owner 16.11: a playlist/portal refreshed on its own timer (new sources: every 72 h) takes its own guide
         // with it — «полное обновление портала: каналы и ЭПГ оператора».
-        val dueGuideUrls = playlists.filter { it.active && it.due }.flatMap { it.guideUrls }.map { it.trim().lowercase() }.toSet()
+        val dueGuideUrls = playlists.filter { it.active && it.due && !it.liveOnly }.flatMap { it.guideUrls }.map { it.trim().lowercase() }.toSet()
         // miptv (owner 28.11): only the guide of the playlist / portal that is open now — the other one loads when
         // it is opened, never both at once in the background.
         val ownGuideUrls = if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) {
@@ -118,7 +137,11 @@ class AutoRefresh(
             val mode = epgModes[src.id] ?: EpgRefresh.OFF
             val due = shouldRefreshEpg(mode, src.lastSyncAt, nowMs, startupRefresh) ||
                 (staleCatchUp && WeeklySchedule.isGuideDue(src.lastSyncAt, nowMs)) ||
-                (!src.builtin && src.url.trim().lowercase() in dueGuideUrls)
+                (!src.builtin && src.url.trim().lowercase() in dueGuideUrls) ||
+                (switchOn && !src.builtin && src.lastSyncAt != null && olderThan(
+                    src.lastSyncAt,
+                    if (tv.own.owntv.core.repository.EpgRepository.stalkerSourceIdOf(src.url) != null) SWITCH_ON_PORTAL_GUIDE_GAP_MS else SWITCH_ON_GAP_MS,
+                ))
             GuideFeedInfo(src.id, src.url, src.builtin, due, if (due) epgDao.countForSources(listOf(src.id)) else 0)
         }
         val jobs = ordered(RefreshQueuePlanner.plan(playlists, feeds), active)
@@ -282,6 +305,9 @@ class AutoRefresh(
         const val REASON = "auto_refresh"
         /** Minimum gap between resume-triggered checks (rotation, rapid background/foreground). */
         private const val RESUME_THROTTLE_MS = 60_000L
+        private const val SWITCH_ON_DELAY_MS = 15_000L
+        private const val SWITCH_ON_GAP_MS = 60L * 60 * 1000
+        private const val SWITCH_ON_PORTAL_GUIDE_GAP_MS = 6L * 60 * 60 * 1000
     }
 }
 

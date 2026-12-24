@@ -550,6 +550,18 @@ class EpgRepository(
         // Null = couldn't determine any ids → don't filter (never reduce the guide to empty).
         val needed = programmeIds ?: neededEpgIds()
         Log.d("EpgRepository", "EPG channel filter sourceId=$storeId ids=${needed?.size ?: 0} active=${needed != null}")
+        // miptv refreshes at every switch-on: a guide file that is the same as last time is not downloaded and read again
+        // (once a day it is, so the far end of the stored days keeps moving on).
+        val stamps = context.getSharedPreferences("guide_file_stamps", android.content.Context.MODE_PRIVATE)
+        val stamp = if (tv.own.owntv.core.CoreBuildInfo.operatorEdition && programmeIds == null) {
+            http.fileStamp(url, userAgent)?.let { "$it|$aheadMs|${needed?.hashCode() ?: 0}" }
+        } else null
+        if (stamp != null && !sourceEmpty && stamps.getString("stamp_$storeId", null) == stamp &&
+            now - stamps.getLong("at_$storeId", 0L) in 0 until SAME_FILE_MS
+        ) {
+            Log.i("EpgRepository", "guide file unchanged sourceId=$storeId: not downloaded")
+            return@withContext 0
+        }
         val chunkSize = if (freshSource) BulkInsertHelper.CHUNK_FRESH else BulkInsertHelper.CHUNK
         val channels = LinkedHashMap<String, EpgChannelEntity>()
         val channelsWithProgrammes = HashSet<String>()
@@ -757,6 +769,7 @@ class EpgRepository(
         if (parseCompleted) {
             removedProgrammes = pruneRemovedProgrammes(storeId, hashTracker)
             removedChannels = pruneRemovedChannels(storeId, channels.keys)
+            if (stamp != null) stamps.edit().putString("stamp_$storeId", stamp).putLong("at_$storeId", now).apply()
         }
         val pruneStartedAt = SystemClock.elapsedRealtime()
         pruneFinishedProgrammes(now)
@@ -1494,6 +1507,7 @@ class EpgRepository(
         private const val GUIDE_STORAGE_SLOTS_SQL =
             "SELECT COUNT(*) FROM (SELECT 1 FROM epg_programmes GROUP BY epgChannelId, startMs)"
         private const val GUIDE_STORAGE_OLDEST_SQL = "SELECT MIN(startMs) FROM epg_programmes"
+        private const val SAME_FILE_MS = 20L * 60 * 60 * 1000
         private const val MIN_BREATH_MS = 40L
         private const val MAX_BREATH_MS = 400L
         /**

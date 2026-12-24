@@ -138,5 +138,14 @@ fun PortalResyncSheet(
                 icon = icon,
             )
         }
+        if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) {
+            val switchOn by settingsRepo.autoRefreshOnStartup.collectAsState(initial = true)
+            StageMenuItem(
+                label = stringResource(tv.own.owntv.core.R.string.mip_startup_title) + ": " +
+                    stringResource(if (switchOn) tv.own.owntv.core.R.string.mip_startup_on else tv.own.owntv.core.R.string.mip_startup_off),
+                onClick = { pastScope.launch { settingsRepo.setAutoRefreshOnStartup(!switchOn) } },
+                icon = if (switchOn) MobileIcons.Check else MobileIcons.Refresh,
+            )
+        }
     }
 }

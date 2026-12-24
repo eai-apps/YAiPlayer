@@ -19,6 +19,7 @@ import tv.own.owntv.core.model.HeroKind
 import tv.own.owntv.core.model.HomeConfig
 import tv.own.owntv.core.model.HomeLiveRowMode
 import tv.own.owntv.core.model.HomeRow
+import tv.own.owntv.core.model.HomeCategoryTap
 import tv.own.owntv.core.model.HomeTrendingStyle
 import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.core.database.dao.SourceDao
@@ -165,6 +166,11 @@ class HomeSettingsViewModel(
     /** How Now Trending is drawn: the full hero, or a row of posters. */
     fun setTrendingStyle(style: HomeTrendingStyle) {
         updateConfig { it.copy(trendingStyle = style) }
+    }
+
+    /** Owner 18.12 (п.233): what pressing a category tile on Home does. */
+    fun setCategoryTap(tap: HomeCategoryTap) {
+        updateConfig { it.copy(categoryTap = tap) }
     }
 
     fun setLiveRowMode(row: HomeRow, mode: HomeLiveRowMode) {

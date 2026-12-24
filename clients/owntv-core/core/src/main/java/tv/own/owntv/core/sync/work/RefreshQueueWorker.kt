@@ -46,7 +46,7 @@ class RefreshQueueWorker(
                     catalogSyncScheduler.enqueueSync(
                         job.id,
                         reason = AutoRefresh.REASON,
-                        contentTypes = SyncContentTypes.enabledOf(source),
+                        contentTypes = if (job.liveOnly) SyncContentTypes(live = true, movies = false, series = false) else SyncContentTypes.enabledOf(source),
                         baseItemCount = job.baseItemCount,
                         policy = ExistingWorkPolicy.KEEP,
                         // The queue runs the playlist's guides itself, right after.
@@ -88,12 +88,13 @@ class RefreshQueueWorker(
 
 object RefreshQueueScheduler {
     const val UNIQUE_NAME = "auto-refresh-queue"
+    private const val KIND_LIVE_ONLY = 2
 
     /** Starts the queue unless one is already running (that one finishes first; the next check catches up). */
     fun start(context: Context, jobs: List<RefreshJob>) {
         if (jobs.isEmpty()) return
         val data = mapOf<String, Any?>(
-            RefreshQueueWorker.KEY_KINDS to jobs.map { if (it is RefreshJob.Catalog) 0 else 1 }.toIntArray(),
+            RefreshQueueWorker.KEY_KINDS to jobs.map { if (it is RefreshJob.Catalog) (if (it.liveOnly) KIND_LIVE_ONLY else 0) else 1 }.toIntArray(),
             RefreshQueueWorker.KEY_IDS to jobs.map { it.id }.toLongArray(),
             RefreshQueueWorker.KEY_BASES to jobs.map { if (it is RefreshJob.Catalog) it.baseItemCount else (it as RefreshJob.Guide).baseProgrammes }.toIntArray(),
         )
@@ -121,6 +122,12 @@ object RefreshQueueScheduler {
 
     fun decode(kinds: IntArray?, ids: LongArray?, bases: IntArray?): List<RefreshJob> {
         if (kinds == null || ids == null || bases == null || kinds.size != ids.size || ids.size != bases.size) return emptyList()
-        return kinds.indices.map { i -> if (kinds[i] == 0) RefreshJob.Catalog(ids[i], bases[i]) else RefreshJob.Guide(ids[i], bases[i]) }
+        return kinds.indices.map { i ->
+            when (kinds[i]) {
+                0 -> RefreshJob.Catalog(ids[i], bases[i])
+                KIND_LIVE_ONLY -> RefreshJob.Catalog(ids[i], bases[i], liveOnly = true)
+                else -> RefreshJob.Guide(ids[i], bases[i])
+            }
+        }
     }
 }

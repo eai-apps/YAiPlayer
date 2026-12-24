@@ -3289,4 +3289,10 @@
     <string name="settings_epg_builtin_feed_extra_desc">Extra reserve for playlists: used only when a playlist’s own guide and reserve 1 leave a channel empty. Never used for portals.</string>
     <string name="account_route_direct">Connection to the server: direct</string>
     <string name="account_route_relay">Connection to the server: through relay (server %1$d) ✓</string>
+    <string name="home_category_tap">Tap on a category</string>
+    <string name="home_category_tap_open">Open Channels</string>
+    <string name="home_category_tap_expand">Expand here</string>
+    <string name="settings_line_category_tap">What pressing a category tile on Home does</string>
+    <string name="home_category_all_channels">Go to live TV</string>
+    <string name="home_category_load_more">Load more</string>
 </resources>

@@ -77,6 +77,7 @@
 2	preference-key	app/src/main/java/tv/own/owntv/extras/atvremote/SystemRemoteViewModel.kt	touchpad
 2	log	app/src/main/java/tv/own/owntv/extras/atvremote/SystemRemoteViewModel.kt	|
 1	empty	app/src/main/java/tv/own/owntv/extras/categories/CategoriesVisibilitySheet.kt	\0
+1	technical	app/src/main/java/tv/own/owntv/extras/portal/PortalResyncSheet.kt	:
 1	technical	app/src/main/java/tv/own/owntv/extras/remote/RemoteNotificationHelper.kt	CH +
 1	technical	app/src/main/java/tv/own/owntv/extras/remote/RemoteNotificationHelper.kt	CH -
 1	preference-key	app/src/main/java/tv/own/owntv/extras/remote/RemoteNotificationHelper.kt	mobile_remote_prefs
@@ -988,6 +989,7 @@
 1	preference-key	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsGroupRows.kt	vod_view
 1	preference-key	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsGroupRows.kt	vp_logging
 1	preference-key	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsGroupRows.kt	vp_measured_stats
+1	preference-key	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsHomePage.kt	category_tap
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsHomePage.kt	rows
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsHomePage.kt	trending
 3	empty	app/src/main/java/tv/own/owntv/mobile/ui/screens/settings/SettingsLanguagePage.kt	\0

@@ -51,6 +51,15 @@ class RefreshQueueTest {
         assertEquals(listOf(RefreshJob.Catalog(2, 500), guide), RefreshQueuePlanner.catalogsLast(listOf(RefreshJob.Catalog(2, 500), guide), setOf(1L)))
     }
 
+    @Test fun `a channels-only refresh keeps its kind and stays before the guide`() {
+        assertEquals(
+            listOf(RefreshJob.Catalog(1, 500, liveOnly = true), RefreshJob.Guide(-7, 10)),
+            RefreshQueueScheduler.decode(intArrayOf(2, 1), longArrayOf(1, -7), intArrayOf(500, 10)),
+        )
+        val light = listOf(RefreshJob.Catalog(1, 500, liveOnly = true), RefreshJob.Guide(-7, 10))
+        assertEquals(light, RefreshQueuePlanner.catalogsLast(light, setOf(1L)))
+    }
+
     @Test fun `queue survives the trip through WorkManager input data`() {
         val jobs = RefreshQueuePlanner.plan(listOf(myPortal), feeds)
         val decoded = RefreshQueueScheduler.decode(

@@ -73,4 +73,7 @@
     <string name="mip_fb_movie_wish">Ask the operator to add a movie</string>
     <string name="mip_phone_qr">Phone app</string>
     <string name="mip_phone_qr_sub">Also watch IPTV and use your phone as a remote control</string>
+    <string name="mip_startup_title">Refresh when switched on</string>
+    <string name="mip_startup_on">on: channels and guide, in the background</string>
+    <string name="mip_startup_off">off</string>
 </resources>

@@ -66,7 +66,8 @@ class CatalogSyncWorker(
         // An automatic refresh never runs under a film or channel: it waits until playback stops
         // (WorkManager restarts it later if the wait outlives the job's time limit).
         // miptv: a playlist is a small list read in seconds, so it does not wait (its guide stands behind it in the queue).
-        val light = tv.own.owntv.core.CoreBuildInfo.operatorEdition && source.type == tv.own.owntv.core.model.SourceType.M3U
+        val light = tv.own.owntv.core.CoreBuildInfo.operatorEdition &&
+            (source.type == tv.own.owntv.core.model.SourceType.M3U || (contentTypes.live && !contentTypes.movies && !contentTypes.series))
         if (!light && reason == tv.own.owntv.core.sync.AutoRefresh.REASON && watchSession.watching.value.isNotEmpty()) {
             Log.i(TAG, "auto refresh waiting for playback to stop sourceId=$sourceId")
             watchSession.awaitIdle()

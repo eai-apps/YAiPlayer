@@ -222,6 +222,15 @@ fun PortalResyncDialog(
             onClick = { dailyMenu = true },
             leading = { StagePopupIcon(OwnTVIcon.CALENDAR) },
         )
+        if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) {
+            val switchOn by settingsRepo.autoRefreshOnStartup.collectAsStateWithLifecycle(initialValue = true)
+            StagePopupOption(
+                title = stringResource(tv.own.owntv.core.R.string.mip_startup_title),
+                subtitle = stringResource(if (switchOn) tv.own.owntv.core.R.string.mip_startup_on else tv.own.owntv.core.R.string.mip_startup_off),
+                onClick = { scope.launch { settingsRepo.setAutoRefreshOnStartup(!switchOn) } },
+                leading = { StagePopupIcon(OwnTVIcon.REFRESH) },
+            )
+        }
     }
 }
 

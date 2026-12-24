@@ -117,7 +117,7 @@
     <string name="home_row_continue_movies_description">Фильмы с сохранённой позицией</string>
     <string name="home_row_continue_series_description">Серии, просмотр которых можно продолжить, или следующие серии</string>
     <string name="home_row_live_categories">Категории каналов</string>
-    <string name="home_row_live_categories_description">Отдельный ряд для каждой категории каналов: новости, кино, спорт и другие</string>
+    <string name="home_row_live_categories_description">Плитки категорий каналов: новости, кино, спорт и другие; плитка открывает её каналы</string>
     <string name="home_row_all_channels">Все каналы</string>
     <string name="home_row_all_channels_description">Первые каналы ваших плейлистов</string>
     <string name="home_row_recent_movies">Недавно добавленные фильмы</string>

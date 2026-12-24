@@ -154,6 +154,26 @@ class HomeViewModel(
     private val customize: CustomizationStore,
     private val libraryLoading: LibraryLoading,
 ) : ViewModel() {
+    /** Owner 18.12 (п.233): the channels of one category, for a category opened right on Home (the first 400). */
+    suspend fun channelsOfCategory(categoryId: Long): List<tv.own.owntv.core.database.entity.ChannelEntity> =
+        channelDao.channelsAfterCategory(categoryId, Int.MIN_VALUE, -1L, 400)
+
+    /** Owner 18.12: the quick switch beside «Категории каналов» on Home — the same setting as in Settings → Layout → Home. */
+    fun setCategoryTap(tap: tv.own.owntv.core.model.HomeCategoryTap) {
+        viewModelScope.launch {
+            val pid = currentProfileId() ?: return@launch
+            settings.updateHomeConfig(pid) { it.copy(categoryTap = tap) }
+            // The config in the state is read only when the rails reload — show the new choice at once.
+            _uiState.value = _uiState.value.copy(config = _uiState.value.config.copy(categoryTap = tap))
+        }
+    }
+
+    /** The same channels with their current programmes, so an opened category can say what is on now. */
+    suspend fun guideOfChannels(channels: List<tv.own.owntv.core.database.entity.ChannelEntity>): tv.own.owntv.core.home.GuideSliceState {
+        val pid = currentProfileId() ?: return tv.own.owntv.core.home.GuideSliceState()
+        return feed.guideOf(pid, channels)
+    }
+
     private val _uiState = MutableStateFlow(HomeUiState())
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 

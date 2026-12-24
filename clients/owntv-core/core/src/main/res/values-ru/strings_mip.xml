@@ -72,4 +72,7 @@
     <string name="mip_fb_movie_wish">Попросить оператора добавить фильм</string>
     <string name="mip_phone_qr">Приложение для телефона</string>
     <string name="mip_phone_qr_sub">Вы также можете смотреть IPTV и управлять пультом управления</string>
+    <string name="mip_startup_title">Обновлять при включении</string>
+    <string name="mip_startup_on">да: каналы и телепрограмма, в фоне</string>
+    <string name="mip_startup_off">нет</string>
 </resources>

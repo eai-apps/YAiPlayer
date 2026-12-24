@@ -64,4 +64,13 @@
     <string name="mip_fb_movie_wish">Požádat operátora o přidání filmu</string>
     <string name="mip_phone_qr">Aplikace pro telefon</string>
     <string name="mip_phone_qr_sub">Také sledujte IPTV a ovládejte dálkovým ovladačem</string>
+    <string name="mip_startup_title">Aktualizovat při zapnutí</string>
+    <string name="mip_startup_on">ano: kanály a program, na pozadí</string>
+    <string name="mip_startup_off">ne</string>
+    <string name="home_category_tap">Klepnutí na kategorii</string>
+    <string name="home_category_tap_open">Otevřít Kanály</string>
+    <string name="home_category_tap_expand">Rozbalit zde</string>
+    <string name="settings_line_category_tap">Co udělá stisk dlaždice kategorie na úvodní obrazovce</string>
+    <string name="home_category_all_channels">Přejít na živé vysílání</string>
+    <string name="home_category_load_more">Načíst další</string>
 </resources>

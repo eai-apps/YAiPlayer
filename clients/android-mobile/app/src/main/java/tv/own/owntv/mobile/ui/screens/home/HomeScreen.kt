@@ -120,6 +120,8 @@ fun HomeScreen(
     onOpenMatch: (tv.own.owntv.core.sports.model.Match) -> Unit,
     onAddSource: (() -> Unit)? = null,
     onOpenFavorites: (() -> Unit)? = null,
+    /** Owner 14.12 (п.214): a category tile opens Live TV on that category. */
+    onOpenLiveCategory: (Long) -> Unit = {},
     modifier: Modifier = Modifier,
     vm: HomeViewModel = koinViewModel(),
     sportsVm: tv.own.owntv.mobile.ui.screens.sports.SportsViewModel = koinViewModel(),
@@ -327,10 +329,18 @@ fun HomeScreen(
         rows.forEach { row ->
             // Channel categories are one rail per category, each its own list item.
             if (row == HomeRow.LIVE_CATEGORIES) {
-                state.liveCategoryRails.forEach { rail ->
-                    item(rail.categoryId) {
-                        ChannelRail(rail.title, rail.channels, onOpenChannel = onOpenChannel, onMenu = { menuFor = it })
-                    }
+                // Owner 14.12 (п.214, parity with the TV): the categories are tiles; a tap opens Live TV on one.
+                if (state.liveCategoryRails.isNotEmpty()) item(row.name) {
+                    CategoryTiles(
+                        title = stringResource(tv.own.owntv.core.R.string.home_row_live_categories),
+                        categories = state.liveCategoryRails,
+                        onOpen = onOpenLiveCategory,
+                        expandHere = state.config.categoryTap == tv.own.owntv.core.model.HomeCategoryTap.EXPAND_HERE,
+                        loadChannels = { id -> vm.channelsOfCategory(id) },
+                        loadGuide = { list -> vm.guideOfChannels(list) },
+                        onToggleTap = { expanding -> vm.setCategoryTap(if (expanding) tv.own.owntv.core.model.HomeCategoryTap.OPEN_LIVE else tv.own.owntv.core.model.HomeCategoryTap.EXPAND_HERE) },
+                        onPlayChannel = onOpenChannel,
+                    )
                 }
                 return@forEach
             }
@@ -831,6 +841,143 @@ private fun ChannelRail(
                     onClick = { onOpenChannel(channel.id) },
                     onLongClick = { onMenu(ContentTarget(MediaType.LIVE, channel.id, channel.name, channel.displayLogoUrl)) },
                 )
+            }
+        }
+    }
+}
+
+/**
+ * Owner 14.12 (п.214, п.222): the channel categories as cards like «Продолжить просмотр» — a 190 dp 16:9 still with the
+ * name set large on a soft gradient, and the channel count under it.
+ */
+@Composable
+private fun CategoryTiles(
+    title: String,
+    categories: List<tv.own.owntv.core.home.ChannelRail>,
+    onOpen: (Long) -> Unit,
+    expandHere: Boolean = false,
+    loadChannels: suspend (Long) -> List<ChannelEntity> = { emptyList() },
+    loadGuide: suspend (List<ChannelEntity>) -> GuideSliceState = { GuideSliceState() },
+    onToggleTap: (Boolean) -> Unit = {},
+    onPlayChannel: (Long) -> Unit = {},
+) {
+    val palette = LocalStagePalette.current
+    // Owner 18.12 (п.232–233, parity with the TV): a grid that scrolls down with the page, two across; with «Expand here»
+    // on, a tap opens that category's channels under its row of tiles, and a second tap closes them.
+    var expanded by rememberSaveable { mutableStateOf<Long?>(null) }
+    val openId = if (expandHere) expanded else null
+    val opened by androidx.compose.runtime.produceState<Pair<List<ChannelEntity>, GuideSliceState>>(emptyList<ChannelEntity>() to GuideSliceState(), openId) {
+        value = emptyList<ChannelEntity>() to GuideSliceState()
+        value = openId?.let { id -> loadChannels(id).let { it to loadGuide(it) } } ?: value
+    }
+    // Owner 18.12 (parity with the TV): ten rows first, «Загрузить ещё» adds ten more; «Перейти в прямой эфир» opens Live TV.
+    var visibleRows by rememberSaveable(openId) { mutableStateOf(10) }
+    val channels = opened.first
+    val openGuide = opened.second
+    Column {
+        // Owner 18.12 (parity with the TV): a tappable label beside the heading switches what a tap on a category does.
+        RowHeading(
+            title, count = categories.size,
+            mode = stringResource(if (expandHere) tv.own.owntv.core.R.string.home_category_tap_expand else tv.own.owntv.core.R.string.home_category_tap_open),
+            onMode = { onToggleTap(expandHere) },
+        )
+        categories.chunked(2).forEach { pair ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                pair.forEach { rail ->
+                    val interaction = remember { MutableInteractionSource() }
+                    val name = tv.own.owntv.core.live.ProviderTags.parse(rail.title).name.ifBlank { rail.title }
+                    val hue = ((rail.categoryId * 47L) % 360L).toFloat().let { if (it < 0f) it + 360f else it }
+                    Column(
+                        Modifier.weight(1f).stageClickable(
+                            interaction,
+                            { if (expandHere) expanded = if (expanded == rail.categoryId) null else rail.categoryId else onOpen(rail.categoryId) },
+                            null,
+                        ),
+                    ) {
+                        StageStill(imageUrl = null) {
+                            Box(
+                                Modifier.matchParentSize().background(
+                                    androidx.compose.ui.graphics.Brush.linearGradient(
+                                        listOf(Color.hsv(hue, 0.55f, 0.46f), Color.hsv((hue + 40f) % 360f, 0.6f, 0.2f), palette.cardSolid),
+                                    ),
+                                ),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    name,
+                                    style = stageText(19f, 800),
+                                    color = Color.White,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                )
+                            }
+                        }
+                        if (rail.count > 0) Text(
+                            pluralStringResource(R.plurals.content_live_channel_count, rail.count, rail.count),
+                            style = stageText(11f, 500), color = palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+            if (openId != null && pair.any { it.categoryId == openId }) {
+                channels.take(visibleRows).forEach { channel ->
+                    val interaction = remember(channel.id) { MutableInteractionSource() }
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 18.dp)
+                            .padding(bottom = 6.dp)
+                            .clip(RoundedCornerShape(StageRadii.Row))
+                            .background(palette.ink.copy(alpha = 0.045f))
+                            .stageClickable(interaction, { onPlayChannel(channel.id) }, null)
+                            .padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ChannelLogoImage(
+                            url = channel.displayLogoUrl,
+                            fallback = { StageIcon(MobileIcons.LiveTv, 20.dp, palette.dim) },
+                            modifier = Modifier.size(46.dp, 34.dp),
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                tv.own.owntv.core.live.ProviderTags.parse(channel.name).name.ifBlank { channel.name },
+                                style = stageText(14f, 700), color = palette.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            openGuide.programmes[channel.id]?.firstOrNull { openGuide.now in it.startMs until it.stopMs }?.let { p ->
+                                Text(p.title, style = stageText(12f, 500), color = palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (channels.size > visibleRows) {
+                        val more = remember { MutableInteractionSource() }
+                        Text(
+                            stringResource(tv.own.owntv.core.R.string.home_category_load_more),
+                            style = stageText(14f, 700), color = palette.ink, textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(StageRadii.Row)).background(palette.ink.copy(alpha = 0.08f))
+                                .stageClickable(more, { visibleRows += 10 }, null).padding(vertical = 12.dp),
+                        )
+                    }
+                    val live = remember { MutableInteractionSource() }
+                    Text(
+                        stringResource(tv.own.owntv.core.R.string.home_category_all_channels),
+                        style = stageText(14f, 700), color = palette.ink, textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f).clip(RoundedCornerShape(StageRadii.Row)).background(palette.ink.copy(alpha = 0.08f))
+                            .stageClickable(live, { onOpen(openId) }, null).padding(vertical = 12.dp),
+                    )
+                }
             }
         }
     }

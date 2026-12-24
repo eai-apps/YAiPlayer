@@ -43,6 +43,9 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -144,6 +147,8 @@ fun HomeScreen(
     onPlayMovie: (movieId: Long, positionMs: Long) -> Unit,
     onPlayEpisode: (seriesId: Long, episodeId: Long, positionMs: Long) -> Unit,
     onPlayChannel: (channelId: Long, zapChannels: List<ChannelEntity>) -> Unit,
+    /** Owner 14.12 (п.214): a category tile opens Live TV on that category. */
+    onOpenLiveCategory: (categoryId: Long) -> Unit = {},
     onActivateTrending: (TrendingHomeItem, onUnavailable: () -> Unit) -> Unit,
     onOpenMovie: (MovieEntity) -> Unit,
     onOpenSeries: (SeriesEntity) -> Unit,
@@ -402,9 +407,26 @@ fun HomeScreen(
             tv.own.owntv.ui.YaiBadge(Modifier.align(Alignment.TopStart).padding(start = contentStart, top = 30.mpx), scale = 1.1f, extra = tv.own.owntv.ui.rememberProfileSourceLabel())
         }
         CompositionLocalProvider(LocalBringIntoViewSpec provides homeBringIntoViewSpec) {
+            // Owner 18.12 (п.239): scrolled content fades out under the status cluster instead of showing through it.
+            val scrolledUnderHeader by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 } }
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
+                    .then(
+                        if (scrolledUnderHeader) Modifier
+                            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                drawContent()
+                                drawRect(
+                                    brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                                        0f to Color.Transparent, 0.5f to Color.Transparent, 1f to Color.Black,
+                                        startY = 0f, endY = 210.dp.toPx(),
+                                    ),
+                                    size = androidx.compose.ui.geometry.Size(size.width, 210.dp.toPx()),
+                                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                                )
+                            } else Modifier,
+                    )
                     .onFocusChanged { if (it.hasFocus) onChildFocused() }
                     // ▶ out of the rail comes back to the card it left from (rail carry-over): every level
                     // of the list remembers its focused child.
@@ -463,7 +485,7 @@ fun HomeScreen(
                     // poster row, and they must stack as they do directly in the list.
                     val rowArea = remember { BringIntoViewRequester() }
                     Column(
-                        if (row == HomeRow.TRENDING || scrollsToTop) Modifier else Modifier
+                        if (row == HomeRow.TRENDING || row == HomeRow.LIVE_CATEGORIES || scrollsToTop) Modifier else Modifier
                             .bringIntoViewRequester(rowArea)
                             .onFocusChanged { if (it.hasFocus) homeScope.launch { rowArea.bringIntoView() } },
                     ) {
@@ -670,23 +692,24 @@ fun HomeScreen(
                                 modifier = rowModifier,
                             )
 
-                            HomeRow.LIVE_CATEGORIES -> Column(rowModifier) {
-                                state.liveCategoryRails.forEachIndexed { i, rail ->
-                                    HomeLiveRow(
-                                        title = rail.title,
-                                        mode = HomeLiveRowMode.CARDS,
-                                        channels = rail.channels,
-                                        guide = state.railGuide,
-                                        withGuide = true,
-                                        onChannelClick = onPlayChannel,
-                                        onFocus = onNonHeroFocused,
-                                        // Only the first rail takes the row's entry focus; one requester per node.
-                                        firstItemFocusRequester = if (i == 0) firstItemFocusRequester else null,
-                                        start = contentStart,
-                                        track = track,
-                                    )
-                                }
-                            }
+                            HomeRow.LIVE_CATEGORIES -> HomeCategoryTiles(
+                                title = row.displayTitle(),
+                                categories = state.liveCategoryRails,
+                                onOpenCategory = onOpenLiveCategory,
+                                onFocus = onNonHeroFocused,
+                                firstItemFocusRequester = firstItemFocusRequester,
+                                start = contentStart,
+                                track = track,
+                                // The grid is taller than the screen: pinning Home to the top whenever the focus is anywhere in it
+                                // threw the page back up while going down. Only its first line does that.
+                                modifier = if (row == firstRowUnderHero) unfoldOnUp else Modifier,
+                                onFirstLine = { if (scrollsToTop) homeScope.launch { listState.animateScrollToItem(0) } },
+                                expandHere = state.config.categoryTap == tv.own.owntv.core.model.HomeCategoryTap.EXPAND_HERE,
+                                loadChannels = { id -> vm.channelsOfCategory(id) },
+                                loadGuide = { list -> vm.guideOfChannels(list) },
+                                onToggleTap = { vm.setCategoryTap(if (it) tv.own.owntv.core.model.HomeCategoryTap.OPEN_LIVE else tv.own.owntv.core.model.HomeCategoryTap.EXPAND_HERE) },
+                                onPlayChannel = onPlayChannel,
+                            )
 
                             HomeRow.ALL_CHANNELS -> HomeLiveRow(
                                 title = row.displayTitle(),

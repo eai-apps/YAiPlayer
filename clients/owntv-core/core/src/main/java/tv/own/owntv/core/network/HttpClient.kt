@@ -109,6 +109,27 @@ class HttpClient(private val client: OkHttpClient) {
         throw IOException("GET failed for $safeUrl")
     }
 
+    /**
+     * What the server says the file at [url] is right now (ETag, Last-Modified, length), without downloading it. Null when it
+     * does not say, or does not answer — the caller then downloads as usual.
+     */
+    suspend fun fileStamp(url: String, userAgent: String? = null): String? = withContext(Dispatchers.IO) {
+        try {
+            val request = Request.Builder().url(url).head()
+                .header("User-Agent", userAgent?.takeIf { it.isNotBlank() } ?: DEFAULT_USER_AGENT)
+                .header("Cache-Control", "no-cache")
+                .build()
+            client.newCall(request).execute().use { r ->
+                val tag = r.header("ETag").orEmpty()
+                val modified = r.header("Last-Modified").orEmpty()
+                if (!r.isSuccessful || (tag.isEmpty() && modified.isEmpty())) null
+                else listOf(tag, modified, r.header("Content-Length").orEmpty()).joinToString("|")
+            }
+        } catch (e: IOException) {
+            null
+        }
+    }
+
     /** Convenience for small responses (e.g. Xtream category lists). */
     suspend fun getText(
         url: String,

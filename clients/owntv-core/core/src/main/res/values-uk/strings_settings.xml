@@ -1841,4 +1841,10 @@
     <string name="settings_epg_builtin_feed_extra_desc">Додатковий резерв для плейлистів: лише якщо власне EPG плейлиста і резерв 1 не дали програму каналу. Для порталу не використовується.</string>
     <string name="account_route_direct">Зв\'язок із сервером: напряму</string>
     <string name="account_route_relay">Зв\'язок із сервером: через ретранслятор (сервер %1$d) ✓</string>
+    <string name="home_category_tap">Натискання на категорію</string>
+    <string name="home_category_tap_open">Відкрити «Канали»</string>
+    <string name="home_category_tap_expand">Розгорнути тут</string>
+    <string name="settings_line_category_tap">Що робить натискання на плитку категорії на головній</string>
+    <string name="home_category_all_channels">Перейти в прямий ефір</string>
+    <string name="home_category_load_more">Завантажити ще</string>
 </resources>

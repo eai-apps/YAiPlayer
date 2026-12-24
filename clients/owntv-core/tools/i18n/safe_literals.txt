@@ -3023,6 +3023,7 @@
 2	technical	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	portal_source
 2	technical	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	profile_id
 3	json	core/src/main/java/tv/own/owntv/core/mip/MipStore.kt	token
+2	json	core/src/main/java/tv/own/owntv/core/model/HomeRow.kt	categoryTap
 2	preference-key	core/src/main/java/tv/own/owntv/core/model/HomeRow.kt	favoriteLiveMode
 1	technical	core/src/main/java/tv/own/owntv/core/model/HomeRow.kt	heroIncludeLive
 1	technical	core/src/main/java/tv/own/owntv/core/model/HomeRow.kt	heroIncludeMovies
@@ -3034,6 +3035,7 @@
 2	json	core/src/main/java/tv/own/owntv/core/model/HomeRow.kt	order
 2	preference-key	core/src/main/java/tv/own/owntv/core/model/HomeRow.kt	recentLiveMode
 2	json	core/src/main/java/tv/own/owntv/core/model/HomeRow.kt	trendingStyle
+2	json	core/src/main/java/tv/own/owntv/core/model/HomeRow.kt	v
 1	log	core/src/main/java/tv/own/owntv/core/network/BoundedDns.kt	${HttpClient.redactHost(hostname)}: no DNS answer in time
 1	log	core/src/main/java/tv/own/owntv/core/network/BoundedDns.kt	dns ${HttpClient.redactHost(hostname)} failed (${failure.javaClass.simpleName}) — using its last known addresses
 1	technical	core/src/main/java/tv/own/owntv/core/network/BoundedDns.kt	owntv-dns
@@ -3062,7 +3064,10 @@
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	(?i)(://)([^/@:]+)(:[^/@]*)?@
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	(?i)(://[^/]+/(?:live|movie|series|vod|timeshift)/)([^/]+)/([^/]+)/
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	(?i)(username|password|user|pass|token|data|auth|signature|sig|key|mac)=[^&]*
+1	protocol	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	Cache-Control
 2	protocol	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	Content-Encoding
+1	protocol	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	Content-Length
+1	protocol	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	ETag
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	GET body done url=$safeUrl totalMs=${SystemClock.elapsedRealtime() - startedAt}
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	GET body progress url=$label bytes=$bytesRead total=${totalBytes ?: -1}
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	GET failed for $safeUrl
@@ -3071,18 +3076,21 @@
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	GET start url=$safeUrl ua=${ua.take(48)} attempt=$attempt/$attempts
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	HTTP ${response.code} for ${redactUrl(url)}
 2	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	HttpClient
+1	protocol	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	Last-Modified
 1	protocol	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	Transfer-Encoding
-1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	User-Agent
+2	protocol	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	User-Agent
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	VLC/3.0.20 LibVLC/3.0.20
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	contentEncoding=${response.header("Content-Encoding").orEmpty()}
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	deltaBytes=$bytesDelta deltaMs=$timeDelta kbps=$kbps
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	elapsedMs=${now - startedAt}
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	headersMs=${headersAt - startedAt}
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	message=${e.message}${if (retrying) " retrying" else ""}
+1	protocol	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	no-cache
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	readCalls=$readCalls readBlockedMs=$readBlockedMs maxReadMs=$maxReadMs
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	retrying
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	transferEncoding=${response.header("Transfer-Encoding").orEmpty()}
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	wireEncoding=${response.networkResponse?.header("Content-Encoding").orEmpty()}
+1	protocol	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	|
 1	log	core/src/main/java/tv/own/owntv/core/network/HttpClient.kt	•••
 4	log	core/src/main/java/tv/own/owntv/core/network/ProxyConfig.kt	\0
 1	log	core/src/main/java/tv/own/owntv/core/network/ProxyConfig.kt	$u:$p@
@@ -3708,6 +3716,7 @@
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgCacheFiles.kt	epg_
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	\0
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	$STALKER_GUIDE_SCHEME$sourceId
+1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	$it|$aheadMs|${needed?.hashCode() ?: 0}
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	${it.name}:${it.length()}:${it.lastModified()}
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	${missing.size}|${missing.hashCode()}|${cacheFingerprint()}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	%.1f
@@ -3735,7 +3744,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG programme prune sourceId=$sourceId stale=${staleIds.size} overflowed=${tracker.overflowed} ms=${SystemClock.elapsedRealtime() - startedAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG prune sourceId=$storeId ms=${SystemClock.elapsedRealtime() - pruneStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG sync incomplete — keeping partial (written=$writtenCount accepted=$processedCount inserted=$inserted updated=$updated skipped=$skipped)
-38	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EpgRepository
+39	preference-key	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EpgRepository
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Guide channels match no playlist channel
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Guide has no programmes in the guide window
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	INSERT INTO `epg_programmes` (`sourceId`,`epgChannelId`,`startMs`,`stopMs`,`title`,`description`,`contentHash`)
@@ -3769,6 +3778,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	analyzeMs=${totalMs - (parsedAt - startedAt) - pruneMs} totalMs=$totalMs min=${"%.1f".format(totalMs / 60_000.0)}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	archive guide channelId=${channel.id} listed=${listings.size} kept=${keep.size} changed=$changed
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	archive guide failed channelId=${channel.id}: ${e.javaClass.simpleName}
+2	preference-key	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	at_$storeId
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	bulkMs=${bulkDoneAt - startedAt} dayTablesAndWriteMs=${SystemClock.elapsedRealtime() - bulkDoneAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	cacheFill parse failed storeId=$storeId (other sources unaffected)
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	categories
@@ -3799,12 +3809,14 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	filled=$filled kb=${bytes / 1024} sec=${(SystemClock.elapsedRealtime() - startedAt) / 1000}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	freeMb=
 2	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	freelist_count
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide file unchanged sourceId=$storeId: not downloaded
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill done sourceId=$sourceId repaired=$repaired stillMissing=$remaining
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill failed sourceId=$sourceId
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill sourceId=$sourceId channelsWithoutProgrammes=${missing.size}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill sourceId=$sourceId skipped — same gap and same cache as the last empty attempt
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide storage stats failed
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide-sync
+1	preference-key	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide_file_stamps
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	http://
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	https://
 1	file-path	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	image_cache
@@ -3829,6 +3841,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	server guide sourceId=$sourceId missing=${missing.size} matched=0
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	server guide sourceId=$sourceId missing=${missing.size} refill=${refill.size} matched=${wanted.size}
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	stalker://
+2	preference-key	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	stamp_$storeId
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	totalMb=
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	windowBackH=${WINDOW_BACK_MS / 3_600_000} windowAheadH=${aheadMs / 3_600_000}
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpisodeMerge.kt	s${seasonNumber}e$episodeNumber
@@ -5590,7 +5603,9 @@
 1	technical	core/src/main/java/tv/own/owntv/core/sync/AutoRefresh.kt	checkAutoRefresh queue=${jobs.size}
 1	log	core/src/main/java/tv/own/owntv/core/sync/AutoRefresh.kt	epgRefill check failed
 1	log	core/src/main/java/tv/own/owntv/core/sync/AutoRefresh.kt	epgRefill sourceId=${src.id} — synced before but guide is empty, re-fetching
+2	preference-key	core/src/main/java/tv/own/owntv/core/sync/AutoRefresh.kt	live_
 1	technical	core/src/main/java/tv/own/owntv/core/sync/AutoRefresh.kt	migration_refill
+1	preference-key	core/src/main/java/tv/own/owntv/core/sync/AutoRefresh.kt	mip_switch_on
 1	log	core/src/main/java/tv/own/owntv/core/sync/AutoRefresh.kt	refresh queue paused: app in background
 1	log	core/src/main/java/tv/own/owntv/core/sync/AutoRefresh.kt	stale offer accepted: sources=${sources.size} jobs=${jobs.size}
 1	technical	core/src/main/java/tv/own/owntv/core/sync/BuiltinGuide.kt	$NAME ${i + 1}
