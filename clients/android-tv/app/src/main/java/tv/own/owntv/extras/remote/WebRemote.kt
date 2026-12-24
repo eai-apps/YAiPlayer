@@ -32,6 +32,7 @@ import tv.own.owntv.core.database.dao.ChannelDao
 import tv.own.owntv.core.database.dao.ContentOrderDao
 import tv.own.owntv.core.database.dao.FavoriteDao
 import tv.own.owntv.core.database.dao.ProfileDao
+import tv.own.owntv.core.database.dao.resolveExistingProfileId
 import tv.own.owntv.core.database.entity.CategoryEntity
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.database.entity.ContentOrderEntity
@@ -144,7 +145,7 @@ class WebRemote private constructor(private val context: Context) : WebRemoteApi
     private suspend fun categories(): List<CategoryEntity> {
         val hidden = customize.observeVisible(profile(), MediaType.LIVE).first()
         return mySources().filter { it.syncLive }.flatMap { categoryDao.forSource(it.id) }
-            .filter { it.type == MediaType.LIVE && CustomizeKeys.category(it) !in hidden.hiddenCategories }
+            .filter { it.mediaType == MediaType.LIVE && CustomizeKeys.category(it) !in hidden.hiddenCategories }
             .map { c -> hidden.categoryNames[CustomizeKeys.category(c)]?.let { c.copy(name = it) } ?: c }
     }
 
