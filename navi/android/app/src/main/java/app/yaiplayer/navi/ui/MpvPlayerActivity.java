@@ -154,9 +154,37 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         });
     }
 
+    /** The screen whose engine is running. Used on the main thread only. */
+    private static MpvPlayerActivity engineOwner;
+
+    /** Nothing this screen asks for later may reach the engine of the next one. */
+    private void tearDown() {
+        if (!created) return;
+        snapshot();
+        created = false;
+        if (engineOwner == this) engineOwner = null;
+        MPVLib.removeObserver(this);
+        MPVLib.removeLogObserver(LOG);
+        boolean attached = pendingSurface != null;
+        lastTeardown = ENGINE.submit(() -> {
+            try {
+                if (attached) {
+                    MPVLib.setPropertyString("vo", "null");
+                    MPVLib.detachSurface();
+                }
+                MPVLib.destroy();
+            } catch (Throwable ignored) {
+                // Already shut down.
+            }
+        });
+    }
+
     /** One engine per app: the next one starts after the last one is gone. */
     private void startEngine(int tries) {
         if (isFinishing() || isDestroyed()) return;
+        // The screen before this one may still be closing: Android tells it so only later.
+        MpvPlayerActivity before = engineOwner;
+        if (before != null && before != this) before.tearDown();
         java.util.concurrent.Future<?> last = lastTeardown;
         if (last != null && !last.isDone()) {
             if (tries < 160) {
@@ -188,6 +216,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             MPVLib.setOptionString("user-agent", agent == null || agent.isEmpty() ? "YAiPlayer Navi" : agent);
             MPVLib.init();
             created = true;
+            engineOwner = this;
             applyHeaders(headers);
             MPVLib.addObserver(this);
             MPVLib.observeProperty("time-pos", FORMAT_DOUBLE);
@@ -302,13 +331,24 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         command(new String[] {"cycle", kind});
         ui.postDelayed(() -> {
             if (!created) return;
-            Integer id = MPVLib.getPropertyInt(kind.equals("audio") ? "aid" : "sid");
-            String base = kind.equals("audio") ? "current-tracks/audio/" : "current-tracks/sub/";
-            String name = MPVLib.getPropertyString(base + "title");
-            if (name == null || name.isEmpty()) name = MPVLib.getPropertyString(base + "lang");
-            String label = getString(kind.equals("audio") ? R.string.native_playback_audio : R.string.native_playback_subtitles);
-            String value = id == null || id <= 0 ? getString(R.string.track_off) : name == null || name.isEmpty() ? String.valueOf(id) : name;
-            android.widget.Toast.makeText(this, label + ": " + value, android.widget.Toast.LENGTH_SHORT).show();
+            ENGINE.execute(() -> {
+                String chosen;
+                try {
+                    Integer id = MPVLib.getPropertyInt(kind.equals("audio") ? "aid" : "sid");
+                    String base = kind.equals("audio") ? "current-tracks/audio/" : "current-tracks/sub/";
+                    String name = MPVLib.getPropertyString(base + "title");
+                    if (name == null || name.isEmpty()) name = MPVLib.getPropertyString(base + "lang");
+                    chosen = id == null || id <= 0 ? null : name == null || name.isEmpty() ? String.valueOf(id) : name;
+                } catch (Throwable ignored) {
+                    return;
+                }
+                runOnUiThread(() -> {
+                    if (!created) return;
+                    String label = getString(kind.equals("audio") ? R.string.native_playback_audio : R.string.native_playback_subtitles);
+                    android.widget.Toast.makeText(this, label + ": " + (chosen == null ? getString(R.string.track_off) : chosen),
+                        android.widget.Toast.LENGTH_SHORT).show();
+                });
+            });
         }, 250);
         showControlsLonger();
     }
@@ -552,10 +592,13 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             waiting = false;
             MainActivity.releaseHeld(this, !timedOut);
             setResult(RESULT_CANCELED, new Intent().putExtra("requestId", requestId));
+            tearDown();
             super.finish();
             return;
         }
         setResult(RESULT_OK, result());
+        // The sound stops with the press of Back, not when the animation is over.
+        tearDown();
         super.finish();
     }
 
@@ -592,18 +635,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     @Override
     protected void onDestroy() {
         CURRENT.compareAndSet(this, null);
-        if (created) {
-            created = false;
-            MPVLib.removeObserver(this);
-            MPVLib.removeLogObserver(LOG);
-            lastTeardown = ENGINE.submit(() -> {
-                try {
-                    MPVLib.destroy();
-                } catch (Throwable ignored) {
-                    // Already shut down.
-                }
-            });
-        }
+        tearDown();
         super.onDestroy();
     }
 

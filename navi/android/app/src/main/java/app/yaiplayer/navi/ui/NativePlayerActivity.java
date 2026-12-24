@@ -300,7 +300,7 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
                     }
                     retryNeedsFreshLink = true;
                 }
-                if (isDecodingError(error) && canHandOver()) {
+                if ((isDecodingError(error) || (!started && isUnknownFormat(error))) && canHandOver()) {
                     cannotDecode();
                     return;
                 }
@@ -474,6 +474,11 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
 
     private boolean canHandOver() {
         return getIntent().getBooleanExtra("fallback", false) && !isFinishing() && !waiting;
+    }
+
+    private static boolean isUnknownFormat(PlaybackException error) {
+        return error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+            || error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED;
     }
 
     private static boolean isDecodingError(PlaybackException error) {
