@@ -269,6 +269,10 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
             public void onPlaybackStateChanged(int state) {
                 if (failed) return;
                 if (state == Player.STATE_READY) {
+                    if (lacksSoundOrPicture()) {
+                        cannotDecode();
+                        return;
+                    }
                     applyInitialSeek();
                     canSnapshotCurrentPlayer = !preserveSavedPosition;
                     positionVerified |= canSnapshotCurrentPlayer;
@@ -504,14 +508,19 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
         long playing = android.os.SystemClock.elapsedRealtime() - outputSince;
         if (playing > 4000 || !canHandOver()) return;
         Tracks tracks = player.getCurrentTracks();
-        boolean video = tracks.containsType(C.TRACK_TYPE_VIDEO);
-        boolean audio = tracks.containsType(C.TRACK_TYPE_AUDIO);
-        boolean missing = playing >= 700 && !tracks.isEmpty() && (!audio || !video);
         boolean silent = playing >= 1500 && tracks.isTypeSelected(C.TRACK_TYPE_AUDIO)
             && rendered(player.getAudioDecoderCounters()) == 0;
         boolean black = playing >= 2500 && tracks.isTypeSelected(C.TRACK_TYPE_VIDEO) && !firstFrame;
-        if (missing || silent || black) cannotDecode();
+        if (silent || black) cannotDecode();
         else checkpointHandler.postDelayed(watchOutput, 250);
+    }
+
+    /** A format the container reader does not know is left out of the list: only sound or only picture remains. */
+    private boolean lacksSoundOrPicture() {
+        if (!canHandOver()) return false;
+        Tracks tracks = player.getCurrentTracks();
+        return !tracks.isEmpty()
+            && tracks.containsType(C.TRACK_TYPE_VIDEO) != tracks.containsType(C.TRACK_TYPE_AUDIO);
     }
 
     private static int rendered(androidx.media3.exoplayer.DecoderCounters counters) {

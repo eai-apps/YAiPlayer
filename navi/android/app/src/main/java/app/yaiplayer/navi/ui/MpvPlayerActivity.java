@@ -49,6 +49,10 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     private String zap;
     private boolean switchEngine;
     private int liveRetries;
+    /** MPV_FORMAT_DOUBLE */
+    private static final int FORMAT_DOUBLE = 5;
+    private volatile double timePos;
+    private volatile double length;
     /** The page is choosing the next stream. */
     private boolean waiting;
     private boolean timedOut;
@@ -120,6 +124,51 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         surface.requestFocus();
         surface.setOnClickListener(v -> showControls(controls.getVisibility() != View.VISIBLE));
         CURRENT.set(this);
+        startEngine(0);
+    }
+
+    /**
+     * libmpv answers from its own core, and that core can be busy opening a decoder just when the viewer
+     * leaves. Everything after its start is asked for here, in order, so the screen never waits for it.
+     */
+    private static final java.util.concurrent.ExecutorService ENGINE = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static volatile java.util.concurrent.Future<?> lastTeardown;
+
+    private static void command(String[] words) {
+        ENGINE.execute(() -> {
+            try {
+                MPVLib.command(words);
+            } catch (Throwable ignored) {
+                // The engine is gone.
+            }
+        });
+    }
+
+    private static void property(String name, String value) {
+        ENGINE.execute(() -> {
+            try {
+                MPVLib.setPropertyString(name, value);
+            } catch (Throwable ignored) {
+                // The engine is gone.
+            }
+        });
+    }
+
+    /** One engine per app: the next one starts after the last one is gone. */
+    private void startEngine(int tries) {
+        if (isFinishing() || isDestroyed()) return;
+        java.util.concurrent.Future<?> last = lastTeardown;
+        if (last != null && !last.isDone()) {
+            if (tries < 160) {
+                ui.postDelayed(() -> startEngine(tries + 1), 50);
+                return;
+            }
+            android.util.Log.w("NaviMpv", "the last engine did not stop");
+            failed = true;
+            finish();
+            return;
+        }
+        Bundle headers = getIntent().getBundleExtra("headers");
         try {
             MPVLib.create(this);
             MPVLib.setOptionString("profile", "fast"); // boxes have slow graphics
@@ -135,13 +184,14 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             MPVLib.setOptionString("network-timeout", "20");
             // Provider boxes often carry self-signed certificates.
             MPVLib.setOptionString("tls-verify", "no");
-            Bundle headers = getIntent().getBundleExtra("headers");
             String agent = headers == null ? null : headers.getString("user-agent");
             MPVLib.setOptionString("user-agent", agent == null || agent.isEmpty() ? "YAiPlayer Navi" : agent);
             MPVLib.init();
             created = true;
             applyHeaders(headers);
             MPVLib.addObserver(this);
+            MPVLib.observeProperty("time-pos", FORMAT_DOUBLE);
+            MPVLib.observeProperty("duration", FORMAT_DOUBLE);
             MPVLib.addLogObserver(LOG);
             attach(pendingSurface);
         } catch (Throwable error) {
@@ -160,17 +210,24 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     @Override
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
         if (created) {
-            MPVLib.setPropertyString("android-surface-size", width + "x" + height);
+            property("android-surface-size", width + "x" + height);
         }
     }
 
     @Override
     public void surfaceDestroyed(SurfaceHolder holder) {
         pendingSurface = null;
-        if (created) {
+        if (!created) return;
+        java.util.concurrent.Future<?> released = ENGINE.submit(() -> {
             MPVLib.setPropertyString("vo", "null");
             MPVLib.setOptionString("force-window", "no");
             MPVLib.detachSurface();
+        });
+        try {
+            // The surface goes away when this returns; a healthy engine lets go of it in a few milliseconds.
+            released.get(1500, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (Exception e) {
+            android.util.Log.w("NaviMpv", "the engine kept the surface");
         }
     }
 
@@ -242,7 +299,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     /** The next sound or subtitle track of the file; subtitles also have "off". */
     private void nextTrack(String kind) {
         if (!created || !started) return;
-        MPVLib.command(new String[] {"cycle", kind});
+        command(new String[] {"cycle", kind});
         ui.postDelayed(() -> {
             if (!created) return;
             Integer id = MPVLib.getPropertyInt(kind.equals("audio") ? "aid" : "sid");
@@ -258,7 +315,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
 
     private void togglePause() {
         if (!created) return;
-        MPVLib.command(new String[] {"cycle", "pause"});
+        command(new String[] {"cycle", "pause"});
         paused = !paused;
         if (playButton != null) playButton.setText(paused ? R.string.mpv_play : R.string.mpv_pause);
     }
@@ -269,7 +326,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             String value = headers.getString(name);
             if (value == null || value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0) continue;
             try {
-                MPVLib.command(new String[] {"change-list", "http-header-fields", "append", name + ": " + value});
+                command(new String[] {"change-list", "http-header-fields", "append", name + ": " + value});
             } catch (Throwable ignored) {
                 // Playback still starts. A portal that requires the header will fail on its own.
             }
@@ -285,13 +342,13 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             loaded = true;
             load();
         } else {
-            MPVLib.setPropertyString("vo", "gpu");
+            property("vo", "gpu");
         }
     }
 
     private void load() {
         fileOpen = true;
-        MPVLib.command(new String[] {"loadfile", url});
+        command(new String[] {"loadfile", url});
     }
 
     /** Stays open and black while the page picks the next stream. */
@@ -303,7 +360,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         ui.postDelayed(giveUpWaiting, 12_000);
         if (fileOpen) endsToSkip++;
         fileOpen = false;
-        MPVLib.command(new String[] {"stop"});
+        command(new String[] {"stop"});
         progress.setVisibility(View.VISIBLE);
         controls.setVisibility(View.GONE);
         return true;
@@ -324,6 +381,8 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         failed = false;
         ended = false;
         startedAt = 0;
+        timePos = 0;
+        length = 0;
         position = 0;
         duration = 0;
         liveRetries = 0;
@@ -332,8 +391,8 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         titleView.setText(next.getStringExtra("title"));
         Bundle headers = next.getBundleExtra("headers");
         String agent = headers == null ? null : headers.getString("user-agent");
-        MPVLib.setPropertyString("user-agent", agent == null || agent.isEmpty() ? "YAiPlayer Navi" : agent);
-        MPVLib.command(new String[] {"change-list", "http-header-fields", "clr", ""});
+        property("user-agent", agent == null || agent.isEmpty() ? "YAiPlayer Navi" : agent);
+        command(new String[] {"change-list", "http-header-fields", "clr", ""});
         applyHeaders(headers);
         if (paused) togglePause();
         showControls(true);
@@ -420,7 +479,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     }
 
     private void seek(int seconds) {
-        MPVLib.command(new String[] {"seek", String.valueOf(seconds), "relative"});
+        command(new String[] {"seek", String.valueOf(seconds), "relative"});
     }
 
     @Override
@@ -433,7 +492,10 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     public void eventProperty(String property, boolean value) {}
 
     @Override
-    public void eventProperty(String property, double value) {}
+    public void eventProperty(String property, double value) {
+        if (property.equals("time-pos")) timePos = value;
+        else if (property.equals("duration")) length = value;
+    }
 
     @Override
     public void eventProperty(String property, String value) {}
@@ -449,7 +511,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
                 if (progress != null) progress.setVisibility(View.GONE);
                 showControlsLonger();
                 if (startedAt == 0) startedAt = System.currentTimeMillis();
-                if (resumeMs > 0) MPVLib.command(new String[] {"seek", String.valueOf(resumeMs / 1000.0), "absolute"});
+                if (resumeMs > 0) command(new String[] {"seek", String.valueOf(resumeMs / 1000.0), "absolute"});
             });
         } else if (eventId == MPVLib.MPV_EVENT_END_FILE) {
             runOnUiThread(this::onFileEnded);
@@ -516,14 +578,8 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
 
     private void snapshot() {
         if (!created) return;
-        try {
-            Double time = MPVLib.getPropertyDouble("time-pos");
-            Double length = MPVLib.getPropertyDouble("duration");
-            if (time != null) position = Math.max(0, (long) (time * 1000));
-            if (length != null) duration = Math.max(0, (long) (length * 1000));
-        } catch (Throwable ignored) {
-            // The file may already be gone.
-        }
+        position = Math.max(0, (long) (timePos * 1000));
+        duration = Math.max(0, (long) (length * 1000));
     }
 
     /** Home or another app: the sound must not go on in the background. */
@@ -537,14 +593,16 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     protected void onDestroy() {
         CURRENT.compareAndSet(this, null);
         if (created) {
-            try {
-                MPVLib.removeObserver(this);
-                MPVLib.removeLogObserver(LOG);
-                MPVLib.destroy();
-            } catch (Throwable ignored) {
-                // Already shut down.
-            }
             created = false;
+            MPVLib.removeObserver(this);
+            MPVLib.removeLogObserver(LOG);
+            lastTeardown = ENGINE.submit(() -> {
+                try {
+                    MPVLib.destroy();
+                } catch (Throwable ignored) {
+                    // Already shut down.
+                }
+            });
         }
         super.onDestroy();
     }

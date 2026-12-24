@@ -231,7 +231,8 @@ async function updateItself(code) {
     const before = installedCode();
     sh(`appops set ${PKG} REQUEST_INSTALL_PACKAGES allow`);
     preferences({ checkedAt: 0, ...(published ? {} : { manifest: 'http://10.0.2.2:18090/navi-latest.json' }) }, 'navi-update');
-    sh(`am start -W -n ${MAIN}`);
+    if (published) sh(`am start -W -n ${MAIN}`);
+    else await start();
     if (published) await tap(/^(Update|Обновить|Install|Установить)$/i, 'the offer of the new version', 90_000);
     else {
         // The page offers it with the notes; its button starts the download.
