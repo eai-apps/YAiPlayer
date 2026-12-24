@@ -715,6 +715,9 @@ fun PlayerHud(
                 } else null,
             )
 
+            // The guide / channel update, small, top right, only with the buttons up (YAiPlayer п.194/201).
+            GuideUpdatePlate(modifier = Modifier.align(Alignment.TopEnd).padding(top = 96.dp, end = 40.dp))
+
             // Hide the transport (play/seek/prev/next) and bottom bar while an error is up — the error
             // overlay owns the screen with its own Retry, so the play/rewind/forward must not show behind it.
             if (error == null) {

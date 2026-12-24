@@ -121,7 +121,7 @@ class AutoRefresh(
                 (!src.builtin && src.url.trim().lowercase() in dueGuideUrls)
             GuideFeedInfo(src.id, src.url, src.builtin, due, if (due) epgDao.countForSources(listOf(src.id)) else 0)
         }
-        val jobs = RefreshQueuePlanner.plan(playlists, feeds)
+        val jobs = ordered(RefreshQueuePlanner.plan(playlists, feeds), active)
         if (jobs.isNotEmpty()) {
             Log.d(TAG, "checkAutoRefresh queue=${jobs.size}")
             runCatching { markTrigger(jobs, manual = false) }
@@ -177,13 +177,17 @@ class AutoRefresh(
         val feeds = epgSourceStore.getAll().filter { !it.builtin && it.url.trim().lowercase() in urls }.map { src ->
             GuideFeedInfo(src.id, src.url, false, true, epgDao.countForSources(listOf(src.id)))
         }
-        val jobs = RefreshQueuePlanner.plan(playlists, feeds)
+        val jobs = ordered(RefreshQueuePlanner.plan(playlists, feeds), sources)
         Log.i(TAG, "stale offer accepted: sources=${sources.size} jobs=${jobs.size}")
         if (jobs.isNotEmpty()) {
             runCatching { markTrigger(jobs, manual = true) }
             startQueue(jobs)
         }
     }
+
+    private fun ordered(jobs: List<RefreshJob>, sources: List<tv.own.owntv.core.database.entity.SourceEntity>): List<RefreshJob> =
+        if (!tv.own.owntv.core.CoreBuildInfo.operatorEdition) jobs
+        else RefreshQueuePlanner.catalogsLast(jobs, sources.filter { it.type == tv.own.owntv.core.model.SourceType.STALKER }.map { it.id }.toSet())
 
     private fun markTrigger(jobs: List<RefreshJob>, manual: Boolean) {
         val context = org.koin.core.context.GlobalContext.get().get<android.content.Context>()

@@ -62,6 +62,10 @@ class MipStore(context: Context) {
     var expires: String
         get() = prefs.getString("expires", "") ?: ""
         set(v) { prefs.edit().putString("expires", v).apply() }
+    /** The guide address the panel itself gives for the playlist (kept beside the one written in the playlist). */
+    var panelEpg: String
+        get() = prefs.getString("panel_epg", "") ?: ""
+        set(v) { prefs.edit().putString("panel_epg", v).apply() }
     var paymentMessage: String
         get() = prefs.getString("payment_message", "") ?: ""
         set(v) { prefs.edit().putString("payment_message", v).apply() }

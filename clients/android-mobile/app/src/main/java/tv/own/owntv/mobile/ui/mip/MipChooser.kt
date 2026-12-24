@@ -80,7 +80,7 @@ fun MipChooser(onEnter: (profileId: Long, pick: MipPick) -> Unit, modifier: Modi
     fun enter(id: Long, pick: MipPick, resume: Boolean = false) = scope.launch {
         if (resume) tv.own.owntv.core.settings.ResumeRequest.request() else tv.own.owntv.core.settings.ResumeRequest.consume()
         profiles.switchTo(id)
-        mip.entered(id)
+        mip.enteredInBackground(id)
         onEnter(id, pick)
         mip.firstLoadNotice(ctx, id)
     }

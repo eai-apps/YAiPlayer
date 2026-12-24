@@ -175,7 +175,7 @@ object EpgLogoStore {
     private fun isRegionalVariant(name: String): Boolean {
         // Judged on the RAW name: the guide normalizer drops country tags, so "5 канал Украина" normalizes to plain
         // "5 канал" and would pass for the national one.
-        val raw = name.lowercase().replace('ё', 'е').split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        val raw = name.lowercase().replace('ё', 'е').split(tv.own.owntv.core.util.Regexes.NON_WORD).filter { it.isNotEmpty() }
         return AMBIGUOUS_NAMES.any { ambiguous ->
             val base = ambiguous.split(' ')
             val at = raw.windowed(base.size).indexOf(base)

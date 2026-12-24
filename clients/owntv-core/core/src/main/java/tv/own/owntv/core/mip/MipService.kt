@@ -24,6 +24,8 @@ import java.io.IOException
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
+private const val ADOPT_EVERY_MS = 6 * 60 * 60 * 1000L
+
 /** Something to show the user: the operator's notice ([noticeId]), or the subscription warning (noticeId = null). */
 data class MipMessage(val noticeId: Long?, val title: String, val body: String)
 
@@ -200,6 +202,7 @@ class MipService(
         val portal = cfg.optString("portal_url").takeIf { it.isNotBlank() && it != "null" }
         val mac = cfg.optString("mac").takeIf { it.isNotBlank() && it != "null" }
         val epg = cfg.optString("epg_url").takeIf { it.isNotBlank() && it != "null" }?.let { if (it.startsWith("/")) MipConfig.BASE + it else it }
+        store.panelEpg = epg.orEmpty()
         val active = settings.activeProfileId.first()
 
         val playlistPid = if (playlist != null) ensureProfile(store.playlistProfileId, playlistName, avatar = 0).also { store.playlistProfileId = it } else -1L
@@ -231,7 +234,22 @@ class MipService(
      * and load the guide once — no full re-sync of the channels.
      */
     suspend fun adoptPlaylistGuide() {
-        val source = store.playlistSourceId.takeIf { it >= 0 }?.let { sourceDao.getById(it) } ?: return
+        val url = store.playlistSourceId.takeIf { it >= 0 }?.let { sourceDao.getById(it) }?.url ?: return
+        adoptLock.withLock {
+            // The first line of the playlist is read at most every few hours, not at every opening.
+            val now = android.os.SystemClock.elapsedRealtime()
+            val fresh = adoptedUrl == url && now - adoptedAt < ADOPT_EVERY_MS
+            if (!fresh && adoptPlaylistGuideNow()) { adoptedAt = now; adoptedUrl = url }
+        }
+    }
+
+    private val adoptLock = Mutex()
+    @Volatile private var adoptedAt = 0L
+    @Volatile private var adoptedUrl: String? = null
+
+    /** True when the playlist answered (whatever it named); false = try again next time. */
+    private suspend fun adoptPlaylistGuideNow(): Boolean {
+        val source = store.playlistSourceId.takeIf { it >= 0 }?.let { sourceDao.getById(it) } ?: return false
         val have = source.epgUrl.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
         val head = withContext(Dispatchers.IO) {
             runCatching {
@@ -247,13 +265,21 @@ class MipService(
                         .lineSequence().firstOrNull { it.contains("#EXTM3U") }
                 }
             }.getOrNull()
-        } ?: return
+        } ?: return false
         val urls = Regex("(?:url-tvg|x-tvg-url|tvg-url)\\s*=\\s*[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE).findAll(head)
             .flatMap { it.groupValues[1].split(',') }
             .map { it.trim() }.filter { it.startsWith("http") }.distinct().toList()
-        if (urls.isEmpty()) return
+        if (urls.isEmpty()) return true
         // The playlist's own guide goes FIRST (it covers the TV channels); the panel's cinema-hall guide stays after it.
-        val merged = (urls + have.filter { it !in urls }).joinToString(",")
+        val koin0 = org.koin.core.context.GlobalContext.get()
+        val listed = runCatching { koin0.get<tv.own.owntv.core.epg.EpgSourceStore>().getAll() }.getOrDefault(emptyList())
+        // The operator moved the guide to another address: the old one stayed in the field for good, was downloaded every day
+        // and its programmes showed beside the new ones. It goes — but only once the new guide has loaded, so the channels
+        // are never without a programme in between.
+        val panel = store.panelEpg
+        val stale = if (panel.isBlank()) emptyList() else have.filter { it !in urls && it != panel && !it.startsWith(MipConfig.BASE) }
+        val dropStale = stale.isNotEmpty() && listed.any { it.url in urls && it.lastSyncAt != null }
+        val merged = (urls + have.filter { it !in urls && !(dropStale && it in stale) }).joinToString(",")
         if (merged != source.epgUrl) sourceDao.update(source.copy(epgUrl = merged))
         // Every feed must also be on the EPG list and loaded: before, the address only sat in the playlist's field and
         // nothing downloaded it (the list showed just the panel's cinema-hall guide, 43 channels).
@@ -265,8 +291,20 @@ class MipService(
                 val g = epgStore.ensure(source.name, url, source.userAgent)
                 if (g.lastSyncAt == null) scheduler.enqueueSync(g.id, "playlist", policy = androidx.work.ExistingWorkPolicy.KEEP)
             }
+            if (dropStale) {
+                listed.filter { !it.builtin && it.url in stale }.forEach { epgStore.remove(it.id) }
+                purgeOrphanGuides()
+            }
         }
+        // While an old address still waits for the new guide to load, look again at the next opening.
+        return stale.isEmpty() || dropStale
     }
+
+    /**
+     * [entered] without making the person wait: it reads the playlist's first line from the network, and the chooser used to
+     * stand still until that answered — «Плейлист» and «Продолжить» opened late, on a slow server very late.
+     */
+    fun enteredInBackground(profileId: Long) { cleaner.launch { runCatching { entered(profileId) } } }
 
     /** The profile was entered from the chooser: its source loads now if it has not been loaded yet. */
     suspend fun entered(profileId: Long) {

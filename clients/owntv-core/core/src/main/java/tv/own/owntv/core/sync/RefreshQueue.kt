@@ -68,6 +68,16 @@ object RefreshQueuePlanner {
         return jobs.distinctBy { (if (it is RefreshJob.Catalog) "c" else "g") + it.id }
     }
 
+    /**
+     * miptv: a portal's catalogue (films, series) waits until playback stops, and its guide stood behind it in the queue —
+     * so someone who went straight to a channel had no fresh programme. Catalogues in [ids] that already hold something
+     * go to the end; a first load keeps its place, the guide needs its channels.
+     */
+    fun catalogsLast(jobs: List<RefreshJob>, ids: Set<Long>): List<RefreshJob> {
+        val (late, rest) = jobs.partition { it is RefreshJob.Catalog && it.id in ids && it.baseItemCount > 0 }
+        return rest + late
+    }
+
     private fun key(url: String) = url.trim().trimEnd('/').lowercase()
 }
 

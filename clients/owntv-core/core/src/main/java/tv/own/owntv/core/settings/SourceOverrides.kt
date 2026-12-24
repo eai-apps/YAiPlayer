@@ -50,5 +50,5 @@ object SourceOverrides {
     }
 
     /** Same upper bound as the global "Give up after" (see `SettingsRepository.liveTuneTimeoutSecs`). */
-    const val MAX_TUNE_TIMEOUT_SECS = 60
+    const val MAX_TUNE_TIMEOUT_SECS = 120
 }

@@ -130,7 +130,8 @@ fun PortalResyncDialog(
             body = source?.name ?: stringResource(R.string.content_all_playlists),
             buttons = { StageButton(stringResource(R.string.common_cancel), onClick = { guideMenu = false }, height = 56.mpx, textSize = 19) },
         ) {
-            GuideChoice.entries.forEachIndexed { i, c ->
+            // miptv: only the operator's own guide — no reserve sources, no retention choice (owner 4.12).
+            (if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) listOf(GuideChoice.OWN) else GuideChoice.entries).forEachIndexed { i, c ->
                 val label = when (c) {
                     GuideChoice.OWN -> stringResource(c.ownLabel(source))
                     GuideChoice.FEED_1, GuideChoice.FEED_2, GuideChoice.FEED_3 -> stringResource(c.labelRes, c.feed)
@@ -151,6 +152,7 @@ fun PortalResyncDialog(
                     leading = { StagePopupIcon(OwnTVIcon.EPG) },
                 )
             }
+            if (!tv.own.owntv.core.CoreBuildInfo.operatorEdition) {
             // Owner 3.12: how many days of the guide the box keeps (default 3).
             StagePopupOption(
                 title = stringResource(tv.own.owntv.core.R.string.guide_past_row, stringResource(pastChoices().first { it.first == pastDays }.second)),
@@ -163,6 +165,7 @@ fun PortalResyncDialog(
                 onClick = { scope.launch { settingsRepo.setServerGuideEnabled(!serverGuide) } },
                 leading = { StagePopupIcon(OwnTVIcon.EPG) },
             )
+            }
             // Owner 16.11: «удалить всю загруженную программу» belongs here, under the guide choices.
             StagePopupOption(
                 title = stringResource(tv.own.owntv.core.R.string.guide_clear_all),

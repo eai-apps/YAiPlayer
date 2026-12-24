@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_plate_channels">Updating channels…</string>
+    <string name="guide_plate_guide">Updating guide…</string>
+    <string name="guide_plate_guide_pct">Updating guide: %1$d%%</string>
+</resources>

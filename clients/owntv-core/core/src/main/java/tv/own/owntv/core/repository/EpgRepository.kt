@@ -9,6 +9,8 @@ import androidx.room.useWriterConnection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
@@ -103,7 +105,7 @@ class EpgRepository(
      * [COMPACT_FREE_BYTES] and the box has room for the copy VACUUM makes, rewrite the file once; the WAL
      * is truncated either way. Runs after a guide sync, in the background; any failure is only logged.
      */
-    suspend fun compactIfBloated() = withContext(Dispatchers.IO) {
+    suspend fun compactIfBloated(force: Boolean = false) = withContext(Dispatchers.IO) {
         try {
             val startedAt = SystemClock.elapsedRealtime()
             val freedMb = db.useWriterConnection { connection ->
@@ -113,10 +115,13 @@ class EpgRepository(
                 val free = pragma("freelist_count") * page
                 val total = pragma("page_count") * page
                 val room = context.filesDir.usableSpace
-                if (free >= COMPACT_FREE_BYTES && room > total + COMPACT_HEADROOM_BYTES) {
+                // VACUUM rewrites the whole file and blocks every write meanwhile (minutes on a TV box). With the app on
+                // screen it waits for another time: the free pages are reused by the next guide anyway.
+                val quiet = force || !appOnScreen()
+                if (quiet && free >= COMPACT_FREE_BYTES && room > total + COMPACT_HEADROOM_BYTES) {
                     connection.execSQL("VACUUM")
                 }
-                runCatching { connection.usePrepared("PRAGMA wal_checkpoint(TRUNCATE)") { it.step() } }
+                if (quiet) runCatching { connection.usePrepared("PRAGMA wal_checkpoint(TRUNCATE)") { it.step() } }
                 free / (1024 * 1024)
             }
             Log.i("EpgRepository", "compact freeMb=$freedMb ms=${SystemClock.elapsedRealtime() - startedAt}")
@@ -126,6 +131,12 @@ class EpgRepository(
             Log.w("EpgRepository", "Unable to compact database", e)
         }
     }
+
+    /** The app's window is in front of the user right now (a sync running as a foreground service does not count). */
+    private fun appOnScreen(): Boolean = runCatching {
+        android.app.ActivityManager.RunningAppProcessInfo().also { android.app.ActivityManager.getMyMemoryState(it) }
+            .importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }.getOrDefault(true)
 
     suspend fun ensureEpgIndexes() = withContext(Dispatchers.IO) {
         try {
@@ -173,7 +184,7 @@ class EpgRepository(
     suspend fun applyPastDays() = withContext(Dispatchers.IO) {
         checkup("past-days-before")
         runCatching { pruneFinishedProgrammes(System.currentTimeMillis()) }
-        runCatching { compactIfBloated() }
+        runCatching { compactIfBloated(force = true) }
         checkup("past-days-after")
         runCatching { org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.live.LiveEpgReader>().clearCache() }
     }
@@ -321,7 +332,12 @@ class EpgRepository(
      * already over), how many distinct time slots that is across sources, and the oldest row. Tells
      * whether a big table is history, the future, or the same programmes stored once per source.
      */
-    private suspend fun logGuideStorage(now: Long) = withContext(Dispatchers.IO) {
+    private suspend fun logGuideStorage(now: Long) {
+        // These counts read the whole guide on the writer connection (10+ s on a box), after every sync, only for the log.
+        if (!tv.own.owntv.core.CoreBuildInfo.operatorEdition) logGuideStorageNow(now)
+    }
+
+    private suspend fun logGuideStorageNow(now: Long) = withContext(Dispatchers.IO) {
         runCatching {
             db.useWriterConnection { connection ->
                 val perSource = StringBuilder()
@@ -346,7 +362,10 @@ class EpgRepository(
      */
     suspend fun checkup(reason: String) = withContext(Dispatchers.IO) {
         runCatching {
-            fun mb(f: java.io.File?): Long = (f?.takeIf { it.exists() }?.walkTopDown()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L) / (1024 * 1024)
+            // YAiPlayer 14.12 (п.213): this scanned the whole guide at every start (16 s on the VS KM6) while the home
+            // screen was loading. Only the light part stays; the table scans and folder walks run for «manual» alone.
+            val heavy = reason in HEAVY_CHECKUP_REASONS
+            fun mb(f: java.io.File?): Long = if (!heavy) -1L else (f?.takeIf { it.exists() }?.walkTopDown()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L) / (1024 * 1024)
             val dbFile = context.getDatabasePath(tv.own.owntv.core.database.OwnTVDatabase.NAME)
             fun fileMb(f: java.io.File): Long = if (f.exists()) f.length() / (1024 * 1024) else 0L
             val stat = android.os.StatFs(context.filesDir.absolutePath)
@@ -356,6 +375,13 @@ class EpgRepository(
                 "checkup[$reason] box freeMb=$freeMb totalMb=$totalMb | app dataMb=${mb(context.filesDir.parentFile)} " +
                     "dbMb=${fileMb(dbFile)} walMb=${fileMb(java.io.File(dbFile.path + "-wal"))} " +
                     "imagesMb=${mb(java.io.File(context.cacheDir, IMAGE_CACHE_DIR))} cacheMb=${mb(context.cacheDir)} filesMb=${mb(context.filesDir)}"
+            }
+            if (!heavy) {
+                val rt = Runtime.getRuntime()
+                val usedMb = (rt.totalMemory() - rt.freeMemory()) / (1024 * 1024)
+                val maxMb = rt.maxMemory() / (1024 * 1024)
+                CorePerf.log { "checkup[$reason] heapUsedMb=$usedMb heapMaxMb=$maxMb" }
+                return@runCatching
             }
             val rows = StringBuilder()
             val pages = StringBuilder()
@@ -422,7 +448,7 @@ class EpgRepository(
         for (guide in store.getAll()) {
             val portalId = stalkerSourceIdOf(guide.url) ?: continue
             if (portalId in alive) continue
-            epgDao.clearSource(guide.id)
+            deleteSourceInSlices(guide.id)
             epgDao.clearChannelsForSource(guide.id)
             store.remove(guide.id)
             purged++
@@ -434,7 +460,7 @@ class EpgRepository(
         for (id in epgDao.programmeSourceIds()) {
             val orphan = if (id < 0) id !in listed else id !in alive
             if (!orphan) continue
-            epgDao.clearSource(id)
+            deleteSourceInSlices(id)
             epgDao.clearChannelsForSource(id)
             purged++
         }
@@ -536,6 +562,7 @@ class EpgRepository(
         hashTracker.preload(db)
         Log.d("EpgRepository", "EPG hash preload sourceId=$storeId ms=${SystemClock.elapsedRealtime() - preloadStartedAt}")
         var processedCount = 0
+        var parsedCount = 0
         var writtenCount = 0
         var inserted = 0
         var updated = 0
@@ -607,6 +634,8 @@ class EpgRepository(
                                 }
                             },
                             onProgramme = { channelId, startMs, stopMs, title, desc, details ->
+                                // «Остановить» must stop a guide that has nothing new to write, too.
+                                if (++parsedCount % 1_000 == 0) currentCoroutineContext().ensureActive()
                                 val key = channelId.trim().lowercase()
                                 if (stopMs > pastCutoffFor(key) && startMs < to && (needed == null || key in needed) &&
                                     feedDedupe.accept(key, startMs, stopMs, title)
@@ -823,6 +852,7 @@ class EpgRepository(
                         description = it.description,
                     )
                 },
+                onlyChanged = true,
             )
             written += batch.size
             batch.forEach { channels.add(guideKeys[it.epgChannelId] ?: it.epgChannelId) }
@@ -862,7 +892,7 @@ class EpgRepository(
                 EpgProgrammeEntity(sourceId = storeId,
                     epgChannelId = guideKeys[it.epgChannelId] ?: it.epgChannelId,
                     startMs = it.startMs, stopMs = it.stopMs, title = it.title, description = it.description)
-            })
+            }, onlyChanged = true)
             written += batch.size
             batch.forEach { channels.add(guideKeys[it.epgChannelId] ?: it.epgChannelId) }
             onProgress(channels.size, written)
@@ -940,14 +970,26 @@ class EpgRepository(
      * bundled SQLite then re-walks the savepoint's whole in-memory journal after every row — 7 ms a row on
      * a TV for a 10,000-row batch, against microseconds without it. Same SQL as the generated insert.
      */
-    private suspend fun writeProgrammes(batch: List<EpgProgrammeEntity>) {
+    private suspend fun writeProgrammes(batch: List<EpgProgrammeEntity>, onlyChanged: Boolean = false) {
+        val watch = runCatching { org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.live.WatchSession>() }.getOrNull()
         // Owner 20.11: 250 rows a commit meant ~1 000 commits for a reserve guide on a Chromecast — minutes of
         // fixed per-commit cost. 1 000 rows a commit is still short enough for the screens' reads (WAL).
         for (part in batch.chunked(WRITE_CHUNK)) {
             val started = SystemClock.elapsedRealtime()
             db.useWriterConnection { connection ->
                 connection.immediateTransaction {
-                    usePrepared(UPSERT_PROGRAMME_SQL) { statement ->
+                    if (onlyChanged) usePrepared(UPSERT_CHANGED_SQL) { statement ->
+                        for (p in part) {
+                            statement.bindLong(1, p.sourceId)
+                            statement.bindText(2, p.epgChannelId)
+                            statement.bindLong(3, p.startMs)
+                            statement.bindLong(4, p.stopMs)
+                            statement.bindText(5, p.title)
+                            p.description?.let { statement.bindText(6, it) } ?: statement.bindNull(6)
+                            statement.step()
+                            statement.reset()
+                        }
+                    } else usePrepared(UPSERT_PROGRAMME_SQL) { statement ->
                         for (p in part) {
                             statement.bindLong(1, p.id)
                             statement.bindLong(2, p.sourceId)
@@ -969,7 +1011,11 @@ class EpgRepository(
                 }
             }
             CorePerf.log { "epg_commit atMs=${SystemClock.elapsedRealtime()} rows=${part.size} ms=${SystemClock.elapsedRealtime() - started}" }
-            kotlinx.coroutines.yield()
+            // The refresh now also runs under a playing channel: after each commit the box gets a short breath, so the
+            // player and the remote's own reads and writes are not starved.
+            if (watch?.watching?.value?.isNotEmpty() == true) {
+                kotlinx.coroutines.delay(((SystemClock.elapsedRealtime() - started) / 2).coerceIn(MIN_BREATH_MS, MAX_BREATH_MS))
+            } else kotlinx.coroutines.yield()
         }
     }
 
@@ -1359,7 +1405,7 @@ class EpgRepository(
             runCatching { tracker.finished(tv.own.owntv.core.sync.EpgActivityTracker.CLEARING_ID) }
             runCatching { org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.live.LiveEpgReader>().clearCache() }
         }
-        runCatching { compactIfBloated() } // the freed pages go back to the box at once
+        runCatching { compactIfBloated(force = true) } // the freed pages go back to the box at once
         CorePerf.log { "clear_all_guides ms=${SystemClock.elapsedRealtime() - clearStartedAt}" }
         checkup("clear-after")
         val store = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.epg.EpgSourceStore>()
@@ -1380,8 +1426,13 @@ class EpgRepository(
         }
     }
 
+    /** Deletes one guide a slice at a time, so the screens and the player's own writes get their turn in between. */
+    private suspend fun deleteSourceInSlices(storeId: Long) {
+        while (epgDao.deleteSourceSlice(storeId, SOURCE_SLICE) > 0) kotlinx.coroutines.yield()
+    }
+
     suspend fun clear(storeId: Long) = withContext(Dispatchers.IO) {
-        epgDao.clearSource(storeId)
+        deleteSourceInSlices(storeId)
         epgDao.clearChannelsForSource(storeId)
     }
 
@@ -1403,9 +1454,12 @@ class EpgRepository(
         /** Most channels the background pass reads whole days for (see usedChannelIdsForSource). */
         private const val DAY_TABLE_CHANNELS = 40
         private const val CLEAR_SLICE = 20_000
+        private const val SOURCE_SLICE = 5_000
         private const val IMAGE_CACHE_DIR = "image_cache"
         private val CHECKUP_TABLES = listOf("epg_programmes", "epg_channels", "channels", "movies", "series", "episodes", "categories")
         private const val DAY_MS = 24L * 60 * 60 * 1000
+        /** Reasons that scan the tables and walk the folders; never the start or a sync. */
+        private val HEAVY_CHECKUP_REASONS = setOf("manual")
         private const val COMPACT_FREE_BYTES = 64L * 1024 * 1024
         private const val COMPACT_HEADROOM_BYTES = 200L * 1024 * 1024
 
@@ -1440,6 +1494,18 @@ class EpgRepository(
         private const val GUIDE_STORAGE_SLOTS_SQL =
             "SELECT COUNT(*) FROM (SELECT 1 FROM epg_programmes GROUP BY epgChannelId, startMs)"
         private const val GUIDE_STORAGE_OLDEST_SQL = "SELECT MIN(startMs) FROM epg_programmes"
+        private const val MIN_BREATH_MS = 40L
+        private const val MAX_BREATH_MS = 400L
+        /**
+         * A portal serves its whole guide every time, and REPLACE deleted and re-inserted every row (with all four
+         * indexes) even when nothing had changed: ~300-400 thousand rows, ten minutes on a box, every day. This one
+         * leaves an identical row alone and rewrites only a changed one.
+         */
+        private const val UPSERT_CHANGED_SQL =
+            "INSERT INTO `epg_programmes` (`sourceId`,`epgChannelId`,`startMs`,`stopMs`,`title`,`description`,`contentHash`) " +
+                "VALUES (?,?,?,?,?,?,0) ON CONFLICT(`sourceId`,`epgChannelId`,`startMs`) DO UPDATE SET " +
+                "`stopMs`=excluded.`stopMs`,`title`=excluded.`title`,`description`=excluded.`description` " +
+                "WHERE `stopMs`<>excluded.`stopMs` OR `title`<>excluded.`title` OR `description` IS NOT excluded.`description`"
         private const val UPSERT_PROGRAMME_SQL =
             "INSERT OR REPLACE INTO `epg_programmes` (`id`,`sourceId`,`epgChannelId`,`startMs`,`stopMs`,`title`,`description`," +
                 "`contentHash`,`categories`,`year`,`rating`,`lengthMin`,`episode`) VALUES (nullif(?, 0),?,?,?,?,?,?,?,?,?,?,?,?)"

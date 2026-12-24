@@ -65,11 +65,11 @@ class EpgSyncWorker(
             return Result.success()
         }
 
-        // An automatic refresh never runs under a film or channel: it waits until playback stops
-        // (WorkManager restarts it later if the wait outlives the job's time limit).
+        // It used to wait until playback stopped: whoever opened a channel right after switching the box on had no fresh
+        // guide all evening, and the job hung in the queue. It runs under playback now (YAiPlayer п.193) — on background
+        // threads, with a pause after every write (EpgRepository.writeProgrammes).
         if (reason == tv.own.owntv.core.sync.AutoRefresh.REASON && watchSession.watching.value.isNotEmpty()) {
-            Log.i(TAG, "auto refresh waiting for playback to stop sourceId=$sourceId")
-            watchSession.awaitIdle()
+            Log.i(TAG, "auto refresh runs under playback sourceId=$sourceId")
         }
         val baseProgrammes = inputData.getInt(KEY_BASE_PROGRAMMES, 0)
         val progress = ProgressPublisher(baseProgrammes, source.id, source.name) { channels, programmes ->

@@ -75,7 +75,8 @@ fun PortalResyncSheet(
         val gTitle = stringResource(tv.own.owntv.core.R.string.guide_choice_title)
         MobileBottomSheet(onDismissRequest = onDismiss, title = gTitle) {
             StageSheetHeader(title = gTitle, subtitle = subtitle)
-            GuideChoice.entries.forEach { c ->
+            // miptv: only the operator's own guide — no reserve sources, no retention choice (owner 4.12).
+            (if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) listOf(GuideChoice.OWN) else GuideChoice.entries).forEach { c ->
                 val label = when (c) {
                     GuideChoice.OWN -> stringResource(c.ownLabel(source))
                     GuideChoice.FEED_1, GuideChoice.FEED_2, GuideChoice.FEED_3 -> stringResource(c.labelRes, c.feed)
@@ -94,6 +95,7 @@ fun PortalResyncSheet(
                     icon = MobileIcons.Guide,
                 )
             }
+            if (!tv.own.owntv.core.CoreBuildInfo.operatorEdition) {
             StageMenuItem(
                 label = stringResource(tv.own.owntv.core.R.string.guide_past_row, stringResource(pastChoices.first { it.first == pastDays }.second)),
                 onClick = { guideMenu = false; pastMenu = true },
@@ -104,6 +106,7 @@ fun PortalResyncSheet(
                 onClick = { pastScope.launch { settingsRepo.setServerGuideEnabled(!serverGuide) } },
                 icon = if (serverGuide) MobileIcons.Check else MobileIcons.Guide,
             )
+            }
             StageMenuItem(
                 label = stringResource(tv.own.owntv.core.R.string.guide_clear_all),
                 onClick = { guideMenu = false; confirmClear = true },

@@ -44,6 +44,13 @@ class RefreshQueueTest {
         assertEquals(1, twice.count { it.id == -2L })
     }
 
+    @Test fun `a loaded portal catalogue goes behind its guide, a first load keeps its place`() {
+        val guide = RefreshJob.Guide(-7, 10)
+        assertEquals(listOf(guide, RefreshJob.Catalog(1, 500)), RefreshQueuePlanner.catalogsLast(listOf(RefreshJob.Catalog(1, 500), guide), setOf(1L)))
+        assertEquals(listOf(RefreshJob.Catalog(1, 0), guide), RefreshQueuePlanner.catalogsLast(listOf(RefreshJob.Catalog(1, 0), guide), setOf(1L)))
+        assertEquals(listOf(RefreshJob.Catalog(2, 500), guide), RefreshQueuePlanner.catalogsLast(listOf(RefreshJob.Catalog(2, 500), guide), setOf(1L)))
+    }
+
     @Test fun `queue survives the trip through WorkManager input data`() {
         val jobs = RefreshQueuePlanner.plan(listOf(myPortal), feeds)
         val decoded = RefreshQueueScheduler.decode(

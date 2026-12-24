@@ -3155,11 +3155,12 @@ class SettingsRepository(private val context: Context, private val localeStore: 
      */
     val liveTuneTimeoutSecs: Flow<Int> = prefsFlow { prefs ->
         (prefs[Keys.LIVE_TUNE_TIMEOUT_SECS] ?: tv.own.owntv.core.player.PlaybackDefaults.LIVE_TUNE_BUDGET_SECS)
-            .coerceIn(0, 60)
+            // 60 here used to cut the 120 s default back to a minute.
+            .coerceIn(0, SourceOverrides.MAX_TUNE_TIMEOUT_SECS)
     }
 
     suspend fun setLiveTuneTimeoutSecs(secs: Int) {
-        context.dataStore.edit { it[Keys.LIVE_TUNE_TIMEOUT_SECS] = secs.coerceIn(0, 60) }
+        context.dataStore.edit { it[Keys.LIVE_TUNE_TIMEOUT_SECS] = secs.coerceIn(0, SourceOverrides.MAX_TUNE_TIMEOUT_SECS) }
     }
 
     /** Effective live buffer in seconds the engines apply (null = keep engine defaults, i.e. Balanced). */

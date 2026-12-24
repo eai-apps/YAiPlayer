@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_plate_channels">Aktualizace kanálů…</string>
+    <string name="guide_plate_guide">Aktualizace programu…</string>
+    <string name="guide_plate_guide_pct">Aktualizace programu: %1$d%%</string>
+</resources>

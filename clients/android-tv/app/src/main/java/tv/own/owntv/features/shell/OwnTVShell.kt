@@ -882,7 +882,8 @@ fun OwnTVShell(
         else -> R.string.home_keep_3
     })
     val dailyLine = androidx.compose.ui.res.stringResource(R.string.home_auto_daily)
-    val homeLines = if (activeSource != null) {
+    // miptv: the subscriber does not manage the guide, so those two lines stay out of the home screen.
+    val homeLines = if (activeSource != null && !tv.own.owntv.core.CoreBuildInfo.operatorEdition) {
         stampLines + listOfNotNull(dailyLine.takeIf { dailyAuto && !dailyOfferOnly }, keepLine)
     } else stampLines
     val subscriptionExpiryChecker: tv.own.owntv.core.subscription.SubscriptionExpiryChecker = org.koin.compose.koinInject()
@@ -2281,7 +2282,7 @@ fun OwnTVShell(
         val pastSettings: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
         val pastAsked by pastSettings.guidePastAsked.collectAsStateWithLifecycle(initialValue = true)
         val pastScope = rememberCoroutineScope()
-        if (!pastAsked && playlists.isNotEmpty() && playerMode != PlayerMode.FULLSCREEN && !showExit && staleOffer.isEmpty()) {
+        if (!tv.own.owntv.core.CoreBuildInfo.operatorEdition && !pastAsked && playlists.isNotEmpty() && playerMode != PlayerMode.FULLSCREEN && !showExit && staleOffer.isEmpty()) {
             val askFocus = remember { androidx.compose.ui.focus.FocusRequester() }
             LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { askFocus.requestFocus() } }
             val pastEpgRepo: tv.own.owntv.core.repository.EpgRepository = org.koin.compose.koinInject()

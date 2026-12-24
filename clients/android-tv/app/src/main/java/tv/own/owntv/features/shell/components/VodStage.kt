@@ -760,9 +760,9 @@ internal fun splitTitleTags(name: String): Pair<String, String> {
     val m = TRAILING_TAGS.find(name.trim()) ?: return name.trim() to ""
     val base = m.groupValues[1].trim()
     if (base.isEmpty()) return name.trim() to ""
-    return base to m.groupValues[2].trim().replace(Regex("""\s+"""), " ")
+    return base to m.groupValues[2].trim().replace(tv.own.owntv.core.util.Regexes.SPACES, " ")
 }
 
 /** The original title as a bare name: «Die Kaiserin [S01]» -> «Die Kaiserin» (owner 23.11). */
 internal fun cleanOriginalTitle(raw: String): String =
-    raw.replace(Regex("""\s*\[[^\]]*\]"""), "").replace(Regex("""\s{2,}"""), " ").trim()
+    raw.replace(tv.own.owntv.core.util.Regexes.BRACKET_TAG, "").replace(tv.own.owntv.core.util.Regexes.SPACES2, " ").trim()

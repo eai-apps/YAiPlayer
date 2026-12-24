@@ -43,7 +43,7 @@ object ProviderTags {
             if (isSuperscript(ch)) run.append(ch) else { endRun(); name.append(ch) }
         }
         endRun()
-        rest = name.toString().replace(Regex("""\s+"""), " ").trim()
+        rest = name.toString().replace(tv.own.owntv.core.util.Regexes.SPACES, " ").trim()
         // A name that was nothing but a prefix and tags keeps the provider's own spelling.
         if (rest.isEmpty()) return ProviderName(raw.trim(), emptyList(), null)
         return ProviderName(rest, tags, prefix?.groupValues?.get(1))

@@ -80,7 +80,7 @@ fun MipChooser(onEnter: (profileId: Long, section: MainSection?) -> Unit, modifi
     fun enter(id: Long, section: MainSection? = null, resume: Boolean = false) = scope.launch {
         if (resume) tv.own.owntv.core.settings.ResumeRequest.request() else tv.own.owntv.core.settings.ResumeRequest.consume()
         profiles.switchTo(id)
-        mip.entered(id)
+        mip.enteredInBackground(id)
         onEnter(id, section)
         mip.firstLoadNotice(ctx, id)
     }

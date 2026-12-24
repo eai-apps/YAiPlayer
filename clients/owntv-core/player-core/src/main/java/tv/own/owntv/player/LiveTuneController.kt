@@ -779,6 +779,8 @@ class LiveTuneController(
             // A saved copy is one address; the ladder is only the two engines.
             ts == null && hasHlsAlternative(channel, source)
         }
+        // A retry after an outage runs inside the budget of the tune it continues, not a fresh one.
+        carryDeadlineAt?.let { ladder.carryDeadline(it); carryDeadlineAt = null }
         startAlarm(channel)
     }
 
@@ -842,6 +844,13 @@ class LiveTuneController(
         // A panel refusing the *request* (a busy 458, a 403, a rate limit) says nothing about the format,
         // so nothing may be learned from it.
         val next = ladder.advance(failureWasAboutFormat = aboutFormat, nowMs = nowMs) ?: run {
+            // Every rung failed, but because the server is not answering (panel restarting, channel down for
+            // half a minute), not because of the stream's format: the next try may well work. Wait inside the
+            // budget instead of showing «Повторить» (owner 6.12: «канал не начинал играть»).
+            if (!outOfTime && ladder.deadlineAt() != null && looksLikeOutage(reason)) {
+                scheduleOutageRetry(channel, source, reason)
+                return
+            }
             val detail = if (outOfTime) "$reason — gave up after ${armedBudgetMs / 1000}s" else reason
             // Nowhere to go, but ExoPlayer is still reconnecting a channel that played. Abandoning here
             // sets its gaveUp flag, which stops those reconnects: measured on an upstream outage of ~50s
@@ -876,6 +885,28 @@ class LiveTuneController(
             switchToExo(channel, source)
         }
     }
+
+    /** The failure says the server did not answer, not that the stream cannot be played. */
+    private fun looksLikeOutage(reason: String): Boolean {
+        val status = PlayerErrors.httpStatusIn(reason)
+        if (status != null) return LiveStreamQuirks.isServerSideFailure(status)
+        return OUTAGE_WORDS.containsMatchIn(reason)
+    }
+
+    /** Run the whole ladder again in [OUTAGE_RETRY_MS], keeping the deadline of the tune it continues. */
+    private fun scheduleOutageRetry(channel: ChannelEntity, source: SourceEntity?, reason: String) {
+        val until = ladder.deadlineAt() ?: return
+        engineLog("'${channel.name}' — the server is not answering ($reason); trying again in ${OUTAGE_RETRY_MS / 1000}s")
+        launch {
+            delay(OUTAGE_RETRY_MS)
+            // The alarm still runs and gives up at the deadline; a newer tune has replaced this job.
+            if (current?.id != channel.id || host.nowMs() >= until) return@launch
+            carryDeadlineAt = until
+            start(channel, source)
+        }
+    }
+
+    private var carryDeadlineAt: Long? = null
 
     /** Put the failure on screen: a stream that delivers no segment produces no frame AND no error, so
      *  the honest answer is written by whoever decided to stop trying — on the engine the HUD reads. */
@@ -1063,6 +1094,12 @@ class LiveTuneController(
          * mpv walks its own internal retry and format ladder first.
          */
         const val MPV_OPEN_TIMEOUT_MS = 35_000L
+
+        /** Pause before the ladder is run again while the server is not answering. */
+        const val OUTAGE_RETRY_MS = 5_000L
+
+        /** Failure texts of an engine that could not reach the server (not ones about the stream itself). */
+        private val OUTAGE_WORDS = Regex("connect|refused|time[ds]? ?out|unknown ?host|unreachable|connection reset|no route", RegexOption.IGNORE_CASE)
 
         /** How long a new saved copy gets to receive its first bytes before the channel plays directly. */
         const val TIMESHIFT_FIRST_PIECE_MS = 12_000L

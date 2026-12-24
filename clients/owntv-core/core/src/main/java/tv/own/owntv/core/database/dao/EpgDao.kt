@@ -64,6 +64,10 @@ interface EpgDao {
     @Query("DELETE FROM epg_programmes WHERE id IN (SELECT id FROM epg_programmes LIMIT :limit)")
     suspend fun deleteProgrammeSlice(limit: Int): Int
 
+    /** One guide's rows in slices: a single DELETE of a few hundred thousand rows held the database for minutes. */
+    @Query("DELETE FROM epg_programmes WHERE id IN (SELECT id FROM epg_programmes WHERE sourceId = :sourceId LIMIT :limit)")
+    suspend fun deleteSourceSlice(sourceId: Long, limit: Int): Int
+
     @Query("DELETE FROM epg_programmes WHERE id IN (:ids)")
     suspend fun deleteProgrammesByIds(ids: List<Long>)
 

@@ -66,6 +66,10 @@ class NavVisibility(
         val liveIds = scoped.filter { it.syncLive }.map { it.id }
         val movieIds = scoped.filter { it.syncMovies }.map { it.id }
         val seriesIds = scoped.filter { it.syncSeries }.map { it.id }
+        // miptv: the portal's video club is a tile of its own on the first screen, so its sections stay in the menu
+        // while the films are still loading (an empty count used to hide them right after sign-in).
+        val videoClub = tv.own.owntv.core.CoreBuildInfo.operatorEdition &&
+            scoped.any { it.type == tv.own.owntv.core.model.SourceType.STALKER }
         // Empty id lists would make countAll misbehave — use a sentinel that matches nothing.
         val empty = listOf(-1L)
         return combine(
@@ -75,8 +79,8 @@ class NavVisibility(
         ) { channels, movies, series ->
             MainSection.dynamicVisible(
                 hasLive = liveIds.isNotEmpty() && channels > 0,
-                hasMovies = movieIds.isNotEmpty() && movies > 0,
-                hasSeries = seriesIds.isNotEmpty() && series > 0,
+                hasMovies = movieIds.isNotEmpty() && (videoClub || movies > 0),
+                hasSeries = seriesIds.isNotEmpty() && (videoClub || series > 0),
             )
         }
     }

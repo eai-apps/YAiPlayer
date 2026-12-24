@@ -13,7 +13,7 @@ object SeasonRecordTitle {
 
     fun isSeasonRecord(name: String?): Boolean = name != null && SEASON.containsMatchIn(name)
 
-    fun base(name: String): String = TAG.replace(name, " ").replace(Regex("\\s+"), " ").trim()
+    fun base(name: String): String = TAG.replace(name, " ").replace(tv.own.owntv.core.util.Regexes.SPACES, " ").trim()
 
     fun season(name: String?): Int? = name?.let { SEASON.find(it)?.groupValues?.get(1)?.toIntOrNull() }
 
