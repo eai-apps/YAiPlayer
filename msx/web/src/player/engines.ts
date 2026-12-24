@@ -61,8 +61,10 @@ export function world(token: boolean, gw: boolean): World {
 /**
  * What to try and in which order. The screen does the work wherever it can: our server only hands the bytes on
  * ("pass"), and repacks ("hls", "ts") as the last resort, because it is a small one.
+ * rec: an archive recording. It arrives as fast as the line allows and would overflow a TV's memory, so there our
+ * server hands it out at watching speed (picture and sound copied) before anything else is tried.
  */
-export function plan(urls: string[], live: boolean, choice: string, w: World, audioOk: boolean): Step[] {
+export function plan(urls: string[], live: boolean, choice: string, w: World, audioOk: boolean, rec?: boolean): Step[] {
   var out: Step[] = [];
   urls.forEach(function (u) {
     var k = kindOf(u), http = u.indexOf("http:") === 0 && w.https, add = function (kind: Kind, how: Step["how"]): void {
@@ -86,8 +88,9 @@ export function plan(urls: string[], live: boolean, choice: string, w: World, au
       if (audioOk) { add("native", "direct"); if (abs) { add("native", "pass"); add("native", "cf"); } }
     } else {
       if (!w.tv) add("ts", "direct");
-      if (abs) { if (audioOk) add("ts", "pass"); add("ts", "cf"); }
+      if (abs && !(rec && w.gw)) { if (audioOk) add("ts", "pass"); add("ts", "cf"); }
     }
+    if (abs && rec && w.gw && k === "ts") { add("ts", "ts"); add(w.tv && w.hls ? "native" : "hls", "hls"); add("ts", "pass"); return; }
     if (abs && k !== "dash") {
       // live on a TV: its own HLS player first; films: a plain TS first, it can start at any minute
       if (live && w.tv && w.hls) { add("native", "hls"); add("ts", "ts"); add("hls", "hls"); }

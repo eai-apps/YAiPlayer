@@ -5,7 +5,7 @@ export interface Source extends LocalSource { cloud?: boolean; profileId?: strin
 export interface Profile { id: string; name: string; isMain: boolean; shareSources: boolean }
 /** One favourite, same fields as the Android client keeps in the account. */
 export interface Fav { src: string; t: string; rid: string; name: string; cloud?: boolean; pid?: string }
-export interface Recent { src: string; t: string; rid: string; name: string; url: string; img?: string; at: number; pos?: number; dur?: number }
+export interface Recent { src: string; t: string; rid: string; name: string; url: string; img?: string; at: number; pos?: number; dur?: number; cmd?: string; ep?: number }
 
 export interface Settings {
   lang: Lang;
@@ -18,6 +18,9 @@ export interface Settings {
   aspect: "contain" | "cover" | "fill";
   effects: "auto" | "full" | "lite";
   scale: number;
+  /** Days of the guide behind and ahead. */
+  guideBack: number;
+  guideAhead: number;
 }
 
 export interface State {
@@ -39,7 +42,7 @@ var KEY = "yai.msx2";
 export function defaults(): State {
   return {
     token: null, login: null, dataKey: null, profiles: [], profileId: null, sources: [], sourceId: null, favs: [], recent: [],
-    settings: { lang: "ru", player: "auto", external: "", buffer: 20, subSize: 100, tzShift: 0, liveFormat: "auto", aspect: "contain", effects: "auto", scale: 100 },
+    settings: { lang: "ru", player: "auto", external: "", buffer: 20, subSize: 100, tzShift: 0, liveFormat: "auto", aspect: "contain", effects: "auto", scale: 100, guideBack: 3, guideAhead: 7 },
     welcomed: false
   };
 }
@@ -92,8 +95,14 @@ export function curSource(): Source | null {
 function same(f: Fav, src: string, t: string, rid: string, name: string): boolean {
   return f.src === src && f.t === t && (!f.pid || f.pid === S.profileId) && ((!!f.rid && f.rid === rid) || f.name === name);
 }
+// Asked for every channel of a list, so looked up instead of searched for.
+var idx: { [k: string]: 1 } = {}, idxOf: Fav[] | null = null, idxFor: string | null = null, idxN = -1;
 export function isFav(src: string, t: string, rid: string, name: string): boolean {
-  return S.favs.some(function (f) { return same(f, src, t, rid, name); });
+  if (idxOf !== S.favs || idxFor !== S.profileId || idxN !== S.favs.length) {
+    idx = {}; idxOf = S.favs; idxFor = S.profileId; idxN = S.favs.length;
+    S.favs.forEach(function (f) { if (f.pid && f.pid !== S.profileId) return; if (f.rid) idx[f.src + "|" + f.t + "|r" + f.rid] = 1; idx[f.src + "|" + f.t + "|n" + f.name] = 1; });
+  }
+  return !!((rid && idx[src + "|" + t + "|r" + rid]) || idx[src + "|" + t + "|n" + name]);
 }
 export function toggleFav(src: string, t: string, rid: string, name: string): boolean {
   var had = isFav(src, t, rid, name);

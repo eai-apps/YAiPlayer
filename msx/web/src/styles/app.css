@@ -221,3 +221,24 @@ html:not(.lite) .rail{transition:width .2s ease-out}
 .p-state{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}.p-state .spin{width:4.4rem;height:4.4rem;border-width:.34rem}
 .p-num{position:absolute;top:2rem;right:2.2rem;font-size:2.8rem;font-weight:700;padding:.4rem 1.6rem;border-radius:1.6rem}
 .sr .ti-a{width:11rem;height:15.500rem}.sr .ti-b .h1{font-size:2.2rem}.sr .clamp{-webkit-line-clamp:3}
+
+/* ---- programme and archive ---- */
+.sch{display:flex;flex-direction:column;height:100%;min-height:0}.sch-b{flex:1;min-height:0;position:relative}
+.days{flex:none;display:flex;overflow-x:auto;overflow-y:hidden;padding:.35rem .9rem .5rem;white-space:nowrap;scrollbar-width:none;position:relative}.days::-webkit-scrollbar{width:0;height:0}
+.days .chip{flex:none;min-height:2.2rem;padding:.1rem .95rem;margin:0 .45rem 0 0;font-size:.92rem}
+.pr.sel .pr-t{color:#7ee0ff}
+.pr-go{flex:none;width:2.5rem;height:2.5rem;border-radius:50%;margin-left:.7rem;display:flex;align-items:center;justify-content:center;color:#8fe3ff;border:1px solid rgba(126,220,255,.35);background:rgba(76,160,255,.16)}.pr-go .ic{margin:0;width:1.3rem;height:1.3rem}
+.pr.on .pr-go{background:linear-gradient(120deg,#0ea5e9,#8b5cf6);color:#fff}
+.sched{left:auto;right:1.4rem;width:36rem}.sched .sch{flex:1;height:auto;margin:.6rem -1rem 0}.side.sched .vl{margin:0;height:100%}.side-h .dim{margin-top:.25rem}
+.rb.wide{width:auto;border-radius:1.7rem;padding:0 1.3rem 0 1rem;font-weight:700;white-space:nowrap}.rb.wide .ic{margin-right:.55rem}.rb.wide.on:after{display:none}
+
+/* ---- light look for TVs: nothing blurred, nothing repainted that did not change ---- */
+.vl,.sy{will-change:transform}
+.vl-in>.f{contain:layout style}
+.lite #app:before{background:linear-gradient(135deg,#0c1a3e,#0a0d22 45%,#170f33);transform:translateZ(0)}
+.lite .f.on{box-shadow:0 0 0 .14rem #4cc9ff!important}
+.lite .glass,.lite .btn,.lite .rb,.lite .bubble,.lite .tab.sel,.lite .po-a,.lite .ti-a,.lite .he-a,.lite .in-a,.lite .logo,.lite .tile,.lite .line,.lite .field,.lite .face{box-shadow:none}
+.lite .clock,.lite .code,.lite .brand-t{text-shadow:none}
+.lite .btn.on,.lite .rb.on{transform:none}
+.lite .ch.on,.lite .pr.on,.lite .set.on,.lite .opt.on{background:#1d4fa8}
+.dlg.err .f,.dlg.err .txt{color:#f3f6ff}

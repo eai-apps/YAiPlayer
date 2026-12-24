@@ -9,7 +9,7 @@ import { leaveAccount } from "./account";
 import { engineList, engineName, aspectName } from "../player/player";
 import { externals } from "../player/external";
 import { forgetAll, live } from "../data/catalog";
-import { forgetGuide, loadGuide } from "../data/epg";
+import { forgetGuide, forgetAsked, loadGuide } from "../data/epg";
 import { dbClear } from "../data/db";
 import { sync } from "../account/account";
 import { errorText } from "../account/api";
@@ -54,6 +54,12 @@ export function settingsScreen(): FEl {
     }),
     card("s-tz", "guide", L("Сдвиг программы", "Guide shift", "Programmversatz"), (s.tzShift > 0 ? "+" : "") + s.tzShift / 60 + L(" ч", " h", " Std."), function () {
       choose(L("Сдвиг программы", "Guide shift", "Programmversatz"), s.tzShift, [-180, -120, -60, 0, 60, 120, 180].map(function (n): [number, string] { return [n, (n > 0 ? "+" : "") + n / 60 + L(" ч", " h", " Std.")]; }), function (v) { s.tzShift = v; });
+    }),
+    card("s-back", "archive", L("Программа назад", "Guide behind", "Programm zurück"), s.guideBack + L(" дн.", " days", " Tage"), function () {
+      choose(L("Программа назад", "Guide behind", "Programm zurück"), s.guideBack, [1, 3, 7, 14].map(function (n): [number, string] { return [n, n + L(" дн.", " days", " Tage")]; }), function (v) { s.guideBack = v; forgetAsked(); }, L("Если у канала архив длиннее, программа покажется на весь архив.", "A channel with a longer archive shows its guide for the whole archive.", "Bei längerem Archiv wird das ganze Archiv gezeigt."));
+    }),
+    card("s-ahead", "guide", L("Программа вперёд", "Guide ahead", "Programm voraus"), s.guideAhead + L(" дн.", " days", " Tage"), function () {
+      choose(L("Программа вперёд", "Guide ahead", "Programm voraus"), s.guideAhead, [1, 3, 7, 14].map(function (n): [number, string] { return [n, n + L(" дн.", " days", " Tage")]; }), function (v) { s.guideAhead = v; forgetAsked(); }, L("Показывается столько, сколько отдаёт провайдер.", "Shown as far as the provider gives it.", "So weit, wie der Anbieter es liefert."));
     }),
     card("s-size", "search", L("Размер текста и кнопок", "Text and button size", "Text- und Tastengröße"), s.scale + "%", function () {
       choose(L("Размер текста и кнопок", "Text and button size", "Text- und Tastengröße"), s.scale, [85, 100, 115].map(function (n): [number, string] { return [n, n + "%"]; }), function (v) { s.scale = v; applyLook(); });

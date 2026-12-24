@@ -10,12 +10,12 @@ import { L } from "../app/i18n";
 
 export interface Channel {
   id: string; name: string; num: string; group: string; url: string; logo?: string; epg?: string;
-  cmd?: string; arch?: number; cu?: string; cuSrc?: string;
+  cmd?: string; arch?: number; cu?: string; cuSrc?: string; cuFix?: number;
 }
 export interface Group { id: string; name: string }
 export interface Vod {
   id: string; name: string; group: string; img?: string; year?: string; rating?: string; plot?: string; url: string; cmd?: string;
-  genre?: string; cast?: string; series?: boolean;
+  genre?: string; cast?: string; series?: boolean; eps?: number[];
 }
 export interface Episode { id: string; name: string; season: number; num: number; url: string; cmd?: string; ep?: number; plot?: string }
 export interface Catalog { channels: Channel[]; groups: Group[]; epgUrl: string; at: number }
@@ -61,7 +61,8 @@ export function fromM3u(text: string): Catalog {
     if (!seen["g" + g]) { seen["g" + g] = true; groups.push({ id: g, name: g }); }
     return {
       id: c.tvgId || c.url, name: c.name.trim(), num: c.tvgChno || String(i + 1), group: g, url: c.url, logo: c.tvgLogo, epg: c.tvgId || c.tvgName,
-      arch: c.catchup ? parseInt(c.extras["catchup-days"] || c.extras["tvg-rec"] || c.extras["timeshift"] || "3", 10) || 3 : 0, cu: c.catchup, cuSrc: c.extras["catchup-source"] || ""
+      arch: c.catchup ? parseInt(c.extras["catchup-days"] || c.extras["tvg-rec"] || c.extras["timeshift"] || "3", 10) || 3 : 0, cu: c.catchup, cuSrc: c.extras["catchup-source"] || "",
+      cuFix: parseFloat(c.extras["catchup-correction"]) || 0
     };
   });
   if (!channels.length) throw new NetError("empty");
@@ -96,7 +97,12 @@ export async function live(s: Source, fresh?: boolean): Promise<Catalog> {
   if (isDemo() && s.id === "demo") return mem[k] = demoCatalog();
   if (!fresh) {
     var saved = await dbGet(k);
-    if (saved && saved.channels) { mem[k] = saved; return saved; }
+    if (saved && saved.channels) {
+      mem[k] = saved;
+      // older than a day: shown at once, renewed quietly for the next screen
+      if (Date.now() - saved.at > 86400000 && s.type !== "file") setTimeout(function () { fetchLive(s).then(function (c) { put(s.id, c); }, function () { /* the saved list stays */ }); }, 12000);
+      return saved;
+    }
   }
   var c = await fetchLive(s);
   put(s.id, c);
@@ -159,6 +165,6 @@ export async function episodes(s: Source, v: Vod): Promise<Episode[]> {
 }
 
 export function forget(id: string): void {
-  ["live:", "vod:", "series:", "epg:"].forEach(function (p) { delete mem[p + id]; dbDel(p + id); });
+  ["live:", "vod:", "series:"].forEach(function (p) { delete mem[p + id]; dbDel(p + id); });
 }
 export function forgetAll(): void { mem = {}; }

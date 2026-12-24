@@ -185,6 +185,59 @@ test.describe("Samsung TV", () => {
     }
     expect(packed).toEqual([]);
   });
+  test("portal: days of guide, archive from the player and back to the channel", async ({ page, request }) => {
+    await enterTv(page);
+    await id(page, "src").click(); await id(page, "opt-1").click();
+    await id(page, "nav-tv").click(); await id(page, "c-0").click(); await playing(page);
+    await page.waitForTimeout(5600); // the panel hides
+    await page.keyboard.press("ArrowRight");
+    const day = page.locator(".sched .chip");
+    await expect(day).toHaveCount(11, { timeout: 15000 }); // three days back, today, a week ahead
+    await expect(page.locator(".sched .pr.on.now")).toBeVisible();
+    await page.keyboard.press("ArrowLeft"); await expect(page.locator(".sched .chip.sel")).toHaveText("Вчера");
+    await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter");
+    await playing(page);
+    await expect(page.locator(".p-title")).toHaveText("Час 1"); await expect(page.locator(".p-sub")).toContainText("Вчера 01:00");
+    await expect.poll(() => sound(page)).toBeGreaterThan(1000);
+    await expect(page.locator(".p-time")).toContainText("/ 1:00:00");
+    await page.mouse.move(300, 300); await page.mouse.move(420, 320);
+    await id(page, "p-next").click(); await expect(page.locator(".p-title")).toHaveText("Час 2"); await playing(page);
+    await page.mouse.move(300, 300); await page.mouse.move(420, 320);
+    await id(page, "p-live").click(); await expect(page.locator(".p-title")).toHaveText("Портал 7"); await playing(page);
+    const asked: string[] = await (await request.get("http://127.0.0.1:4180/arcs")).json();
+    expect(asked.some((x) => /^auto \/media\/e\d+\.mpg$/.test(x))).toBe(true);
+  });
+  test("Xtream: archive in the panel's own time, seeking opens another minute", async ({ page, request }) => {
+    const calls = async () => ((await (await request.get("http://127.0.0.1:4180/arcs")).json()) as string[]).filter((x) => x.startsWith("/timeshift/"));
+    await enterTv(page);
+    await id(page, "nav-tv").click(); await id(page, "c-0").click(); await playing(page);
+    await id(page, "p-arch").click(); await expect(page.locator(".sched .pr.on.now")).toBeVisible();
+    await page.keyboard.press("ArrowUp"); await page.keyboard.press("Enter"); await playing(page);
+    await expect(page.locator(".p-title")).toHaveText("Икс -1");
+    const h = Math.floor(Date.now() / 36e5) * 36e5 - 36e5, at = (t: number) => new Date(t + 72e5).toISOString().slice(0, 16).replace("T", ":").replace(/:(\d\d)$/, "-$1");
+    expect((await calls()).pop()).toBe(`/timeshift/u/p/60/${at(h)}/11.ts`);
+    await page.mouse.move(300, 300); await page.mouse.move(420, 320);
+    await id(page, "p-seek").hover(); for (let i = 0; i < 20; i++) await page.keyboard.press("ArrowRight"); // ten minutes on
+    await expect.poll(async () => (await calls()).pop(), { timeout: 15000 }).toBe(`/timeshift/u/p/50/${at(h + 6e5)}/11.ts`);
+    await playing(page); await expect(page.locator(".p-time")).toContainText("10:");
+  });
+  test("a big playlist: guide in the background, archive a week back", async ({ page, request }) => {
+    test.setTimeout(150000);
+    await enterTv(page);
+    await page.goto(T + "#/add"); await page.reload();
+    await type(page, "a-url", "http://iptv.test/big.m3u"); await id(page, "a-save").click();
+    await expect(page.locator(".ch-e").first()).toContainText("Передача", { timeout: 60000 });
+    for (let i = 0; i < 12; i++) await page.keyboard.press("ArrowDown");
+    await expect(page.locator(".ch.on .ch-e")).toContainText("& ко");
+    await id(page, "in-guide").click();
+    await expect(page.locator(".pr.on")).toBeVisible();
+    await expect.poll(() => page.locator(".days .chip").count()).toBeGreaterThan(10);
+    await id(page, "d-1").click(); await page.keyboard.press("Enter"); await playing(page);
+    await expect(page.locator(".p-sub")).toContainText("архив");
+    const was: string[] = await (await request.get("http://127.0.0.1:4180/arcs")).json();
+    expect(was.some((x) => /^archive-\d+-21600\.m3u8$/.test(x))).toBe(true);
+    await leave(page); await expect(page.locator(".pr.on")).toBeVisible();
+  });
   test("a channel that is always cut does not make the player hammer the server", async ({ page, request }) => {
     await enterTv(page);
     await page.goto(T + "#/add"); await page.reload();

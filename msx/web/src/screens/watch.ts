@@ -7,19 +7,21 @@ import { current, focusFirst } from "../ui/nav";
 import { toast, field, keyboard, useKeys } from "../ui/layers";
 import { live, vod, details, episodes, Catalog, Channel, Vod, Group, Episode } from "../data/catalog";
 import * as portal from "../data/portal";
-import { ask, loadGuide, nowNext, progs, onEpg, Prog } from "../data/epg";
-import { catchup } from "../data/catchup";
+import { ask, look, loadGuide, nowNext, onEpg, Prog } from "../data/epg";
+import { schedule } from "../ui/schedule";
 import { pic, netText, getTicket } from "../data/net";
 import * as player from "../player/player";
 import { shell, go, noSource, fillIn, empty, Route } from "./shell";
 
 function soon(fn: () => void, ms: number): () => void { var t = 0; return function () { clearTimeout(t); t = window.setTimeout(fn, ms); }; }
+/** At most once in ms, but never put off again and again. */
+function pace(fn: () => void, ms: number): () => void { var t = 0; return function () { if (!t) t = window.setTimeout(function () { t = 0; fn(); }, ms); }; }
 /** Relay ticket first, so that pictures have an address as soon as they are drawn. */
 function ready(): Promise<any> { return S.token ? getTicket().catch(function () { return ""; }) : Promise.resolve(); }
 var offs: (() => void)[] = [];
 export function cleanup(): void { offs.forEach(function (x) { x(); }); offs = []; }
 
-export function watch(s: Source, c: Channel, list: Channel[]): void { ask(s, c); player.open(player.channelItem(s, c, list)); }
+export function watch(s: Source, c: Channel, list: Channel[]): void { ask(s, c, !!c.arch); player.open(player.channelItem(s, c, list)); }
 function favText(on: boolean): void { toast(on ? L("Добавлено в избранное", "Added to favourites", "Zu Favoriten hinzugefügt") : L("Убрано из избранного", "Removed from favourites", "Aus Favoriten entfernt")); }
 
 function groupList(groups: Group[], sel: string, pick: (id: string) => void, extra: Group[]): VList {
@@ -52,9 +54,18 @@ function progress(p: Prog): FEl {
 }
 
 function chRow(s: Source, c: Channel, id: string, ok: () => void): FEl {
-  var e = nowNext(s.id, c).now;
-  return f("ch", id, ok, h("ch-n", c.num), art("ch-a", pic(c.logo), c.name), h("ch-b", h("ch-t", c.name), e ? h("ch-e", e.t) : null, e ? progress(e) : null),
-    c.arch ? icon("archive", "dim s") : null, isFav(s.id, "LIVE", c.id, c.name) ? icon("heart", "love s") : null);
+  var b = h("ch-b", h("ch-t", c.name)), shown: Prog | null = null;
+  var el = f("ch", id, ok, h("ch-n", c.num), art("ch-a", pic(c.logo), c.name), b, c.arch ? icon("archive", "dim s") : null, isFav(s.id, "LIVE", c.id, c.name) ? icon("heart", "love s") : null);
+  // a new programme changes two lines of the row, not the row
+  el._epg = function () {
+    var e = nowNext(s.id, c).now;
+    if (e && shown && e.a === shown.a && e.t === shown.t) return;
+    while (b.childNodes.length > 1) b.removeChild(b.lastChild!);
+    shown = e;
+    if (e) { b.appendChild(h("ch-e", e.t)); b.appendChild(progress(e)); }
+  };
+  el._epg();
+  return el;
 }
 
 export function inGroup(s: Source, cat: Catalog, g: string): Channel[] {
@@ -87,18 +98,18 @@ export function tvScreen(args: any, r: Route): FEl {
         e.next ? h("in-next", h("accent", hm(e.next.a)), e.next.t) : null, h("grow"),
         h("row", f("btn pri", "in-play", function () { watch(src, ch, list); }, icon("play"), L("Смотреть", "Watch", "Ansehen")),
           f("btn ico" + (fav ? " sel" : ""), "in-fav", function () { favText(toggleFav(src.id, "LIVE", ch.id, ch.name)); draw(); focusFirst("in-fav"); }, icon("heart")),
-          f("btn ico", "in-guide", function () { go("guide", { g: keep.g, id: ch.id }); }, icon("guide")))
+          f("btn", "in-guide", function () { go("guide", { g: keep.g, id: ch.id }); }, icon(ch.arch ? "archive" : "guide"), ch.arch ? L("Программа и архив", "Guide and archive", "Programm und Archiv") : L("Программа", "Guide", "Programm")))
       ].forEach(function (k) { if (k) info.appendChild(k); });
     };
-    var later = soon(function () { if (sel) ask(src, sel); if (!info.contains(current())) draw(); }, 140);
+    var later = soon(function () { if (sel) ask(src, sel); if (!info.contains(current())) draw(); }, 220);
     var item = function (i: number): FEl {
       var c = list[i], el = chRow(src, c, "c-" + i, function () { watch(src, c, list); });
       el._focus = function () { sel = c; keep.i = i; later(); };
       return el;
     };
-    var ch = vlist({ cls: "chs", count: list.length, row: 4.5, item: item });
+    var ch = vlist({ cls: "chs", count: list.length, row: 4.5, item: item, seen: function (a, b) { look(src, list.slice(a, b)); } });
     var g = groupList(cat.groups, keep.g, function (id) { keep.g = id; keep.i = 0; list = inGroup(src, cat, id); sel = list[0] || null; ch.set(list.length, item); draw(); }, liveExtra());
-    offs.push(onEpg(soon(function () { if (player.isOpen()) return; ch.redraw(); if (!info.contains(current())) draw(); }, 400)));
+    offs.push(onEpg(pace(function () { if (player.isOpen()) return; ch.each(function (x) { x._epg!(); }); if (!info.contains(current())) draw(); }, 250)));
     var el: any = h("cols", g.el, ch.el, info);
     el._shown = function () { g.show((g as any).first); sel = list[keep.i] || null; if (list.length) ch.show(keep.i, true); else g.show((g as any).first, true); draw(); };
     return el;
@@ -119,36 +130,18 @@ export function guideScreen(args: any, r: Route): FEl {
     var list = inGroup(src, cat, keep.g);
     if (!list.length) list = cat.channels;
     if (keep.id) list.forEach(function (c, i) { if (c.id === keep.id) keep.i = i; });
-    var sel = list[keep.i] || list[0], side = h("progs glass");
-    var draw = function (): void {
-      var had = side.contains(current());
-      if (had) return;
-      clear(side);
-      var all = progs(src.id, sel).filter(function (p) { return p.b > Date.now() - (sel.arch || 0) * 86400000 - 3600000; }), c = sel;
-      if (!all.length) { side.appendChild(h("center", h("bubble", icon("guide")), h("dim", L("Для этого канала программы нет", "No guide for this channel", "Kein Programm für diesen Kanal")))); return; }
-      var at = 0;
-      all.forEach(function (p, i) { if (p.a <= Date.now()) at = i; });
-      var v = vlist({ cls: "pl", count: all.length, row: 4.4, item: function (i) {
-        var p = all[i], past = p.b < Date.now(), on = i === at && !past, day = new Date(p.a);
-        var can = past && !!c.arch && p.a > Date.now() - (c.arch || 0) * 86400000;
-        return f("pr" + (on ? " now" : "") + (past && !can ? " old" : ""), "p-" + i, function () {
-          if (on) watch(src, c, list);
-          else if (can) catchup(src, c, p).then(function (u) { player.open({ src: src, t: "LIVE", rid: c.id, name: p.t, sub: c.name + " · " + hm(p.a), url: u, img: c.logo, live: false, archive: true, at: 0 }); }, function (e) { toast(netText(e)); });
-          else toast(past ? L("Эта передача в архиве недоступна", "This programme is not in the archive", "Nicht im Archiv verfügbar") : L("Передача ещё не началась", "This programme has not started yet", "Sendung hat noch nicht begonnen"));
-        }, h("pr-h", hm(p.a), h("dim small", ("0" + day.getDate()).slice(-2) + "." + ("0" + (day.getMonth() + 1)).slice(-2))), h("pr-b", h("pr-t", p.t), p.d ? h("dim one", p.d) : null, on ? progress(p) : null), can ? icon("archive", "accent s") : on ? icon("play", "accent s") : null);
-      } });
-      side.appendChild(v.el);
-      v.show(at);
-    };
-    var later = soon(function () { ask(src, sel, true); draw(); }, 200);
-    var ch = vlist({ cls: "chs", count: list.length, row: 4.5, item: function (i) {
-      var c = list[i], el = chRow(src, c, "c-" + i, function () { watch(src, c, list); });
-      el._focus = function () { sel = c; keep.i = i; keep.id = ""; later(); };
+    var sel = list[keep.i] || list[0], direct = !!keep.id;
+    var sch = schedule(src, sel, function (c, p, now) { if (now) watch(src, c, list); else player.playArchive(src, c, p, list); });
+    var side = h("progs glass", sch.el);
+    var later = soon(function () { if (!side.contains(current())) sch.channel(sel); }, 260);
+    var ch = vlist({ cls: "chs", count: list.length, row: 4.5, seen: function (a, b) { look(src, list.slice(a, b)); }, item: function (i) {
+      var c = list[i], el = chRow(src, c, "c-" + i, function () { sel = c; sch.channel(c); sch.enter(); });
+      el._focus = function () { sel = c; keep.i = i; later(); };
       return el;
     } });
-    offs.push(onEpg(soon(function () { if (player.isOpen()) return; if (!side.contains(current())) { ch.redraw(); draw(); } }, 400)));
+    offs.push(onEpg(pace(function () { if (player.isOpen()) return; ch.each(function (x) { x._epg!(); }); sch.update(); }, 250)));
     var el: any = h("cols g2", ch.el, side);
-    el._shown = function () { ch.show(keep.i, true); };
+    el._shown = function () { ch.show(keep.i, !direct); if (direct) sch.enter(); if (!current()) ch.show(keep.i, true); };
     return el;
   });
   return shell("guide", title, box);
@@ -262,8 +255,8 @@ function openRecent(r: Recent): void {
   var s = mySources().filter(function (x) { return x.id === r.src; })[0];
   if (!s) { toast(L("Этого плейлиста уже нет", "This playlist is gone", "Diese Playlist gibt es nicht mehr")); return; }
   if (r.t === "LIVE") { byName(s, r.rid, r.name); return; }
-  if (s.type === "stalker") { toast(L("Откройте фильм из каталога", "Open it from the catalogue", "Bitte aus dem Katalog öffnen")); return; }
-  player.open({ src: s, t: r.t as any, rid: r.rid, name: r.name, url: r.url, img: r.img, live: false });
+  if (s.type === "stalker" && !r.cmd) { toast(L("Откройте фильм из каталога", "Open it from the catalogue", "Bitte aus dem Katalog öffnen")); return; }
+  player.open({ src: s, t: r.t as any, rid: r.rid, name: r.name, url: r.url, cmd: r.cmd, ep: r.ep, img: r.img, live: false });
 }
 function byName(s: Source, rid: string, name: string): void {
   live(s).then(function (cat) {
@@ -301,7 +294,7 @@ export function homeScreen(): FEl {
       if (had) focusFirst(had);
     };
     draw();
-    offs.push(onEpg(soon(draw, 300)));
+    offs.push(onEpg(pace(draw, 300)));
     var cont = S.recent.filter(function (r) { return mySources().some(function (x) { return x.id === r.src; }) && !(r.t === "LIVE" && r === lastR) && !(r.pos && r.dur && r.pos > r.dur * 0.95); }).slice(0, 14);
     var favs = cat.channels.filter(function (x) { return isFav(src.id, "LIVE", x.id, x.name); }).slice(0, 30);
     var tile = function (ch: Channel, i: number, p: string, list: Channel[]): FEl {

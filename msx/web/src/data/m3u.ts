@@ -33,6 +33,7 @@ export function parseM3u(raw: string): M3uPlaylist {
   var lines = text.split("\n");
   var channels: M3uChannel[] = [];
   var epgUrl = "";
+  var head: { [k: string]: string } = {}; // archive settings for the whole playlist
   var pending: M3uChannel | null = null;
   var seen: { [k: string]: boolean } = {};
   for (var i = 0; i < lines.length; i++) {
@@ -40,6 +41,7 @@ export function parseM3u(raw: string): M3uPlaylist {
     if (!line) continue;
     if (line.indexOf("#EXTM3U") === 0) {
       var attrs = parseAttrs(line);
+      head = attrs;
       epgUrl = attrs["url-tvg"] || attrs["x-tvg-url"] || attrs["tvg-url"] || "";
       continue;
     }
@@ -49,6 +51,7 @@ export function parseM3u(raw: string): M3uPlaylist {
     }
     if (line.indexOf("#EXTINF:") === 0) {
       var a = parseAttrs(line);
+      ["catchup", "catchup-type", "catchup-days", "catchup-source", "catchup-correction"].forEach(function (k) { if (head[k] && a[k] === undefined) a[k] = head[k]; });
       var comma = line.lastIndexOf(",");
       var name = comma >= 0 ? line.slice(comma + 1) : (a["tvg-name"] || "Channel");
       pending = {
@@ -59,7 +62,7 @@ export function parseM3u(raw: string): M3uPlaylist {
         tvgName: a["tvg-name"] || name,
         tvgLogo: a["tvg-logo"] || "",
         tvgChno: a["tvg-chno"] || "",
-        catchup: a["catchup"] || a["catchup-type"] || (a["catchup-source"] ? "default" : "") || (parseInt(a["tvg-rec"] || a["timeshift"] || "0", 10) > 0 ? "shift" : ""),
+        catchup: a["catchup"] === "0" || a["catchup"] === "none" ? "" : a["catchup"] || a["catchup-type"] || (a["catchup-source"] ? "default" : "") || (parseInt(a["tvg-rec"] || a["timeshift"] || "0", 10) > 0 ? "shift" : ""),
         extras: a
       };
       continue;

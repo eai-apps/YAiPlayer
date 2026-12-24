@@ -5,6 +5,7 @@ import { icon } from "../ui/icons";
 import { field, Field, toast, menu, confirm } from "../ui/layers";
 import { focusFirst } from "../ui/nav";
 import { live, normalize, forget, fromM3u, put, Catalog, cached } from "../data/catalog";
+import { forgetGuide, loadGuide } from "../data/epg";
 import { reset as portalReset } from "../data/portal";
 import { netText } from "../data/net";
 import { platform } from "../player/external";
@@ -26,12 +27,12 @@ function manage(s: Source): void {
       if (s.type === "file") { toast(L("Файл обновляется повторным добавлением", "Add the file again to update it", "Datei erneut hinzufügen, um sie zu aktualisieren")); return; }
       toast(L("Обновляем…", "Refreshing…", "Wird aktualisiert…"));
       portalReset(s.id);
-      live(s, true).then(function (c) { toast(L("Каналов: ", "Channels: ", "Kanäle: ") + c.channels.length); repaint(); }, function (e) { toast(netText(e)); });
+      live(s, true).then(function (c) { loadGuide(s, c, true); toast(L("Каналов: ", "Channels: ", "Kanäle: ") + c.channels.length); repaint(); }, function (e) { toast(netText(e)); });
     } }];
   if (!s.cloud) o.push({ label: L("Изменить", "Edit", "Bearbeiten"), ico: "gear", run: function () { go("add", { edit: s.id }); } },
     { label: L("Удалить", "Delete", "Löschen"), ico: "trash", run: function () {
       confirm(L("Удалить плейлист?", "Delete the playlist?", "Playlist löschen?"), s.name, L("Удалить", "Delete", "Löschen"), function () {
-        S.sources = S.sources.filter(function (x) { return x.id !== s.id; }); forget(s.id); save(); repaint();
+        S.sources = S.sources.filter(function (x) { return x.id !== s.id; }); forget(s.id); forgetGuide(s.id); save(); repaint();
       });
     } });
   menu(s.name, o, s.cloud ? L("Этот плейлист из аккаунта. Изменить или удалить его можно в телефоне или на сайте.", "This playlist comes from the account. Edit it on the phone or the site.", "Diese Playlist stammt aus dem Konto. Bearbeiten Sie sie am Telefon oder auf der Website.") : undefined);
@@ -110,7 +111,7 @@ export function addScreen(args: any): FEl {
     }
   }
   function store(s: Source, c: Catalog): void {
-    if (edit) forget(s.id);
+    if (edit) { forget(s.id); forgetGuide(s.id); }
     put(s.id, c);
     S.sources = S.sources.filter(function (x) { return x.id !== s.id; }).concat([s]);
     S.sourceId = s.id;

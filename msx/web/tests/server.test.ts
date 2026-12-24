@@ -8,7 +8,9 @@ import { m3uCatchup } from "../src/data/catchup";
 import { candidates, strip } from "../src/data/portal";
 import { normalize } from "../src/data/catalog";
 import { intent } from "../src/player/external";
-import { index } from "../src/data/epg";
+import { Cutter, lines, norm } from "../src/data/guide-cut";
+import { archDays, complete, pinEpisode } from "../src/data/portal";
+import { fromM3u } from "../src/data/catalog";
 
 describe("relay", () => {
   it("refuses private and own addresses", () => {
@@ -52,11 +54,29 @@ describe("playing", () => {
   });
   it("builds archive addresses", () => {
     const c: any = { url: "http://a/ch/index.m3u8", cu: "flussonic" };
-    expect(m3uCatchup(c, 100, 160, 999)).toBe("http://a/ch/archive-100-60.m3u8");
-    expect(m3uCatchup({ url: "http://a/1", cu: "shift" } as any, 100, 160, 999)).toBe("http://a/1?utc=100&lutc=999");
-    expect(m3uCatchup({ url: "http://a/1", cu: "default", cuSrc: "http://b/${start}-{duration:60}" } as any, 120, 240, 999)).toBe("http://b/120-2");
+    expect(m3uCatchup(c, 100, 160, 999)).toEqual(["http://a/ch/archive-100-60.m3u8", "http://a/ch/timeshift_abs-100.m3u8"]);
+    expect(m3uCatchup({ url: "http://a/ch/mpegts?token=1", cu: "flussonic-ts" } as any, 100, 160, 999)[0]).toBe("http://a/ch/archive-100-60.ts?token=1");
+    expect(m3uCatchup({ url: "http://a/ch/index.m3u8", cu: "flussonic" } as any, 100, 2000, 999)[0]).toBe("http://a/ch/timeshift_abs-100.m3u8"); // still on air
+    expect(m3uCatchup({ url: "http://a/1?t=2", cu: "append", cuSrc: "?utc={utc}&lutc={lutc}" } as any, 100, 160, 999)).toEqual(["http://a/1?t=2&utc=100&lutc=999"]);
+    expect(m3uCatchup({ url: "http://a/1", cu: "default", cuSrc: "http://b/{utc:Y-m-d}/${(b)yyyyMMdd-HHmm}/{H}" } as any, 86400, 90000, 999999)).toEqual(["http://b/1970-01-02/19700102-0000/00"]);
+    expect(m3uCatchup({ url: "http://p:80/live/u/w/7.ts", cu: "xc" } as any, 100, 3700, 9999)[1]).toMatch(/^http:\/\/p:80\/streaming\/timeshift\.php\?username=u&password=w&stream=7&start=19(69|70)-.*&duration=60$/);
+    expect(m3uCatchup({ url: "http://a/1", cu: "shift" } as any, 100, 160, 999)).toEqual(["http://a/1?utc=100&lutc=999"]);
+    expect(m3uCatchup({ url: "http://a/1", cu: "default", cuSrc: "http://b/${start}-{duration:60}" } as any, 120, 240, 999)).toEqual(["http://b/120-2"]);
   });
   it("hands a stream to Android players", () => expect(intent("http://a.b/c.ts?x=1", "T v", "is.xyz.mpv")).toBe("intent://a.b/c.ts?x=1#Intent;scheme=http;action=android.intent.action.VIEW;type=video/*;package=is.xyz.mpv;S.title=T%20v;end"));
+});
+describe("portal films and archive", () => {
+  it("counts archive days", () => { expect([archDays("72"), archDays(168), archDays("3"), archDays("0"), archDays(undefined)]).toEqual([3, 7, 3, 3, 3]); });
+  it("completes a film link that is only a token", () => {
+    expect(complete("?token=x", "http://h:80/f/A.mkv?old=1")).toBe("http://h:80/f/A.mkv?token=x");
+    expect(complete("/v/1.mkv?t=1", "http://h/f/A.mkv")).toBe("http://h/v/1.mkv?t=1");
+    expect(complete("http://z/1", "http://h/f")).toBe("http://z/1");
+  });
+  it("finds the right episode in a season kept as one address", () => { expect(pinEpisode("http://h/s02/S02E01.mkv?token=a", 5)).toBe("http://h/s02/S02E05.mkv?token=a"); });
+  it("reads the archive of a whole playlist", () => {
+    const c = fromM3u('#EXTM3U catchup="flussonic" catchup-days="7"\n#EXTINF:-1,А\nhttp://a/1/index.m3u8\n#EXTINF:-1 catchup-days="14",Б\nhttp://a/2/index.m3u8\n').channels;
+    expect(c.map((x) => [x.arch, x.cu])).toEqual([[7, "flussonic"], [14, "flussonic"]]);
+  });
 });
 describe("sources", () => {
   it("turns a get.php link into Xtream", () => expect(normalize({ id: "1", type: "m3u", name: "", url: "http://s.x:80/get.php?username=u&password=p%21&type=m3u_plus" })).toMatchObject({ type: "xtream", url: "http://s.x:80", username: "u", password: "p!" }));
@@ -67,7 +87,9 @@ describe("sources", () => {
   it("matches a guide by id and by name", async () => {
     const d = (x: number) => new Date(x).toISOString().replace(/[-:T]/g, "").slice(0, 14) + " +0000", n = Date.now();
     const xml = `<tv><channel id="a.ru"><display-name>Первый HD</display-name></channel><programme start="${d(n)}" stop="${d(n + 6e5)}" channel="a.ru"><title>Т</title></programme></tv>`;
-    const r = await index(new TextEncoder().encode(xml), { channels: [{ id: "1", name: "Первый", num: "1", group: "", url: "" }], groups: [], epgUrl: "", at: 0 });
-    expect(Object.keys(r)).toEqual(["~первый"]);
+    const now = Date.now(), c = new Cutter({ ids: { two: 1 }, names: { [norm("Первый HD")]: 1 }, from: now - 3 * 864e5, to: now + 7 * 864e5 });
+    for (let i = 0; i < xml.length; i += 37) c.push(xml.slice(i, i + 37)); // pieces cut anywhere
+    expect(Object.keys(c.map)).toEqual(["~первый"]);
+    expect(lines(c.out[c.map["~первый"]]).length).toBeGreaterThan(0);
   });
 });

@@ -69,8 +69,19 @@ export function relay(url: string, stream?: boolean): Promise<string> {
 /** A picture address the page is allowed to load. */
 export function pic(url?: string): string {
   if (!url || !/^https?:\/\//.test(url)) return "";
+  if (url.indexOf("image.tmdb.org/t/p/") > 0) url = url.replace(/\/t\/p\/(original|w500|w780|w1280|w600_and_h900_bestv2)\//, "/t/p/w342/"); // a full-size poster chokes a TV
   if (url.indexOf("https:") === 0 || location.protocol === "http:") return url;
   return relayNow(url);
+}
+
+/** Where a big file can be fetched from by the guide worker: our server, then Cloudflare, or the address itself for guests. */
+export async function addresses(url: string): Promise<string[]> {
+  if (!S.token) return [url];
+  await wakeGateway();
+  await getTicket();
+  var cf = config.api + "/get?t=" + encodeURIComponent(ticket) + "&u=" + b64u(new TextEncoder().encode(url));
+  if (cf.charAt(0) === "/") cf = location.origin + cf;
+  return gwUp ? [gwUrl("/get", url), cf] : [cf];
 }
 
 function timed(url: string, ms: number): Promise<Response> {
@@ -121,6 +132,19 @@ export async function portalCall(api: string, mac: string, token: string | null,
   if (!r.ok || !j) throw new NetError((j && j.error && j.error.code) || "http_" + r.status);
   return j;
 }
+
+/** Days of one portal channel gathered by our server. null: the server there is an older one. */
+export async function guideCall(b: { api: string; mac: string; token: string; ch: string; days: string[] }): Promise<any[] | null> {
+  if (!gwUp || oldGw) return null;
+  var tz = "";
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { tz = ""; }
+  var r = await fetch(config.gw + "/guide", { method: "POST", headers: { "Content-Type": "application/json", "X-Ticket": await getTicket() }, body: JSON.stringify({ api: b.api, mac: b.mac, token: b.token, tz: tz, ch: b.ch, days: b.days }) });
+  if (r.status === 404) { oldGw = true; return null; }
+  var j: any = await r.json()["catch"](function () { return null; });
+  if (!r.ok || !j) throw new NetError((j && j.error && j.error.code) || "http_" + r.status);
+  return j.rows || [];
+}
+var oldGw = false;
 
 /** Tells our server in a few words what this screen could not play. No addresses. */
 export function report(msg: string): void {

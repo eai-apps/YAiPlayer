@@ -324,6 +324,9 @@ func relay(w http.ResponseWriter, r *http.Request, u *url.URL, link func(string)
 		}
 	}
 	h.Set("Content-Type", ct)
+	if strings.HasPrefix(ct, "image/") { // logos and posters: once a day is enough
+		h.Set("Cache-Control", "private, max-age=86400")
+	}
 	for _, k := range []string{"Content-Length", "Content-Range", "Accept-Ranges", "Content-Encoding"} {
 		if v := res.Header.Get(k); v != "" {
 			h.Set(k, v)
@@ -406,13 +409,26 @@ func hPortal(w http.ResponseWriter, r *http.Request, sub string) {
 		fail(w, 400, "bad_action")
 		return
 	}
-	u, err := target(b.Api)
-	if err != nil || !strings.HasSuffix(strings.ToLower(u.Path), ".php") {
-		fail(w, 400, "bad_url")
+	js, at, code := ask(r.Context(), b.Api, b.Mac, b.Token, b.Tz, b.Params)
+	if code != "" {
+		st := 502
+		if code == "bad_url" {
+			st = 400
+		}
+		fail(w, st, code)
 		return
 	}
+	send(w, map[string]any{"js": js, "api": at})
+}
+
+/** One portal request, the way a set-top box makes it. Returns "js", the address that answered, or an error code. */
+func ask(ctx context.Context, api, mac, token, tz string, params map[string]any) (json.RawMessage, string, string) {
+	u, err := target(api)
+	if err != nil || !strings.HasSuffix(strings.ToLower(u.Path), ".php") {
+		return nil, "", "bad_url"
+	}
 	q := url.Values{}
-	for k, v := range b.Params {
+	for k, v := range params {
 		if f, ok := v.(float64); ok {
 			q.Set(k, strconv.FormatFloat(f, 'f', -1, 64))
 		} else {
@@ -421,46 +437,167 @@ func hPortal(w http.ResponseWriter, r *http.Request, sub string) {
 	}
 	q.Set("JsHttpRequest", "1-xml")
 	u.RawQuery = q.Encode()
-	if b.Tz == "" {
-		b.Tz = "Europe/Berlin"
+	if tz == "" {
+		tz = "Europe/Berlin"
 	}
 	jar, _ := cookiejar.New(nil)
 	c := *client
 	c.Jar = jar
 	c.Timeout = 60 * time.Second
-	req, _ := http.NewRequestWithContext(r.Context(), "GET", u.String(), nil)
+	req, _ := http.NewRequestWithContext(ctx, "GET", u.String(), nil)
 	req.Header.Set("User-Agent", uaMAG)
 	req.Header.Set("X-User-Agent", "Model: MAG250; Link: WiFi")
-	req.Header.Set("Cookie", "mac="+url.QueryEscape(strings.ToUpper(b.Mac))+"; stb_lang=ru; timezone="+tzRe.ReplaceAllString(b.Tz, ""))
+	req.Header.Set("Cookie", "mac="+url.QueryEscape(strings.ToUpper(mac))+"; stb_lang=ru; timezone="+tzRe.ReplaceAllString(tz, ""))
 	req.Header.Set("Referer", u.Scheme+"://"+u.Host+"/c/")
-	if b.Token != "" {
-		req.Header.Set("Authorization", "Bearer "+strings.NewReplacer("\r", "", "\n", "").Replace(b.Token))
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+strings.NewReplacer("\r", "", "\n", "").Replace(token))
 	}
 	res, err := c.Do(req)
 	if err != nil {
-		fail(w, 502, "upstream")
-		return
+		return nil, "", "upstream"
 	}
 	defer res.Body.Close()
 	if res.StatusCode != 200 {
-		fail(w, 502, "portal_"+strconv.Itoa(res.StatusCode))
-		return
+		return nil, "", "portal_" + strconv.Itoa(res.StatusCode)
 	}
 	body, _ := io.ReadAll(io.LimitReader(res.Body, 60<<20))
 	var a struct{ Js json.RawMessage }
 	if json.Unmarshal(body, &a) != nil {
 		if strings.Contains(strings.ToLower(string(body[:min(len(body), 400)])), "authorization failed") {
-			fail(w, 502, "portal_refused")
-		} else {
-			fail(w, 502, "portal_answer")
+			return nil, "", "portal_refused"
 		}
-		return
+		return nil, "", "portal_answer"
 	}
 	if a.Js == nil {
 		a.Js = json.RawMessage("null")
 	}
 	f := res.Request.URL
-	send(w, map[string]any{"js": a.Js, "api": f.Scheme + "://" + f.Host + f.Path})
+	return a.Js, f.Scheme + "://" + f.Host + f.Path, ""
+}
+
+// ---- guide of one portal channel: day tables, many pages each, gathered here instead of a hundred requests from the TV ----
+
+/** Portals write numbers as numbers or as text. */
+type text string
+
+func (t *text) UnmarshalJSON(b []byte) error {
+	var s string
+	if json.Unmarshal(b, &s) == nil {
+		*t = text(s)
+	} else if len(b) > 0 && b[0] != '{' && b[0] != '[' && string(b) != "null" {
+		*t = text(b)
+	}
+	return nil
+}
+func (t text) n() int { v, _ := strconv.Atoi(strings.TrimSpace(string(t))); return v }
+
+type dayRow struct {
+	Id, Name, Descr, Start_timestamp, Stop_timestamp, Time, Time_to, Mark_archive text
+}
+type dayPage struct {
+	Total_items, Max_page_items text
+	Data                        []dayRow
+}
+type guide struct {
+	at   time.Time
+	data []byte
+}
+
+var guides = struct {
+	sync.Mutex
+	m map[string]guide
+}{m: map[string]guide{}}
+
+func hGuide(w http.ResponseWriter, r *http.Request, sub string) {
+	var b struct {
+		Api, Mac, Token, Tz, Ch string
+		Days                    []string
+	}
+	if json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(&b) != nil || !macRe.MatchString(b.Mac) || len(b.Ch) > 64 || len(b.Days) == 0 || len(b.Days) > 24 {
+		fail(w, 400, "bad_request")
+		return
+	}
+	key := strings.Join([]string{b.Api, b.Mac, b.Ch, strings.Join(b.Days, ",")}, "|")
+	guides.Lock()
+	g, hit := guides.m[key]
+	guides.Unlock()
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	if hit && time.Since(g.at) < 20*time.Minute {
+		w.Write(g.data)
+		return
+	}
+	if !enter("g"+sub, 3) {
+		fail(w, 429, "too_fast")
+		return
+	}
+	defer leave("g" + sub)
+	ctx, stop := context.WithTimeout(r.Context(), 45*time.Second)
+	defer stop()
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	rows, code, good := map[string]dayRow{}, "", 0
+	gate := make(chan struct{}, 4)
+	page := func(day string, n int) *dayPage {
+		gate <- struct{}{}
+		defer func() { <-gate }()
+		js, _, c := ask(ctx, b.Api, b.Mac, b.Token, b.Tz, map[string]any{"type": "epg", "action": "get_simple_data_table", "ch_id": b.Ch, "date": day, "p": n})
+		mu.Lock()
+		defer mu.Unlock()
+		if c != "" {
+			code = c
+			return nil
+		}
+		good++
+		var p dayPage
+		if json.Unmarshal(js, &p) != nil {
+			return nil
+		}
+		for _, x := range p.Data {
+			rows[string(x.Start_timestamp)+"|"+string(x.Time)] = x
+		}
+		return &p
+	}
+	for _, d := range b.Days {
+		if len(d) != 10 {
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			p := page(d, 1)
+			if p == nil || len(p.Data) == 0 {
+				return
+			}
+			per := p.Max_page_items.n()
+			if per <= 0 {
+				per = len(p.Data)
+			}
+			for n := 2; n <= min((p.Total_items.n()+per-1)/per, 14); n++ {
+				wg.Add(1)
+				go func() { defer wg.Done(); page(d, n) }()
+			}
+		}()
+	}
+	wg.Wait()
+	if good == 0 {
+		fail(w, 502, code)
+		return
+	}
+	out := make([][]any, 0, len(rows))
+	for _, x := range rows {
+		d := []rune(string(x.Descr))
+		out = append(out, []any{x.Start_timestamp, x.Stop_timestamp, x.Name, string(d[:min(len(d), 400)]), x.Id, x.Mark_archive.n(), x.Time, x.Time_to})
+	}
+	data, _ := json.Marshal(map[string]any{"rows": out})
+	if len(data) < 256<<10 && code == "" {
+		guides.Lock()
+		if len(guides.m) > 60 {
+			guides.m = map[string]guide{}
+		}
+		guides.m[key] = guide{time.Now(), data}
+		guides.Unlock()
+	}
+	w.Write(data)
 }
 
 // ---- what ffmpeg reads: a loopback address, so that all outgoing rules above hold for it too ----
@@ -573,6 +710,15 @@ func hlsArgs(u *url.URL) []string {
 	return nil
 }
 
+/** A recording is read from its start in one go: one opening is enough, and its link may allow only one. */
+func once(u *url.URL) []string {
+	switch strings.ToLower(path.Ext(u.Path)) {
+	case ".ts", ".mpg", ".mpeg", ".php":
+		return []string{"-seekable", "0"}
+	}
+	return nil
+}
+
 func probe(ctx context.Context, u *url.URL, live bool) (*info, error) {
 	k := u.String()
 	probes.Lock()
@@ -589,7 +735,7 @@ func probe(ctx context.Context, u *url.URL, live bool) (*info, error) {
 	if live { // sound and picture show up in the first second or two; do not keep the viewer waiting
 		size = "1500000"
 	}
-	args := append([]string{"-v", "error", "-analyzeduration", size, "-probesize", size}, hlsArgs(u)...)
+	args := append([]string{"-v", "error", "-analyzeduration", size, "-probesize", size}, append(hlsArgs(u), once(u)...)...)
 	args = append(args, "-show_entries", "format=format_name,duration:stream=codec_type,codec_name,width,height,field_order,channels:stream_tags=language,title", "-of", "json", inURL(id, u))
 	out, err := exec.CommandContext(ctx, filepath.Join(*bin, "ffprobe"), args...).Output()
 	var j struct {
@@ -727,6 +873,8 @@ func convArgs(r *http.Request, u *url.URL, in string, p *info, live bool) []stri
 	if !live {
 		if ss, _ := strconv.ParseFloat(q.Get("ss"), 64); ss > 0 {
 			a = append(a, "-noaccurate_seek", "-ss", strconv.FormatFloat(ss, 'f', 2, 64))
+		} else {
+			a = append(a, once(u)...)
 		}
 		a = append(a, "-readrate", "1.15", "-readrate_initial_burst", "30")
 	}
@@ -1059,6 +1207,7 @@ func main() {
 	m.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) { cors(w); io.WriteString(w, "ok msx-gateway") })
 	m.HandleFunc("/get", need(hGet))
 	m.HandleFunc("/portal", need(hPortal))
+	m.HandleFunc("/guide", need(hGuide))
 	m.HandleFunc("/probe", need(hProbe))
 	m.HandleFunc("/ts", need(hTS))
 	m.HandleFunc("/start", need(hStart))

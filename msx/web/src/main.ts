@@ -5,6 +5,7 @@ import { setLang, L } from "./app/i18n";
 import { applyBuildInfo, isDemo } from "./app/config";
 import { applyLook } from "./app/look";
 import { mapKey } from "./input/keymap";
+import { touched } from "./ui/dom";
 import { registerTizenKeys } from "./platform/keys-tizen";
 import { exitToHost } from "./platform/exit";
 import { initNav, move, press, focus, hit, current } from "./ui/nav";
@@ -20,7 +21,7 @@ import { sync, AccountApiError } from "./account/account";
 import { wakeGateway } from "./data/net";
 import { signOut } from "./app/state";
 
-var root = document.getElementById("app") as HTMLElement;
+var root = document.getElementById("app") as HTMLElement, lastMove = 0;
 
 load();
 try { localStorage.removeItem("yai.tv.state"); } catch (e) { /* private mode */ }
@@ -73,6 +74,14 @@ window.addEventListener("keydown", function (ev) {
   }
   if (!m) return;
   ev.preventDefault();
+  if (m.action === "up" || m.action === "down" || m.action === "left" || m.action === "right") {
+    // a held key on a slow TV: steps that came while the last one was still being drawn are dropped, not queued
+    var lag = performance.now() - ev.timeStamp, t = Date.now();
+    if (ev.repeat && ((lag > 90 && lag < 60000) || t - lastMove < 45)) return;
+    lastMove = t;
+    touched();
+    window.requestAnimationFrame(function () { lastMove = Date.now(); });
+  }
   if (m.action === "back") { back(); return; }
   if (!hasDialog() && player.isOpen() && player.key(m.action, m.digit)) return;
   if (m.action === "up" || m.action === "down" || m.action === "left" || m.action === "right") move(m.action);

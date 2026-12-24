@@ -1,7 +1,9 @@
 import { S, save, Source, isFav, toggleFav, remember, recentOf } from "../app/state";
 import { Channel, Episode } from "../data/catalog";
 import * as portal from "../data/portal";
-import { ask, nowNext, onEpg } from "../data/epg";
+import { ask, look, nowNext, onEpg, progs, Prog } from "../data/epg";
+import { catchup, recorded } from "../data/catchup";
+import { schedule, Schedule, dayName } from "../ui/schedule";
 import { NetError, netText, pic, getTicket, gateway, wakeGateway, gwUrl, relay, report, open as net } from "../data/net";
 import { config } from "../app/config";
 import { L } from "../app/i18n";
@@ -15,7 +17,7 @@ import { externals } from "./external";
 
 export interface Item {
   src: Source; t: "LIVE" | "MOVIE" | "SERIES"; rid: string; name: string; url: string; cmd?: string; ep?: number; img?: string; sub?: string;
-  live: boolean; ch?: Channel; list?: Channel[]; eps?: Episode[]; at?: number; archive?: boolean;
+  live: boolean; ch?: Channel; list?: Channel[]; eps?: Episode[]; at?: number; archive?: boolean; arc?: Prog;
 }
 
 var root: HTMLElement, box: FEl | null = null, v: HTMLVideoElement, osd: FEl, bar: FEl, fill: FEl, time: FEl, title: FEl, sub: FEl, state: FEl, btns: FEl, num: FEl, logo: FEl;
@@ -27,6 +29,8 @@ interface Info { dur: number; streams: { kind: string; codec: string; h?: number
 var about: Info | null = null, base = 0, total = 0, step0: Step | null = null, aud = 0, jobId = "", pausedAt = 0, bad: { [k: string]: boolean } = {}, firstT = 0;
 /** Ways that failed on this screen once go to the end of the queue until the page is closed. */
 var slow: { [k: string]: boolean } = {};
+/** An archive that cannot be rewound inside the picture: another minute means another address. zero: where its clock began. */
+var fluid = false, zero = 0, nth = 0, sched: Schedule | null = null;
 
 export function initPlayer(r: HTMLElement, onOpen: () => void, onClose: () => void): void { root = r; opening = onOpen; closed = onClose; }
 export function isOpen(): boolean { return !!box; }
@@ -73,7 +77,7 @@ function build(): void {
   root.appendChild(box);
   root.classList.add("playing");
   tick = window.setInterval(progress, 500);
-  offEpg = onEpg(function () { texts(); });
+  offEpg = onEpg(function () { texts(); if (sched) { if (document.body.contains(sched.el)) sched.update(); else sched = null; } });
 }
 
 export function open(i: Item): void {
@@ -81,7 +85,7 @@ export function open(i: Item): void {
   else persist();
   item = i;
   tries = 0;
-  about = null; aud = 0; bad = {}; base = 0; total = 0; step0 = null;
+  about = null; aud = 0; bad = {}; base = 0; total = 0; step0 = null; fluid = false; zero = 0;
   texts();
   buttons();
   wake("p-play");
@@ -108,9 +112,10 @@ function stop(): void {
 function converted(): boolean { return !!step0 && (step0.how === "ts" || step0.how === "hls"); }
 
 /** Addresses worth trying, in order. Direct first where the browser allows it: less traffic through the relay. */
-async function addresses(i: Item): Promise<string[]> {
+async function addresses(i: Item, off: number): Promise<string[]> {
   var urls = [i.url];
-  if (i.src.type === "stalker" && i.cmd) urls = [await portal.link(i.src, i.cmd, i.t === "LIVE" ? "itv" : "vod", i.ep)];
+  if (i.arc) urls = await catchup(i.src, i.ch!, i.arc, off);
+  else if (i.src.type === "stalker" && i.cmd) urls = [await portal.link(i.src, i.cmd, i.t === "LIVE" ? "itv" : "vod", i.ep)];
   if (i.src.type === "xtream" && i.live && !i.archive) {
     var hls = i.url.replace(/\.ts$/, ".m3u8"), fmtWant = S.settings.liveFormat;
     urls = fmtWant === "ts" ? [i.url, hls] : fmtWant === "m3u8" || isTv() ? [hls, i.url] : [i.url, hls];
@@ -141,42 +146,46 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
   busy(true);
   used = "";
   try {
-    var urls = await addresses(i);
+    // portals have one address for a whole recording; everywhere else it can begin at any minute
+    var cuts = !!i.arc && i.src.type !== "stalker", off = cuts && fluid ? Math.floor(at / 60) * 60 : 0, len = i.arc ? (i.arc.b - i.arc.a) / 1000 : 0;
+    var urls = await addresses(i, off);
     if (S.token) { await getTicket(); await wakeGateway(); }
     if (my !== run) return;
     var w = world(!!S.token, gateway());
     // a film with sound this screen cannot decode would play silently, so its make-up is asked first
-    if (w.gw && !i.live && !about && /^https?:/.test(urls[0]) && kindOf(urls[0]) !== "hls") {
+    if (w.gw && !i.live && !cuts && !about && /^https?:/.test(urls[0]) && kindOf(urls[0]) !== "hls") {
       asked = true;
       about = await fetch(gwUrl("/probe", urls[0])).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; });
       if (my !== run) return;
     }
     var tracks = about ? about.streams.filter(function (x) { return x.kind === "audio"; }) : [];
     var audioOk = !aud && (!tracks.length || sounds("native").indexOf(tracks[0].codec) >= 0);
-    if (only && urls.indexOf(only.url) < 0) only = { url: urls[0], kind: only.kind, how: only.how }; // portal links are new each time
-    var steps = only ? [only] : plan(urls, i.live, force || S.settings.player, w, audioOk);
+    if (only && urls.indexOf(only.url) < 0) only = { url: urls[nth] || urls[0], kind: only.kind, how: only.how }; // portal links are new each time
+    var steps = only ? [only] : plan(urls, i.live, force || S.settings.player, w, audioOk, !!i.arc);
     if (!only) {
       var left = steps.filter(function (x) { return !bad[way(x)]; });
       left = left.filter(function (x) { return !slow[way(x)]; }).concat(left.filter(function (x) { return slow[way(x)]; }));
       if (left.length) steps = left; else if (steps.length) { bad = {}; throw new Error(L("все способы испробованы", "every way was tried", "alle Wege versucht")); }
     }
+    if (i.arc && !cuts && at > 0) { var srv = steps.filter(function (x) { return kindOf(x.url) !== "ts" || x.how === "ts" || x.how === "hls"; }); if (srv.length) steps = srv; else if (w.gw) steps = [{ url: urls[0], kind: "ts", how: "ts" }]; }
     if (!steps.length) throw new NetError("need_login");
     var spent = !!asked;
     for (var n = 0; n < steps.length; n++) {
       var p = steps[n];
       try {
-        if (spent && !i.live && i.src.type === "stalker" && i.cmd) {
+        if (spent && !i.live && i.src.type === "stalker" && (i.cmd || i.arc)) {
           // the token in a portal link lives for a moment or for one opening: each attempt gets its own
-          p = { url: (await addresses(i))[0], kind: p.kind, how: p.how };
+          p = { url: (await addresses(i, off))[0], kind: p.kind, how: p.how };
           if (my !== run) return;
         }
         spent = true;
         base = 0; total = 0;
-        var url = p.url;
+        var url = p.url, seeks = !i.arc || kindOf(p.url) === "hls" && p.how !== "hls" && p.how !== "ts";
+        if (i.arc && !seeks) { base = cuts ? off : 0; total = len; }
         if (p.how === "pass" || p.how === "cf") url = await relay(p.url, true);
         if (p.how === "hls" || p.how === "ts") {
-          var more = "&d=" + screen + "&a=" + aud + "&ac=" + sounds(p.how === "ts" ? "ts" : p.kind).join(",") + (i.live ? "&live=1" : "&ss=" + at + (tracks.length && about ? "&k=" + tracks.map(function (x) { return x.codec; }).join(",") + "&kd=" + (about.dur || 0) : ""));
-          if (!i.live) { base = at; total = about ? about.dur : 0; }
+          var more = "&d=" + screen + "&a=" + aud + "&ac=" + sounds(p.how === "ts" ? "ts" : p.kind).join(",") + (i.live ? "&live=1" : "&ss=" + (cuts ? 0 : at) + (tracks.length && about ? "&k=" + tracks.map(function (x) { return x.codec; }).join(",") + "&kd=" + (about.dur || 0) : ""));
+          if (!i.live) { base = cuts ? off : at; total = len || (about ? about.dur : 0); }
           if (p.how === "ts") url = gwUrl("/ts", p.url, more);
           else {
             var r = await fetch(gwUrl("/start", p.url, more)), j: any = await r.json().catch(function () { return null; });
@@ -194,9 +203,16 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
         eng.onFatal = function (m) { if (my === run) lost(m); };
         used = p.kind;
         step0 = p;
+        nth = Math.max(0, urls.indexOf(p.url));
         firstT = v.currentTime || 0;
+        zero = 0;
+        if (i.arc) {
+          var whole = eng.own ? eng.own.dur() : v.duration;
+          fluid = !seeks || !(isFinite(whole) && whole > 20); // a shifted channel has no end, a recorded file has
+          if (fluid && seeks) { zero = firstT; base = off; total = len; }
+        }
         play();
-        begin(i, at - base, !!only);
+        begin(i, i.arc && fluid ? 0 : at - base, !!only);
         if (notes.length) report("ok " + p.how + "/" + p.kind + " after " + notes.join("; "));
         return;
       } catch (e) {
@@ -223,8 +239,8 @@ function begin(i: Item, skip: number, quiet: boolean): void {
   buttons();
   var at = i.live ? 0 : base + skip;
   if (skip > 1) seekTo(at);
-  if (at > 30 && i.at === undefined && !quiet) toast(L("Продолжаем с ", "Resuming at ", "Weiter ab ") + fmt(at));
-  if (!i.archive) remember({ src: i.src.id, t: i.t, rid: i.rid, name: i.name, url: i.url, img: i.img, at: Date.now(), pos: at || 0, dur: dur() });
+  if (at > 30 && !i.arc && i.at === undefined && !quiet) toast(L("Продолжаем с ", "Resuming at ", "Weiter ab ") + fmt(at));
+  if (!i.archive) remember({ src: i.src.id, t: i.t, rid: i.rid, name: i.name, url: i.url, img: i.img, at: Date.now(), pos: at || 0, dur: dur(), cmd: i.live ? undefined : i.cmd, ep: i.ep });
 }
 
 /** This way opens the stream but cannot show it: never again for this title. */
@@ -240,7 +256,7 @@ function lost(m: string): void {
   if (m !== "ended" && useless(m)) { start("", item.live ? 0 : now()); return; }
   if (!item.live) {
     if (m === "ended" || (dur() && now() > dur() - 5)) { ended(); return; }
-    if (converted() && tries++ < 3) { again(now()); return; }
+    if ((converted() || (item.arc && fluid)) && tries++ < 3) { again(now()); return; }
     broken(new Error(m));
     return;
   }
@@ -256,13 +272,15 @@ function lost(m: string): void {
 /** The same film from another minute or with another sound track: the server starts it anew. */
 function again(at: number, conv?: boolean): void {
   var s0 = step0;
-  if (conv && s0 && !converted()) s0 = { url: s0.url, kind: "ts", how: "ts" };
+  if (conv && s0 && !converted() && !(item.arc && item.src.type !== "stalker")) s0 = { url: s0.url, kind: "ts", how: "ts" };
   if (s0) start("", Math.max(0, at), s0);
 }
 function ended(): void {
   if (item.live) return;
-  if (converted() && total && now() < total - 20) { again(now()); return; } // the line broke, the film did not end
+  var t = now();
+  if (total && t < total - 20 && (converted() || (item.arc && fluid)) && t - base > 5) { again(t); return; } // the line broke, the film did not end
   persist();
+  if (item.arc) { nearby(1); return; }
   if (item.eps && step(1)) return;
   close();
 }
@@ -287,11 +305,11 @@ function broken(e: any): void {
 
 function busy(on: boolean): void { clear(state); state.className = "p-state"; if (on) state.appendChild(h("spin")); }
 function persist(): void {
-  if (!item || item.live || !eng) return;
+  if (!item || item.live || item.archive || !eng) return;
   var t = now(), d = dur();
-  if (t > 5 && d) remember({ src: item.src.id, t: item.t, rid: item.rid, name: item.name, url: item.url, img: item.img, at: Date.now(), pos: t, dur: d });
+  if (t > 5 && d) remember({ src: item.src.id, t: item.t, rid: item.rid, name: item.name, url: item.url, img: item.img, at: Date.now(), pos: t, dur: d, cmd: item.cmd, ep: item.ep });
 }
-function now(): number { return eng && eng.own ? eng.own.time() : base + (v.currentTime || 0); }
+function now(): number { return eng && eng.own ? eng.own.time() : base + (v.currentTime || 0) - zero; }
 function dur(): number { if (total) return total; var d = eng && eng.own ? eng.own.dur() : v.duration; return isFinite(d) ? d : 0; }
 function paused(): boolean { return eng && eng.own ? eng.own.paused() : v.paused; }
 export function play(): void {
@@ -335,7 +353,7 @@ function watchdog(): void {
 }
 export function pause(): void { want = false; pausedAt = Date.now(); if (!eng) return; if (eng.own) eng.own.pause(); else v.pause(); drawPlay(); }
 export function toggle(): void { if (paused()) play(); else pause(); }
-function seekTo(t: number): void { var d = dur(); t = Math.max(0, d ? Math.min(t, d - 2) : t); if (eng && eng.own) eng.own.seek(t); else if (converted() && !item.live && !loaded(t - base)) { again(t); return; } else try { v.currentTime = t - base; } catch (e) { /* not seekable */ } progress(); }
+function seekTo(t: number): void { var d = dur(); t = Math.max(0, d ? Math.min(t, d - 2) : t); if (eng && eng.own) eng.own.seek(t); else if ((converted() || (item.arc && fluid)) && !item.live && !loaded(t - base + zero)) { again(t); return; } else try { v.currentTime = t - base + zero; } catch (e) { /* not seekable */ } progress(); }
 function loaded(t: number): boolean { var b = v.buffered; for (var i = 0; i < b.length; i++) if (t >= b.start(i) - 0.2 && t <= b.end(i)) return true; return false; }
 /** Quick presses add up: +10 +10 +10 is one jump, not three restarts. */
 var jumpT = 0, jumpTo = -1;
@@ -343,7 +361,7 @@ export function seek(by: number): void {
   if (item.live) return;
   jumpTo = Math.max(0, Math.min((jumpTo >= 0 ? jumpTo : now()) + by, dur() ? dur() - 2 : 1e9));
   clearTimeout(jumpT);
-  jumpT = window.setTimeout(function () { var t = jumpTo; jumpTo = -1; if (box) seekTo(t); }, converted() ? 550 : 120);
+  jumpT = window.setTimeout(function () { var t = jumpTo; jumpTo = -1; jumpT = 0; if (box) seekTo(t); }, converted() || (item.arc && fluid) ? 550 : 120);
   progress();
   wake();
 }
@@ -372,6 +390,7 @@ function progress(): void {
   } else { var d = dur(), t = jumpTo >= 0 ? jumpTo : now(); a = d ? t / d : 0; text = d ? fmt(t) + " / " + fmt(d) : fmt(t); }
   fill.style.width = Math.max(0, Math.min(1, a)) * 100 + "%";
   if (time.textContent !== text) time.textContent = text;
+  if (item.arc && total && !jumpT && now() > total + 4) { ended(); return; }
   if (!item.live && Date.now() - lastSave > 15000) { lastSave = Date.now(); persist(); }
 }
 function drawPlay(): void {
@@ -385,6 +404,7 @@ function rb(id: string, ic: string, label: string, ok: () => void, cls?: string)
   b.setAttribute("data-tip", label);
   return b;
 }
+function wide(id: string, ic: string, label: string, ok: () => void): FEl { return f("rb wide", id, function () { ok(); wake(); }, icon(ic), h("", label)); }
 function buttons(): void {
   var keep = current() && btns.contains(current()) ? current()!.getAttribute("data-fid") : "";
   clear(btns);
@@ -392,13 +412,16 @@ function buttons(): void {
     toast(toggleFav(item.src.id, item.t, item.rid, item.name) ? L("Добавлено в избранное", "Added to favourites", "Zu Favoriten hinzugefügt") : L("Убрано из избранного", "Removed from favourites", "Aus Favoriten entfernt"));
     buttons();
   }, isFav(item.src.id, item.t, item.rid, item.name) ? "sel" : "");
-  var many = (item.list && item.list.length > 1) || (item.eps && item.eps.length > 1);
+  var many = !!item.arc || (item.list && item.list.length > 1) || (item.eps && item.eps.length > 1), arc = !!item.arc;
   [
-    many ? rb("p-prev", "back", L("Предыдущий", "Previous", "Zurück"), function () { step(-1); }) : null,
+    many ? rb("p-prev", "back", arc ? L("Предыдущая передача", "Previous programme", "Vorherige Sendung") : L("Предыдущий", "Previous", "Zurück"), function () { step(-1); }) : null,
     item.live ? null : rb("p-rw", "rw", L("Назад 10 с", "Back 10 s", "10 s zurück"), function () { seek(-10); }),
     rb("p-play", paused() ? "play" : "pause", L("Пауза", "Pause", "Pause"), toggle, "big"),
     item.live ? null : rb("p-ff", "ff", L("Вперёд 10 с", "Forward 10 s", "10 s vor"), function () { seek(10); }),
-    many ? rb("p-next", "next", L("Следующий", "Next", "Weiter"), function () { step(1); }) : null,
+    many ? rb("p-next", "next", arc ? L("Следующая передача", "Next programme", "Nächste Sendung") : L("Следующий", "Next", "Weiter"), function () { step(1); }) : null,
+    item.ch ? wide("p-arch", "archive", item.ch.arch ? L("Архив", "Archive", "Archiv") : L("Программа", "Guide", "Programm"), programme) : null,
+    item.live && item.ch && item.ch.arch ? wide("p-zero", "refresh", L("С начала", "From the start", "Von Anfang"), fromStart) : null,
+    arc ? wide("p-live", "tv", L("В эфир", "Go live", "Live"), function () { channel(item.ch!); }) : null,
     h("grow"),
     item.list ? rb("p-list", "list", L("Каналы", "Channels", "Kanäle"), channels) : null,
     fav,
@@ -451,12 +474,41 @@ function external(): void {
   }));
 }
 
+/** Programme of the channel over the picture: a past one starts from the archive at once. */
+function programme(): void {
+  if (!item.ch) return;
+  var c = item.ch;
+  sched = schedule(item.src, c, function (_c, p, on) { closeTop(); sched = null; if (!on) playArchive(item.src, c, p, item.list); else if (!item.live) channel(c); }, item.arc ? item.arc.a : 0, true);
+  dialog("side sched", [h("side-h", h("h2", c.name), h("dim small", c.arch ? L("Архив ", "Archive ", "Archiv ") + c.arch + L(" дн. · ◀ ▶ другой день", " days · ◀ ▶ another day", " Tage · ◀ ▶ anderer Tag") : L("◀ ▶ другой день", "◀ ▶ another day", "◀ ▶ anderer Tag"))), sched.el]);
+  sched.enter();
+}
+function fromStart(): void {
+  var e = item.ch ? nowNext(item.src.id, item.ch).now : null;
+  if (e) playArchive(item.src, item.ch!, e, item.list); else toast(L("Программа канала ещё не загрузилась", "The guide is not loaded yet", "Programm noch nicht geladen"));
+}
+function zap(by: number): boolean {
+  var l = item.list;
+  if (!l || !l.length || !item.ch) return step(by);
+  channel(l[(l.indexOf(item.ch) + by + l.length) % l.length]);
+  return true;
+}
+/** The programme before or after the one being watched; after the last recorded one comes the live channel. */
+function nearby(by: number): void {
+  var c = item.ch!, l = progs(item.src.id, c), at = item.arc!.a, n = -1;
+  l.forEach(function (p, i) { if (p.a <= at) n = i; });
+  var p = l[n + by];
+  if (p && p.b <= Date.now() && recorded(c, p)) playArchive(item.src, c, p, item.list);
+  else if (by > 0) channel(c);
+  else toast(L("Раньше в архиве ничего нет", "Nothing earlier in the archive", "Nichts Früheres im Archiv"));
+}
+export function playArchive(s: Source, c: Channel, p: Prog, list?: Channel[]): void {
+  open({ src: s, t: "LIVE", rid: c.id, name: p.t, sub: c.name + " · " + L("архив", "archive", "Archiv") + " · " + dayName(p.a) + " " + hm(p.a), url: c.url, img: c.logo, live: false, archive: true, arc: p, ch: c, list: list, at: 0 });
+  ask(s, c, true);
+}
+
 function step(by: number): boolean {
-  if (item.list && item.ch) {
-    var l = item.list, i = l.indexOf(item.ch);
-    channel(l[(i + by + l.length) % l.length]);
-    return true;
-  }
+  if (item.arc) { nearby(by); return true; }
+  if (item.list && item.ch) return zap(by);
   if (item.eps) {
     var n = -1, eps = item.eps;
     eps.forEach(function (e, k) { if (e.id === item.rid) n = k; });
@@ -474,14 +526,13 @@ export function epName(e: Episode): string { return L("сезон ", "season ", 
 export function channelItem(s: Source, c: Channel, list: Channel[]): Item {
   return { src: s, t: "LIVE", rid: c.id, name: c.name, url: c.url, cmd: c.cmd, img: c.logo, live: true, ch: c, list: list };
 }
-export function channel(c: Channel): void { open(channelItem(item.src, c, item.list!)); ask(item.src, c); }
+export function channel(c: Channel): void { open(channelItem(item.src, c, item.list || [c])); ask(item.src, c); }
 
 function channels(): void {
   var list = item.list!;
-  var o = vlist({ cls: "p-chan", count: list.length, row: 3.9, item: function (i) {
+  var o = vlist({ cls: "p-chan", count: list.length, row: 3.9, seen: function (a, b) { look(item.src, list.slice(a, b)); }, item: function (i) {
     var c = list[i], e = nowNext(item.src.id, c).now;
     var x = f("ch" + (c === item.ch ? " sel" : ""), "pc-" + i, function () { closeTop(); if (c !== item.ch) channel(c); }, h("ch-n", c.num), h("ch-b", h("ch-t", c.name), e ? h("ch-e", e.t) : null));
-    x._focus = function () { ask(item.src, c); };
     return x;
   } });
   dialog("side", [h("h2", L("Каналы", "Channels", "Kanäle")), o.el]);
@@ -498,17 +549,17 @@ function wake(id?: string): void {
   clearTimeout(hideT);
   hideT = window.setTimeout(function () { if (!hasDialog() && !paused() && eng) hide(); else if (box) wake(); }, 5000);
 }
-function hide(): void { osd.classList.add("off"); if (box) box.classList.add("quiet"); }
+function hide(): void { if (!box) return;  osd.classList.add("off"); if (box) box.classList.add("quiet"); }
 
 export function back(): void { if (shown() && eng && !paused()) hide(); else close(); }
 
 export function key(a: string, digit?: number): boolean {
-  if (a === "chup") return step(1);
-  if (a === "chdown") return step(-1);
+  if (a === "chup" || a === "chdown") return zap(a === "chup" ? 1 : -1);
   if (a === "playpause") { toggle(); wake(); return true; }
   if (a === "play") { play(); wake(); return true; }
   if (a === "pause") { pause(); wake(); return true; }
   if (a === "stop") { close(); return true; }
+  if (a === "rw" && item.live && item.ch && item.ch.arch) { fromStart(); return true; }
   if (a === "ff" || a === "rw") { seek(a === "ff" ? 30 : -30); return true; }
   if (a === "info") { wake(); return true; }
   if (a === "digit") { number(digit || 0); return true; }
@@ -516,7 +567,7 @@ export function key(a: string, digit?: number): boolean {
   if (!shown()) {
     if (a === "ok") { wake("p-play"); return true; }
     if (!arrow) return false;
-    if (item.live) { if (a === "up") step(1); else if (a === "down") step(-1); else if (a === "left" && item.list) channels(); else wake(); }
+    if (item.live) { if (a === "up") step(1); else if (a === "down") step(-1); else if (a === "left" && item.list) channels(); else if (a === "right" && item.ch) programme(); else wake(); }
     else if (a === "left") seek(-10); else if (a === "right") seek(10); else wake();
     return true;
   }
