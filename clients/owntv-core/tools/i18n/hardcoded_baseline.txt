@@ -30,7 +30,6 @@
 1	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	publicKey
 1	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	records
 2	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	recoveryCode
-1	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	shareSources
 1	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	sync $it
 1	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	tv
 1	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	unauthorized

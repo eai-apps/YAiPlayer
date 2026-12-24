@@ -9,6 +9,7 @@ import tv.own.owntv.core.database.dao.ProfileDao
 import tv.own.owntv.core.database.dao.resolveExistingProfileId
 import tv.own.owntv.core.epg.EpgSourceStore
 import tv.own.owntv.core.repository.SourceRepository
+import tv.own.owntv.core.repository.chosenOnly
 import tv.own.owntv.core.settings.EpgAutoRefresh
 import tv.own.owntv.core.settings.EpgRefresh
 import tv.own.owntv.core.settings.PlaylistAutoRefresh
@@ -86,7 +87,8 @@ class AutoRefresh(
         val dailyOffer = settings.dailyRefreshOffer.first()
         val dailyGuide = settings.dailyRefreshGuide.first()
         val epgRepository = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.repository.EpgRepository>()
-        val active = sourceRepository.observeSources(pid).first()
+        // Owner 24.12 (п.262–263): the playlist chosen in the profile, and only its guide.
+        val active = chosenOf(pid)
         // A profile with no playlist or portal has nothing to refresh — and must not pull the built-in guide (owner, 12.11).
         if (active.isEmpty()) return
         val activeIds = active.map { it.id }.toSet()
@@ -113,7 +115,7 @@ class AutoRefresh(
                 // Owner 6.12: «каналы и телепрограмма» — the playlists' own guides every morning too (not the reserve chain).
                 (staleCatchUp && !dailyOffer && dailyGuide && !src.builtin && WeeklySchedule.isGuideDailyDue(src.lastSyncAt, nowMs)) ||
                 (!src.builtin && src.url.trim().lowercase() in dueGuideUrls)
-            GuideFeedInfo(src.id, src.url, src.builtin, due, if (due) epgDao.countForSources(listOf(src.id)) else 0)
+            GuideFeedInfo(src.id, src.url, src.builtin, due, if (due) epgDao.countForSources(listOf(src.id)) else 0, byHand = src.id in epgModes)
         }
         val jobs = RefreshQueuePlanner.plan(playlists, feeds)
         if (jobs.isNotEmpty()) {
@@ -134,7 +136,7 @@ class AutoRefresh(
      */
     suspend fun staleSourcesOfActive(nowMs: Long = System.currentTimeMillis()): List<tv.own.owntv.core.database.entity.SourceEntity> {
         val pid = profileDao.resolveExistingProfileId(settings.activeProfileId.first()) ?: return emptyList()
-        return sourceRepository.observeSources(pid).first().filter { (it.lastSyncAt ?: 0L) in 1 until nowMs - STALE_OFFER_MS }
+        return chosenOf(pid).filter { (it.lastSyncAt ?: 0L) in 1 until nowMs - STALE_OFFER_MS }
     }
 
     /**
@@ -143,7 +145,7 @@ class AutoRefresh(
      */
     suspend fun notRefreshedToday(nowMs: Long = System.currentTimeMillis()): List<tv.own.owntv.core.database.entity.SourceEntity> {
         val pid = profileDao.resolveExistingProfileId(settings.activeProfileId.first()) ?: return emptyList()
-        return sourceRepository.observeSources(pid).first().filter { !syncedToday(it.lastSyncAt, nowMs) }
+        return chosenOf(pid).filter { !syncedToday(it.lastSyncAt, nowMs) }
     }
 
     /**
@@ -177,6 +179,29 @@ class AutoRefresh(
             runCatching { markTrigger(jobs, manual = true) }
             startQueue(jobs)
         }
+    }
+
+    private suspend fun chosenOf(profileId: Long) =
+        sourceRepository.observeSources(profileId).first().chosenOnly(settings.defaultSourceId.first())
+
+    /** A queued job still belongs to what is open now: after a change of profile or playlist the rest of the old queue is skipped. */
+    suspend fun stillWanted(job: RefreshJob): Boolean {
+        val pid = profileDao.resolveExistingProfileId(settings.activeProfileId.first()) ?: return true
+        val active = chosenOf(pid)
+        if (job is RefreshJob.Catalog) return active.any { it.id == job.id }
+        val feed = epgSourceStore.getAll().firstOrNull { it.id == job.id } ?: return false
+        if (feed.builtin) return active.isNotEmpty()
+        val epgRepository = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.repository.EpgRepository>()
+        val key = RefreshQueuePlanner.key(feed.url)
+        fun uses(s: tv.own.owntv.core.database.entity.SourceEntity) = epgRepository.guideUrls(s).any { RefreshQueuePlanner.key(it) == key }
+        return active.any(::uses) || sourceDaoAll().none(::uses)
+    }
+
+    /** Another profile or playlist was opened: the old one's automatic queue stops at once, a manual refresh goes on. */
+    fun onChosenChanged(context: android.content.Context) {
+        val tracker = org.koin.core.context.GlobalContext.get().get<RefreshQueueTracker>()
+        tv.own.owntv.core.sync.work.RefreshQueueScheduler.pause(context, tracker)
+        pausedForBackground = true // the next check is not throttled
     }
 
     private fun markTrigger(jobs: List<RefreshJob>, manual: Boolean) {

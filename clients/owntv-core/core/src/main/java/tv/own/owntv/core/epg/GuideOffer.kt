@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import tv.own.owntv.core.customize.CustomizationStore
+import tv.own.owntv.core.repository.chosenOnly
 import tv.own.owntv.core.customize.CustomizeKeys
 import tv.own.owntv.core.database.OwnTVDatabase
 import tv.own.owntv.core.database.dao.resolveExistingProfileId
@@ -208,7 +209,8 @@ class GuideOffer(
             runCatching {
                 val active = db.profileDao().resolveExistingProfileId(settings.activeProfileId.first()) ?: return@launch
                 val own = db.sourceDao().sourceIdsForProfile(active).toSet()
-                val sources = db.sourceDao().getAllOnce().filter { it.id in own && it.lastSyncAt != null }
+                val sources = db.sourceDao().getAllOnce().filter { it.id in own }
+                    .chosenOnly(settings.defaultSourceId.first()).filter { it.lastSyncAt != null }
                 if (sources.isEmpty()) return@launch
                 val guides = store.getAll()
                 val repo = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.repository.EpgRepository>()

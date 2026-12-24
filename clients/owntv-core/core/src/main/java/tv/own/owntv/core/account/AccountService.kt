@@ -378,6 +378,7 @@ class AccountService(
             if (dk != null && takeInbox(t, dk, records)) records = pullRecords(t)
             val pulled = applyProfiles(serverProfiles)
             val (added, updated, removed) = applySources(records, dk)
+            unmixProfiles(serverProfiles)
             applySharing(serverProfiles)
             val (pushed, locked) = push(t, dk)
             val favPushed = runCatching { syncFavorites(t, records) }.onFailure { Log.w(TAG, "favorites: ${it.message}") }.getOrDefault(0)
@@ -486,15 +487,56 @@ class AccountService(
         var mainSid: String? = null
         for (i in 0 until server.length()) server.getJSONObject(i).let { if (it.optBoolean("isMain")) mainSid = it.getString("id") }
         val mainLocal = mainSid?.let { profileLinks[it] } ?: return
-        val mainSources = sourceDao.observeForProfile(mainLocal).first()
+        val home = store.sourceLinks.values.associate { it.localId to it.profileServerId }
+        // Only the main profile's OWN playlists are shared, never what was tied to it from other profiles.
+        val mainSources = sourceDao.observeForProfile(mainLocal).first().filter { (home[it.id] ?: mainSid) == mainSid }
         // Write only what is missing: every write to the links wakes every channel list in the app (owner 13.11: lag).
         val existing = sourceDao.allLinks().mapTo(HashSet()) { it.profileId to it.sourceId }
+        val shared = store.sharedPairs.toMutableSet()
+        val leftOut = store.leftOutPairs
         for (i in 0 until server.length()) {
             val p = server.getJSONObject(i)
-            if (!p.optBoolean("shareSources") || p.optBoolean("isMain")) continue
+            if (p.optBoolean("isMain")) continue
             val lid = profileLinks[p.getString("id")] ?: continue
-            mainSources.filter { (lid to it.id) !in existing }.forEach { sourceDao.link(ProfileSourceCrossRef(profileId = lid, sourceId = it.id)) }
+            if (p.optBoolean("shareSources")) {
+                for (src in mainSources) {
+                    val pair = "$lid:${src.id}"
+                    if (pair in leftOut) continue
+                    if ((lid to src.id) !in existing) sourceDao.link(ProfileSourceCrossRef(profileId = lid, sourceId = src.id))
+                    shared += pair
+                }
+            } else {
+                // Owner 24.12 (п.262): sharing switched off takes the shared playlists out again.
+                shared.filter { it.startsWith("$lid:") }.forEach { pair ->
+                    pair.substringAfter(':').toLongOrNull()?.let { sourceDao.unlink(lid, it) }
+                    shared -= pair
+                }
+            }
         }
+        if (shared != store.sharedPairs) store.sharedPairs = shared
+    }
+
+    /** Taken out of the profile by the person on this device: sharing does not bring them back. */
+    fun leaveOut(profileId: Long, sourceIds: Set<Long>) {
+        store.leftOutPairs = store.leftOutPairs + sourceIds.map { "$profileId:$it" }
+    }
+
+    /** Once per device: profiles that got every other profile's playlists (п.262) have their own again. */
+    private suspend fun unmixProfiles(server: JSONArray) {
+        if (store.profilesUnmixed) return
+        val home = store.sourceLinks.values.associate { it.localId to it.profileServerId }
+        val sharing = HashSet<String>()
+        var mainSid: String? = null
+        for (i in 0 until server.length()) server.getJSONObject(i).let {
+            if (it.optBoolean("isMain")) mainSid = it.getString("id")
+            if (it.optBoolean("shareSources")) sharing += it.getString("id")
+        }
+        for ((sid, lid) in store.profileLinks) {
+            val homes = sourceDao.sourceIdsForProfile(lid).mapNotNull { id -> home[id]?.let { id to it } }.toMap()
+                .filterValues { !(sid in sharing && it == mainSid) }
+            tv.own.owntv.core.repository.ProfilePlaylists.mixedIn(sid, homes).forEach { sourceDao.unlink(lid, it) }
+        }
+        store.profilesUnmixed = true
     }
 
     /** Favorites of the account's profiles, both ways (see [AccountFavorites]). Returns how many records went up. */

@@ -81,6 +81,17 @@ class AccountStore(context: Context) {
         get() = readMap("source_links") { SourceLink.parse(it) }
         set(v) = writeMap("source_links", v.mapValues { it.value.toString() })
 
+    /** "localProfileId:localSourceId" pairs the account's sharing made here / the person took out here. */
+    var sharedPairs: Set<String>
+        get() = prefs.getStringSet("shared_pairs", emptySet()).orEmpty().toSet()
+        set(v) = prefs.edit().putStringSet("shared_pairs", v).apply()
+    var leftOutPairs: Set<String>
+        get() = prefs.getStringSet("left_out_pairs", emptySet()).orEmpty().toSet()
+        set(v) = prefs.edit().putStringSet("left_out_pairs", v).apply()
+    var profilesUnmixed: Boolean
+        get() = prefs.getBoolean("profiles_unmixed", false)
+        set(v) = prefs.edit().putBoolean("profiles_unmixed", v).apply()
+
     data class SourceLink(val localId: Long, val rev: Int, val fingerprint: String, val profileServerId: String) {
         override fun toString() = "$localId|$rev|$fingerprint|$profileServerId"
         companion object {

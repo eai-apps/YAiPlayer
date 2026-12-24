@@ -80,4 +80,9 @@
     <string name="account_sync_settings_on">Синхронізація налаштувань: увімк.</string>
     <string name="account_sync_settings_off">Синхронізація налаштувань: вимк.</string>
     <string name="account_sync_settings_hint">Історія та місце перегляду синхронізуються самі. Налаштування (кольори, субтитри, сортування, мови) — після ввімкнення: перший пристрій віддає свої налаштування, решта їх беруть.</string>
+    <string name="playlist_keep_only">Залишити в профілі лише цей</string>
+    <string name="playlist_leave_profile">Прибрати з цього профілю</string>
+    <string name="playlists_share_title">Додати плейлисти всіх профілів?</string>
+    <string name="playlists_share_text">У цьому профілі з’являться канали й телегід усіх плейлистів пристрою. Повернути назад: меню плейлиста → «Залишити в профілі лише цей».</string>
+    <string name="playlists_share_confirm">Додати всі</string>
 </resources>

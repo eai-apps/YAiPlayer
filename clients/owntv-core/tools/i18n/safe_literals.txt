@@ -98,6 +98,9 @@
 3	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	srid
 4	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	t
 1	technical	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	yai_account_fav_v1
+1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	$lid:
+1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	$lid:${src.id}
+1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	$profileId:$it
 1	technical	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	${it.id}:${SourceRecords.fingerprint(it)}
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	-s
 1	url	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	/v1/auth/identities
@@ -135,10 +138,10 @@
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	favorite
 1	technical	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	favorite apply: ${it.message}
 1	technical	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	favorites: ${it.message}
-24	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	id
+26	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	id
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	inbox
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	inbox: ${it.javaClass.simpleName}
-3	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	isMain
+4	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	isMain
 6	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	keySalt
 6	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	keys
 8	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	kind
@@ -157,6 +160,7 @@
 5	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	secret
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	setting
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	settings: ${it.message}
+2	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	shareSources
 5	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	source
 3	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	status
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	telegram
@@ -232,6 +236,9 @@
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountSettingsSync.kt	weather_location
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountSettingsSync.kt	yai_account_settings_v1
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountSettingsSync.kt	{}
+2	json	core/src/main/java/tv/own/owntv/core/account/AccountStore.kt	left_out_pairs
+2	json	core/src/main/java/tv/own/owntv/core/account/AccountStore.kt	profiles_unmixed
+2	json	core/src/main/java/tv/own/owntv/core/account/AccountStore.kt	shared_pairs
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountWatched.kt	\0
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountWatched.kt	
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountWatched.kt	
@@ -2052,6 +2059,7 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/SeriesSortOrderDao.kt	s.sourceId AS sourceId, s.remoteId AS remoteId, s.name AS name
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/SeriesSortOrderDao.kt	seasonsDescending = :seasonsDescending, episodesDescending = :episodesDescending
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/SourceDao.kt	AND (:hlsSupported = 1 OR hlsSupported != 1)
+1	json	core/src/main/java/tv/own/owntv/core/database/dao/SourceDao.kt	DELETE FROM profile_source WHERE profileId = :profileId AND sourceId = :sourceId
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/SourceDao.kt	INNER JOIN profile_source ps ON ps.sourceId = s.id
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/SourceDao.kt	SELECT * FROM profile_source
 2	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/SourceDao.kt	SELECT * FROM sources ORDER BY createdAt ASC
