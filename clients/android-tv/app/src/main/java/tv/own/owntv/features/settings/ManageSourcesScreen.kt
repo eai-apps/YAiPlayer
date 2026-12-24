@@ -98,6 +98,7 @@ fun ManageSourcesScreen(
     // Within "Edit source": the Remote page that edits it from a browser on another device.
     var editRemote by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<SourceEntity?>(null) }
+    var confirmShare by remember { mutableStateOf(false) }
     var resyncChoice by remember { mutableStateOf<SourceEntity?>(null) }
     var clearGuideFor by remember { mutableStateOf<Long?>(null) }
     var epgShiftSource by remember { mutableStateOf<SourceEntity?>(null) }
@@ -339,14 +340,15 @@ fun ManageSourcesScreen(
                             if (!tv.own.owntv.core.profile.GuestPolicy.canAddAnySource(isGuest, sources)) {
                                 showLimitPopup = true
                             } else {
-                                vm.useOtherProfilesPlaylists()
+                                confirmShare = true
                             }
                         },
-                        icon = tv.own.owntv.ui.components.OwnTVIcon.REFRESH, boxed = true,
+                        icon = tv.own.owntv.ui.components.OwnTVIcon.LAYERS, boxed = true,
                     )
                 },
             ) {
                 if (sources.isEmpty()) StageSettingsNote(stringResource(R.string.settings_sources_empty), null)
+                val sharedIds by androidx.compose.runtime.produceState(emptySet<Long>(), sources) { value = vm.sharedWithOtherProfiles() }
                 sources.forEachIndexed { index, source ->
                     val isDefault = source.id == defaultId
                     val counts by remember(source.id) { vm.contentCounts(source.id) }.collectAsStateWithLifecycle(null)
@@ -378,6 +380,12 @@ fun ManageSourcesScreen(
                         onEpgShift = { contextId = source.id; contextIndex = index; epgShiftSource = source },
                         onClearGuide = { contextId = source.id; contextIndex = index; clearGuideFor = source.id; resyncChoice = source },
                         onDelete = { contextId = source.id; contextIndex = index; confirmDelete = source },
+                        onKeepOnly = if (sources.size > 1 && sharedIds.any { it != source.id }) {
+                            { contextId = source.id; contextIndex = index; vm.keepOnlyInProfile(source) }
+                        } else null,
+                        onLeaveProfile = if (source.id in sharedIds) {
+                            { contextId = source.id; contextIndex = index; vm.removeFromProfile(source) }
+                        } else null,
                     )
                 }
             }
@@ -440,6 +448,14 @@ fun ManageSourcesScreen(
             )
         }
 
+        if (confirmShare) {
+            tv.own.owntv.ui.stage.StageConfirm(
+                title = stringResource(tv.own.owntv.core.R.string.playlists_share_title), body = stringResource(tv.own.owntv.core.R.string.playlists_share_text),
+                confirm = stringResource(tv.own.owntv.core.R.string.playlists_share_confirm),
+                onConfirm = { vm.useOtherProfilesPlaylists(); confirmShare = false }, onCancel = { confirmShare = false }, focusCancel = true,
+            )
+        }
+
         confirmDelete?.let { src ->
             ConfirmDialog(
                 title = stringResource(R.string.settings_sources_delete_title, src.name),
@@ -488,6 +504,8 @@ private fun SourceRow(
     onEpgShift: () -> Unit,
     onClearGuide: () -> Unit,
     onDelete: () -> Unit,
+    onKeepOnly: (() -> Unit)?,
+    onLeaveProfile: (() -> Unit)?,
 ) {
     val activeSync = syncState as? CatalogSyncState.Syncing
     val activeCounts = activeSync?.countsLabel(source.type, counts)
@@ -523,7 +541,7 @@ private fun SourceRow(
     val settings = org.koin.compose.koinInject<tv.own.owntv.core.settings.SettingsRepository>()
     val livePreview by settings.livePreviewEnabled.collectAsStateWithLifecycle(initialValue = true)
     val scope = rememberCoroutineScope()
-    val actions = if (isDeleting) emptyList() else listOf(
+    val actions = if (isDeleting) emptyList() else listOfNotNull(
         StageAction(OwnTVIcon.PENCIL, stringResource(R.string.settings_sources_edit), onEdit),
         // "Info", not "Test": the expensive measurement lives behind Re-test inside the popup.
         StageAction(OwnTVIcon.INFO, stringResource(R.string.settings_sources_info), onTest),
@@ -546,6 +564,8 @@ private fun SourceRow(
             stringResource(R.string.settings_sources_guide_logos) + ": " + stringResource(if (guideLogos) R.string.common_on else R.string.common_off),
             onToggleGuideLogos,
         ),
+        onKeepOnly?.let { StageAction(OwnTVIcon.CHECK, stringResource(tv.own.owntv.core.R.string.playlist_keep_only), it) },
+        onLeaveProfile?.let { StageAction(OwnTVIcon.CLOSE, stringResource(tv.own.owntv.core.R.string.playlist_leave_profile), it) },
         StageAction(OwnTVIcon.TRASH, stringResource(R.string.settings_sources_delete), onDelete, danger = true),
     )
     StageSettingRow(

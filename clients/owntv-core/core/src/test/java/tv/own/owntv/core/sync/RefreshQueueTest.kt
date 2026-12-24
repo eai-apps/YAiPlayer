@@ -35,6 +35,12 @@ class RefreshQueueTest {
         assertTrue(jobs.last() is RefreshJob.Guide)
     }
 
+    @Test fun `a leftover guide of a deleted playlist is not loaded for a profile with its own guide`() {
+        val leftover = GuideFeedInfo(-7, "http://old/epg.xml", builtin = false, due = true, baseProgrammes = 0, byHand = false)
+        assertFalse(RefreshQueuePlanner.plan(listOf(myPortal, otherPortal), feeds + leftover).any { it.id == -7L })
+        assertTrue(RefreshQueuePlanner.plan(listOf(myPortal.copy(guideUrls = emptyList())), listOf(leftover)).any { it.id == -7L })
+    }
+
     @Test fun `nothing due means no queue, and a fresh source is not repeated`() {
         val fresh = myPortal.copy(due = false)
         val jobs = RefreshQueuePlanner.plan(listOf(fresh), feeds.map { it.copy(due = false) })

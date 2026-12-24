@@ -81,4 +81,9 @@
     <string name="account_sync_settings_on">Settings sync: on</string>
     <string name="account_sync_settings_off">Settings sync: off</string>
     <string name="account_sync_settings_hint">Watch history and where you stopped sync by themselves. Settings (colors, subtitles, sorting, languages) sync after you switch this on: the first device gives its settings, the others take them.</string>
+    <string name="playlist_keep_only">Keep only this one in the profile</string>
+    <string name="playlist_leave_profile">Remove from this profile</string>
+    <string name="playlists_share_title">Add the playlists of all profiles?</string>
+    <string name="playlists_share_text">This profile will get the channels and guides of every playlist on this device. To undo: playlist menu → “Keep only this one in the profile”.</string>
+    <string name="playlists_share_confirm">Add all</string>
 </resources>

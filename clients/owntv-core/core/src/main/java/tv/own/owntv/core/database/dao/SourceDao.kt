@@ -116,6 +116,10 @@ interface SourceDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun link(ref: ProfileSourceCrossRef)
 
+    /** Takes a source out of ONE profile; the source itself and its other profiles stay. */
+    @Query("DELETE FROM profile_source WHERE profileId = :profileId AND sourceId = :sourceId")
+    suspend fun unlink(profileId: Long, sourceId: Long)
+
     @Query(
         "SELECT s.* FROM sources s " +
             "INNER JOIN profile_source ps ON ps.sourceId = s.id " +

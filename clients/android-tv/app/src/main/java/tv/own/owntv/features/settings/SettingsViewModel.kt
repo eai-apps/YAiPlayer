@@ -3,6 +3,7 @@
 package tv.own.owntv.features.settings
 
 import tv.own.owntv.core.brand.AppIcon
+import tv.own.owntv.core.repository.ProfilePlaylists
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -1080,14 +1081,20 @@ class SettingsViewModel(
     val playlistAutoRefresh: StateFlow<Map<Long, PlaylistRefresh>> = settings.playlistAutoRefresh
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
-    /** Opt in: give the active profile the playlists the other profiles already have. */
+    /** Opt in (asked first): give the active profile the playlists the other profiles already have. */
     fun useOtherProfilesPlaylists() {
-        viewModelScope.launch {
-            val pid = settings.activeProfileId.first()
-            if (pid < 0) return@launch
-            sourceDao.allSourceIds().forEach { sourceDao.link(tv.own.owntv.core.database.entity.ProfileSourceCrossRef(profileId = pid, sourceId = it)) }
-            runCatching { org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.epg.BuiltinGuideMatcher>().syncProfiles() }
-        }
+        viewModelScope.launch { ProfilePlaylists.addAll(sourceDao, settings.activeProfileId.first()) }
+    }
+
+    /** Playlists of this profile that another one has too, so they can leave this one (owner 24.12, п.262). */
+    suspend fun sharedWithOtherProfiles(): Set<Long> = ProfilePlaylists.sharedWithOthers(sourceDao, settings.activeProfileId.first())
+
+    fun removeFromProfile(source: SourceEntity) {
+        viewModelScope.launch { ProfilePlaylists.remove(sourceDao, settings.activeProfileId.first(), source.id) }
+    }
+
+    fun keepOnlyInProfile(source: SourceEntity) {
+        viewModelScope.launch { ProfilePlaylists.keepOnly(sourceDao, settings.activeProfileId.first(), source.id) }
     }
 
     /** Playlists whose channels without a logo get one from the built-in guide, by channel name. */

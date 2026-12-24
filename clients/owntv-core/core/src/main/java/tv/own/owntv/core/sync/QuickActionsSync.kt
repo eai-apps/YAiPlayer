@@ -5,12 +5,14 @@ import androidx.work.ExistingWorkPolicy
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import tv.own.owntv.core.database.dao.EpgDao
 import tv.own.owntv.core.database.entity.SourceEntity
 import tv.own.owntv.core.epg.EpgSourceStore
 import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.repository.EpgRepository
+import tv.own.owntv.core.repository.chosenOnly
 import tv.own.owntv.core.sync.work.CatalogSyncScheduler
 import tv.own.owntv.core.sync.work.EpgSyncScheduler
 
@@ -87,18 +89,34 @@ class QuickActionsSync(
         appScope: kotlinx.coroutines.CoroutineScope,
         activeProfileId: kotlinx.coroutines.flow.Flow<Long>,
         sourcesFor: (Long) -> kotlinx.coroutines.flow.Flow<List<SourceEntity>>,
+        /** The playlist chosen in the profile (-1 = all of its own): only that one is loaded (owner 24.12, п.263). */
+        chosenPlaylist: kotlinx.coroutines.flow.Flow<Long>,
     ) {
         if (guideOnEnterStarted) return
         guideOnEnterStarted = true
         val asked = HashSet<Long>()
+        var open: Pair<Long, Long>? = null
+        var recheck = false
         appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            activeProfileId.distinctUntilChanged()
-                .flatMapLatest { id ->
+            kotlinx.coroutines.flow.combine(activeProfileId, chosenPlaylist) { id, chosen -> id to chosen }.distinctUntilChanged()
+                .flatMapLatest { now ->
+                    val (id, chosen) = now
                     asked.clear()
-                    if (id < 0) kotlinx.coroutines.flow.flowOf(emptyList()) else sourcesFor(id)
+                    if (open.let { it != null && it.first >= 0 && it != now }) runCatching {
+                        val koin = org.koin.core.context.GlobalContext.get()
+                        koin.get<AutoRefresh>().onChosenChanged(koin.get())
+                        recheck = true
+                    }
+                    open = now
+                    if (id < 0) kotlinx.coroutines.flow.flowOf(emptyList())
+                    else sourcesFor(id).map { it.chosenOnly(chosen) }
                 }
                 .debounce(GUIDE_ON_ENTER_DELAY_MS)
                 .collect { sources ->
+                    if (recheck && sources.isNotEmpty()) {
+                        recheck = false
+                        runCatching { org.koin.core.context.GlobalContext.get().get<AutoRefresh>().check(includeStartup = false) }
+                    }
                     runCatching {
                         // Owner 17.11: a playlist / portal that arrived from the account for another profile
                         // was not loaded then — it loads now, on the first entry into its profile.
