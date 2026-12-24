@@ -35,6 +35,11 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     private long position;
     private long duration;
     private boolean created;
+    private boolean loaded;
+    /** Warnings of the engine for the diagnostics log. Addresses never reach it. */
+    private static final MPVLib.LogObserver LOG = (prefix, level, text) -> {
+        if (level <= 40) android.util.Log.w("NaviMpv", prefix + ": " + text.trim().replaceAll("[a-z]+://\\S+", "[address]"));
+    };
     private boolean paused;
     private Button playButton;
     private Surface pendingSurface;
@@ -124,9 +129,9 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             MPVLib.init();
             created = true;
             applyHeaders(headers);
-            attach(pendingSurface);
             MPVLib.addObserver(this);
-            MPVLib.command(new String[] {"loadfile", url});
+            MPVLib.addLogObserver(LOG);
+            attach(pendingSurface);
         } catch (Throwable error) {
             failed = true;
             finish();
@@ -141,8 +146,6 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
 
     @Override
     public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-        pendingSurface = holder.getSurface();
-        attach(pendingSurface);
         if (created) {
             MPVLib.setPropertyString("android-surface-size", width + "x" + height);
         }
@@ -229,7 +232,13 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         if (!created || surface == null) return;
         MPVLib.attachSurface(surface);
         MPVLib.setOptionString("force-window", "yes");
-        MPVLib.setPropertyString("vo", "gpu");
+        if (!loaded) {
+            // The picture output needs its surface before the first frame.
+            loaded = true;
+            MPVLib.command(new String[] {"loadfile", url});
+        } else {
+            MPVLib.setPropertyString("vo", "gpu");
+        }
     }
 
     /** Buttons and title hide by themselves while the picture plays. */
@@ -393,6 +402,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         if (created) {
             try {
                 MPVLib.removeObserver(this);
+                MPVLib.removeLogObserver(LOG);
                 MPVLib.destroy();
             } catch (Throwable ignored) {
                 // Already shut down.
