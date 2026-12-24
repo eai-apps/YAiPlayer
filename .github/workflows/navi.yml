@@ -14,6 +14,8 @@ concurrency:
 
 jobs:
   build:
+    # "[update]" in the commit message: only the last job, against what is already published.
+    if: ${{ !contains(github.event.head_commit.message, '[update]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs:
@@ -235,6 +237,7 @@ jobs:
   # The previous published build updates itself from the address viewers use.
   update:
     needs: [build, release]
+    if: ${{ always() && (needs.release.result == 'success' || contains(github.event.head_commit.message, '[update]')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -246,12 +249,17 @@ jobs:
         with:
           node-version-file: desktop/.nvmrc
 
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
       - name: Download the previous build
+        id: previous
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          BETA: ${{ needs.build.outputs.beta }}
         run: |
+          BETA=$(grep '^beta=' navi/version.properties | cut -d= -f2-)
+          echo "code=$(grep '^versionCode=' navi/version.properties | cut -d= -f2-)" >> "$GITHUB_OUTPUT"
           gh release download "navi-beta-$((BETA - 1))" --pattern '*.apk' --output previous.apk
 
       - name: Enable KVM
@@ -268,7 +276,7 @@ jobs:
           profile: pixel_6
           ram-size: 4096M
           disable-animations: true
-          script: node navi/dev/android-e2e.mjs previous.apk e2e-out published ${{ needs.build.outputs.version_code }}
+          script: node navi/dev/android-e2e.mjs previous.apk e2e-out published ${{ steps.previous.outputs.code }}
 
       - name: Keep screenshots and the log
         if: always()
