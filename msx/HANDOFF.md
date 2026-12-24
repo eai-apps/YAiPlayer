@@ -92,7 +92,8 @@
 - [x] web: player/engines.ts plan() — порядок способов для ТВ и ПК; неудачный способ отбрасывается (bad/slow)
 - [x] web: перемотка, продолжение и смена звука у перепакованных фильмов (base/total/again), фильм без звука сам переходит на AAC (deaf)
 - [x] тесты: 22 модульных, 9 сквозных (в т. ч. вид Samsung: Астра с обрывом линии, MKV с AC3)
-- [ ] установка на «Голландец»: G:\evvant\Projects\SSH\run-msx-install.bat → logs\msx-install.log; откат run-msx-rollback.bat; журнал run-msx-diag.bat. Адрес https://yairadio.duckdns.org:8445, служба yai-msx, папка /opt/yai-msx. Сертификат читается у yai-relay, сам yai-relay не меняется
+- [x] установлено 24.12 16:21 на «Голландец» (копия до: /root/yai-backup/msx-20261224-152112; чужие службы не изменились; с ПК владельца /health 200 за 0,3 с): G:\evvant\Projects\SSH\run-msx-install.bat → logs\msx-install.log; откат run-msx-rollback.bat; журнал run-msx-diag.bat. Адрес https://yairadio.duckdns.org:8445, служба yai-msx, папка /opt/yai-msx. Сертификат читается у yai-relay, сам yai-relay не меняется
 - [ ] проверка на Samsung владельца
 - [ ] HEVC/MPEG-2, если экран их не понимает, шлюз не перекодирует: на 1 ядре не потянет
 - ffmpeg собран из n7.1, список компонентов: gateway/ffmpeg-build.sh
+- На сервере всего 961 МБ памяти (свободно ~300) и диск занят на 91% (свободно 1,4 ГБ): шлюз занимает 24 МБ, куски видео не больше 110 МБ, предел памяти 170 МБ, до 5 перепаковок сразу. Для многих зрителей нужен сервер крупнее
