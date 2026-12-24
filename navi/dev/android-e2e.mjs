@@ -404,8 +404,12 @@ try {
     });
     await step('кнопки плеера', async () => {
         clearNotices();
-        await until(() => screenXml().includes(names[1]), 'no channel name in the player', 40_000);
-        if (!screenXml().includes(names[1])) key(23);
+        // The card hides after six seconds and reading the screen can take longer: OK brings it back.
+        await until(() => {
+            if (screenXml().includes(names[1])) return true;
+            key(23);
+            return false;
+        }, 'no channel name in the player', 60_000);
         shotToLog('player-phone');
     });
     await step('назад к списку', async () => {
