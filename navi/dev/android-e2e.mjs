@@ -412,10 +412,11 @@ try {
         // The controls hide by themselves: a touch on the picture brings them back.
         // Reading the screen takes seconds here, so they may be gone again by the time of the press.
         await until(async () => {
-            await tap(/^MPV$/i, 'button MPV', 30_000, () => sh('input tap 540 700'));
-            await wait(4000);
+            if (top().includes('MpvPlayerActivity')) return true;
+            await tap(/^MPV$/i, 'button MPV', 30_000, () => sh('input tap 540 700')).catch(() => {});
+            for (let i = 0; i < 8 && !top().includes('MpvPlayerActivity'); i++) await wait(2000);
             return top().includes('MpvPlayerActivity');
-        }, 'MpvPlayerActivity after the press', 90_000);
+        }, 'MpvPlayerActivity after the press', 150_000);
         await playing();
         key(4);
         await inPlayer('MainActivity');
