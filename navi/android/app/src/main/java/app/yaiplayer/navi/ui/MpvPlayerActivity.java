@@ -133,6 +133,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             MPVLib.addLogObserver(LOG);
             attach(pendingSurface);
         } catch (Throwable error) {
+            android.util.Log.w("NaviMpv", "start failed", error);
             failed = true;
             finish();
         }
@@ -327,6 +328,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
 
     @Override
     public void event(int eventId) {
+        android.util.Log.i("NaviMpv", "event " + eventId);
         if (!created) return;
         if (eventId == MPVLib.MPV_EVENT_FILE_LOADED) {
             runOnUiThread(() -> {
