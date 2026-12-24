@@ -45,7 +45,8 @@ async function explain() {
         top: () => sh('dumpsys window | grep -E "mCurrentFocus|mFocusedApp"').trim(),
         requests: () => requests.slice(-12).join(' '),
         page: () => Promise.race([page(`location.pathname + ' | ' + (document.querySelector('.native-stage')?.innerText.replace(/\\n/g, ' ') ?? 'no stage') + ' | focus ' + (document.activeElement?.innerText ?? '').slice(0, 60).replace(/\\n/g, ' ')`), wait(4000)]),
-        mpv: () => sh('logcat -d -v brief | grep -iE "mpv|AndroidRuntime|libav" | grep -vE "ActivityTaskManager|WindowManager" | tail -60'),
+        died: () => sh(`logcat -d -v time | grep -E "Killing|has died|lowmemorykiller|Fatal signal|FATAL|Force stopping" | grep -E "${PKG}|webview" | tail -12`),
+        mpv: () => sh('logcat -d -v brief | grep -iE "mpv|AndroidRuntime|libav" | grep -vE "ActivityTaskManager|WindowManager" | tail -25'),
         log: () => sh(`logcat -d -v brief --pid=$(pidof ${PKG}) | grep -vE "chromium|cr_|OpenGLRenderer|EGL_emulation|gralloc|MediaCodec|CCodec|Codec2|BufferPool|AudioTrack|PipelineWatcher|SurfaceUtils|ReflectedParam|C2Store|DMABUF|ColorUtils|TrafficStats" | tail -25`),
     };
     for (const [name, read] of Object.entries(facts)) {

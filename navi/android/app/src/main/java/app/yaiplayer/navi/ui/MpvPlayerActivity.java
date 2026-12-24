@@ -111,6 +111,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         CURRENT.set(this);
         try {
             MPVLib.create(this);
+            MPVLib.setOptionString("profile", "fast"); // boxes have slow graphics
             MPVLib.setOptionString("vo", "gpu");
             MPVLib.setOptionString("gpu-context", "android");
             MPVLib.setOptionString("opengl-es", "yes");
