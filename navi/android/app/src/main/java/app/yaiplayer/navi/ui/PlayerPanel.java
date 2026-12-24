@@ -163,6 +163,7 @@ final class PlayerPanel extends FrameLayout {
         side.setGravity(Gravity.END);
         clock = text(tv ? 22 : 15, 0xFFF6FFFC, true);
         clock.setGravity(Gravity.END);
+        clock.setEllipsize(null);
         status = text(12, 0xFF8FF3E4, true);
         status.setGravity(Gravity.CENTER);
         status.setBackgroundResource(R.drawable.player_chip);
@@ -313,8 +314,31 @@ final class PlayerPanel extends FrameLayout {
 
     /** Zero: something plays. */
     void busy(int message) {
-        busy.setVisibility(message == 0 ? GONE : VISIBLE);
-        if (message != 0) busyText.setText(message);
+        ui.removeCallbacks(showBusy);
+        if (message == 0) {
+            busy.setVisibility(GONE);
+            return;
+        }
+        busyText.setText(message);
+        // A short refill is not worth a sign.
+        ui.postDelayed(showBusy, 600);
+    }
+
+    private final Runnable showBusy = () -> {
+        busy.setVisibility(VISIBLE);
+        placeBusy();
+    };
+
+    /** In the middle of the picture that the card leaves free. */
+    private void placeBusy() {
+        busy.setTranslationY(isUp() ? -card.getHeight() / 2f : 0);
+    }
+
+    /** False: no button had the remote's focus, now the main one has it. */
+    boolean hasRemote() {
+        if (card.hasFocus() || back.hasFocus()) return true;
+        play.requestFocus();
+        return false;
     }
 
     boolean isUp() {
@@ -335,6 +359,7 @@ final class PlayerPanel extends FrameLayout {
         ui.removeCallbacks(tick);
         ui.postDelayed(tick, 1000);
         if (!was || focusPlay) play.requestFocus();
+        placeBusy();
         keep();
     }
 
@@ -345,6 +370,7 @@ final class PlayerPanel extends FrameLayout {
         card.setVisibility(GONE);
         ((View) card.getParent()).setVisibility(GONE);
         back.setVisibility(GONE);
+        placeBusy();
     }
 
     void toggle() {

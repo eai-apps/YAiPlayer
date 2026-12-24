@@ -866,6 +866,7 @@ public final class NativePlayerActivity extends Activity implements HeldPlayer {
             return true;
         }
         if (press) panel.keep();
+        if (press && (isMoveKey(key) || key == KeyEvent.KEYCODE_ENTER) && !panel.hasRemote()) return true;
         return super.dispatchKeyEvent(event);
     }
 

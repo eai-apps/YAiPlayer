@@ -100,13 +100,13 @@ spawnSync('ffmpeg', ['-loglevel', 'error', '-y', ...pattern(660), '-t', '90', '-
 spawnSync('ffmpeg', ['-loglevel', 'error', '-y', ...pattern(550), '-t', '60', ...x264, '-c:a', 'ac3', '-f', 'mpegts', join(media, 'loop.ts')], { stdio: 'inherit' });
 // Sound in a format ExoPlayer does not even list: the channel would play silently.
 spawnSync('ffmpeg', ['-loglevel', 'error', '-y', ...pattern(330), '-t', '60', ...x264, '-c:a', 's302m', '-strict', '-2', '-ar', '48000', '-ac', '2', '-f', 'mpegts', join(media, 'pcm.ts')], { stdio: 'inherit' });
-const names = ['Канал HLS', 'Канал TS', 'Канал WMV', 'Канал PCM'];
+const names = ['Канал HLS', 'Канал TS', 'Канал WMV', 'Канал PCM', 'Канал MOLCHIT'];
 const nowOn = 'Проверка эфира';
 const stamp = (ms) => `${new Date(ms).toISOString().replace(/[-:T]/g, '').slice(0, 14)} +0000`;
 writeFileSync(join(media, 'guide.xml'), `<?xml version="1.0" encoding="UTF-8"?><tv>${names.map((name, i) => `<channel id="c${i}"><display-name>${name}</display-name></channel>`).join('')}${names.map((_, i) =>
     [-3, -1, 1, 3].map((h) => `<programme start="${stamp(Date.now() + h * 3600_000)}" stop="${stamp(Date.now() + (h + 2) * 3600_000)}" channel="c${i}"><title>${h === -1 ? nowOn : `Другая передача ${h}`}</title></programme>`).join('')).join('')}</tv>`);
 const row = (i, path) => [`#EXTINF:-1 tvg-id="c${i}" group-title="Тест",${names[i]}`, `http://10.0.2.2:18090/${path}`];
-const playlist = ['#EXTM3U url-tvg="http://10.0.2.2:18090/guide.xml"', ...row(0, 'live.m3u8'), ...row(1, 'ts'), ...row(2, 'film.wmv'), ...row(3, 'pcm'), ''].join('\n');
+const playlist = ['#EXTM3U url-tvg="http://10.0.2.2:18090/guide.xml"', ...row(0, 'live.m3u8'), ...row(1, 'ts'), ...row(2, 'film.wmv'), ...row(3, 'pcm'), ...row(4, 'silent'), ''].join('\n');
 if (next && !published) {
     copyFileSync(next, join(media, 'YAiPlayer-Navi.apk'));
     const bytes = readFileSync(next);
@@ -122,6 +122,7 @@ const server = createServer((request, response) => {
     asks.push(`${new Date().toISOString().slice(14, 23)} ${path} ${(request.headers['user-agent'] ?? '-').slice(0, 24)}`);
     if (asks.length > 60) asks.shift();
     if (path === '/list.m3u') return response.writeHead(200, { 'content-type': 'audio/x-mpegurl' }).end(playlist);
+    if (path === '/silent') return response.writeHead(200, { 'content-type': 'video/mp2t' }).flushHeaders(); // answers and sends nothing
     if (path === '/ts' || path === '/pcm') {
         seenAt[path] = Date.now();
         response.writeHead(200, { 'content-type': 'video/mp2t' });
@@ -459,6 +460,17 @@ try {
         if (opened !== 1) throw new Error(`the second time it was opened ${opened} times`);
         return `${took} ms until MPV, then at once`;
     });
+    await step('канал, который молчит', async () => {
+        await toList();
+        const started = Date.now();
+        await press(names[4]);
+        await until(() => requests.includes('/silent'), 'the channel was not asked for');
+        await until(() => top().includes('MpvPlayerActivity'), 'the second player did not take over', 40_000);
+        const second = Date.now() - started;
+        await until(() => top().includes('MainActivity'), 'the player never gave up', 70_000);
+        await until(() => page(`!!document.querySelector('.native-stage button')`), 'the page offers to try again', 10_000);
+        return `second player after ${second} ms, an answer after ${Date.now() - started} ms`;
+    });
     await step('выбор плеера: сначала MPV', async () => {
         await page(`window.TvShell.postMessage(JSON.stringify(['setPlayerEngine', 'mpv']))`);
         await wait(700);
@@ -502,7 +514,8 @@ try {
         preferences({ webDebug: true, layoutMode: 'TV' });
         await start();
         const facts = JSON.parse(await page('JSON.stringify([window.__NAVI_DEVICE_KIND__, innerWidth, innerHeight])'));
-        if (facts[0] !== 'tv') throw new Error(JSON.stringify(facts));
+        if (facts[0] !== 'tv' || Math.abs(facts[1] - 1280) > 4) throw new Error(JSON.stringify(facts));
+        if (await page('document.documentElement.scrollWidth > innerWidth + 2 || document.documentElement.scrollHeight > innerHeight + 2')) throw new Error('the page is larger than the screen');
         return facts.join(' ');
     });
     await step('телевизор: пульт ходит по меню', async () => {

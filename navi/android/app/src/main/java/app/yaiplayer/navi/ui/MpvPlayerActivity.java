@@ -507,6 +507,8 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             return true;
         }
         if (down) panel.keep();
+        boolean move = (code >= KeyEvent.KEYCODE_DPAD_UP && code <= KeyEvent.KEYCODE_DPAD_CENTER) || code == KeyEvent.KEYCODE_ENTER;
+        if (down && move && !panel.hasRemote()) return true;
         return super.dispatchKeyEvent(event);
     }
 

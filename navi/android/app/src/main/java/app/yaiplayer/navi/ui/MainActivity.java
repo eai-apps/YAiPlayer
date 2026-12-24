@@ -237,6 +237,8 @@ public class MainActivity extends ComponentActivity {
             return;
         }
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        webView.setHorizontalScrollBarEnabled(false);
+        webView.setVerticalScrollBarEnabled(false);
         root.addView(webView, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         applyEdges();
         WebSettings s = webView.getSettings();
@@ -789,7 +791,7 @@ public class MainActivity extends ComponentActivity {
     /** Screen width in CSS px at scale 1 (Android dp): 960 on a 1080p Fire TV. */
     static int screenCssWidth(android.content.Context context) {
         DisplayMetrics dm = context.getResources().getDisplayMetrics();
-        return dm.density > 0 ? Math.round(dm.widthPixels / dm.density) : 0;
+        return dm.density > 0 ? Math.round((dm.widthPixels - 2 * Edges.horizontal(context)) / dm.density) : 0;
     }
 
     /** "1920×1080 px, density 2.0 → 960 px CSS" for the diagnostics. */
@@ -1553,7 +1555,8 @@ public class MainActivity extends ComponentActivity {
         } else if (loadedConnection != null && !currentLibrarySelection()) {
             restoreUrl = null;
             load();
-        } else if (selectedLayoutWidth() != loadedLayoutWidth) {
+        } else if (selectedLayoutWidth() != loadedLayoutWidth
+            || (loadedLayoutWidth != ShellSite.DEVICE_VIEWPORT && screenCssWidth(this) != loadedScreenWidth)) {
             restoreUrl = webView.getUrl();
             load();
         } else if (server != null && prefs.hostedOrigin().isEmpty() && ShellApp.onFallbackPort() && ((ShellApp) getApplication()).ensureServer() != server) {
