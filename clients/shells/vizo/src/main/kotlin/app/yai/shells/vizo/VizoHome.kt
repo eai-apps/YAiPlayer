@@ -46,7 +46,7 @@ enum class VizoAction {
 }
 
 enum class VizoCategoryKind(val icon: VizoIcon?) {
-    ALL(VizoIcon.TV), HISTORY(VizoIcon.CLOCK), FAVORITES(VizoIcon.HEART), ARCHIVE(VizoIcon.REWIND), GROUP(null),
+    ALL(VizoIcon.TV), HISTORY(VizoIcon.CLOCK), FAVORITES(VizoIcon.HEART), ARCHIVE(VizoIcon.REWIND), GROUP(null), LOCKED(VizoIcon.LOCK),
 }
 
 data class VizoCategory(
@@ -76,6 +76,8 @@ fun VizoHome(
     onAddSource: (VizoSource) -> Unit,
     modifier: Modifier = Modifier,
     firstFocus: FocusRequester? = null,
+    /** Holding OK (a finger) on a category: rename, hide, lock, move. */
+    onCategoryMenu: ((String) -> Unit)? = null,
 ) {
     val modes = LocalShellModes.current
     var page by rememberSaveable { mutableStateOf(VizoPage.HOME) }
@@ -108,8 +110,9 @@ fun VizoHome(
         modifier.fillMaxSize().vizoBackdrop(palette)
             // Focus coming in from outside (a closed player, a dialog) lands on the remembered tile as well.
             .then(if (television) Modifier.focusProperties { onEnter = { runCatching { focus.requestFocus() } } }.focusGroup() else Modifier)
-            .padding(horizontal = if (television) 26.dp else 14.dp)
-            .padding(top = if (television) 16.dp else 10.dp),
+            // Old televisions cut the edges off (the owner's photos, 24.12): nothing starts right at the border.
+            .padding(horizontal = if (television) 32.dp else 14.dp)
+            .padding(top = if (television) 22.dp else 10.dp),
         verticalArrangement = Arrangement.spacedBy(if (television) 10.dp else 8.dp),
     ) {
         Header(page, palette, television, onAction, ::goBack) { page = it }
@@ -185,11 +188,13 @@ fun VizoHome(
                             modes.lastCategory = category.id
                             onCategory(category.id)
                         }
+                        val menu: (() -> Unit)? = onCategoryMenu?.takeIf { category.kind == VizoCategoryKind.GROUP }
+                            ?.let { show -> { modes.lastCategory = category.id; show(category.id) } }
                         if (asList) VizoGlassRow(category.title, palette, open, target.fillMaxWidth(), television,
-                            icon = category.icon, value = category.count?.toString(), frame = modes.frames)
+                            icon = category.icon, value = category.count?.toString(), frame = modes.frames, onLongClick = menu)
                         else VizoTile(category.title, palette, open, target.fillMaxWidth().height(if (television) 106.dp else 112.dp),
                             icon = category.icon, count = category.count?.toString(), frame = modes.frames,
-                            textSize = if (television) 17 else 15)
+                            textSize = if (television) 17 else 15, onLongClick = menu)
                     }
                 }
             }

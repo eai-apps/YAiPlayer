@@ -114,6 +114,13 @@ fun LiveScreen(
     mateLayout: Boolean = false,
     /** Mate: the theme's settings straight from the channels (owner 24.12, п.248). */
     onOpenSettings: (() -> Unit)? = null,
+    /**
+     * Vizo (owner 24.12, п.267): the categories ARE the theme's home, so ◀ and Back go there. This screen's own
+     * category grid (small tiles, no header) is opened only to edit one: [editCategory], from holding OK on the home.
+     */
+    onCategoriesHome: (() -> Unit)? = null,
+    editCategory: LiveKey? = null,
+    onEditConsumed: () -> Unit = {},
 ) {
     val vm: LiveViewModel = koinViewModel()
     val lockVm: tv.own.owntv.features.categorylock.CategoryLockViewModel = koinViewModel()
@@ -659,9 +666,17 @@ fun LiveScreen(
     }
     val listPin = rememberListPinFocus(channels.itemCount, firstItemFocus, { revealRow(0) }) { focusChannelList() }
     // Back closes the sheet: one level out, to the current row (or the list's way in when a lock emptied it).
-    BackHandler(enabled = categoriesOpen) { categoriesOpen = false; focusListAfterSheet(scope, ::focusCurrentRow, { channelPaneFocused }, ::focusChannelList) }
+    LaunchedEffect(editCategory, railItems.isNotEmpty()) {
+        val item = editCategory?.let { k -> railItems.firstOrNull { it.key == k } } ?: return@LaunchedEffect
+        categoriesOpen = true
+        contextCategory = item
+        contextCategoryKey = item.key
+        onEditConsumed()
+    }
+    BackHandler(enabled = categoriesOpen && onCategoriesHome != null) { onCategoriesHome?.invoke() }
+    BackHandler(enabled = categoriesOpen && onCategoriesHome == null) { categoriesOpen = false; focusListAfterSheet(scope, ::focusCurrentRow, { channelPaneFocused }, ::focusChannelList) }
     // ◀ Categories, from a row, the search field or a locked category's Enter PIN: the sheet (Stage) or the column (Separate).
-    fun openCategories() { if (separate) runCatching { railFocus.requestFocus() } else categoriesOpen = true }
+    fun openCategories() { if (onCategoriesHome != null) onCategoriesHome() else if (separate) runCatching { railFocus.requestFocus() } else categoriesOpen = true }
 
     val (categoryEntries, groupsHeading) = liveCategoryEntries(railItems, railCounts)
     val headerLabel = if (selectedItem?.key is LiveKey.Folder || selectedItem?.key is LiveKey.Custom) ProviderTags.parse(selectedLabel).name else selectedLabel

@@ -374,8 +374,8 @@ fun LiveScreen(
                                     when {
                                         multiviewPending -> { tuner.selectWithoutPlaying(channel); onOpenPlayer() }
                                         channel.id == playing?.id -> openFullscreen()
-                                        !previewOn -> { tuner.tune(channel.id); openFullscreen() }
-                                        else -> tuner.preview(channel.id)
+                                        // Owner 24.12 (п.265): a tile in Vizo opens the channel at once, no preview first.
+                                        else -> { tuner.tune(channel.id); openFullscreen() }
                                     }
                                 },
                                 onLongClick = { menuFor = channel },

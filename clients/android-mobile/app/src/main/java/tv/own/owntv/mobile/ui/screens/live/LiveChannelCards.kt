@@ -80,7 +80,7 @@ internal fun LiveChannelCard(
     val interaction = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed = interaction.collectIsPressedAsState().value
     val height = when (mode) {
-        LiveViewMode.TILE -> 72.dp
+        LiveViewMode.TILE -> 112.dp
         LiveViewMode.GRID -> 104.dp
         else -> 150.dp
     }
@@ -91,16 +91,17 @@ internal fun LiveChannelCard(
             .padding(8.dp),
     ) {
         when (mode) {
-            LiveViewMode.TILE -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(52.dp, 38.dp).clip(RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                    ChannelLogoImage(url = channel.displayLogoUrl, modifier = Modifier.fillMaxSize(), plateOn = palette.page,
-                        fallback = { StageIcon(MobileIcons.LiveTv, 19.dp, palette.dim) })
+            // Owner 24.12 (п.264): the logo and the name on top, the programme on air under them — as on the TV.
+            LiveViewMode.TILE -> Column(Modifier.fillMaxSize().padding(2.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(52.dp, 38.dp).clip(RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+                        ChannelLogoImage(url = channel.displayLogoUrl, modifier = Modifier.fillMaxSize(), plateOn = palette.page,
+                            fallback = { StageIcon(MobileIcons.LiveTv, 19.dp, palette.dim) })
+                    }
+                    Text(name, style = stageText(14f, 700), color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 }
-                Column(Modifier.weight(1f)) {
-                    Text(name, style = stageText(14f, 700), color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    now?.let { Text(it.title, style = stageText(12f, 400), color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    if (now != null) ProgrammeLine(now, Modifier.padding(top = 4.dp))
-                }
+                Text(now?.title.orEmpty(), style = stageText(12f, 500), color = palette.body, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (now != null) ProgrammeLine(now)
             }
             LiveViewMode.GRID -> Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)) {
                 Box(Modifier.size(64.dp, 46.dp).clip(RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {

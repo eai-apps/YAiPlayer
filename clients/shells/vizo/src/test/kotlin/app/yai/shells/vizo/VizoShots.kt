@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -88,6 +90,7 @@ class VizoShots {
         shot("vizo-tv-2-home-moved")
         press(Key.DirectionCenter)
         assertEquals("Россия", opened.last())
+        assertEquals("tile", modes.liveView) // п.264: channels are tiles unless picked otherwise
         compose.runOnIdle { modes.toggleFrames() }
         shot("vizo-tv-3-home-no-frames")
         compose.runOnIdle { modes.toggleFrames(); modes.toggleCategoryList() }
@@ -147,26 +150,55 @@ class VizoShots {
     @Test fun tvEmpty() { show { Home(true, sources = false) }; shot("vizo-tv-8-empty") }
 
     @Test fun tvSchedule() {
-        val focus = FocusRequester()
+        val guide = FocusRequester(); val picture = FocusRequester(); val full = FocusRequester()
+        val today = "Сегодня"; val friday = "Пт, 25 дек."
         val rows = listOf(
-            VizoProgramme(1, "Вечерние новости", "18:00 – 18:45", false, true),
-            VizoProgramme(2, "Документальный фильм «Океаны»", "18:45 – 20:00", false, true),
-            VizoProgramme(3, "Художественный фильм «Дальний берег»", "20:00 – 21:50", true, false, 0.42f),
-            VizoProgramme(4, "Погода", "21:50 – 22:00", false, false),
-            VizoProgramme(5, "Ночной эфир", "22:00 – 23:30", false, false),
+            VizoProgramme(1, "Вечерние новости", "18:00 – 18:45", false, true, day = today, length = "45 мин"),
+            VizoProgramme(2, "Документальный фильм «Океаны»", "18:45 – 20:00", false, true, day = today, length = "1 ч 15 мин"),
+            VizoProgramme(3, "Художественный фильм «Дальний берег»: длинное название в две строки", "20:00 – 21:50", true, false, 0.42f, today, "1 ч 50 мин"),
+            VizoProgramme(4, "Погода", "21:50 – 22:00", false, false, day = today, length = "10 мин"),
+            VizoProgramme(5, "Ночной эфир", "22:00 – 00:30", false, false, day = today, length = "2 ч 30 мин"),
+            VizoProgramme(6, "Утро", "06:00 – 09:00", false, false, day = friday, length = "3 ч 0 мин"),
+            VizoProgramme(7, "Кино", "09:00 – 11:00", false, false, day = friday, length = "2 ч 0 мин"),
         )
+        fun hit(name: String): () -> Unit = { opened += name }
+        val toGuide = { guide.requestFocus(); Unit }
         show {
             Row(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(0.58f).fillMaxHeight().background(Color.Black))
-                VizoSchedule("Пример канала HD", rows, SHOT_PALETTE, { opened += "full" }, { opened += it }, Modifier.weight(0.42f).fillMaxHeight(),
-                    focus, onLeave = { opened += "leave" }, hint = androidx.compose.ui.res.stringResource(R.string.vizo_split_hint))
+                Column(Modifier.weight(0.58f).fillMaxHeight()) {
+                    VizoPicture(SHOT_PALETTE, picture, hit("full"), { full.requestFocus() }, toGuide,
+                        Modifier.fillMaxWidth().weight(0.6f).background(Color(0xFF16324A)))
+                    VizoPlayerPanel(
+                        VizoNowPlaying("Пример канала HD", "Художественный фильм «Дальний берег»", "Погода", "Описание передачи.", "20:00", "21:50", "осталось 1 ч 4 мин", 0.42f, favorite = true),
+                        VizoPlayerActions(hit("pause"), hit("full"), hit("fav"), hit("back"), hit("forward"), hit("live"), hit("subs"), hit("sound")),
+                        SHOT_PALETTE, full, { picture.requestFocus() }, toGuide, Modifier.fillMaxWidth().weight(0.4f),
+                        logo = { Box(Modifier.size(52.dp).vizoGlass(SHOT_PALETTE, 12.dp)) },
+                    )
+                }
+                VizoSchedule("Пример канала HD", rows, SHOT_PALETTE, hit("full"), { opened += it }, Modifier.weight(0.42f).fillMaxHeight(),
+                    guide, onLeave = { picture.requestFocus() }, hint = androidx.compose.ui.res.stringResource(R.string.vizo_split_hint))
             }
         }
-        compose.runOnIdle { focus.requestFocus() }
+        compose.runOnIdle { full.requestFocus() }
         shot("vizo-tv-9-split")
+        // The panel's buttons answer in their order, right to left from «На весь экран».
+        for (name in listOf("full", "sound", "subs", "fav")) { press(Key.DirectionCenter); assertEquals(name, opened.last()); press(Key.DirectionLeft) }
+        press(Key.DirectionCenter) // «О передаче»
+        shot("vizo-tv-9-split-about")
+        press(Key.DirectionCenter)
+        for (name in listOf("live", "forward", "pause", "back")) { press(Key.DirectionLeft, Key.DirectionCenter); assertEquals(name, opened.last()) }
+        // ▲ the picture, ◀ or OK there = full screen; ▶ the programme on air, ◀ back to the picture.
+        press(Key.DirectionUp); opened += "-"
+        shot("vizo-tv-9-split-picture")
+        press(Key.DirectionLeft); assertEquals("full", opened.last()); opened += "-"
+        press(Key.DirectionCenter); assertEquals("full", opened.last()); opened += "-"
+        press(Key.DirectionRight)
+        shot("vizo-tv-9-split-guide")
         press(Key.DirectionCenter); assertEquals("full", opened.last())
         press(Key.DirectionUp, Key.DirectionCenter); assertEquals(2L, opened.last())
-        press(Key.DirectionLeft); assertEquals("leave", opened.last())
+        press(Key.DirectionLeft, Key.DirectionDown); press(Key.DirectionCenter); assertEquals("full", opened.last())
+        press(Key.DirectionRight, Key.DirectionDown); opened += "-"
+        press(Key.DirectionCenter); assertEquals("-", opened.last()) // a later programme does nothing
     }
 
     @Test @Config(qualifiers = "ru-w393dp-h851dp-port-xhdpi") fun phone() {

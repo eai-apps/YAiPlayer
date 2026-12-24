@@ -4,7 +4,9 @@ package app.yai.shells.vizo
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -218,6 +220,11 @@ fun VizoIconButton(
     ) { VizoGlyph(icon, if (selected && !lit) palette.accent else palette.text, Modifier.size(21.dp)) }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+private fun Modifier.vizoClick(interaction: MutableInteractionSource, onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier =
+    if (onLongClick == null) clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+    else combinedClickable(interactionSource = interaction, indication = null, role = Role.Button, onLongClick = onLongClick, onClick = onClick)
+
 /** A menu / settings line: icon, name, the current value (or a count) and a chevron. */
 @Composable
 fun VizoGlassRow(
@@ -231,6 +238,7 @@ fun VizoGlassRow(
     frame: Boolean = true,
     selected: Boolean = false,
     chevron: Boolean = true,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val lit = rememberLit(interaction)
@@ -239,7 +247,7 @@ fun VizoGlassRow(
             .heightIn(min = if (television) 60.dp else 56.dp)
             .vizoLift(lit, 1.02f)
             .vizoGlass(palette, 18.dp, lit = lit, selected = selected, frame = frame)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .vizoClick(interaction, onClick, onLongClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(13.dp),
@@ -263,6 +271,7 @@ fun VizoTile(
     frame: Boolean = true,
     selected: Boolean = false,
     textSize: Int = 17,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val lit = rememberLit(interaction)
@@ -270,7 +279,7 @@ fun VizoTile(
         modifier
             .vizoLift(lit)
             .vizoGlass(palette, 20.dp, lit = lit, selected = selected, frame = frame)
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .vizoClick(interaction, onClick, onLongClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -311,7 +320,8 @@ fun VizoProgress(fraction: Float, palette: VizoPalette, modifier: Modifier = Mod
 
 enum class VizoIcon {
     SEARCH, MENU, GUIDE, SETTINGS, PLAY, HEART, CLOCK, REWIND, TV, FILM, SERIES, RADIO, SPORT, DOWNLOAD, SYNC, USER,
-    PALETTE, PLUS, PLAYLIST, LOCK, REMOTE, FRAME, TILES, LIST, BACK, CHEVRON, UPDATE, KIDS, NEWS, FULLSCREEN, FOLDER;
+    PALETTE, PLUS, PLAYLIST, LOCK, REMOTE, FRAME, TILES, LIST, BACK, CHEVRON, UPDATE, KIDS, NEWS, FULLSCREEN, FOLDER,
+    PAUSE, STEP_BACK, STEP_FORWARD, LIVE, INFO, SUBTITLES, SOUND;
 
     companion object {
         /** An icon for a provider's category, guessed from its name (ru / uk / en / de); a folder otherwise. */
@@ -398,6 +408,13 @@ fun VizoGlyph(icon: VizoIcon, color: Color, modifier: Modifier = Modifier) {
             VizoIcon.KIDS -> { ring(12f, 12f, 8.8f); dot(9f, 10f, 1.4f); dot(15f, 10f, 1.4f); arc(12f, 12.5f, 4.2f, 20f, 140f) }
             VizoIcon.NEWS -> { box(3f, 5f, 18f, 14f); line(6.5f, 9f, 11f, 9f, 11f, 13f, 6.5f, 13f, close = true); line(14f, 9f, 17.5f, 9f); line(14f, 13f, 17.5f, 13f); line(6.5f, 16f, 17.5f, 16f) }
             VizoIcon.FULLSCREEN -> { line(4f, 9f, 4f, 4f, 9f, 4f); line(15f, 4f, 20f, 4f, 20f, 9f); line(20f, 15f, 20f, 20f, 15f, 20f); line(9f, 20f, 4f, 20f, 4f, 15f) }
+            VizoIcon.PAUSE -> { line(8.5f, 5f, 8.5f, 19f); line(15.5f, 5f, 15.5f, 19f) }
+            VizoIcon.STEP_BACK -> { line(12f, 6f, 4f, 12f, 12f, 18f, close = true, fill = true); line(20f, 6f, 12f, 12f, 20f, 18f, close = true, fill = true) }
+            VizoIcon.STEP_FORWARD -> { line(4f, 6f, 12f, 12f, 4f, 18f, close = true, fill = true); line(12f, 6f, 20f, 12f, 12f, 18f, close = true, fill = true) }
+            VizoIcon.LIVE -> { dot(12f, 12f, 2.6f); arc(12f, 12f, 6f, -50f, 100f); arc(12f, 12f, 6f, 130f, 100f); arc(12f, 12f, 9.6f, -50f, 100f); arc(12f, 12f, 9.6f, 130f, 100f) }
+            VizoIcon.INFO -> { ring(12f, 12f, 8.8f); dot(12f, 7.9f, 1.3f); line(12f, 11.5f, 12f, 16.5f) }
+            VizoIcon.SUBTITLES -> { box(3f, 5f, 18f, 14f, 3f); line(6.5f, 11.5f, 11f, 11.5f); line(14f, 11.5f, 17.5f, 11.5f); line(6.5f, 15f, 9f, 15f); line(12f, 15f, 17.5f, 15f) }
+            VizoIcon.SOUND -> { line(4f, 9.5f, 7.5f, 9.5f, 12f, 5.5f, 12f, 18.5f, 7.5f, 14.5f, 4f, 14.5f, close = true); arc(12f, 12f, 4f, -45f, 90f); arc(12f, 12f, 8f, -45f, 90f) }
             VizoIcon.FOLDER -> line(3f, 19f, 3f, 5.5f, 9.5f, 5.5f, 12f, 8.5f, 21f, 8.5f, 21f, 19f, close = true)
         }
     }

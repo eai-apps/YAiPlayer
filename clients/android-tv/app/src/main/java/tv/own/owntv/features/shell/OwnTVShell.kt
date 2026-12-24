@@ -39,6 +39,7 @@ import app.yai.shells.vizo.VizoAction
 import app.yai.shells.vizo.LocalShellModes
 import app.yai.shells.vizo.ShellMode
 import app.yai.shells.vizo.VizoSource
+import tv.own.owntv.core.live.serialize
 import app.yai.shells.mate.MateAction
 import app.yai.shells.mate.MateHome
 import app.yai.shells.mate.openMateSettings
@@ -181,6 +182,8 @@ fun OwnTVShell(
     val shellSections = visibleSections + setOf(MainSection.FAVORITES, MainSection.DOWNLOADS)
     val mateAtHome = mateEnabled && selectedSection == MainSection.HOME
     var shellSettingsPage by remember { mutableStateOf<ShellSettingsPage?>(null) }
+    // Vizo: the category whose menu was asked for on the home (hold OK); Live TV opens it.
+    var vizoEditCategory by remember { mutableStateOf<tv.own.owntv.core.live.LiveKey?>(null) }
     var vizoSourceType by rememberSaveable { mutableStateOf<SourceType?>(null) }
     var focusedLayer by remember { mutableStateOf(ShellLayer.SIDEBAR) }
     var showExit by remember { mutableStateOf(false) }
@@ -1473,6 +1476,11 @@ fun OwnTVShell(
                                 setShellLiveView(LiveView.LIST)
                                 openShortcutSection(MainSection.LIVE_TV)
                             },
+                            onCategoryMenu = { category ->
+                                vizoEditCategory = category
+                                setShellLiveView(LiveView.LIST)
+                                openShortcutSection(MainSection.LIVE_TV)
+                            },
                             onAction = { action ->
                                 when (action) {
                                     VizoAction.CONTINUE -> continueLastWatched()
@@ -1727,6 +1735,13 @@ fun OwnTVShell(
                             onFullscreen = { openFullscreen() },
                             onOpenGuide = { setShellLiveView(LiveView.GUIDE) },
                             onOpenSettings = if (mateEnabled) ({ modes.openMateSettings(); onSelectSection(MainSection.HOME) }) else null,
+                            onCategoriesHome = if (vizoEnabled) ({
+                                modes.lastCategory = liveVm.selectedKey.value.serialize()
+                                restoreFocus = true
+                                onSelectSection(MainSection.HOME)
+                            }) else null,
+                            editCategory = vizoEditCategory,
+                            onEditConsumed = { vizoEditCategory = null },
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT },
                             previewEnabled = playerMode == PlayerMode.NONE,
                             restoreFocus = restoreFocus,
@@ -2003,9 +2018,20 @@ fun OwnTVShell(
         }
         var channelGuideVisible by remember(guideChannel != null, modes.selected) { mutableStateOf(vizoEnabled) }
         val splitChannelGuide = guideChannel != null && channelGuideVisible
-        val channelGuideFocus = remember { FocusRequester() }
-        var channelGuideHasFocus by remember { mutableStateOf(false) }
+        val vizoSplit = vizoEnabled && splitChannelGuide
         var focusChannelGuide by remember { mutableStateOf(false) }
+        val channelGuideFocus = remember { FocusRequester() }
+        // Vizo's split screen (п.268–271): the picture, the panel under it and the programme are three places for the cursor.
+        val vizoPictureFocus = remember { FocusRequester() }
+        val vizoFullFocus = remember { FocusRequester() }
+        var hudControls by remember { mutableStateOf<tv.own.owntv.core.settings.RemoteShortcutAction?>(null) }
+        LaunchedEffect(vizoSplit) {
+            if (vizoSplit && !focusChannelGuide) repeat(20) {
+                androidx.compose.runtime.withFrameNanos { }
+                if (runCatching { vizoFullFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+            }
+        }
+        var channelGuideHasFocus by remember { mutableStateOf(false) }
         LaunchedEffect(splitChannelGuide, focusChannelGuide) {
             if (!splitChannelGuide) channelGuideHasFocus = false
             if (splitChannelGuide && focusChannelGuide) {
@@ -2016,7 +2042,7 @@ fun OwnTVShell(
         }
         Box(
             modifier = if (exoParked || mpvParked) Modifier.offset(x = (-8000).dp).size(2.dp) else (if (isFull || inPip) {
-                val playerSize = if (splitChannelGuide) Modifier.fillMaxWidth(0.58f).fillMaxHeight() else Modifier.fillMaxSize()
+                val playerSize = if (splitChannelGuide) Modifier.fillMaxWidth(0.58f).fillMaxHeight(if (vizoSplit) VIZO_PICTURE_SHARE else 1f) else Modifier.fillMaxSize()
                 playerSize.background(Color.Black)
             } else {
                 // Dynamic docked size/position: a screen-width fraction at the chosen corner/edge, so it
@@ -2170,7 +2196,9 @@ fun OwnTVShell(
                     // The channel-list overlay draws ABOVE the HUD; while it's open the HUD goes inert so
                     // its hide/error focus grabs can't yank D-pad focus off the overlay.
                     inert = showChannelList || showHistoryList || showCategoryBrowser || showSubtitleSearch ||
-                        showLocalSubPicker || showOtherChannels || channelGuideHasFocus || (mateEnabled && splitChannelGuide),
+                        showLocalSubPicker || showOtherChannels || channelGuideHasFocus || splitChannelGuide,
+                    openControls = hudControls,
+                    onControlsOpened = { hudControls = null },
                     onSplitFullScreen = if (vizoEnabled && splitChannelGuide) ({ channelGuideVisible = false }) else null,
                     onOpenChannelGuide = if (guideChannel != null) {
                         {
@@ -2472,14 +2500,55 @@ fun OwnTVShell(
           }
         }
         if (splitChannelGuide && guideChannel != null) {
-            // Vizo: the list was out of reach of the remote (owner 23.12) — ◀ enters it, ◀ or Back returns to the picture.
-            val leaveGuide: () -> Unit = { if (mateEnabled) channelGuideVisible = false else contentFocusManager.clearFocus(true) }
-            BackHandler(enabled = mateEnabled || channelGuideHasFocus) { leaveGuide() }
+            // Vizo: ◀ from the programme lands on the picture; Back leaves the channel (the shell's own handler).
+            val leaveGuide: () -> Unit = {
+                if (mateEnabled) channelGuideVisible = false else runCatching { vizoPictureFocus.requestFocus() }
+            }
+            BackHandler(enabled = mateEnabled) { leaveGuide() }
+            // The player's own panel is asleep beside the split screen, so its channel and play keys are answered here.
+            val splitKeys = Modifier.onPreviewKeyEvent { e ->
+                val action: (() -> Unit)? = when (e.key) {
+                    Key.ChannelUp -> ({ liveVm.zap(tv.own.owntv.player.zapDirection(up = true, playerRemoteOptions)) })
+                    Key.ChannelDown -> ({ liveVm.zap(tv.own.owntv.player.zapDirection(up = false, playerRemoteOptions)) })
+                    Key.MediaNext -> ({ liveVm.zap(1) })
+                    Key.MediaPrevious -> ({ liveVm.zap(-1) })
+                    Key.MediaPlayPause -> (if (liveOnExo) liveVm.previewEngine else mpvEngine)::togglePlayPause
+                    else -> null
+                }
+                if (action == null) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyDown) action()
+                true
+            }
+            if (vizoSplit) {
+                val fullScreen = { channelGuideVisible = false }
+                val rewinds = canRewindLive && !catchupActive
+                TvVizoPlayer(
+                    channel = guideChannel,
+                    live = liveVm,
+                    engine = if (liveOnExo) liveVm.previewEngine else mpvEngine,
+                    favorite = favActive,
+                    behindSec = { timeshiftOffsetState.value },
+                    actions = app.yai.shells.vizo.VizoPlayerActions(
+                        onPlayPause = { (if (liveOnExo) liveVm.previewEngine else mpvEngine).togglePlayPause() },
+                        onFullScreen = fullScreen,
+                        onFavorite = favToggle,
+                        onBack = if (rewinds) liveVm::rewindLive else null,
+                        onForward = if (rewinds && timeshifted) liveVm::forwardLive else null,
+                        onLive = if (timeshifted || catchupActive) liveVm::goToLive else null,
+                        onSubtitles = { hudControls = tv.own.owntv.core.settings.RemoteShortcutAction.OPEN_SUBTITLE_CONTROLS; fullScreen() },
+                        onSound = { hudControls = tv.own.owntv.core.settings.RemoteShortcutAction.OPEN_AUDIO_CONTROLS; fullScreen() },
+                    ),
+                    pictureFocus = vizoPictureFocus,
+                    fullScreenFocus = vizoFullFocus,
+                    onRight = { runCatching { channelGuideFocus.requestFocus() } },
+                    modifier = splitKeys.align(Alignment.CenterStart).fillMaxWidth(0.58f).fillMaxHeight().focusGroup(),
+                )
+            }
             TvVizoSchedule(
                 channel = guideChannel,
                 live = liveVm,
                 onFullScreen = { channelGuideVisible = false },
-                modifier = Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.42f).fillMaxHeight()
+                modifier = splitKeys.align(Alignment.CenterEnd).fillMaxWidth(0.42f).fillMaxHeight()
                     .onFocusChanged { channelGuideHasFocus = it.hasFocus }.focusGroup(),
                 firstFocus = channelGuideFocus,
                 onReplayStarted = { channelGuideVisible = false },

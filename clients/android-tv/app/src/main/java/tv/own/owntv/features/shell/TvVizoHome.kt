@@ -43,10 +43,12 @@ internal fun TvVizoHome(
     onAction: (VizoAction) -> Unit,
     onAddSource: (SourceType) -> Unit,
     modifier: Modifier = Modifier,
+    /** Holding OK on a category: the Live TV category menu (rename, hide, lock, move). */
+    onCategoryMenu: ((LiveKey) -> Unit)? = null,
 ) {
     val groups by live.railItems.collectAsStateWithLifecycle()
     val counts by live.railCounts.collectAsStateWithLifecycle()
-    val categories = groups.filterNot { it.sealed }.mapNotNull { group ->
+    val categories = groups.mapNotNull { group ->
         val title = when (group.key) {
             LiveKey.All -> stringResource(VizoR.string.vizo_all)
             LiveKey.History -> stringResource(VizoR.string.vizo_history)
@@ -54,14 +56,15 @@ internal fun TvVizoHome(
             LiveKey.Catchup -> stringResource(VizoR.string.vizo_archive)
             else -> group.title
         } ?: return@mapNotNull null
-        val kind = when (group.key) {
+        // Behind the PIN: shown with a lock, as in the other themes; the channels ask for the PIN.
+        val kind = if (group.sealed) VizoCategoryKind.LOCKED else when (group.key) {
             LiveKey.All -> VizoCategoryKind.ALL
             LiveKey.History -> VizoCategoryKind.HISTORY
             LiveKey.Favorites -> VizoCategoryKind.FAVORITES
             LiveKey.Catchup -> VizoCategoryKind.ARCHIVE
             else -> VizoCategoryKind.GROUP
         }
-        VizoCategory(group.key.serialize(), title, counts[group.key], kind)
+        VizoCategory(group.key.serialize(), title, counts[group.key].takeUnless { group.sealed }, kind)
     }
     VizoHome(
         palette = tvVizoPalette(),
@@ -71,7 +74,7 @@ internal fun TvVizoHome(
         canContinue = canContinue,
         available = available,
         onAppearance = onAppearance,
-        onCategory = { id -> groups.firstOrNull { !it.sealed && it.key.serialize() == id }?.let { onCategory(it.key) } },
+        onCategory = { id -> groups.firstOrNull { it.key.serialize() == id }?.let { onCategory(it.key) } },
         onAction = onAction,
         onAddSource = {
             onAddSource(when (it) {
@@ -82,5 +85,6 @@ internal fun TvVizoHome(
         },
         modifier = modifier,
         firstFocus = firstFocus,
+        onCategoryMenu = onCategoryMenu?.let { menu -> { id -> groups.firstOrNull { it.key.serialize() == id }?.let { menu(it.key) } } },
     )
 }

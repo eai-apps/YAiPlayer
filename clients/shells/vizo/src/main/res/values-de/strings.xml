@@ -32,7 +32,6 @@
     <string name="vizo_sport">Sport</string>
     <string name="vizo_downloads">Aufnahmen und Downloads</string>
     <string name="vizo_sync">Kanäle und Programm aktualisieren</string>
-    <string name="vizo_split_hint">▶ OK — Vollbild · ◀ — Programm</string>
     <string name="shell_categories_view">Kategorien</string>
     <string name="shell_channels_view">Kanalliste</string>
     <string name="shell_frames">Kachelrahmen</string>
@@ -43,4 +42,20 @@
     <string name="shell_view_grid">Raster</string>
     <string name="shell_view_poster">Poster</string>
     <string name="shell_fog">Sender im Nebel hinter der Liste</string>
+    <string name="vizo_split_hint">◀ — Bild · OK — ansehen</string>
+    <string name="vizo_next">Danach</string>
+    <string name="vizo_today">Heute</string>
+    <string name="vizo_left">noch %1$s</string>
+    <string name="vizo_len_hm">%1$d Std. %2$d Min.</string>
+    <string name="vizo_len_m">%1$d Min.</string>
+    <string name="vizo_step_back">Zurückspulen</string>
+    <string name="vizo_step_forward">Vorspulen</string>
+    <string name="vizo_pause">Pause</string>
+    <string name="vizo_play">Wiedergabe</string>
+    <string name="vizo_to_live">Zurück zu Live</string>
+    <string name="vizo_about">Zur Sendung</string>
+    <string name="vizo_no_about">Keine Beschreibung</string>
+    <string name="vizo_subtitles">Untertitel</string>
+    <string name="vizo_sound">Ton</string>
+    <string name="vizo_len_h">%1$d Std.</string>
 </resources>

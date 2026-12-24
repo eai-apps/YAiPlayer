@@ -33,7 +33,6 @@
     <string name="vizo_sport">Спорт</string>
     <string name="vizo_downloads">Записи и загрузки</string>
     <string name="vizo_sync">Обновить каналы и программу</string>
-    <string name="vizo_split_hint">▶ OK — весь экран · ◀ — программа</string>
     <string name="shell_categories_view">Вид категорий</string>
     <string name="shell_channels_view">Вид каналов</string>
     <string name="shell_frames">Рамки плиток</string>
@@ -44,4 +43,20 @@
     <string name="shell_view_grid">Сетка</string>
     <string name="shell_view_poster">Плакат</string>
     <string name="shell_fog">Канал в тумане за списком</string>
+    <string name="vizo_split_hint">◀ — картинка · OK — смотреть</string>
+    <string name="vizo_next">Далее</string>
+    <string name="vizo_today">Сегодня</string>
+    <string name="vizo_left">осталось %1$s</string>
+    <string name="vizo_len_hm">%1$d ч %2$d мин</string>
+    <string name="vizo_len_m">%1$d мин</string>
+    <string name="vizo_step_back">Назад по времени</string>
+    <string name="vizo_step_forward">Вперёд по времени</string>
+    <string name="vizo_pause">Пауза</string>
+    <string name="vizo_play">Смотреть</string>
+    <string name="vizo_to_live">В прямой эфир</string>
+    <string name="vizo_about">О передаче</string>
+    <string name="vizo_no_about">Описания нет</string>
+    <string name="vizo_subtitles">Субтитры</string>
+    <string name="vizo_sound">Звук</string>
+    <string name="vizo_len_h">%1$d ч</string>
 </resources>
