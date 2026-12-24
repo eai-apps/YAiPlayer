@@ -1,3 +1,4 @@
+import { MatDialog } from '@angular/material/dialog';
 import { startAppMenuActions } from './services/app-menu-actions';
 import {
     Component,
@@ -27,6 +28,10 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
     EpgSourceSettingsService,
+    yaiAccountBridge,
+    provideShellEpgDays,
+    DataService,
+    startShellUpdates,
 } from '@iptvnator/services';
 import {
     Language,
@@ -108,7 +113,7 @@ export class AppComponent implements OnInit {
     constructor() {
         startAppMenuActions();
         syncDocumentLanguage();
-        if (typeof window.electron?.yaiAccount === 'function') {
+        if (yaiAccountBridge()) {
             inject(YaiAccountSyncService).start();
         }
 
@@ -141,6 +146,20 @@ export class AppComponent implements OnInit {
         effect(() => {
             const size = this.settingsStore.coverSize?.() ?? 'medium';
             document.documentElement.dataset.coverSize = size;
+        });
+
+        provideShellEpgDays(() => ({
+            daysBack: this.settingsStore.epgDaysBack?.(),
+            daysAhead: this.settingsStore.epgDaysAhead?.(),
+        }));
+
+        startShellUpdates(() => {
+            void import('./settings/shell-update-dialog.component').then(
+                ({ ShellUpdateDialogComponent }) =>
+                    ShellUpdateDialogComponent.open(this.injector.get(MatDialog), {
+                        currentVersion: this.injector.get(DataService).getAppVersion(),
+                    })
+            );
         });
 
         if (this.runtime.isElectron) {
@@ -196,14 +215,16 @@ export class AppComponent implements OnInit {
                         settings.systemLightTheme,
                         settings.systemDarkTheme
                     );
-                    if (settings.theme) {
+                    // The Navi shell has one design of its own: dark glass.
+                    if (settings.theme && !('TvShell' in window)) {
                         this.settingsService.changeTheme(settings.theme);
                     } else {
                         this.detectDarkMode();
                     }
-                    void this.settingsService.changeThemeAccent(
-                        settings.themeAccent
-                    );
+                    if (!('TvShell' in window))
+                        void this.settingsService.changeThemeAccent(
+                            settings.themeAccent
+                        );
                 } else {
                     void this.dateLocales.use(getInitialLanguage());
                     this.detectDarkMode();

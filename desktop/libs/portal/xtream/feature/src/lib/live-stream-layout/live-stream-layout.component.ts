@@ -119,6 +119,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
     SourceActivityService,
+    onShellChannelChange,
 } from '@iptvnator/services';
 import { LiveStreamAutoOpenStateService } from './live-stream-auto-open-state.service';
 import { createPlaybackSessionKey } from '@iptvnator/playback/util';
@@ -998,6 +999,9 @@ export class LiveStreamLayoutComponent
                 this.unsubscribeRemoteChannelChange = unsubscribe;
             }
         }
+        this.unsubscribeRemoteChannelChange ??= onShellChannelChange(
+            (direction) => this.handleRemoteChannelChange(direction)
+        );
         if (remoteControl?.onRemoteControlCommand) {
             const unsubscribe = remoteControl.onRemoteControlCommand(
                 (command) => {

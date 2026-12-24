@@ -30,6 +30,14 @@ export const EPG_GUIDE_ROW_HEIGHT_PX: Record<EpgGuideDensity, number> = {
     compact: 44,
 };
 export const EPG_GUIDE_CHANNEL_COLUMN_PX = 232;
+/** A phone keeps most of its width for the programmes. */
+export const EPG_GUIDE_CHANNEL_COLUMN_PHONE_PX = 124;
+
+export function guideChannelColumnPx(windowWidth: number): number {
+    return windowWidth > 0 && windowWidth <= 640
+        ? EPG_GUIDE_CHANNEL_COLUMN_PHONE_PX
+        : EPG_GUIDE_CHANNEL_COLUMN_PX;
+}
 /** Rows loaded ahead of the rendered range, in each direction. */
 export const EPG_GUIDE_ROW_BUFFER = 10;
 

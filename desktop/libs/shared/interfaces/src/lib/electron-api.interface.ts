@@ -1706,6 +1706,7 @@ export interface YaiAccountCommand {
         | 'pairStart'
         | 'pairPoll'
         | 'pairCancel'
+        | 'confirmPair'
         | 'sync'
         | 'ack'
         | 'setActiveProfile'

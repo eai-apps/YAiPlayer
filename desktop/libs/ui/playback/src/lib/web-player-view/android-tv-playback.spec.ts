@@ -397,16 +397,20 @@ it.each([
 });
 
 it.each(['.mpd', '%2Empd', '.mpd/', '%2Empd//'])(
-    'rejects DASH path %s regardless of the extension hint',
+    'opens DASH path %s in the native player regardless of the extension hint',
     (suffix) => {
-        const { clear, playback } = setup();
+        const { clear, playback, postMessage, surface } = setup();
         try {
-            expect(
-                playback.canOpen({
-                    streamUrl: `https://media.example.test/synthetic${suffix}?extension=m3u8`,
-                    title: 'Synthetic DASH',
-                })
-            ).toBe(false);
+            const request = {
+                streamUrl: `https://media.example.test/synthetic${suffix}?extension=m3u8`,
+                title: 'Synthetic DASH',
+            };
+            expect(playback.canOpen(request)).toBe(true);
+            playback.open(request, true, 0, false, surface);
+            expect(JSON.parse(postMessage.mock.lastCall![0])[2]).toMatchObject({
+                dash: true,
+                hls: false,
+            });
         } finally {
             clear();
         }

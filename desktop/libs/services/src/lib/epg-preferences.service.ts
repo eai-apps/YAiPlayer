@@ -1,3 +1,4 @@
+import { yaiEpgBridge } from './shell-epg-bridge';
 import { Injectable, signal } from '@angular/core';
 import { filter, MonoTypeOperatorFunction, Subject, takeUntil } from 'rxjs';
 
@@ -70,7 +71,7 @@ export class EpgPreferencesService {
     }
 
     private async setNativeEnabled(enabled: boolean): Promise<void> {
-        const bridge = window.electron;
+        const bridge = yaiEpgBridge();
         const setEnabled = bridge?.setEpgEnabled;
         if (
             !setEnabled ||

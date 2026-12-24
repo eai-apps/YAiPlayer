@@ -12,7 +12,7 @@ import {
     untracked,
     type WritableSignal,
 } from '@angular/core';
-import { ParentalLockService } from '@iptvnator/services';
+import { ParentalLockService, shellPlayerEngine } from '@iptvnator/services';
 import { sourceProfileName } from '@iptvnator/services/source-sync/connection';
 import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import {
@@ -73,6 +73,15 @@ export class AndroidTvPlayback {
         () => this.ownedSession()?.linkFailed === true
     );
     readonly webVolume: WritableSignal<number>;
+    /** Playback the shell could not take (`handleUnavailable`): the page plays it. */
+    private readonly refusedOwner = signal<string | null>(null);
+    readonly refused = computed(
+        () => this.refusedOwner() === this.currentOwner()
+    );
+    /** Repeats the last launch in the second engine. Set by `open`. */
+    private relaunch:
+        | ((engine: 'mpv' | 'exo', startTime: number) => void)
+        | undefined;
 
     constructor(
         private readonly currentOwner: () => string,
@@ -135,6 +144,22 @@ export class AndroidTvPlayback {
                 onStarted: this.onStarted,
                 onPosition: this.onPosition,
                 onEnded: this.onEnded,
+            },
+            (failed, data) => {
+                const engine = shellPlayerEngine();
+                const only = engine.endsWith('_only');
+                // One change by itself; the viewer may change as often as wanted.
+                if (!this.relaunch || (!data.switchEngine && (failed.engine || only)))
+                    return false;
+                const used =
+                    data.engine ??
+                    failed.engine ??
+                    (engine.startsWith('mpv') ? 'mpv' : 'exo');
+                this.relaunch(
+                    used === 'mpv' ? 'exo' : 'mpv',
+                    failed.live ? 0 : (data.positionMs ?? 0) / 1000
+                );
+                return true;
             }
         );
         window.addEventListener(
@@ -187,7 +212,8 @@ export class AndroidTvPlayback {
         startTime: number,
         captions: boolean,
         surface: HTMLElement,
-        fromRecovery = false
+        fromRecovery = false,
+        engine?: 'mpv' | 'exo'
     ): void {
         const window = this.window;
         const bridge = window?.TvShell;
@@ -200,9 +226,20 @@ export class AndroidTvPlayback {
             surface,
             live,
             fromRecovery,
-            resolver ? 'native' : undefined
+            resolver ? 'native' : undefined,
+            engine
         );
         const { id } = session;
+        this.relaunch = (next, resumeAt) =>
+            this.open(
+                playback,
+                live,
+                resumeAt || startTime,
+                captions,
+                surface,
+                fromRecovery,
+                next
+            );
         afterNextRender(
             async () => {
                 if (!this.isCurrent(id)) return;
@@ -230,12 +267,16 @@ export class AndroidTvPlayback {
                         playback: current,
                         startTime,
                         captions,
+                        engine,
+                        fallback:
+                            !engine && !shellPlayerEngine().endsWith('_only'),
                     });
                     if (message.length > 64 * 1024) {
                         this.handleUnavailable();
                         return;
                     }
                     window.iptvnatorAndroidCheckpointRequestId = id;
+                    window.dispatchEvent(new Event('yaiplayer:shell-play'));
                     bridge.postMessage(message);
                     this.profile.postedId = id;
                 } catch {
@@ -303,7 +344,8 @@ export class AndroidTvPlayback {
         surface: HTMLElement,
         live: boolean,
         fromRecovery: boolean,
-        refresh?: 'native' | 'web'
+        refresh?: 'native' | 'web',
+        engine?: 'mpv' | 'exo'
     ) {
         const session = {
             id: createRandomId(),
@@ -314,6 +356,7 @@ export class AndroidTvPlayback {
             ...captureAndroidPlaybackVolume(surface, this.ownedSession()),
             fromRecovery,
             fresh: refresh === 'native',
+            engine,
         };
         this.webRetry.clear();
         this.session.set(session);
@@ -364,11 +407,13 @@ export class AndroidTvPlayback {
     }
 
     returnToWeb(): void {
+        this.refusedOwner.set(this.currentOwner());
         const session = this.ownedSession();
         this.resumeWeb(session?.pending ? session.id : undefined);
     }
 
     private handleUnavailable(): void {
+        this.refusedOwner.set(this.currentOwner());
         const session = this.ownedSession();
         if (session?.fromRecovery || session?.fresh) {
             this.session.set({ ...session, pending: false, unavailable: true });

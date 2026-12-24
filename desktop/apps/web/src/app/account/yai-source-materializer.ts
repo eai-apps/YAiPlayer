@@ -4,7 +4,10 @@ import { PlaylistActions } from '@iptvnator/m3u-state';
 import {
     DatabaseService,
     PlaylistsService,
+    DataService,
+    RuntimeCapabilitiesService,
     SettingsStore,
+    yaiAccountBridge,
 } from '@iptvnator/services';
 import {
     normalizeStalkerMacAddress,
@@ -21,7 +24,7 @@ import { firstValueFrom } from 'rxjs';
 
 /** Writes a line to account.log in the app data folder (never secrets). */
 export function accountLog(line: string): void {
-    const bridge = window.electron?.yaiAccount;
+    const bridge = yaiAccountBridge();
     if (typeof bridge === 'function') {
         void bridge({ cmd: 'log', line }).catch(() => undefined);
     }
@@ -39,6 +42,8 @@ export class YaiSourceMaterializer {
     private readonly settings = inject(SettingsStore);
     private readonly discovery = inject(StalkerPortalDiscoveryService);
     private readonly store = inject(Store);
+    private readonly runtime = inject(RuntimeCapabilitiesService);
+    private readonly data = inject(DataService);
     /** Sources already repaired in this session, so a dead link is not retried in a loop. */
     private readonly repaired = new Set<string>();
 
@@ -104,11 +109,13 @@ export class YaiSourceMaterializer {
 
     private async withChannels(shell: Playlist): Promise<Playlist> {
         try {
-            const fetched = await window.electron.fetchPlaylistByUrl(
-                shell.url!,
-                shell.title,
-                this.settings.getTrustOptions()
-            );
+            const fetched = this.runtime.isElectron
+                ? await window.electron.fetchPlaylistByUrl(
+                      shell.url!,
+                      shell.title,
+                      this.settings.getTrustOptions()
+                  )
+                : await this.data.fetchPlaylistDefinition(shell.url!);
             return {
                 ...fetched,
                 _id: shell._id,

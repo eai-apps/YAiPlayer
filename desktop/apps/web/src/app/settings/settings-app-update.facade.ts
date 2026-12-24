@@ -1,9 +1,13 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, linkedSignal, signal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import {
     DataService,
     RuntimeCapabilitiesService,
     injectTranslationTick,
+    checkShellUpdate,
+    downloadShellUpdate,
+    shellUpdateStatus,
+    startShellUpdates,
 } from '@iptvnator/services';
 import {
     ELECTRON_BRIDGE_APP_UPDATE_STATUSES,
@@ -13,6 +17,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { take } from 'rxjs';
 import { AppUpdateInstallService } from '@iptvnator/workspace/runtime/data-access';
 import { AppUpdateReleaseNotesDialogComponent } from './app-update-release-notes-dialog.component';
+import { ShellUpdateDialogComponent } from './shell-update-dialog.component';
 import { SettingsAppVersionService } from './settings-app-version.service';
 import { createLogger } from '@iptvnator/shared/logging';
 
@@ -35,7 +40,11 @@ export class SettingsAppUpdateFacade {
     private readonly installService = inject(AppUpdateInstallService);
 
     /** Latest updater status, polled once and then pushed by the backend */
-    readonly status = signal<ElectronBridgeAppUpdateStatus | null>(null);
+    readonly status = linkedSignal<ElectronBridgeAppUpdateStatus | null>(() =>
+        this.shellUpdates() ? shellUpdateStatus(this.version()) : null
+    );
+    /** The Android shell updates itself and reports here. */
+    private readonly shellUpdates = signal(false);
 
     /**
      * Installed version of the app. Known locally from the start, so it does
@@ -71,6 +80,7 @@ export class SettingsAppUpdateFacade {
 
     /** Subscribes to status pushes and kicks off the initial status load */
     init(): void {
+        this.shellUpdates.set(startShellUpdates());
         this.bindStatusEvents();
         void this.loadStatus();
     }
@@ -81,6 +91,10 @@ export class SettingsAppUpdateFacade {
     }
 
     async checkForAppUpdate(): Promise<void> {
+        if (this.shellUpdates()) {
+            checkShellUpdate();
+            return;
+        }
         if (!this.runtime.isElectron || !window.electron?.checkForAppUpdate) {
             return;
         }
@@ -89,6 +103,10 @@ export class SettingsAppUpdateFacade {
     }
 
     async downloadAppUpdate(): Promise<void> {
+        if (this.shellUpdates()) {
+            downloadShellUpdate();
+            return;
+        }
         if (!this.runtime.isElectron || !window.electron?.downloadAppUpdate) {
             return;
         }
@@ -133,6 +151,14 @@ export class SettingsAppUpdateFacade {
               status?.release?.version ??
               status?.currentVersion)
             : status?.currentVersion;
+
+        if (this.shellUpdates()) {
+            ShellUpdateDialogComponent.open(this.matDialog, {
+                currentVersion: this.version(),
+                installed: !isUpdateRelease,
+            });
+            return;
+        }
 
         AppUpdateReleaseNotesDialogComponent.open(this.matDialog, {
             ...(!isUpdateRelease ? { fallbackToLatest: true } : {}),

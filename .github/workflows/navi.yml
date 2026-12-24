@@ -1,0 +1,290 @@
+name: YAiPlayer Navi
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [test/navi]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: navi-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # "[update]" in the commit message: only the last job, against what is already published.
+    if: ${{ !contains(github.event.head_commit.message, '[update]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      version_name: ${{ steps.version.outputs.name }}
+      version_code: ${{ steps.version.outputs.code }}
+      beta: ${{ steps.version.outputs.beta }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Read the version
+        id: version
+        run: |
+          set -euo pipefail
+          name=$(grep '^versionName=' navi/version.properties | cut -d= -f2-)
+          code=$(grep '^versionCode=' navi/version.properties | cut -d= -f2-)
+          beta=$(grep '^beta=' navi/version.properties | cut -d= -f2-)
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "beta=$beta" >> "$GITHUB_OUTPUT"
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 10.33.0
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: desktop/.nvmrc
+          cache: pnpm
+          cache-dependency-path: desktop/pnpm-lock.yaml
+
+      - name: Branding of the sources
+        run: node navi/scripts/check-branding.mjs navi
+
+      - name: MAC tests
+        run: node --test navi/account/stalker.test.mjs
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Build the player interface
+        working-directory: desktop
+        env:
+          NX_TASKS_RUNNER_DYNAMIC_OUTPUT: false
+        run: pnpm nx build web --configuration=pwa --skip-nx-cache
+
+      - name: Prepare the bundled interface
+        run: node navi/scripts/prepare-www.mjs desktop/dist/apps/web navi/android/app/src/main/assets/www
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          packages: platforms;android-36 ndk;28.2.13676358
+
+      - name: Backend tests
+        working-directory: navi/android
+        run: ./gradlew --no-daemon :backend:check
+
+      - name: Build the APK
+        working-directory: navi/android
+        run: ./gradlew --no-daemon :app:assembleRelease
+
+      - name: Branding of the APK
+        run: node navi/scripts/check-branding.mjs navi/android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Build the same APK for the emulator
+        working-directory: navi/android
+        run: |
+          mkdir -p "$RUNNER_TEMP/arm" ../../emulator
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/arm/app-release.apk"
+          ./gradlew --no-daemon :app:assembleRelease -PnaviAbis=x86_64
+          cp app/build/outputs/apk/release/app-release.apk ../../emulator/navi-x86_64.apk
+          ./gradlew --no-daemon :app:assembleRelease -PnaviAbis=x86_64 -PnaviVersionCode=1000
+          cp app/build/outputs/apk/release/app-release.apk ../../emulator/navi-next.apk
+          cp "$RUNNER_TEMP/arm/app-release.apk" app/build/outputs/apk/release/app-release.apk
+
+      - name: Keep the emulator APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: navi-emulator-apk
+          path: emulator/*.apk
+          if-no-files-found: error
+
+      - name: Pack the release files
+        run: |
+          set -euo pipefail
+          apk=navi/android/app/build/outputs/apk/release/app-release.apk
+          mkdir -p dist
+          cp "$apk" "dist/YAiPlayer-Navi-${{ steps.version.outputs.name }}.apk"
+          cp "$apk" dist/YAiPlayer-Navi.apk
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          apk = pathlib.Path('dist/YAiPlayer-Navi.apk').read_bytes()
+          notes = json.loads(pathlib.Path('navi/changelog.json').read_text())
+          version = dict(line.split('=', 1) for line in pathlib.Path('navi/version.properties').read_text().splitlines() if '=' in line)
+          manifest = {
+              'versionName': version['versionName'],
+              'versionCode': int(version['versionCode']),
+              'file': 'YAiPlayer-Navi.apk',
+              'sha256': hashlib.sha256(apk).hexdigest(),
+              'size': len(apk),
+              'added': notes.get('added', []),
+              'changed': notes.get('changed', []),
+              'fixed': notes.get('fixed', []),
+          }
+          pathlib.Path('dist/navi-latest.json').write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
+          PY
+
+      - name: Upload the APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: YAiPlayer-Navi-${{ steps.version.outputs.name }}
+          path: |
+            dist/YAiPlayer-Navi-${{ steps.version.outputs.name }}.apk
+            dist/YAiPlayer-Navi.apk
+            dist/navi-latest.json
+          if-no-files-found: error
+
+  # The APK runs on Android before anything is published: playlist, account server, both players, remote.
+  device:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Download the APK
+        uses: actions/download-artifact@v7
+        with:
+          name: navi-emulator-apk
+          path: emulator
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: desktop/.nvmrc
+
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Run on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          script: node navi/dev/android-e2e.mjs emulator/navi-x86_64.apk e2e-out emulator/navi-next.apk
+
+      - name: Keep screenshots and the log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: navi-device-check
+          path: |
+            e2e-out/*.png
+            e2e-out/*.txt
+            e2e-out/*.json
+
+  release:
+    needs: [build, device]
+    # "[check]" in the commit message: build and test only, publish nothing.
+    if: ${{ !contains(github.event.head_commit.message, '[check]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download the files
+        uses: actions/download-artifact@v7
+        with:
+          name: YAiPlayer-Navi-${{ needs.build.outputs.version_name }}
+          path: dist
+
+      - name: Publish the pre-releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version_name }}
+          BETA: ${{ needs.build.outputs.beta }}
+        run: |
+          set -euo pipefail
+          notes=$(printf 'YAiPlayer Navi %s\n\nТестовая сборка. Постоянный файл: YAiPlayer-Navi.apk в navi-latest.\n' "$VERSION")
+          archive="navi-beta-${BETA}"
+          gh release delete "$archive" --yes --cleanup-tag || true
+          gh release create "$archive" \
+            "dist/YAiPlayer-Navi-${VERSION}.apk" \
+            --target "$GITHUB_SHA" \
+            --prerelease --latest=false \
+            --title "YAiPlayer Navi ${VERSION}" \
+            --notes "$notes"
+          gh release delete navi-latest --yes --cleanup-tag || true
+          gh release create navi-latest \
+            dist/YAiPlayer-Navi.apk dist/navi-latest.json \
+            --target "$GITHUB_SHA" \
+            --prerelease --latest=false \
+            --title "YAiPlayer Navi" \
+            --notes "$notes"
+
+  # The previous published build updates itself from the address viewers use.
+  update:
+    needs: [build, release]
+    if: ${{ always() && (needs.release.result == 'success' || contains(github.event.head_commit.message, '[update]')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: desktop/.nvmrc
+
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Download the previous build
+        id: previous
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          BETA=$(grep '^beta=' navi/version.properties | cut -d= -f2-)
+          echo "code=$(grep '^versionCode=' navi/version.properties | cut -d= -f2-)" >> "$GITHUB_OUTPUT"
+          gh release download "navi-beta-$((BETA - 1))" --pattern '*.apk' --output previous.apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Update on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          script: node navi/dev/android-e2e.mjs previous.apk e2e-out published ${{ steps.previous.outputs.code }}
+
+      - name: Keep screenshots and the log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: navi-update-check
+          path: |
+            e2e-out/*.png
+            e2e-out/*.txt
+            e2e-out/*.json

@@ -10,6 +10,8 @@ export interface EpgGuideFocus {
 export interface EpgGuideKeyboardHost {
     rowCount(): number;
     blockCount(row: number): number;
+    /** The programme on now, where → enters a row whose channel is focused. */
+    nowBlock?(row: number): number;
     /** Index of the playing channel's row, or -1. */
     activeRow(): number;
     /** True while a dialog owns the keyboard. */
@@ -163,7 +165,11 @@ export class EpgGuideKeyboardController {
         const blocks = this.host.blockCount(row);
         const current =
             this.focus()?.row === row ? (this.focus()?.block ?? null) : null;
-        const start = current ?? (delta > 0 ? -1 : blocks);
+        const onNow =
+            current === null && delta > 0
+                ? (this.host.nowBlock?.(row) ?? -1)
+                : -1;
+        const start = current ?? (delta > 0 ? onNow - (onNow < 0 ? 0 : 1) : blocks);
         this.focus.set({
             row,
             block: blocks === 0 ? null : clamp(start + delta, 0, blocks - 1),

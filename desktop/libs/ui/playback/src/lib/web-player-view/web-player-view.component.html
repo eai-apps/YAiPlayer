@@ -267,7 +267,78 @@
     />
 }
 
-@if (!visiblePlaybackDiagnostic() && androidMenu.visible()) {
+@if (nativeFirst.active()) {
+    <div class="native-stage" data-test-id="native-stage">
+        <span class="native-stage__title">{{ resolvedPlayback().title }}</span>
+        @if (androidPlayback.failed()) {
+            <span class="native-stage__status" role="status">{{
+                'NAVI.FAILED' | translate
+            }}</span>
+        } @else if (androidPlayback.linkFailed()) {
+            <span class="native-stage__status" role="status">{{
+                'NAVI.LINK_FAILED' | translate
+            }}</span>
+        } @else if (androidPlayback.pending()) {
+            <span class="native-stage__status" role="status">{{
+                'NAVI.OPENING' | translate
+            }}</span>
+        }
+        <div class="native-stage__actions">
+            @if (nativeFirst.idle()) {
+                <button
+                    mat-flat-button
+                    type="button"
+                    data-test-id="native-stage-play"
+                    (click)="nativeFirst.open()"
+                >
+                    <mat-icon aria-hidden="true">{{
+                        androidPlayback.failed() ? 'refresh' : 'play_arrow'
+                    }}</mat-icon>
+                    {{
+                        (androidPlayback.failed() ? 'NAVI.RETRY' : 'NAVI.WATCH')
+                            | translate
+                    }}
+                </button>
+                @if (androidPlayback.failed()) {
+                    <button
+                        mat-button
+                        type="button"
+                        (click)="recoveryActions.returnToWeb()"
+                    >
+                        {{ 'NAVI.PAGE_PLAYER' | translate }}
+                    </button>
+                }
+                @if (androidExternal.available()) {
+                    <button
+                        mat-button
+                        type="button"
+                        (click)="androidExternal.choose()"
+                    >
+                        <mat-icon aria-hidden="true">open_in_new</mat-icon>
+                        {{ 'NAVI.EXTERNAL' | translate }}
+                    </button>
+                }
+                @if (stageClosable()) {
+                    <button
+                        mat-button
+                        type="button"
+                        data-test-id="native-stage-close"
+                        (click)="closeStage()"
+                    >
+                        <mat-icon aria-hidden="true">close</mat-icon>
+                        {{ 'NAVI.CLOSE' | translate }}
+                    </button>
+                }
+            }
+        </div>
+    </div>
+}
+
+@if (
+    !visiblePlaybackDiagnostic() &&
+    androidMenu.visible() &&
+    !nativeFirst.active()
+) {
     <div
         class="web-player-android-actions"
         [class.web-player-android-actions--hidden]="

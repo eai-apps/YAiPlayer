@@ -5,6 +5,7 @@ import {
     EpgPreferencesService,
     EpgSourceSettingsService,
     SettingsStore,
+    yaiEpgBridge,
 } from '@iptvnator/services';
 import { XtreamApiService, XtreamCredentials } from './xtream-api.service';
 import { XtreamXmltvFallbackService } from './xtream-xmltv-fallback.service';
@@ -248,7 +249,7 @@ export class EpgQueueService implements OnDestroy {
         // correct EPG channel ID for the XMLTV batch call that follows.
         // Guarded so environments without the bridge (PWA) skip the await
         // entirely and the enqueue keeps its original microtask timing.
-        if (typeof window.electron?.getEpgMappingsBatch === 'function') {
+        if (typeof yaiEpgBridge()?.getEpgMappingsBatch === 'function') {
             await this.resolveManualMappings(normalized);
         }
 
@@ -420,9 +421,7 @@ export class EpgQueueService implements OnDestroy {
     ): Promise<void> {
         await resolveManualEpgMappings(
             entries,
-            typeof window.electron?.getEpgMappingsBatch === 'function'
-                ? window.electron.getEpgMappingsBatch
-                : null,
+            yaiEpgBridge()?.getEpgMappingsBatch ?? null,
             (message) => this.logger.info(message)
         );
     }

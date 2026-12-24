@@ -49,6 +49,8 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
     injectTranslationTick,
+    onShellChannelChange,
+    provideShellStageClose,
 } from '@iptvnator/services';
 import { PlaylistEpgToolsService } from '@iptvnator/playlist/shared/ui';
 import { XtreamXmltvFallbackService } from '@iptvnator/portal/xtream/data-access';
@@ -836,6 +838,13 @@ export class StalkerLiveStreamLayoutComponent
     favoritesReady = false;
 
     constructor() {
+        // A channel picked from the overview has no list beside it: closing returns to the overview.
+        provideShellStageClose(
+            () =>
+                !!this.stalkerStore.selectedItem() &&
+                !this.stalkerStore.selectedCategoryId(),
+            () => this.stalkerStore.setSelectedItem(null)
+        );
         effect(() => {
             const selectedId = this.selectedChannelId();
             this.dayEpg.revision();
@@ -1131,6 +1140,9 @@ export class StalkerLiveStreamLayoutComponent
                 this.unsubscribeRemoteChannelChange = unsubscribe;
             }
         }
+        this.unsubscribeRemoteChannelChange ??= onShellChannelChange(
+            (direction) => this.handleRemoteChannelChange(direction)
+        );
         if (remoteControl?.onRemoteControlCommand) {
             const unsubscribe = remoteControl.onRemoteControlCommand(
                 (command) => {
