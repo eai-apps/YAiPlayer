@@ -269,7 +269,7 @@ class VizoShots {
         val cells = List(52) { it to FocusRequester() }.toMap()
         show(false) { Channels(false, VizoChannelView.TILE, androidx.compose.foundation.lazy.grid.rememberLazyGridState(), cells) }
         shot("vizo-phone-5-channels")
-        compose.onNode(hasText("Перевозчик 2", substring = true)).performClick()
+        compose.onNode(hasText("Кинозал Премьера 2")).performClick()
         assertEquals("open1", opened.last())
     }
 
