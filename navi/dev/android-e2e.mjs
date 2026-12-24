@@ -252,6 +252,13 @@ async function tap(pattern, what, ms = 40_000, wake = () => {}) {
 }
 const installedCode = () => Number(/versionCode=(\d+)/.exec(sh(`dumpsys package ${PKG}`))?.[1]);
 async function addPlaylist() {
+    // An older version finds the newer one right at its start and asks over everything else.
+    for (let i = 0; published && i < 20; i++) {
+        const offered = await page(`(() => { const box = document.querySelector('[data-test-id=shell-update-install]')?.closest('mat-dialog-container'); if (!box) return false; [...box.querySelectorAll('button')].find((b) => !b.matches('[data-test-id=shell-update-install]')).click(); return true; })()`);
+        if (offered) break;
+        await wait(1000);
+    }
+    await wait(1000);
     await press('Add source').catch(() => press('Добавить источник'));
     await until(() => page(`!!document.querySelector('mat-dialog-container input[type=url]')`), 'address field');
     await page(`(() => { const f = document.querySelector('mat-dialog-container input[type=url]'); f.focus(); f.value = 'http://10.0.2.2:18090/list.m3u'; f.dispatchEvent(new Event('input', { bubbles: true })); })()`);
