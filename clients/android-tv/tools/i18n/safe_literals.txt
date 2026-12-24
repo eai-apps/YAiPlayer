@@ -766,6 +766,7 @@
 1	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	browsing_lists
 1	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	catchup
 3	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	catchup_sources
+1	preference-key	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	channel_fog
 2	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	check_updates
 2	technical	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	epg_offset
 1	protocol	app/src/main/java/tv/own/owntv/features/shell/components/SettingsScreen.kt	exo

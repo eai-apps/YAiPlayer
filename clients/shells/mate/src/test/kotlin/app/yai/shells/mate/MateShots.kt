@@ -127,7 +127,7 @@ class MateShots {
                                 MateNowPane(
                                     palette, "12  Первый канал",
                                     if (full) MateNow("Большое путешествие через всю страну", "20:30 – 22:15", "осталось 48 мин", 0.55f, plot) else null,
-                                    full, if (full) listOf(1L to "Россия 1", 2L to "Матч ТВ", 3L to "Культура", 4L to "Кинозал") else emptyList(),
+                                    full, if (full) listOf(1L to "Россия 1", 2L to "Матч ТВ", 3L to "Культура", 4L to "Кинозал") else (1L..7L).map { it to "Канал $it" },
                                     { m -> Box(m.background(Color(0xFF24433D))) }, { _, m -> Box(m.background(Color(0xFF24433D))) },
                                     { opened += "watch" }, { opened += "favorite" }, { opened += "more" }, { opened += it },
                                     if (full) first else remember { FocusRequester() },

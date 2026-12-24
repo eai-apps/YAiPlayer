@@ -75,32 +75,34 @@ fun MateNowPane(
                 if (now.left != null) VizoText(now.left, palette.muted, size = 13, font = palette.font, maxLines = 1)
             }
             if (now?.progress != null) VizoProgress(now.progress, palette)
-            if (!now?.plot.isNullOrBlank()) VizoText(now.plot, palette.muted, size = 13, font = palette.font, maxLines = if (recent.isEmpty()) 7 else 3)
+            if (!now?.plot.isNullOrBlank()) VizoText(now.plot, palette.muted, size = 13, font = palette.font, maxLines = if (recent.isEmpty()) 7 else 2)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
             VizoButton(stringResource(R.string.mate_watch), palette, onWatch, Modifier.weight(1f).focusRequester(firstFocus),
                 accent = true, icon = VizoIcon.PLAY, textSize = 14)
-            VizoButton(stringResource(if (favorite) R.string.mate_favorite_on else ShellR.string.vizo_favorites), palette, onFavorite, Modifier.weight(1f),
-                accent = favorite, icon = VizoIcon.HEART, textSize = 14)
+            VizoIconButton(VizoIcon.HEART, stringResource(if (favorite) R.string.mate_favorite_on else ShellR.string.vizo_favorites), palette, onFavorite, selected = favorite)
             VizoIconButton(VizoIcon.MENU, stringResource(R.string.mate_more), palette, onMore)
         }
         if (recent.isNotEmpty()) {
             VizoText(stringResource(R.string.mate_recent), palette.muted, size = 13, strong = true, font = palette.font, maxLines = 1)
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                recent.take(RECENT).forEach { (id, name) ->
-                    val interaction = remember { MutableInteractionSource() }
-                    val lit by interaction.collectIsFocusedAsState()
-                    Column(
-                        Modifier.weight(1f).vizoGlass(palette, 14.dp, lit = lit, frame = frames)
-                            .clickable(interactionSource = interaction, indication = null, role = Role.Button) { onRecent(id) }
-                            .padding(horizontal = 6.dp, vertical = 7.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        recentLogo(id, Modifier.width(48.dp).height(30.dp))
-                        VizoText(name, if (lit) palette.text else palette.muted, size = 11, strong = lit, font = palette.font, maxLines = 1)
+            // Without a guide the card is short, so there is room for a second row.
+            recent.take(if (now == null) RECENT * 2 else RECENT).chunked(RECENT).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    row.forEach { (id, name) ->
+                        val interaction = remember(id) { MutableInteractionSource() }
+                        val lit by interaction.collectIsFocusedAsState()
+                        Column(
+                            Modifier.weight(1f).vizoGlass(palette, 14.dp, lit = lit, frame = frames)
+                                .clickable(interactionSource = interaction, indication = null, role = Role.Button) { onRecent(id) }
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            recentLogo(id, Modifier.width(46.dp).height(27.dp))
+                            VizoText(name, if (lit) palette.text else palette.muted, size = 11, strong = lit, font = palette.font, maxLines = 1)
+                        }
                     }
+                    repeat(RECENT - row.size) { Box(Modifier.weight(1f)) }
                 }
-                repeat((RECENT - recent.size).coerceAtLeast(0)) { Box(Modifier.weight(1f)) }
             }
         }
     }

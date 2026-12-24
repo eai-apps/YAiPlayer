@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.yai.shells.mate.MateNow
@@ -17,6 +18,7 @@ import app.yai.shells.vizo.FogSource
 import app.yai.shells.vizo.LocalFogSource
 import app.yai.shells.vizo.VizoFog
 import app.yai.shells.vizo.vizoBackdrop
+import tv.own.owntv.R
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.epg.displayLogoUrl
 import tv.own.owntv.core.live.ProviderTags
@@ -61,21 +63,21 @@ internal fun MateFooter(
     onMore: () -> Unit,
 ) {
     val watched by vm.recentlyWatched.collectAsStateWithLifecycle()
-    val recent = remember(watched, channel.id) { watched.filter { it.id != channel.id }.take(4) }
+    val recent = remember(watched, channel.id) { watched.filter { it.id != channel.id }.take(8) }
     val time = rememberSystemTimeFormatter()
     MateNowPane(
         palette = tvVizoPalette(),
-        channel = listOfNotNull(channel.number?.takeIf { it > 0 }?.toString(), ProviderTags.parse(channel.name).name).joinToString("  "),
+        channel = listOfNotNull(channel.number?.takeIf { it > 0 }?.toString(), ProviderTags.parse(channel.name).name).joinToString(stringResource(R.string.content_epg_bits_separator)),
         now = programme?.let {
             MateNow(
-                it.title, time(it.startMs) + " – " + time(it.stopMs), if (onAir) timeLeftText(minutesLeft(it)) else null,
+                it.title, stringResource(R.string.content_live_time_range_plain, time(it.startMs), time(it.stopMs)), if (onAir) timeLeftText(minutesLeft(it)) else null,
                 if (onAir) progressOf(it) else null, it.description,
             )
         },
         favorite = favorite,
         recent = remember(recent) { recent.map { it.id to ProviderTags.parse(it.name).name } },
         logo = { LivePlate(channel.displayLogoUrl, 104.mpx, 80.mpx, name = channel.name) },
-        recentLogo = { id, _ -> recent.firstOrNull { it.id == id }?.let { LivePlate(it.displayLogoUrl, 96.mpx, 60.mpx, name = it.name) } },
+        recentLogo = { id, _ -> recent.firstOrNull { it.id == id }?.let { LivePlate(it.displayLogoUrl, 92.mpx, 54.mpx, name = it.name) } },
         onWatch = { onWatch(channel, null) },
         onFavorite = { vm.toggleFavorite(channel) },
         onMore = onMore,
