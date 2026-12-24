@@ -2,7 +2,7 @@
 import { cabinet } from "./cabinet.js";
 // Secrets: BOT_TOKEN, WEBHOOK_SECRET.  Vars: CHANNEL, CHAT, ADMIN_ID.  KV binding: DB. Service binding API → yaiplayer-api (cabinet.js).
 // Everything in the menu is editable by the admin with buttons (no commands): see the "🛠 Админка" button.
-const VERSION = "0.4.0";
+const VERSION = "0.4.1";
 const SUPPORT_URL = "https://t.me/YAiPlayer?direct"; // the channel's own direct messages = tech support
 const REPO = "eai-apps/YAiPlayer";
 const DL = (f) => `https://github.com/${REPO}/releases/latest/download/${f}`;

@@ -97,11 +97,17 @@ export function cabinet(env, t) {
     return say(q, chat, `⚠️ ${ERR[e.code] || "Сервер не ответил. Попробуйте ещё раз чуть позже."}`, kb(HOME, MENU));
   }
 
+  const favs = (p) => p.sources.reduce((n, x) => n + x.favorites, 0);
+  const short = (id) => id.slice(0, 12); // two ids do not fit into a button (64 bytes)
+  const byShort = (a, x) => { const l = a.profiles.filter((p) => x && p.id.startsWith(x)); return l.length === 1 ? l[0] : null; };
+
   async function home(q, chat, uid) {
     const a = await call(uid, "GET", "/account");
-    const n = (pid) => a.sources.filter((s) => s.profileId === pid && !s.replaces).length;
-    return say(q, chat, `👤 <b>${esc(a.login)}</b>\nПрофилей: ${a.profiles.length} · плейлистов: ${a.sources.filter((s) => !s.replaces).length} · устройств: ${a.devices.length}\n\nВыберите профиль:`, kb(
-      ...a.profiles.map((p) => [B(`${p.isMain ? "⭐" : "👤"} ${cut(p.name)} (${n(p.id)})`, `c:p:${p.id}`)]),
+    const mixed = a.profiles.some((p) => p.suggest.length);
+    return say(q, chat, `👤 <b>${esc(a.login)}</b>\nПрофилей: ${a.profiles.length} · плейлистов: ${a.sources.filter((s) => !s.replaces).length} · устройств: ${a.devices.length}\n\nВ скобках — сколько плейлистов у профиля, ⭐ — сколько в избранном.${
+      mixed ? "\n\n⚠️ Некоторые профили видят все плейлисты сразу. Нажмите «✨ Разложить по профилям», и у каждого останется свой." : ""}\n\nВыберите профиль:`, kb(
+      ...(mixed ? [[B("✨ Разложить по профилям", "c:ar")]] : []),
+      ...a.profiles.map((p) => [B(`${p.isMain ? "👑" : "👤"} ${cut(p.name)} (${p.sources.length})${favs(p) ? ` ⭐${favs(p)}` : ""}`, `c:p:${p.id}`)]),
       [B("➕ Новый профиль", "c:pn")],
       [B("📱 Устройства", "c:dev"), B("🔑 Новый пароль", "c:pw")],
       [B("🔗 Отвязать Telegram", "c:un")],
@@ -112,25 +118,46 @@ export function cabinet(env, t) {
     const a = await call(uid, "GET", "/account");
     const p = a.profiles.find((x) => x.id === pid);
     if (!p) return home(q, chat, uid);
-    const list = a.sources.filter((s) => s.profileId === pid && !s.replaces);
+    const list = p.sources.map((x) => ({ ...a.sources.find((s) => s.id === x.id), favorites: x.favorites }));
+    const others = a.sources.some((s) => s.profileId !== pid && !s.replaces);
+    const lines = list.map((s) => `${ICON[s.type] || "📄"} <b>${esc(s.name)}</b>${s.favorites ? ` · ⭐ ${s.favorites}` : ""}`).join("\n");
     const wait = list.some((s) => s.pending) ? "\n\n⏳ — появится на приставке и телефоне, когда приложение откроется и синхронизируется (обычно до 5 минут)." : "";
-    return say(q, chat, `${p.isMain ? "⭐" : "👤"} <b>${esc(p.name)}</b>\n${list.length ? "Плейлисты и порталы:" : "Здесь пока нет плейлистов."}${wait}`, kb(
-      ...list.map((s) => [B(`${s.pending ? "⏳" : ICON[s.type] || "📄"} ${cut(s.name)}`, `c:s:${s.id}`)]),
+    const all = p.all ? "\n\nСейчас этот профиль видит все плейлисты главного. Чтобы оставить только нужные, нажмите «☑️ Выбрать плейлисты»." : "";
+    return say(q, chat, `${p.isMain ? "👑" : "👤"} <b>${esc(p.name)}</b>\n${list.length ? `${lines}\n\nВ избранном: ${favs(p)}` : "Здесь пока нет плейлистов."}${all}${wait}`, kb(
+      ...list.map((s) => [B(`${s.pending ? "⏳" : ICON[s.type] || "📄"} ${cut(s.name)}`, `c:s:${s.id}:${short(pid)}`)]),
+      ...(others && !p.isMain ? [[B("☑️ Выбрать плейлисты", `c:pk:${pid}`)]] : []),
       [B("➕ Добавить плейлист", `c:add:${pid}`)],
       p.isMain ? [B("✏️ Название", `c:pr:${pid}`)] : [B("✏️ Название", `c:pr:${pid}`), B("🗑 Удалить", `c:pd:${pid}`)],
       HOME));
   }
 
-  async function source(q, chat, uid, id) {
+  /** Playlists of the other profiles, each with a tick: what this profile shows. */
+  async function pick(q, chat, uid, p, a) {
+    const on = new Set(p.sources.map((x) => x.id));
+    const list = a.sources.filter((s) => s.profileId !== p.id && !s.replaces);
+    return say(q, chat, `☑️ <b>${esc(p.name)}</b>\nКакие плейлисты показывать в этом профиле? Нажмите, чтобы включить или выключить. В других профилях ничего не изменится.`, kb(
+      ...list.map((s) => [B(`${on.has(s.id) ? "✅" : "▫️"} ${cut(s.name)}`, `c:tg:${s.id}:${short(p.id)}`)]),
+      [B("⬅️ Готово", `c:p:${p.id}`)]));
+  }
+  const foreign = (a, p) => p.sources.map((x) => x.id).filter((id) => a.sources.find((s) => s.id === id)?.profileId !== p.id);
+
+  async function source(q, chat, uid, id, inProfile) {
     const a = await call(uid, "GET", "/account");
     const s = a.sources.find((x) => x.id === id);
     if (!s) return home(q, chat, uid);
     const owner = a.profiles.find((p) => p.id === s.profileId);
+    const here = byShort(a, inProfile) || owner;
     const fresh = a.sources.some((x) => x.replaces === id);
-    return say(q, chat, `${ICON[s.type] || "📄"} <b>${esc(s.name)}</b>\n${TYPE[s.type] || ""}${owner ? `\nПрофиль: ${esc(owner.name)}` : ""}${s.pending ? "\n⏳ Ждёт синхронизации с устройством" : fresh ? "\n⏳ Новый адрес ждёт синхронизации с устройством" : ""}\n\nАдрес и пароль хранятся зашифрованными, показать их здесь нельзя.`, kb(
-      ...(s.pending ? [] : [[B(s.type === "xtream" ? "🔗 Изменить адрес и пароль" : s.type === "stalker" ? "🔗 Изменить адрес и MAC" : "🔗 Изменить ссылку", `c:sa:${id}`)]]),
-      ...(a.profiles.length > 1 ? [[B("👥 В другой профиль", `c:mv:${id}`)]] : []),
-      [B("✏️ Название", `c:sr:${id}`), B("🗑 Удалить", `c:sd:${id}`)], [B("⬅️ К профилю", `c:p:${s.profileId}`)]));
+    const fav = here?.sources.find((x) => x.id === id)?.favorites || 0;
+    const users = a.profiles.filter((p) => p.sources.some((x) => x.id === id)).map((p) => esc(p.name)).join(", ");
+    // The M3U address, logins and MACs are encrypted for the person's own devices: a page inside Telegram opens them there.
+    const link = chat > 0 ? { text: "👁 Показать ссылку", web_app: { url: `${SITE}/?link=${id}` } } : { text: "👁 Показать ссылку", url: `${SITE}/?link=${id}` };
+    return say(q, chat, `${ICON[s.type] || "📄"} <b>${esc(s.name)}</b>\n${TYPE[s.type] || ""}${s.url ? `\nАдрес: <code>${esc(s.url)}</code>` : ""}${s.epgUrl ? `\nТелепрограмма: <code>${esc(s.epgUrl)}</code>` : ""}\nПрофили: ${users || "—"}\n⭐ В избранном${here ? ` у «${esc(here.name)}»` : ""}: ${fav}${
+      s.pending ? "\n⏳ Ждёт синхронизации с устройством" : fresh ? "\n⏳ Новый адрес ждёт синхронизации с устройством" : `\n\n«👁 Показать ссылку» откроет ${s.type === "m3u" ? "ссылку" : "логин, пароль или MAC"} прямо здесь, в Telegram. В первый раз понадобится пароль от аккаунта.`}`, kb(
+      ...(s.pending ? [] : [[link], [B(s.type === "xtream" ? "🔗 Изменить адрес и пароль" : s.type === "stalker" ? "🔗 Изменить адрес и MAC" : "🔗 Изменить ссылку", `c:sa:${id}`)]]),
+      ...(here && here.id !== s.profileId ? [[B(`🚫 Убрать из «${cut(here.name, 20)}»`, `c:rm:${id}:${short(here.id)}`)]] : []),
+      ...(a.profiles.length > 1 && here?.id === s.profileId ? [[B("👥 В другой профиль", `c:mv:${id}`)]] : []),
+      [B("✏️ Название", `c:sr:${id}`), B("🗑 Удалить", `c:sd:${id}`)], [B("⬅️ К профилю", `c:p:${here?.id || s.profileId}`)]));
   }
 
   async function devices(q, chat, uid) {
@@ -146,7 +173,33 @@ export function cabinet(env, t) {
     const [, cmd, id, extra] = d.split(":");
     if (cmd === "home") return home(q, chat, uid);
     if (cmd === "p") return profile(q, chat, uid, id);
-    if (cmd === "s") return source(q, chat, uid, id);
+    if (cmd === "s") return source(q, chat, uid, id, extra);
+    if (cmd === "pk" || cmd === "tg" || cmd === "rm") {
+      const a = await call(uid, "GET", "/account");
+      const p = cmd === "pk" ? a.profiles.find((x) => x.id === id) : byShort(a, extra);
+      if (!p) return home(q, chat, uid);
+      if (cmd === "pk") return pick(q, chat, uid, p, a);
+      const now = foreign(a, p);
+      const next = cmd === "rm" || now.includes(id) ? now.filter((x) => x !== id) : [...now, id];
+      await call(uid, "PUT", `/profiles/${p.id}/sources`, { sources: next });
+      if (cmd === "rm") return profile(q, chat, uid, p.id);
+      const b = await call(uid, "GET", "/account");
+      return pick(q, chat, uid, b.profiles.find((x) => x.id === p.id), b);
+    }
+    if (cmd === "ar" || cmd === "ary") {
+      const a = await call(uid, "GET", "/account");
+      const list = a.profiles.filter((p) => p.suggest.length);
+      if (!list.length) return home(q, chat, uid);
+      if (cmd === "ary") {
+        for (const p of list) await call(uid, "PUT", `/profiles/${p.id}/sources`, { sources: p.suggest });
+        return home(q, chat, uid);
+      }
+      const names = (p) => p.suggest.map((x) => esc(a.sources.find((s) => s.id === x)?.name || "—")).join(", ");
+      const rest = a.profiles.filter((p) => p.all && !p.suggest.length).map((p) => esc(p.name));
+      return t.show(env, q, `✨ <b>Разложить по профилям</b>\n\nПо избранному и истории видно, что где смотрят. Останется так:\n${list.map((p) => `👤 ${esc(p.name)} → <b>${names(p)}</b>`).join("\n")}${
+        rest.length ? `\n\nБез изменений: ${rest.join(", ")} — там ещё ничего не смотрели, выберите плейлист сами.` : ""}\n\nСами плейлисты не удаляются, вернуть можно кнопкой «☑️ Выбрать плейлисты».`,
+        kb([B("✅ Да, разложить", "c:ary"), B("Отмена", "c:home")]));
+    }
     if (cmd === "dev") return devices(q, chat, uid);
     if (cmd === "pn") return ask(q, uid, { a: "c", do: "pn" }, "Пришлите имя нового профиля.", "c:home");
     if (cmd === "pr") return ask(q, uid, { a: "c", do: "pr", id }, "Пришлите новое имя профиля.", `c:p:${id}`);
@@ -162,13 +215,12 @@ export function cabinet(env, t) {
       return ask(q, uid, { a: "c", do: "sa", id, pid: s.profileId, type: s.type },
         `🔗 <b>${esc(s.name)}</b> — новый адрес\n\n${ASK[s.type]}\n\nНазвание, избранное и история останутся прежними.\n🔒 Сообщение я сразу удалю из чата, данные зашифрую.`, `c:s:${id}`);
     }
-    // Two ids do not fit into a button (64 bytes): the profile goes by the start of its id.
     if (cmd === "mv") {
       const a = await call(uid, "GET", "/account");
       const s = a.sources.find((x) => x.id === id);
       if (!s) return home(q, chat, uid);
       return t.show(env, q, `👥 В какой профиль перенести <b>${esc(s.name)}</b>?`, kb(
-        ...a.profiles.filter((p) => p.id !== s.profileId).map((p) => [B(`${p.isMain ? "⭐" : "👤"} ${cut(p.name)}`, `c:mt:${id}:${p.id.slice(0, 12)}`)]),
+        ...a.profiles.filter((p) => p.id !== s.profileId).map((p) => [B(`${p.isMain ? "⭐" : "👤"} ${cut(p.name)}`, `c:mt:${id}:${short(p.id)}`)]),
         [B("Отмена", `c:s:${id}`)]));
     }
     if (cmd === "mt") {
