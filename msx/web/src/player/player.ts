@@ -2,7 +2,7 @@ import { S, save, Source, isFav, toggleFav, remember, recentOf } from "../app/st
 import { Channel, Episode } from "../data/catalog";
 import * as portal from "../data/portal";
 import { ask, nowNext, onEpg } from "../data/epg";
-import { NetError, netText, pic, getTicket, gateway, wakeGateway, gwUrl, relay, report } from "../data/net";
+import { NetError, netText, pic, getTicket, gateway, wakeGateway, gwUrl, relay, report, open as net } from "../data/net";
 import { config } from "../app/config";
 import { L } from "../app/i18n";
 import { h, f, FEl, clear, fmt, hm, art } from "../ui/dom";
@@ -10,7 +10,7 @@ import { icon } from "../ui/icons";
 import { current, focus, focusId, move } from "../ui/nav";
 import { menu, Opt, toast, dialog, closeTop, hasDialog } from "../ui/layers";
 import { vlist } from "../ui/vlist";
-import { Engine, Step, make, plan, world, sounds, hasAvplay, isTv, kindOf } from "./engines";
+import { Engine, Step, make, plan, world, sounds, hasAvplay, isTv, kindOf, astraHls } from "./engines";
 import { externals } from "./external";
 
 export interface Item {
@@ -116,11 +116,26 @@ async function addresses(i: Item): Promise<string[]> {
     urls = fmtWant === "ts" ? [i.url, hls] : fmtWant === "m3u8" || isTv() ? [hls, i.url] : [i.url, hls];
   }
   direct = urls[0];
+  if (i.live && isTv() && S.token && !i.archive) {
+    var own = astraHls(urls[0]);
+    if (own && await hasHls(own)) urls = [own].concat(urls);
+  }
   return urls;
 }
+/** Asked once per server: does this Astra give HLS itself? Then nobody has to repack anything. */
+var astra: { [host: string]: boolean } = {};
+async function hasHls(url: string): Promise<boolean> {
+  var host = url.split("/")[2];
+  if (astra[host] === undefined) {
+    try { astra[host] = /^\s*#EXTM3U/.test(await (await net(url, 5000)).text()); } catch (e) { astra[host] = false; }
+  }
+  return astra[host];
+}
+/** What did not work is remembered: a hand-over for this channel only, since the next one may have other sound. */
+function way(x: Step): string { return x.how + x.kind + kindOf(x.url) + (x.how === "pass" ? item.src.id + "/" + item.rid : ""); }
 
 async function start(force: string, at?: number, only?: Step): Promise<void> {
-  var my = ++run, last: any = null, i = item, notes: string[] = [];
+  var my = ++run, last: any = null, i = item, notes: string[] = [], asked = false;
   if (at === undefined) at = i.live ? 0 : i.at !== undefined ? i.at : resumeOf(i);
   stop();
   busy(true);
@@ -132,6 +147,7 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
     var w = world(!!S.token, gateway());
     // a film with sound this screen cannot decode would play silently, so its make-up is asked first
     if (w.gw && !i.live && !about && /^https?:/.test(urls[0]) && kindOf(urls[0]) !== "hls") {
+      asked = true;
       about = await fetch(gwUrl("/probe", urls[0])).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; });
       if (my !== run) return;
     }
@@ -140,14 +156,21 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
     if (only && urls.indexOf(only.url) < 0) only = { url: urls[0], kind: only.kind, how: only.how }; // portal links are new each time
     var steps = only ? [only] : plan(urls, i.live, force || S.settings.player, w, audioOk);
     if (!only) {
-      var left = steps.filter(function (x) { return !bad[x.how + x.kind + kindOf(x.url)]; });
-      left = left.filter(function (x) { return !slow[x.how + x.kind + kindOf(x.url)]; }).concat(left.filter(function (x) { return slow[x.how + x.kind + kindOf(x.url)]; }));
+      var left = steps.filter(function (x) { return !bad[way(x)]; });
+      left = left.filter(function (x) { return !slow[way(x)]; }).concat(left.filter(function (x) { return slow[way(x)]; }));
       if (left.length) steps = left; else if (steps.length) { bad = {}; throw new Error(L("все способы испробованы", "every way was tried", "alle Wege versucht")); }
     }
     if (!steps.length) throw new NetError("need_login");
+    var spent = !!asked;
     for (var n = 0; n < steps.length; n++) {
       var p = steps[n];
       try {
+        if (spent && !i.live && i.src.type === "stalker" && i.cmd) {
+          // the token in a portal link lives for a moment or for one opening: each attempt gets its own
+          p = { url: (await addresses(i))[0], kind: p.kind, how: p.how };
+          if (my !== run) return;
+        }
+        spent = true;
         base = 0; total = 0;
         var url = p.url;
         if (p.how === "pass" || p.how === "cf") url = await relay(p.url, true);
@@ -207,7 +230,7 @@ function begin(i: Item, skip: number, quiet: boolean): void {
 /** This way opens the stream but cannot show it: never again for this title. */
 function useless(m: string): boolean {
   if (!step0 || (eng && eng.own) || Math.abs((v.currentTime || 0) - firstT) > 3) return false;
-  bad[step0.how + step0.kind + kindOf(step0.url)] = slow[step0.how + step0.kind + kindOf(step0.url)] = true;
+  bad[way(step0)] = slow[way(step0)] = true;
   report("dropped " + step0.how + "/" + step0.kind + ": " + m);
   return true;
 }
@@ -278,11 +301,17 @@ export function play(): void {
 /** Picture without sound: this screen does not know the track, so our server repacks it as AAC. */
 var mute = 0;
 function deaf(): void {
-  if (!eng || eng.own || converted() || !gateway() || item.live || !about || v.muted || v.paused) return;
+  if (!eng || eng.own || converted() || !gateway() || (!item.live && !about) || v.muted || v.paused) return;
   var a = (v as any).webkitAudioDecodedByteCount, p = (v as any).webkitVideoDecodedByteCount;
-  if (a === undefined || !(p > 0) || !about.streams.some(function (x) { return x.kind === "audio"; })) return;
+  if (a === undefined || !(p > 0) || (about && !about.streams.some(function (x) { return x.kind === "audio"; }))) return;
   if (a > 0) { mute = 0; return; }
-  if (++mute > 6) { mute = 0; report("no sound " + about.streams.map(function (x) { return x.codec; }).join(",")); again(now(), true); }
+  if (++mute > 6 && item.live) {
+    mute = 0;
+    if (!step0) return;
+    bad[way(step0)] = slow[way(step0)] = true;
+    report("no sound live " + step0.how + "/" + step0.kind);
+    start("");
+  } else if (mute > 6 && about) { mute = 0; report("no sound " + about.streams.map(function (x) { return x.codec; }).join(",")); again(now(), true); }
 }
 /** A picture that should move but does not: step over a gap, press play again, and at last reconnect. */
 function watchdog(): void {

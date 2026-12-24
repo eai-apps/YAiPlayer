@@ -70,7 +70,9 @@ test("sign in: playlists, favourites, portal and streams come through the relay"
   await id(page, "nav-series").click(); await id(page, "v-0").click(); await expect(id(page, "e-41")).toContainText("Пилот");
   await id(page, "src").click(); await id(page, "opt-1").click();
   await id(page, "nav-tv").click(); await expect(id(page, "c-0")).toContainText("Портал 7");
-  await id(page, "c-0").click(); await playing(page);
+  await id(page, "c-0").click(); await playing(page); await leave(page);
+  await id(page, "nav-movies").click(); await expect(id(page, "v-0")).toContainText("Фильм с портала"); // its link opens only once
+  await id(page, "v-0").click(); await id(page, "t-play").click(); await playing(page);
 });
 
 test("sign in with a phone code", async ({ page, request }) => {
@@ -158,8 +160,30 @@ test.describe("Samsung TV", () => {
     await expect.poll(() => sound(page)).toBeGreaterThan(1000);
     await leave(page);
     await id(page, "c-1").click(); await playing(page);
-    await expect.poll(() => page.evaluate(() => document.querySelector("video")!.currentTime), { timeout: 40000 }).toBeGreaterThan(20);
+    // the line is cut every 10 s; the screen connects again, so its clock may restart: count the seconds that really played
+    let played = 0, before = 0, gap = 0, worst = 0;
+    for (let i = 0; i < 64; i++) {
+      await page.waitForTimeout(500);
+      const t = await page.evaluate(() => { const v = document.querySelector("video"); return v ? v.currentTime : 0; });
+      const d = t - before; before = t;
+      if (d > 0.1 && d < 3) { played += d; gap = 0; } else worst = Math.max(worst, ++gap);
+    }
+    console.log("played", played.toFixed(1), "of 32 s, longest stop", worst / 2, "s");
+    expect(played).toBeGreaterThan(18); expect(worst).toBeLessThan(14);
     await expect(page.locator(".err.dlg")).toHaveCount(0);
+  });
+  test("our server repacks nothing when the TV or Astra can do it", async ({ page }) => {
+    const packed: string[] = []; page.on("request", (r) => { if (/\/(start|ts)\?/.test(r.url())) packed.push(r.url()); });
+    await enterTv(page);
+    await page.goto(T + "#/add"); await page.reload();
+    await type(page, "a-url", "http://iptv.test/astra.m3u"); await id(page, "a-save").click();
+    for (const c of ["c-3", "c-4"]) {
+      await id(page, c).click(); await playing(page);
+      await page.waitForTimeout(6000); // longer than the check for missing sound
+      expect(await sound(page)).toBeGreaterThan(1000);
+      await leave(page);
+    }
+    expect(packed).toEqual([]);
   });
   test("an MKV film with AC3 plays, seeks and changes the sound track", async ({ page }) => {
     await enterTv(page);
@@ -170,6 +194,7 @@ test.describe("Samsung TV", () => {
     await expect.poll(async () => (await page.locator(".p-time").textContent())!.split(" ")[0], { timeout: 20000 }).toMatch(/^2:0[4-9]/);
     await id(page, "p-audio").click(); await expect(page.locator(".opt")).toHaveCount(2); await id(page, "opt-1").click();
     await expect.poll(async () => (await page.locator(".p-time").textContent())!.split(" ")[0], { timeout: 20000 }).toMatch(/^2:(0[8-9]|[1-5])/);
+    await page.mouse.move(400, 300); await page.mouse.move(500, 320); // the buttons may have hidden by now
     await id(page, "p-play").click(); await leave(page);
     await expect(id(page, "t-play")).toContainText("Продолжить");
   });

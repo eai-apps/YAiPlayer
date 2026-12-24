@@ -31,6 +31,12 @@ export function hasAvplay(): boolean { var w = (window as any).webapis; return !
 export function nativeHls(): boolean { return !!document.createElement("video").canPlayType("application/vnd.apple.mpegurl"); }
 export function isTv(): boolean { return /tizen|web0?s|smart-?tv|hbbtv|netcast|viera|vidaa/i.test(navigator.userAgent); }
 
+/** Astra gives the same channel as HLS too, if its owner has switched that on: /play/<id> and /play/<id>/index.m3u8. */
+export function astraHls(url: string): string {
+  var m = /^(https?:\/\/[^\/]+\/play\/[^\/?#.]+)\/?(\?[^#]*)?$/i.exec(url);
+  return m ? m[1] + "/index.m3u8" + (m[2] || "") : "";
+}
+
 /** Sound formats this screen can play: inside its own player, or through MSE. */
 export function sounds(kind: Kind): string[] {
   var v = document.createElement("video"), M = (window as any).MediaSource, own = kind === "native" || kind === "avplay";
@@ -53,8 +59,8 @@ export function world(token: boolean, gw: boolean): World {
 }
 
 /**
- * What to try and in which order. A TV page plays HLS and plain files, but not an endless MPEG-TS (Astra),
- * so there it goes straight to the repacked stream instead of waiting for attempts that cannot work.
+ * What to try and in which order. The screen does the work wherever it can: our server only hands the bytes on
+ * ("pass"), and repacks ("hls", "ts") as the last resort, because it is a small one.
  */
 export function plan(urls: string[], live: boolean, choice: string, w: World, audioOk: boolean): Step[] {
   var out: Step[] = [];
@@ -78,8 +84,8 @@ export function plan(urls: string[], live: boolean, choice: string, w: World, au
       if (abs) { add("dash", "pass"); add("dash", "cf"); }
     } else if (k === "file") {
       if (audioOk) { add("native", "direct"); if (abs) { add("native", "pass"); add("native", "cf"); } }
-    } else if (!w.tv) {
-      add("ts", "direct");
+    } else {
+      if (!w.tv) add("ts", "direct");
       if (abs) { if (audioOk) add("ts", "pass"); add("ts", "cf"); }
     }
     if (abs && k !== "dash") {
@@ -87,7 +93,6 @@ export function plan(urls: string[], live: boolean, choice: string, w: World, au
       if (live && w.tv && w.hls) { add("native", "hls"); add("ts", "ts"); add("hls", "hls"); }
       else { add("ts", "ts"); add(w.tv && w.hls ? "native" : "hls", "hls"); }
     }
-    if (k === "ts" && w.tv && abs) { add("ts", "pass"); add("ts", "cf"); }
   });
   if (choice && choice !== "auto") {
     var first = out.filter(function (s) { return s.kind === choice; });
