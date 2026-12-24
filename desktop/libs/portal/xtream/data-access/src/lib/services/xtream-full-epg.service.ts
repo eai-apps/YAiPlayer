@@ -1,5 +1,7 @@
 import { inject, Injectable } from '@angular/core';
-import { RuntimeCapabilitiesService, SettingsStore } from '@iptvnator/services';
+import { RuntimeCapabilitiesService, SettingsStore,
+    yaiEpgBridge,
+} from '@iptvnator/services';
 import {
     buildXtreamEpgMappingKey,
     EpgItem,
@@ -34,7 +36,7 @@ export class XtreamFullEpgService {
         let manualEpgMapping = false;
         if (this.runtime.supportsEpgMapping && id) {
             try {
-                const mapping = await window.electron?.getEpgMapping?.(
+                const mapping = await yaiEpgBridge()?.getEpgMapping?.(
                     buildXtreamEpgMappingKey(id, streamId)
                 );
                 const mappedId = mapping?.epgChannelId?.trim();

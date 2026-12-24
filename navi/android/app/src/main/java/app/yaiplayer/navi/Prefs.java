@@ -84,11 +84,16 @@ public class Prefs {
     }
 
     public String playerEngine() {
-        return "mpv".equals(prefs.getString("player_engine", "exo")) ? "mpv" : "exo";
+        return engineOf(prefs.getString("player_engine", "exo"));
     }
 
     public void setPlayerEngine(String engine) {
-        prefs.edit().putString("player_engine", "mpv".equals(engine) ? "mpv" : "exo").apply();
+        prefs.edit().putString("player_engine", engineOf(engine)).apply();
+    }
+
+    /** exo, mpv: that player first, the other one when it cannot. exo_only, mpv_only: no other one. */
+    private static String engineOf(String name) {
+        return "mpv".equals(name) || "exo_only".equals(name) || "mpv_only".equals(name) ? name : "exo";
     }
 
     public void setNativePlayback(boolean enabled) {

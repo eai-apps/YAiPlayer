@@ -1,3 +1,5 @@
+import { yaiEpgBridge } from './shell-epg-bridge';
+
 /**
  * YAiPlayer: how deep the providers' archives go, reported to the desktop
  * process so the programme guide is kept exactly that far back ("Авто" in
@@ -19,11 +21,7 @@ function read(): Record<string, number> {
 
 export function reportEpgArchiveDepth(sourceKey: string, days: number): void {
     if (!sourceKey || typeof window === 'undefined') return;
-    const bridge = (
-        window as unknown as {
-            electron?: { yaiEpgWindow?: (command: { autoDaysBack: number }) => Promise<unknown> };
-        }
-    ).electron?.yaiEpgWindow;
+    const bridge = yaiEpgBridge()?.yaiEpgWindow;
     if (typeof bridge !== 'function') return;
     const depth = Math.max(0, Math.min(14, Math.ceil(Number(days) || 0)));
     const all = read();

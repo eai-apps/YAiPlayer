@@ -69,6 +69,7 @@ public final class NativePlayerActivity extends Activity {
     private boolean hls;
     private boolean autoplay = true;
     private boolean failed;
+    private boolean switchEngine;
     private String zap;
     private int liveRetries;
     private long playingSince;
@@ -117,6 +118,7 @@ public final class NativePlayerActivity extends Activity {
         if (audibleVolume == 0f) audibleVolume = 0.5f;
         live = getIntent().getBooleanExtra("live", false);
         controls.setTitle(getIntent().getStringExtra("title"), live, this::changeChannel);
+        controls.setSwitch(getCallingActivity() == null ? null : this::switchEngine);
         hls = getIntent().getBooleanExtra("hls", false);
         seedCaptions = getIntent().getBooleanExtra("captions", false);
         position = live ? 0 : getIntent().getLongExtra("position", 0);
@@ -426,6 +428,14 @@ public final class NativePlayerActivity extends Activity {
         else showError();
     }
 
+    /** The viewer wants the same stream in the other player. */
+    private void switchEngine() {
+        if (isFinishing()) return;
+        switchEngine = true;
+        finish();
+        overridePendingTransition(0, 0);
+    }
+
     /** Channel up or down: the page knows the list, so it opens the next channel. */
     private void changeChannel(String direction) {
         if (!live || isFinishing()) return;
@@ -593,7 +603,7 @@ public final class NativePlayerActivity extends Activity {
             .putExtra("duration", savePosition ? duration : 0)
             .putExtra("played", playedMs()).putExtra("started", started)
             .putExtra("ended", completed || (live && ended)).putExtra("failed", failed)
-            .putExtra("zap", zap);
+            .putExtra("zap", zap).putExtra("switchEngine", switchEngine);
     }
 
     private long playedMs() {

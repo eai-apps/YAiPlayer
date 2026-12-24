@@ -144,7 +144,7 @@ public class HttpFetcher {
         boolean initialResponded;
     }
 
-    protected static final class Cancellation {
+    public static final class Cancellation {
         private Runnable abort;
         private volatile boolean cancelled;
 
@@ -157,7 +157,7 @@ public class HttpFetcher {
             abort = null;
         }
 
-        void cancel() {
+        public void cancel() {
             Runnable current;
             synchronized (this) {
                 cancelled = true;
@@ -166,7 +166,7 @@ public class HttpFetcher {
             if (current != null) current.run();
         }
 
-        void check() throws ProviderException {
+        public void check() throws ProviderException {
             if (cancelled) throw new ProviderException(409, "Playlist download cancelled");
         }
     }
@@ -178,10 +178,25 @@ public class HttpFetcher {
     Result get(String url, Map<String, String> headers, int timeoutMs, Cancellation cancellation) throws ProviderException {
         RequestProgress progress = new RequestProgress();
         try {
-            return fetch(url, headers, timeoutMs, progress, cancellation);
+            return fetch(url, headers, timeoutMs, progress, cancellation, null);
         } catch (ProviderException failure) {
             if (cancellation != null) cancellation.check();
             failure.initialResponded |= progress.initialResponded;
+            throw failure;
+        }
+    }
+
+    /** Reads a body that is too large to hold: a programme guide is parsed while it arrives. */
+    public interface BodyReader {
+        void read(InputStream body, long declaredLength) throws IOException;
+    }
+
+    public void stream(String url, Map<String, String> headers, int timeoutMs, Cancellation cancellation,
+                       BodyReader reader) throws ProviderException {
+        try {
+            fetch(url, headers, timeoutMs, new RequestProgress(), cancellation, reader);
+        } catch (ProviderException failure) {
+            if (cancellation != null) cancellation.check();
             throw failure;
         }
     }
@@ -246,7 +261,7 @@ public class HttpFetcher {
     }
 
     private Result fetch(String url, Map<String, String> headers, int timeoutMs, RequestProgress progress,
-                         Cancellation cancellation) throws ProviderException {
+                         Cancellation cancellation, BodyReader reader) throws ProviderException {
         Set<String> visited = new HashSet<String>();
         String current = url;
         for (int redirects = 0; ; redirects++) {
@@ -288,12 +303,21 @@ public class HttpFetcher {
                 String contentType = response.header("Content-Type");
                 // Declared size first: an oversized answer is refused before a byte of it is read.
                 long declared = response.contentLength();
-                if (declared > MAX_BODY_BYTES) throw tooLarge();
+                if (reader == null && declared > MAX_BODY_BYTES) throw tooLarge();
                 InputStream in = response.body();
                 String encoding = response.header("Content-Encoding");
                 encoding = encoding == null ? "" : encoding.toLowerCase(Locale.ROOT);
                 boolean gzip = encoding.contains("gzip");
                 boolean compressed = gzip || encoding.contains("deflate");
+                if (reader != null) {
+                    if (compressed) in = gzip ? new GZIPInputStream(in, 32 * 1024) : new InflaterInputStream(in);
+                    try {
+                        reader.read(in, compressed ? -1 : declared);
+                    } finally {
+                        in.close();
+                    }
+                    return new Result(status, "", contentType);
+                }
                 try {
                     EncodedBody wire = compressed ? new EncodedBody(in, declared) : null;
                     if (wire != null) in = gzip ? new GZIPInputStream(wire) : new InflaterInputStream(wire);

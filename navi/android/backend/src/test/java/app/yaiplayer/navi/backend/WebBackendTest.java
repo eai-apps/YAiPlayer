@@ -103,7 +103,7 @@ public class WebBackendTest {
         // server storage", so it keeps its data in the WebView (IndexedDB).
         assertEquals("no server storage", 404, Integer.valueOf(backend.handle("GET", "/v1/instance", null, null).status));
         assertEquals("no storage routes", 404, Integer.valueOf(backend.handle("GET", "/v1/playlists", null, null).status));
-        assertEquals("parse-xml unsupported", 501, Integer.valueOf(backend.handle("GET", "/parse-xml", query("targetId", "x"), null).status));
+        assertEquals("no guide without its database", 501, Integer.valueOf(backend.handle("POST", "/epg/fetchEpg", query(), "[[]]").status));
     }
 
     public void testProviderTargetsValidation() {

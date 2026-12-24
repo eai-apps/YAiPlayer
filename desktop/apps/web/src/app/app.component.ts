@@ -28,6 +28,7 @@ import {
     SettingsStore,
     EpgSourceSettingsService,
     yaiAccountBridge,
+    provideShellEpgDays,
 } from '@iptvnator/services';
 import {
     Language,
@@ -143,6 +144,11 @@ export class AppComponent implements OnInit {
             const size = this.settingsStore.coverSize?.() ?? 'medium';
             document.documentElement.dataset.coverSize = size;
         });
+
+        provideShellEpgDays(() => ({
+            daysBack: this.settingsStore.epgDaysBack?.(),
+            daysAhead: this.settingsStore.epgDaysAhead?.(),
+        }));
 
         if (this.runtime.isElectron) {
             document.addEventListener('keydown', (event) => {

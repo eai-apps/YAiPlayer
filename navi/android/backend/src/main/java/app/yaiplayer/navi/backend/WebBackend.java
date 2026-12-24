@@ -1,5 +1,7 @@
 package app.yaiplayer.navi.backend;
 
+import app.yaiplayer.navi.backend.epg.EpgService;
+
 import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.security.MessageDigest;
@@ -22,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *   POST /parse/cancel?requestId              -> Cancel a local M3U download
  *   GET  /xtream?targetId&...                -> { action, payload } | error body
  *   GET  /stalker?targetId&macAddress&token&serialNumber&... -> { action, payload } | error body
- *   GET  /parse-xml                          -> 501 (EPG is not part of the PWA)
+ *   POST /epg/{method}  [arguments]           -> { result } (XMLTV programme guide)
  * </pre>
  * Mirrors apps/web-backend/src/app/web-backend-app.ts: same JSON shapes,
  * same HTTP statuses, same "provider failure answered with 200 + error body"
@@ -81,9 +83,16 @@ public class WebBackend {
     private final Map<String, String> providerTargets = new ConcurrentHashMap<String, String>();
     private final PlaylistDownloads playlistDownloads = new PlaylistDownloads();
 
+    private final EpgService guide;
+
     public WebBackend(HttpFetcher fetcher, String runtimeBackendUrl) {
+        this(fetcher, runtimeBackendUrl, null);
+    }
+
+    public WebBackend(HttpFetcher fetcher, String runtimeBackendUrl, EpgService guide) {
         this.fetcher = fetcher;
         this.runtimeBackendUrl = runtimeBackendUrl;
+        this.guide = guide;
     }
 
     // ---------------------------------------------------------------- entry
@@ -121,8 +130,9 @@ public class WebBackend {
             playlistDownloads.cancel(id);
             return new Response(204, JSON_TYPE, new byte[0]);
         }
-        if ("GET".equals(method) && path.equals("/parse-xml")) {
-            return json(501, error("EPG (XMLTV) is not available in the TV shell", 501));
+        if (path.startsWith("/epg/")) {
+            if (guide == null || !"POST".equals(method)) return json(501, error("The programme guide is not available", 501));
+            return guide(path.substring("/epg/".length()), body);
         }
         if ("GET".equals(method) && path.equals("/xtream")) return xtream(query);
         if ("GET".equals(method) && path.equals("/stalker")) return stalker(query);
@@ -216,6 +226,26 @@ public class WebBackend {
             return json(500, error("Error, something went wrong", 500));
         }
         return new Response(200, JSON_TYPE, record);
+    }
+
+    private Response guide(String name, String body) {
+        Object arguments;
+        try {
+            arguments = Json.parse(body == null ? "[]" : body);
+        } catch (RuntimeException e) {
+            return json(400, error("Invalid arguments", 400));
+        }
+        if (!(arguments instanceof List)) return json(400, error("Invalid arguments", 400));
+        try {
+            Map<String, Object> out = Json.object();
+            out.put("result", guide.call(name, (List<?>) arguments));
+            return json(200, out);
+        } catch (EpgService.UnknownMethod e) {
+            return json(404, error("Not found", 404));
+        } catch (RuntimeException e) {
+            System.err.println(DiagnosticRedactor.stackTrace(e));
+            return json(500, error("The programme guide could not be read", 500));
+        }
     }
 
     private Response xtream(Map<String, String> query) {

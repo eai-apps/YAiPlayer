@@ -4,8 +4,13 @@
     <string name="settings_title">YAiPlayer Navi</string>
     <string name="loading">YAiPlayer Navi wird geladen…</string>
     <string name="player_engine_title">Player</string>
-    <string name="player_engine_exo">ExoPlayer</string>
-    <string name="player_engine_mpv">MPV</string>
+    <string name="player_engine_exo">Zuerst ExoPlayer (empfohlen)</string>
+    <string name="player_engine_mpv">Zuerst MPV</string>
+    <string name="player_engine_exo_only">Nur ExoPlayer</string>
+    <string name="player_engine_mpv_only">Nur MPV</string>
+    <string name="switch_to_mpv">In MPV öffnen</string>
+    <string name="switch_to_exo">In ExoPlayer öffnen</string>
+    <string name="track_off">aus</string>
     <string name="update_check">Nach Update suchen</string>
     <string name="update_title">Version %1$s ist verfügbar</string>
     <string name="update_action">Aktualisieren</string>

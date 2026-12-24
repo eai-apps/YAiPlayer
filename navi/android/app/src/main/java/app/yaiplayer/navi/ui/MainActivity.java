@@ -500,7 +500,7 @@ public class MainActivity extends ComponentActivity {
         if (server != null) {
             if (loadedConnection.isEmpty() && ShellApp.onFallbackPort()) toast(getString(R.string.port_fallback, prefs.serverPort(), server.port()));
             // The design follows the layout the viewer chose, not only the hardware.
-            server.setBoot(versionName(), loadedLayoutWidth != ShellSite.DEVICE_VIEWPORT ? "tv" : "phone");
+            server.setBoot(versionName(), loadedLayoutWidth != ShellSite.DEVICE_VIEWPORT ? "tv" : "phone", prefs.playerEngine());
             server.setLayoutWidth(loadedLayoutWidth);
             server.setScreenWidth(loadedScreenWidth);
         }
@@ -1008,9 +1008,10 @@ public class MainActivity extends ComponentActivity {
 
     private Intent playbackIntent(String id, Object payload) {
         if (!prefs.nativePlayback() || !resumed || !pageReady || nativePlaybackId != null) return null;
-        // ExoPlayer first. MPV when the viewer chose it, or when the page asks for it after ExoPlayer failed.
-        boolean second = payload instanceof java.util.Map<?, ?> && "mpv".equals(((java.util.Map<?, ?>) payload).get("engine"));
-        if (second || "mpv".equals(prefs.playerEngine())) return mpvIntent(id, payload);
+        // The page asks for the other player after a failure or when the viewer switched; the setting decides otherwise.
+        Object asked = payload instanceof java.util.Map<?, ?> ? ((java.util.Map<?, ?>) payload).get("engine") : null;
+        String engine = asked instanceof String ? (String) asked : prefs.playerEngine();
+        if (engine.startsWith("mpv")) return mpvIntent(id, payload);
         return NativePlaybackRequest.toIntent(this, payload);
     }
 
@@ -1030,6 +1031,11 @@ public class MainActivity extends ComponentActivity {
             Boolean.TRUE.equals(request.get("live")));
     }
 
+    void setPlayerEngine(String engine) {
+        prefs.setPlayerEngine(engine);
+        ShellApp.setPlayerEngine(prefs.playerEngine());
+    }
+
     void openMpv(String url, String title) {
         if (url == null || (!url.startsWith("http://") && !url.startsWith("https://"))) return;
         startActivity(MpvPlayerActivity.intent(this, java.util.UUID.randomUUID().toString(), url, title, null, 0, false));
@@ -1043,6 +1049,7 @@ public class MainActivity extends ComponentActivity {
             + ",started:" + result.getBooleanExtra("started", false)
             + ",ended:" + result.getBooleanExtra("ended", false)
             + ",failed:" + result.getBooleanExtra("failed", false)
+            + (result.getBooleanExtra("switchEngine", false) ? ",switchEngine:true" : "")
             + ("up".equals(result.getStringExtra("zap")) ? ",zap:'up'" : "")
             + ("down".equals(result.getStringExtra("zap")) ? ",zap:'down'" : "") + "}";
         js("window.dispatchEvent(new CustomEvent('yaiplayer:android-playback-result',{detail:{id:"
@@ -1402,6 +1409,9 @@ public class MainActivity extends ComponentActivity {
         acceptSettingsPairing(getIntent());
         resumed = true;
         updatePresentation();
+        // The device settings may have changed it.
+        ShellApp.setPlayerEngine(prefs.playerEngine());
+        if (webView != null && pageReady && !loadsRemotePage()) js("window.__NAVI_ENGINE__='" + prefs.playerEngine() + "'");
         if (webView == null) {
             if (!webViewUnavailable) recreate(); // the renderer died while we were in the background
             return;

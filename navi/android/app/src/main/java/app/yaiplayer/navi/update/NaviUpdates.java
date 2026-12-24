@@ -51,12 +51,17 @@ public final class NaviUpdates {
     private NaviUpdates() {}
 
     public static void schedule(Activity activity) {
+        // What the last update left behind: the file is as large as the app.
+        File old = new File(activity.getCacheDir(), NaviConfig.APK_FILE_NAME);
+        if (!busy && old.exists()) old.delete();
         MAIN.postDelayed(() -> check(activity, false), 8000);
     }
 
     /** Back from the "allow installs" screen: go on with the update the viewer already accepted. */
     public static void resumed(Activity activity) {
         Manifest manifest = waitingForPermission;
+        // A box is seldom restarted: look again when the viewer comes back to the app.
+        if (manifest == null) check(activity, false);
         if (manifest == null || !canInstall(activity)) return;
         waitingForPermission = null;
         download(activity, manifest);
@@ -245,10 +250,13 @@ public final class NaviUpdates {
     }
 
     static Manifest fetchManifest(Activity activity) throws Exception {
-        Request request = new Request.Builder().url(NaviConfig.UPDATE_MANIFEST_URL).build();
+        // The app's own private setting; only the update check on the emulator writes it.
+        String url = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString("manifest", NaviConfig.UPDATE_MANIFEST_URL);
+        Request request = new Request.Builder().url(url).build();
         try (Response response = HTTP.newCall(request).execute()) {
             if (!response.isSuccessful() || response.body() == null) throw new IOException("manifest");
-            return parse(response.body().string(), NaviConfig.UPDATE_MANIFEST_URL, activity);
+            return parse(response.body().string(), url, activity);
         }
     }
 

@@ -1,7 +1,10 @@
 import app.yaiplayer.navi.backend.HttpFetcher;
 import app.yaiplayer.navi.backend.ShellSite;
 import app.yaiplayer.navi.backend.WebBackend;
+import app.yaiplayer.navi.backend.epg.EpgService;
+import app.yaiplayer.navi.backend.epg.PipeSql;
 import com.sun.net.httpserver.HttpServer;
+import java.io.File;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
@@ -28,7 +31,9 @@ public class DevServer {
         }, "/api", width == 0 ? ShellSite.DEVICE_VIEWPORT : width);
         if (width != 0) site.setScreenWidth(Integer.parseInt(args[3]));
         site.setBoot("dev", width == 0 ? "phone" : "tv");
-        WebBackend backend = new WebBackend(new HttpFetcher(), "/api");
+        HttpFetcher fetcher = new HttpFetcher();
+        WebBackend backend = new WebBackend(fetcher, "/api", args.length < 5 ? null : new EpgService(
+            new PipeSql(new File(args[4]), new File(args[5])), fetcher, 1000));
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         server.setExecutor(Executors.newCachedThreadPool());
         server.createContext("/", exchange -> {

@@ -9,6 +9,7 @@ import app.yaiplayer.navi.ShellApp;
 import app.yaiplayer.navi.backend.DiagnosticRedactor;
 import app.yaiplayer.navi.backend.ShellSite;
 import app.yaiplayer.navi.backend.WebBackend;
+import app.yaiplayer.navi.backend.epg.EpgService;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -37,8 +38,12 @@ public final class TvShellServer extends NanoHTTPD {
     private final ShellSite site;
     private final WebBackend backend;
     private final int port;
+    /** One per process: two services would write one database. */
+    private static EpgService guide;
     /** Same bound as the upstream web backend (express.json limit 16kb): only tiny JSON bodies are legitimate. */
     private static final long MAX_API_BODY_BYTES = 16 * 1024;
+    /** The guide is asked for whole channel lists. */
+    private static final long MAX_GUIDE_BODY_BYTES = 1024 * 1024;
     private static final Charset UTF8 = Charset.forName("UTF-8");
 
     public TvShellServer(Context context, Prefs prefs, int port) {
@@ -51,7 +56,8 @@ public final class TvShellServer extends NanoHTTPD {
                 return readAsset(relativePath);
             }
         }, "/api", prefs.useTvLayout(context) ? prefs.layoutWidth() : ShellSite.DEVICE_VIEWPORT);
-        this.backend = new WebBackend(new AndroidHttpFetcher(), "/api");
+        AndroidHttpFetcher fetcher = new AndroidHttpFetcher();
+        this.backend = new WebBackend(fetcher, "/api", guide(context.getApplicationContext(), fetcher));
         setAsyncRunner(new DefaultAsyncRunner() {
             @Override
             public void exec(ClientHandler handler) {
@@ -67,6 +73,18 @@ public final class TvShellServer extends NanoHTTPD {
                 }
             }
         });
+    }
+
+    /** Without a guide database (full or broken storage) the player still works, only the guide is missing. */
+    private static synchronized EpgService guide(Context context, AndroidHttpFetcher fetcher) {
+        if (guide == null) {
+            try {
+                guide = new EpgService(new AndroidEpgSql(context), fetcher, 12_000);
+            } catch (RuntimeException e) {
+                Log.e(ShellApp.TAG, "programme guide is unavailable: " + DiagnosticRedactor.redact(e.toString()));
+            }
+        }
+        return guide;
     }
 
     /** NanoHTTPD's client thread catches Exception only; an Error there would take the whole app down. */
@@ -105,8 +123,13 @@ public final class TvShellServer extends NanoHTTPD {
         site.setScreenWidth(cssWidth);
     }
 
-    public void setBoot(String versionName, String deviceKind) {
+    public void setBoot(String versionName, String deviceKind, String playerEngine) {
         site.setBoot(versionName, deviceKind);
+        site.setPlayerEngine(playerEngine);
+    }
+
+    public void setPlayerEngine(String engine) {
+        site.setPlayerEngine(engine);
     }
 
     public android.webkit.WebResourceResponse bundledResource(String path) {
@@ -190,7 +213,13 @@ public final class TvShellServer extends NanoHTTPD {
                     if (declared < 0) {
                         return close(error(Response.Status.BAD_REQUEST, "invalid Content-Length"));
                     }
-                    if (declared > MAX_API_BODY_BYTES) {
+                    boolean guideCall = sub.startsWith("/epg/");
+                    // Only the shell's own page may start downloads through the guide.
+                    String origin = session.getHeaders().get("origin");
+                    if (guideCall && origin != null && !baseUrl().equals(origin + "/")) {
+                        return close(error(Response.Status.FORBIDDEN, "foreign origin"));
+                    }
+                    if (declared > (guideCall ? MAX_GUIDE_BODY_BYTES : MAX_API_BODY_BYTES)) {
                         return close(error(Response.Status.PAYLOAD_TOO_LARGE, "request body too large"));
                     }
                     // Not session.parseBody(): it spools any body of 1 KiB or more to a temp file and

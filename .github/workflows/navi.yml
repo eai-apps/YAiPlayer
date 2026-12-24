@@ -98,13 +98,15 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/arm/app-release.apk"
           ./gradlew --no-daemon :app:assembleRelease -PnaviAbis=x86_64
           cp app/build/outputs/apk/release/app-release.apk ../../emulator/navi-x86_64.apk
+          ./gradlew --no-daemon :app:assembleRelease -PnaviAbis=x86_64 -PnaviVersionCode=1000
+          cp app/build/outputs/apk/release/app-release.apk ../../emulator/navi-next.apk
           cp "$RUNNER_TEMP/arm/app-release.apk" app/build/outputs/apk/release/app-release.apk
 
       - name: Keep the emulator APK
         uses: actions/upload-artifact@v7
         with:
           name: navi-emulator-apk
-          path: emulator/navi-x86_64.apk
+          path: emulator/*.apk
           if-no-files-found: error
 
       - name: Pack the release files
@@ -178,7 +180,7 @@ jobs:
           profile: pixel_6
           ram-size: 4096M
           disable-animations: true
-          script: node navi/dev/android-e2e.mjs emulator/navi-x86_64.apk e2e-out
+          script: node navi/dev/android-e2e.mjs emulator/navi-x86_64.apk e2e-out emulator/navi-next.apk
 
       - name: Keep screenshots and the log
         if: always()
@@ -229,3 +231,51 @@ jobs:
             --prerelease --latest=false \
             --title "YAiPlayer Navi" \
             --notes "$notes"
+
+  # The previous published build updates itself from the address viewers use.
+  update:
+    needs: [build, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: desktop/.nvmrc
+
+      - name: Download the previous build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BETA: ${{ needs.build.outputs.beta }}
+        run: |
+          gh release download "navi-beta-$((BETA - 1))" --pattern '*.apk' --output previous.apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Update on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          script: node navi/dev/android-e2e.mjs previous.apk e2e-out published ${{ needs.build.outputs.version_code }}
+
+      - name: Keep screenshots and the log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: navi-update-check
+          path: |
+            e2e-out/*.png
+            e2e-out/*.txt
+            e2e-out/*.json

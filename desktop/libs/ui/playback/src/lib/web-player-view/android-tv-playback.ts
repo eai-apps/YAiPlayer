@@ -12,7 +12,7 @@ import {
     untracked,
     type WritableSignal,
 } from '@angular/core';
-import { ParentalLockService } from '@iptvnator/services';
+import { ParentalLockService, shellPlayerEngine } from '@iptvnator/services';
 import { sourceProfileName } from '@iptvnator/services/source-sync/connection';
 import { activePersonalScope } from '@iptvnator/services/profiles/active-scope';
 import {
@@ -80,7 +80,7 @@ export class AndroidTvPlayback {
     );
     /** Repeats the last launch in the second engine. Set by `open`. */
     private relaunch:
-        | ((engine: 'mpv', startTime: number) => void)
+        | ((engine: 'mpv' | 'exo', startTime: number) => void)
         | undefined;
 
     constructor(
@@ -146,9 +146,15 @@ export class AndroidTvPlayback {
                 onEnded: this.onEnded,
             },
             (failed, data) => {
-                if (failed.engine === 'mpv' || !this.relaunch) return false;
+                const engine = shellPlayerEngine();
+                const only = engine.endsWith('_only');
+                // One change by itself; the viewer may change as often as wanted.
+                if (!this.relaunch || (!data.switchEngine && (failed.engine || only)))
+                    return false;
+                const used =
+                    failed.engine ?? (engine.startsWith('mpv') ? 'mpv' : 'exo');
                 this.relaunch(
-                    'mpv',
+                    used === 'mpv' ? 'exo' : 'mpv',
                     failed.live ? 0 : (data.positionMs ?? 0) / 1000
                 );
                 return true;
@@ -205,7 +211,7 @@ export class AndroidTvPlayback {
         captions: boolean,
         surface: HTMLElement,
         fromRecovery = false,
-        engine?: 'mpv'
+        engine?: 'mpv' | 'exo'
     ): void {
         const window = this.window;
         const bridge = window?.TvShell;
@@ -260,7 +266,8 @@ export class AndroidTvPlayback {
                         startTime,
                         captions,
                         engine,
-                        fallback: engine !== 'mpv',
+                        fallback:
+                            !engine && !shellPlayerEngine().endsWith('_only'),
                     });
                     if (message.length > 64 * 1024) {
                         this.handleUnavailable();
@@ -335,7 +342,7 @@ export class AndroidTvPlayback {
         live: boolean,
         fromRecovery: boolean,
         refresh?: 'native' | 'web',
-        engine?: 'mpv'
+        engine?: 'mpv' | 'exo'
     ) {
         const session = {
             id: createRandomId(),

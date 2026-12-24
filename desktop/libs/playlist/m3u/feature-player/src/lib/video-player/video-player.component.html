@@ -262,6 +262,18 @@
                 </div>
             </div>
         }
+    } @else if (guideOpen()) {
+        <div class="video-player guide-dock--external">
+            <app-epg-guide-now-playing
+                [channelName]="''"
+                [program]="null"
+                [offsetMinutes]="epgOffsetMinutes()"
+                [collapsed]="true"
+                [collapsible]="false"
+                (closeRequested)="closeGuide()"
+            />
+        </div>
+        <app-epg-guide class="epg-guide-host" (close)="closeGuide()" />
     } @else if (isSidebarCollapsed()) {
         <app-channel-list-hidden-state (restore)="toggleSidebar()" />
     } @else {

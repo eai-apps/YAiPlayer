@@ -1,11 +1,14 @@
 // Runs the built APK on an emulator the way a viewer does and fails on the first thing that does not work.
-// usage: node android-e2e.mjs <apk> <out folder>
+// usage: node android-e2e.mjs <apk> <out folder> <next apk>            everything, then the update to <next apk>
+//        node android-e2e.mjs <old apk> <out folder> published <code>  only the update from the published address
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { createReadStream, existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const [apk, out] = process.argv.slice(2);
+const [apk, out, next, publishedCode] = process.argv.slice(2);
+const published = next === 'published';
 const PKG = 'app.yaiplayer.navi';
 const MAIN = `${PKG}/.ui.MainActivity`;
 const media = join(out, 'media');
@@ -81,10 +84,18 @@ const hls = spawn('ffmpeg', ['-loglevel', 'error', '-re', ...pattern(440), ...x2
 spawnSync('ffmpeg', ['-loglevel', 'error', '-y', ...pattern(660), '-t', '90', '-c:v', 'wmv2', '-c:a', 'wmav2', join(media, 'film.wmv')], { stdio: 'inherit' });
 spawnSync('ffmpeg', ['-loglevel', 'error', '-y', ...pattern(550), '-t', '60', ...x264, '-c:a', 'ac3', '-f', 'mpegts', join(media, 'loop.ts')], { stdio: 'inherit' });
 const names = ['Канал HLS', 'Канал TS', 'Канал WMV'];
-const playlist = ['#EXTM3U',
-    `#EXTINF:-1 group-title="Тест",${names[0]}`, 'http://10.0.2.2:18090/live.m3u8',
-    `#EXTINF:-1 group-title="Тест",${names[1]}`, 'http://10.0.2.2:18090/ts',
-    `#EXTINF:-1 group-title="Тест",${names[2]}`, 'http://10.0.2.2:18090/film.wmv', ''].join('\n');
+const nowOn = 'Проверка эфира';
+const stamp = (ms) => `${new Date(ms).toISOString().replace(/[-:T]/g, '').slice(0, 14)} +0000`;
+writeFileSync(join(media, 'guide.xml'), `<?xml version="1.0" encoding="UTF-8"?><tv>${names.map((name, i) => `<channel id="c${i}"><display-name>${name}</display-name></channel>`).join('')}${names.map((_, i) =>
+    [-3, -1, 1, 3].map((h) => `<programme start="${stamp(Date.now() + h * 3600_000)}" stop="${stamp(Date.now() + (h + 2) * 3600_000)}" channel="c${i}"><title>${h === -1 ? nowOn : `Другая передача ${h}`}</title></programme>`).join('')).join('')}</tv>`);
+const row = (i, path) => [`#EXTINF:-1 tvg-id="c${i}" group-title="Тест",${names[i]}`, `http://10.0.2.2:18090/${path}`];
+const playlist = ['#EXTM3U url-tvg="http://10.0.2.2:18090/guide.xml"', ...row(0, 'live.m3u8'), ...row(1, 'ts'), ...row(2, 'film.wmv'), ''].join('\n');
+if (next && !published) {
+    copyFileSync(next, join(media, 'YAiPlayer-Navi.apk'));
+    const bytes = readFileSync(next);
+    writeFileSync(join(media, 'navi-latest.json'), JSON.stringify({ versionName: 'next', versionCode: 1000, file: 'YAiPlayer-Navi.apk',
+        sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length, added: ['Проверка'], fixed: [] }));
+}
 const requests = [];
 const server = createServer((request, response) => {
     const path = new URL(request.url, 'http://x').pathname;
@@ -98,7 +109,7 @@ const server = createServer((request, response) => {
         return undefined;
     }
     const file = join(media, path.slice(1));
-    if (!/^\/[\w.]+$/.test(path) || !existsSync(file)) return response.writeHead(404).end();
+    if (!/^\/[\w.-]+$/.test(path) || !existsSync(file)) return response.writeHead(404).end();
     const size = statSync(file).size;
     const range = /bytes=(\d+)-(\d*)/.exec(request.headers.range ?? '');
     const from = range ? Number(range[1]) : 0;
@@ -183,22 +194,64 @@ function clearNotices() {
     sh(`am force-stop ${owner}`);
     sh('sleep 2');
 }
+/** Taps what the screen of Android itself shows (not the page). */
+async function tap(pattern, what, ms = 40_000) {
+    await until(() => {
+        sh('uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true');
+        const node = [...sh('cat /sdcard/ui.xml').matchAll(/<node [^>]*>/g)].map(([tag]) => tag).find((tag) =>
+            /enabled="true"/.test(tag) && pattern.test(/ text="([^"]*)"/.exec(tag)?.[1] ?? ''));
+        const at = node && /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(node);
+        if (!at) return false;
+        const [x0, y0, x1, y1] = at.slice(1).map(Number);
+        sh(`input tap ${(x0 + x1) >> 1} ${(y0 + y1) >> 1}`);
+        return true;
+    }, what, ms);
+}
+const installedCode = () => Number(/versionCode=(\d+)/.exec(sh(`dumpsys package ${PKG}`))?.[1]);
+async function addPlaylist() {
+    await press('Add source').catch(() => press('Добавить источник'));
+    await until(() => page(`!!document.querySelector('mat-dialog-container input[type=url]')`), 'address field');
+    await page(`(() => { const f = document.querySelector('mat-dialog-container input[type=url]'); f.focus(); f.value = 'http://10.0.2.2:18090/list.m3u'; f.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await wait(500);
+    shot('форма');
+    await press('Add source', 'mat-dialog-container').catch(() => press('Добавить источник', 'mat-dialog-container'));
+    await until(() => page(`document.body.innerText.includes('${names[1]}')`), 'channels');
+}
+/** The app finds the new version by itself, downloads it, Android installs it, the viewer's playlist is still there. */
+async function updateItself(code) {
+    const before = installedCode();
+    sh(`appops set ${PKG} REQUEST_INSTALL_PACKAGES allow`);
+    preferences({ checkedAt: 0, ...(published ? {} : { manifest: 'http://10.0.2.2:18090/navi-latest.json' }) }, 'navi-update');
+    sh(`am start -W -n ${MAIN}`);
+    await tap(/^(Update|Обновить|Install|Установить)$/i, 'the offer of the new version', 90_000);
+    await until(async () => {
+        if (installedCode() === code) return true;
+        // Android's own question, when it asks one.
+        if (/packageinstaller/i.test(sh('dumpsys window | grep mCurrentFocus'))) await tap(/^(Update|Install|Обновить|Установить)$/i, 'the question of Android', 3000).catch(() => {});
+        return false;
+    }, 'the new version is installed', 300_000);
+    await wait(3000);
+    preferences({ webDebug: true });
+    await start();
+    await until(() => page(`document.body.innerText.includes('list.m3u')`), 'the playlist after the update');
+    return `${before} → ${installedCode()}`;
+}
 const key = (code) => {
     clearNotices();
     sh(`input keyevent ${code}`);
 };
 
-function preferences(values) {
+function preferences(values, name = 'tvshell') {
     sh(`am force-stop ${PKG}`);
-    const file = `/data/data/${PKG}/shared_prefs/tvshell.xml`;
+    const file = `/data/data/${PKG}/shared_prefs/${name}.xml`;
     let xml = '';
     try {
         xml = sh(`cat ${file}`);
     } catch {
         /* first start */
     }
-    const rows = Object.entries(values).map(([name, value]) => typeof value === 'boolean'
-        ? `<boolean name="${name}" value="${value}" />` : `<string name="${name}">${value}</string>`);
+    const rows = Object.entries(values).map(([field, value]) => typeof value === 'boolean'
+        ? `<boolean name="${field}" value="${value}" />` : typeof value === 'number' ? `<long name="${field}" value="${value}" />` : `<string name="${field}">${value}</string>`);
     const kept = [...xml.matchAll(/^\s*<(?:int|boolean|string|long) name="([^"]+)".*$/gm)].filter((m) => !(m[1] in values)).map((m) => m[0].trim());
     writeFileSync(join(out, 'tvshell.xml'), `<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n${[...kept, ...rows].join('\n')}\n</map>\n`);
     adb('push', join(out, 'tvshell.xml'), '/data/local/tmp/tvshell.xml');
@@ -243,6 +296,10 @@ try {
         await start();
         return page('navigator.userAgent.match(/Chrome\\/[\\d.]+/)?.[0]');
     });
+    if (published) {
+        await step('плейлист по ссылке', addPlaylist);
+        await step(`обновление с опубликованного адреса`, () => updateItself(Number(publishedCode)));
+    } else {
     await step('страница не считает себя компьютером', async () => {
         const facts = await page('JSON.stringify([typeof window.electron, typeof window.yaiShellAccount, window.__NAVI_DEVICE_KIND__, window.__NAVI_VERSION__, window.yaiplayerAndroidPlaybackEnabled])');
         const [electron, account, kind, version, native] = JSON.parse(facts);
@@ -262,13 +319,10 @@ try {
         if (!status.pair?.code || !status.pair.qrDataUrl.startsWith('data:image/png')) throw new Error(JSON.stringify(status).slice(0, 300));
     });
     await step('плейлист по ссылке', async () => {
-        await press('Add source').catch(() => press('Добавить источник'));
-        await until(() => page(`!!document.querySelector('mat-dialog-container input[type=url]')`), 'address field');
-        await page(`(() => { const f = document.querySelector('mat-dialog-container input[type=url]'); f.focus(); f.value = 'http://10.0.2.2:18090/list.m3u'; f.dispatchEvent(new Event('input', { bubbles: true })); })()`);
-        await wait(500);
-        shot('форма');
-        await press('Add source', 'mat-dialog-container').catch(() => press('Добавить источник', 'mat-dialog-container'));
-        await until(() => page(`document.body.innerText.includes('${names[1]}')`), 'channels');
+        await addPlaylist();
+    });
+    await step('программа передач из плейлиста', async () => {
+        await until(() => page(`document.body.innerText.includes('${nowOn}')`), 'the programme on now', 90_000);
     });
     await step('канал HLS в ExoPlayer', async () => {
         await press(names[0]);
@@ -297,6 +351,30 @@ try {
         await inPlayer('MainActivity');
         await until(() => page(`document.body.innerText.includes('${names[2]}')`), 'list');
     });
+    await step('кнопка второго плеера', async () => {
+        await press(names[1]);
+        await inPlayer('NativePlayerActivity');
+        await playing();
+        key(23);
+        await tap(/^MPV$/, 'button MPV');
+        await inPlayer('MpvPlayerActivity');
+        await playing();
+        key(4);
+        await inPlayer('MainActivity');
+    });
+    await step('выбор плеера: сначала MPV', async () => {
+        await page(`window.TvShell.postMessage(JSON.stringify(['setPlayerEngine', 'mpv']))`);
+        await wait(700);
+        await press(names[0]);
+        await inPlayer('MpvPlayerActivity');
+        await playing();
+        key(4);
+        await inPlayer('MainActivity');
+        const kept = sh(`cat /data/data/${PKG}/shared_prefs/tvshell.xml`);
+        await page(`window.TvShell.postMessage(JSON.stringify(['setPlayerEngine', 'exo']))`);
+        await wait(700);
+        if (!/>mpv</.test(kept)) throw new Error('the choice is not stored');
+    });
     await step('формат не для ExoPlayer идёт в MPV', async () => {
         await press(names[2]);
         await inPlayer('MpvPlayerActivity');
@@ -311,6 +389,8 @@ try {
         sh(`am force-stop ${PKG}`);
         await start();
         await until(() => page(`document.body.innerText.includes('list.m3u')`), 'saved playlist');
+        await press('list.m3u').catch(() => {});
+        await until(() => page(`document.body.innerText.includes('${nowOn}')`), 'the stored guide');
     });
     await step('настройки устройства', async () => {
         await page(`window.TvShell.postMessage(JSON.stringify(['openSettings']))`);
@@ -336,6 +416,8 @@ try {
         if (seen.size < 3) throw new Error([...seen].join(' | '));
         return [...seen].join(' | ');
     });
+    if (next) await step('приложение обновляет себя само', () => updateItself(1000));
+    }
 } finally {
     hls.kill('SIGKILL');
     log.kill();

@@ -80,10 +80,10 @@ const nav = {
 
 /** Words the shared interface has no key for. English is the fallback of the other languages. */
 const words = {
-    'en.json': { OPENING: 'Opening…', FAILED: 'The stream did not start', LINK_FAILED: 'The provider gave no link', WATCH: 'Watch', RETRY: 'Try again', PAGE_PLAYER: 'Simple player', EXTERNAL: 'Another app', CLOSE: 'Close', TV_CODE_TITLE: 'Sign in a TV', TV_CODE_HINT: 'On the TV choose “Sign in with a code” and type here the code from its screen.', TV_CODE_CONFIRM: 'Confirm', TV_CODE_DONE: 'Done. The TV signs in within a few seconds.' },
-    'ru.json': { OPENING: 'Открываю…', FAILED: 'Поток не запустился', LINK_FAILED: 'Провайдер не дал ссылку', WATCH: 'Смотреть', RETRY: 'Повторить', PAGE_PLAYER: 'Простой плеер', EXTERNAL: 'Другое приложение', CLOSE: 'Закрыть', TV_CODE_TITLE: 'Войти на телевизоре', TV_CODE_HINT: 'На телевизоре нажмите «Войти по коду» и введите здесь код с его экрана.', TV_CODE_CONFIRM: 'Подтвердить', TV_CODE_DONE: 'Готово. Телевизор войдёт через несколько секунд.' },
-    'de.json': { OPENING: 'Wird geöffnet…', FAILED: 'Der Stream startet nicht', LINK_FAILED: 'Der Anbieter gab keinen Link', WATCH: 'Ansehen', RETRY: 'Erneut versuchen', PAGE_PLAYER: 'Einfacher Player', EXTERNAL: 'Andere App', CLOSE: 'Schließen', TV_CODE_TITLE: 'Am Fernseher anmelden', TV_CODE_HINT: 'Wähle am Fernseher „Mit Code anmelden“ und gib hier den Code vom Bildschirm ein.', TV_CODE_CONFIRM: 'Bestätigen', TV_CODE_DONE: 'Fertig. Der Fernseher meldet sich in wenigen Sekunden an.' },
-    'uk.json': { OPENING: 'Відкриваю…', FAILED: 'Потік не запустився', LINK_FAILED: 'Провайдер не дав посилання', WATCH: 'Дивитися', RETRY: 'Повторити', PAGE_PLAYER: 'Простий плеєр', EXTERNAL: 'Інший застосунок', CLOSE: 'Закрити', TV_CODE_TITLE: 'Увійти на телевізорі', TV_CODE_HINT: 'На телевізорі натисніть «Увійти за кодом» і введіть тут код з його екрана.', TV_CODE_CONFIRM: 'Підтвердити', TV_CODE_DONE: 'Готово. Телевізор увійде за кілька секунд.' },
+    'en.json': { OPENING: 'Opening…', FAILED: 'The stream did not start', LINK_FAILED: 'The provider gave no link', WATCH: 'Watch', RETRY: 'Try again', PAGE_PLAYER: 'Simple player', EXTERNAL: 'Another app', CLOSE: 'Close', ENGINE_TITLE: 'Player', ENGINE_HINT: 'Channels and films open in it. If it cannot play a stream, the other one tries.', ENGINE_exo: 'ExoPlayer first', ENGINE_mpv: 'MPV first', ENGINE_exo_only: 'Only ExoPlayer', ENGINE_mpv_only: 'Only MPV', TV_CODE_TITLE: 'Sign in a TV', TV_CODE_HINT: 'On the TV choose “Sign in with a code” and type here the code from its screen.', TV_CODE_CONFIRM: 'Confirm', TV_CODE_DONE: 'Done. The TV signs in within a few seconds.' },
+    'ru.json': { OPENING: 'Открываю…', FAILED: 'Поток не запустился', LINK_FAILED: 'Провайдер не дал ссылку', WATCH: 'Смотреть', RETRY: 'Повторить', PAGE_PLAYER: 'Простой плеер', EXTERNAL: 'Другое приложение', CLOSE: 'Закрыть', ENGINE_TITLE: 'Плеер', ENGINE_HINT: 'В нём открываются каналы и фильмы. Если он не справился с потоком, пробует второй.', ENGINE_exo: 'Сначала ExoPlayer', ENGINE_mpv: 'Сначала MPV', ENGINE_exo_only: 'Только ExoPlayer', ENGINE_mpv_only: 'Только MPV', TV_CODE_TITLE: 'Войти на телевизоре', TV_CODE_HINT: 'На телевизоре нажмите «Войти по коду» и введите здесь код с его экрана.', TV_CODE_CONFIRM: 'Подтвердить', TV_CODE_DONE: 'Готово. Телевизор войдёт через несколько секунд.' },
+    'de.json': { OPENING: 'Wird geöffnet…', FAILED: 'Der Stream startet nicht', LINK_FAILED: 'Der Anbieter gab keinen Link', WATCH: 'Ansehen', RETRY: 'Erneut versuchen', PAGE_PLAYER: 'Einfacher Player', EXTERNAL: 'Andere App', CLOSE: 'Schließen', ENGINE_TITLE: 'Player', ENGINE_HINT: 'Darin öffnen Sender und Filme. Kann er einen Stream nicht abspielen, versucht es der andere.', ENGINE_exo: 'Zuerst ExoPlayer', ENGINE_mpv: 'Zuerst MPV', ENGINE_exo_only: 'Nur ExoPlayer', ENGINE_mpv_only: 'Nur MPV', TV_CODE_TITLE: 'Am Fernseher anmelden', TV_CODE_HINT: 'Wähle am Fernseher „Mit Code anmelden“ und gib hier den Code vom Bildschirm ein.', TV_CODE_CONFIRM: 'Bestätigen', TV_CODE_DONE: 'Fertig. Der Fernseher meldet sich in wenigen Sekunden an.' },
+    'uk.json': { OPENING: 'Відкриваю…', FAILED: 'Потік не запустився', LINK_FAILED: 'Провайдер не дав посилання', WATCH: 'Дивитися', RETRY: 'Повторити', PAGE_PLAYER: 'Простий плеєр', EXTERNAL: 'Інший застосунок', CLOSE: 'Закрити', ENGINE_TITLE: 'Плеєр', ENGINE_HINT: 'У ньому відкриваються канали та фільми. Якщо він не впорався з потоком, пробує другий.', ENGINE_exo: 'Спочатку ExoPlayer', ENGINE_mpv: 'Спочатку MPV', ENGINE_exo_only: 'Лише ExoPlayer', ENGINE_mpv_only: 'Лише MPV', TV_CODE_TITLE: 'Увійти на телевізорі', TV_CODE_HINT: 'На телевізорі натисніть «Увійти за кодом» і введіть тут код з його екрана.', TV_CODE_CONFIRM: 'Підтвердити', TV_CODE_DONE: 'Готово. Телевізор увійде за кілька секунд.' },
 };
 
 const deviceWords = {
@@ -107,13 +107,6 @@ function patchNavigation(name, data) {
     if (data.HOME?.PLAYLISTS) data.HOME.PLAYLISTS.WELCOME_TITLE = words[9];
 }
 
-const epgNote = {
-    'en.json': 'The guide of Xtream and Stalker sources is loaded from the source itself.',
-    'ru.json': 'Телепрограмма источников Xtream и Stalker загружается из самого источника.',
-    'de.json': 'Das Programm von Xtream- und Stalker-Quellen kommt direkt aus der Quelle.',
-    'uk.json': 'Телепрограма джерел Xtream і Stalker завантажується із самого джерела.',
-};
-
 function eachText(node, change) {
     for (const [key, value] of Object.entries(node)) {
         if (typeof value === 'string') node[key] = change(value);
@@ -121,19 +114,33 @@ function eachText(node, change) {
     }
 }
 
+// The shell reads the guide over the network only, never from a file path.
+const guideEmpty = {
+    'en.json': 'If your playlist has no guide of its own, add a link here.',
+    'ru.json': 'Если в плейлисте нет своей программы передач, добавьте ссылку здесь.',
+    'de.json': 'Wenn deine Playlist keine eigene Programmübersicht hat, füge hier einen Link hinzu.',
+};
+const guideFormats = {
+    'en.json': 'An XMLTV guide link (http or https): .xml, .xml.gz or .zip. A playlist\'s own guide link is added by itself.',
+    'ru.json': 'Ссылка на программу передач XMLTV (http или https): .xml, .xml.gz или .zip. Ссылка из самого плейлиста добавляется сама.',
+    'de.json': 'Ein XMLTV-Link (http oder https): .xml, .xml.gz oder .zip. Der Link aus der Playlist wird von selbst übernommen.',
+};
+
 function patchLocale(name, text) {
     const next = copy[name];
     const data = JSON.parse(text);
     data.NAVI = words[name] ?? words['en.json'];
     patchNavigation(name, data);
-    if (data.SETTINGS?.EPG_NOTE) data.SETTINGS.EPG_NOTE = epgNote[name] ?? epgNote['en.json'];
     if (data.PLAYBACK_DIAGNOSTICS?.CODEC_HINT)
         data.PLAYBACK_DIAGNOSTICS.CODEC_HINT = data.PLAYBACK_DIAGNOSTICS.CODEC_HINT.replace('/Electron', '');
     if (name === 'ru.json')
-        eachText(data, (text) => text.replaceAll('этому компьютеру', 'этому устройству').replaceAll('этом компьютере', 'этом устройстве').replaceAll('на компьютере не', 'на устройстве не').replaceAll('с вашего компьютера', 'с устройства').replaceAll('с компьютера', 'с устройства').replaceAll('этот компьютер', 'это устройство').replaceAll('слабых компьютеров', 'слабых устройств'));
+        eachText(data, (text) => text.replaceAll('этому компьютеру', 'этому устройству').replaceAll('этом компьютере', 'этом устройстве').replaceAll('на компьютере не', 'на устройстве не').replaceAll('с вашего компьютера', 'с устройства').replaceAll('с компьютера', 'с устройства').replaceAll('этот компьютер', 'это устройство').replaceAll('означает Dashboard, если он включён', 'означает «Главную», если она включена').replaceAll('слабых компьютеров', 'слабых устройств'));
     if (!next) return JSON.stringify(data);
     const settings = data.SETTINGS;
     if (settings) {
+        settings.EPG_SOURCE_FORMATS_HINT = guideFormats[name] ?? guideFormats['en.json'];
+        settings.EPG_URL_PLACEHOLDER = 'https://…/guide.xml.gz';
+        settings.EPG_EMPTY_HINT = guideEmpty[name] ?? guideEmpty['en.json'];
         settings.YAI_INFO_TITLE = next.title;
         settings.YAI_INFO_TEXT = next.text;
         settings.YAI_INFO_ACCOUNT = next.account;

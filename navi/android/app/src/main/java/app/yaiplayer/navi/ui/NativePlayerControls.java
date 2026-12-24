@@ -76,6 +76,14 @@ final class NativePlayerControls {
         down.setOnClickListener(button -> changeChannel.accept("down"));
     }
 
+    /** Null: nothing waits for this player's answer, so nobody could open the other one. */
+    void setSwitch(Runnable action) {
+        View button = activity.findViewById(R.id.native_engine);
+        button.setVisibility(action == null ? View.GONE : View.VISIBLE);
+        if (action != null) button.setOnClickListener(view -> action.run());
+        button.setNextFocusDownId(androidx.media3.ui.R.id.exo_play_pause);
+    }
+
     boolean isDialogOpen() {
         return dialog != null;
     }

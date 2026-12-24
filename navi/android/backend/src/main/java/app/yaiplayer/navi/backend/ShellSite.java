@@ -80,6 +80,7 @@ public class ShellSite {
     private volatile int screenWidth;
     private volatile String versionName = "0.1.0";
     private volatile String deviceKind = "phone";
+    private volatile String playerEngine = "exo";
     public static final int DEVICE_VIEWPORT = 0;
 
     public ShellSite(AssetSource assets, String backendUrl, int layoutWidth) {
@@ -99,6 +100,10 @@ public class ShellSite {
     public void setBoot(String versionName, String deviceKind) {
         if (versionName != null && !versionName.isEmpty()) this.versionName = versionName;
         if ("tv".equals(deviceKind) || "phone".equals(deviceKind)) this.deviceKind = deviceKind;
+    }
+
+    public void setPlayerEngine(String name) {
+        if (name != null && name.matches("[a-z_]{3,10}")) playerEngine = name;
     }
 
     public static String mimeFor(String path) {
@@ -123,7 +128,7 @@ public class ShellSite {
             String name = path.substring("/tvshell/".length());
             if (name.isEmpty() || name.indexOf('/') >= 0) return text(404, "missing");
             if (name.equals("boot.js")) {
-                return new Resource(200, MIME.get("js"), bootScript(versionName, deviceKind).getBytes(UTF8), "no-store");
+                return new Resource(200, MIME.get("js"), (bootScript(versionName, deviceKind) + "window.__NAVI_ENGINE__=" + Json.write(playerEngine) + ";\n").getBytes(UTF8), "no-store");
             }
             byte[] file = assets.read("tvshell/" + name);
             if (file == null) return text(404, "missing");

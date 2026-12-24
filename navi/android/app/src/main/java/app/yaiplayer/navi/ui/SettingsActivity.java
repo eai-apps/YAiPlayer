@@ -268,19 +268,19 @@ public class SettingsActivity extends Activity {
         heading.setPadding(0, (int) (16 * getResources().getDisplayMetrics().density), 0, 0);
         RadioGroup group = new RadioGroup(this);
         group.setOrientation(RadioGroup.VERTICAL);
-        RadioButton exo = choice(R.string.player_engine_exo);
-        RadioButton mpv = choice(R.string.player_engine_mpv);
         int min = (int) (48 * getResources().getDisplayMetrics().density);
-        exo.setMinHeight(min);
-        mpv.setMinHeight(min);
-        RadioGroup.LayoutParams row = new RadioGroup.LayoutParams(
-            RadioGroup.LayoutParams.MATCH_PARENT, RadioGroup.LayoutParams.WRAP_CONTENT);
-        exo.setLayoutParams(row);
-        mpv.setLayoutParams(new RadioGroup.LayoutParams(row));
-        group.addView(exo);
-        group.addView(mpv);
-        group.check("mpv".equals(prefs.playerEngine()) ? mpv.getId() : exo.getId());
-        group.setOnCheckedChangeListener((g, id) -> prefs.setPlayerEngine(id == mpv.getId() ? "mpv" : "exo"));
+        String[] engines = { "exo", "mpv", "exo_only", "mpv_only" };
+        int[] labels = { R.string.player_engine_exo, R.string.player_engine_mpv, R.string.player_engine_exo_only, R.string.player_engine_mpv_only };
+        for (int i = 0; i < engines.length; i++) {
+            RadioButton option = choice(labels[i]);
+            option.setMinHeight(min);
+            option.setTag(engines[i]);
+            option.setLayoutParams(new RadioGroup.LayoutParams(
+                RadioGroup.LayoutParams.MATCH_PARENT, RadioGroup.LayoutParams.WRAP_CONTENT));
+            group.addView(option);
+            if (engines[i].equals(prefs.playerEngine())) group.check(option.getId());
+        }
+        group.setOnCheckedChangeListener((g, id) -> prefs.setPlayerEngine((String) g.findViewById(id).getTag()));
         parent.addView(heading, at);
         parent.addView(group, at + 1);
     }

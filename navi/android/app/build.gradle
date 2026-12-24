@@ -19,7 +19,8 @@ android {
         applicationId 'app.yaiplayer.navi'
         minSdk 26
         targetSdk 35
-        versionCode Integer.parseInt(naviVersion.getProperty('versionCode'))
+        // The update check on the emulator builds a "next" version with -PnaviVersionCode.
+        versionCode Integer.parseInt((project.findProperty('naviVersionCode') ?: naviVersion.getProperty('versionCode')) as String)
         versionName naviVersion.getProperty('versionName')
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         ndk {

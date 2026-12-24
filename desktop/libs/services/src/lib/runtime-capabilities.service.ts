@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { ElectronBridgeApi } from '@iptvnator/shared/interfaces';
+import { yaiEpgBridge } from './shell-epg-bridge';
 
 export type RuntimeEnvironment = 'electron' | 'pwa';
 
@@ -136,64 +137,64 @@ export class RuntimeCapabilitiesService {
     }
 
     get supportsEpgImport(): boolean {
-        return this.hasElectronMethod('fetchEpg');
+        return this.hasEpgMethod('fetchEpg');
     }
 
     /** Native file picker for local XMLTV sources (Settings → EPG, playlist dialog). */
     get supportsEpgFilePicker(): boolean {
-        return this.hasElectronMethod('openEpgFileDialog');
+        return this.hasEpgMethod('openEpgFileDialog');
     }
 
     get supportsEpgProgress(): boolean {
-        return this.hasElectronMethod('onEpgProgress');
+        return this.hasEpgMethod('onEpgProgress');
     }
 
     get supportsEpgCancel(): boolean {
-        return this.hasElectronMethod('cancelEpgFetch');
+        return this.hasEpgMethod('cancelEpgFetch');
     }
 
     get supportsEpgProgramLookup(): boolean {
-        return this.hasElectronMethod('getChannelPrograms');
+        return this.hasEpgMethod('getChannelPrograms');
     }
 
     get supportsEpgCurrentProgramBatch(): boolean {
-        return this.hasElectronMethod('getCurrentProgramsBatch');
+        return this.hasEpgMethod('getCurrentProgramsBatch');
     }
 
     get supportsEpgChannelMetadata(): boolean {
-        return this.hasElectronMethod('getEpgChannelMetadata');
+        return this.hasEpgMethod('getEpgChannelMetadata');
     }
 
     get supportsEpgSourceFreshness(): boolean {
-        return this.hasElectronMethod('checkEpgFreshness');
+        return this.hasEpgMethod('checkEpgFreshness');
     }
 
     get supportsEpgDataManagement(): boolean {
         return (
-            this.hasElectronMethod('forceFetchEpg') &&
-            this.hasElectronMethod('clearEpgData') &&
-            this.hasElectronMethod('clearEpgDataForSource')
+            this.hasEpgMethod('forceFetchEpg') &&
+            this.hasEpgMethod('clearEpgData') &&
+            this.hasEpgMethod('clearEpgDataForSource')
         );
     }
 
     /** Both guide reads exist: programmes for a channel batch and coverage. */
     get supportsEpgGuide(): boolean {
         return (
-            this.hasElectronMethod('getEpgProgramsForChannels') &&
-            this.hasElectronMethod('getEpgProgramCoverage')
+            this.hasEpgMethod('getEpgProgramsForChannels') &&
+            this.hasEpgMethod('getEpgProgramCoverage')
         );
     }
 
     get supportsEpgProgramSearch(): boolean {
-        return this.hasElectronMethod('searchEpgPrograms');
+        return this.hasEpgMethod('searchEpgPrograms');
     }
 
     get supportsEpgMapping(): boolean {
         return (
-            this.hasElectronMethod('getEpgMapping') &&
-            this.hasElectronMethod('setEpgMapping') &&
-            this.hasElectronMethod('deleteEpgMapping') &&
-            this.hasElectronMethod('searchEpgChannels')
+            this.hasEpgMethod('getEpgMapping') &&
+            this.hasEpgMethod('setEpgMapping') &&
+            this.hasEpgMethod('deleteEpgMapping') &&
+            this.hasEpgMethod('searchEpgChannels')
         );
     }
 
@@ -454,6 +455,11 @@ export class RuntimeCapabilitiesService {
             this.supportsXtreamSqliteDataSource ||
             this.hasElectronMethod('xtreamRequest')
         );
+    }
+
+    /** The desktop preload's guide, or the one of the Android shell. */
+    private hasEpgMethod(methodName: keyof ElectronBridgeApi): boolean {
+        return typeof yaiEpgBridge()?.[methodName] === 'function';
     }
 
     private hasElectronMethod(methodName: string): boolean {

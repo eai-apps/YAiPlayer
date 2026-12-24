@@ -35,7 +35,7 @@ export interface AndroidPlaybackSession extends AndroidPlaybackOwner {
     readonly unavailable?: boolean;
     readonly failed?: boolean;
     /** Engine this launch asked for; the shell's own choice when unset. */
-    readonly engine?: 'mpv';
+    readonly engine?: 'mpv' | 'exo';
 }
 
 export type AndroidPlaybackResult = {
@@ -48,6 +48,8 @@ export type AndroidPlaybackResult = {
     readonly failed?: boolean;
     /** The viewer pressed channel up or down in the full-screen player. */
     readonly zap?: 'up' | 'down';
+    /** The viewer asked for the same stream in the other player. */
+    readonly switchEngine?: boolean;
 };
 
 export function readAndroidPlaybackResult(
@@ -159,7 +161,7 @@ export function createAndroidPlaybackResultListener(
         });
         if (data.zap === 'up' || data.zap === 'down') {
             requestShellChannelChange(data.zap);
-        } else if (data.failed) {
+        } else if (data.failed || data.switchEngine) {
             retryFailed(session, data);
         }
     };

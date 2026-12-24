@@ -38,6 +38,9 @@ final class TvShellBridge {
                     if (id != null && id.matches("[a-f0-9-]{36}")) activity.playNative(id, args.get(2));
                 }
                 break;
+            case "setPlayerEngine":
+                activity.setPlayerEngine(stringAt(args, 1));
+                break;
             case "openMpv":
                 activity.openMpv(stringAt(args, 1), stringAt(args, 2));
                 break;

@@ -47,6 +47,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     private android.widget.TextView titleView;
     private View progress;
     private String zap;
+    private boolean switchEngine;
     private int liveRetries;
     private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable hideControls = () -> showControls(false);
@@ -175,7 +176,22 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         playButton = playerButton(R.string.mpv_pause, surfaceId, v -> togglePause());
         Button rewind = playerButton(R.string.mpv_rewind, surfaceId, v -> seek(-10));
         Button forward = playerButton(R.string.mpv_forward, surfaceId, v -> seek(10));
-        Button[] row = { back, playButton, rewind, forward };
+        Button audio = playerButton(R.string.native_playback_audio, surfaceId, v -> nextTrack("audio"));
+        Button subtitles = playerButton(R.string.native_playback_subtitles, surfaceId, v -> nextTrack("sub"));
+        java.util.List<Button> all = new java.util.ArrayList<>(java.util.Arrays.asList(back, playButton));
+        // A live channel has nowhere to seek.
+        if (!live) all.addAll(java.util.Arrays.asList(rewind, forward));
+        all.addAll(java.util.Arrays.asList(audio, subtitles));
+        if (getCallingActivity() != null) {
+            Button other = playerButton(R.string.engine_exo_short, surfaceId, v -> {
+                switchEngine = true;
+                finish();
+                overridePendingTransition(0, 0);
+            });
+            other.setContentDescription(getString(R.string.switch_to_exo));
+            all.add(other);
+        }
+        Button[] row = all.toArray(new Button[0]);
         for (int i = 0; i < row.length; i++) {
             row[i].setNextFocusLeftId(row[Math.max(0, i - 1)].getId());
             row[i].setNextFocusRightId(row[Math.min(row.length - 1, i + 1)].getId());
@@ -208,6 +224,23 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         params.setMarginEnd(gap);
         button.setLayoutParams(params);
         return button;
+    }
+
+    /** The next sound or subtitle track of the file; subtitles also have "off". */
+    private void nextTrack(String kind) {
+        if (!created || !started) return;
+        MPVLib.command(new String[] {"cycle", kind});
+        ui.postDelayed(() -> {
+            if (!created) return;
+            Integer id = MPVLib.getPropertyInt(kind.equals("audio") ? "aid" : "sid");
+            String base = kind.equals("audio") ? "current-tracks/audio/" : "current-tracks/sub/";
+            String name = MPVLib.getPropertyString(base + "title");
+            if (name == null || name.isEmpty()) name = MPVLib.getPropertyString(base + "lang");
+            String label = getString(kind.equals("audio") ? R.string.native_playback_audio : R.string.native_playback_subtitles);
+            String value = id == null || id <= 0 ? getString(R.string.track_off) : name == null || name.isEmpty() ? String.valueOf(id) : name;
+            android.widget.Toast.makeText(this, label + ": " + value, android.widget.Toast.LENGTH_SHORT).show();
+        }, 250);
+        showControlsLonger();
     }
 
     private void togglePause() {
@@ -375,6 +408,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             .putExtra("played", played)
             .putExtra("started", started)
             .putExtra("zap", zap)
+            .putExtra("switchEngine", switchEngine)
             .putExtra("ended", ended && !live)
             .putExtra("failed", failed));
         super.finish();

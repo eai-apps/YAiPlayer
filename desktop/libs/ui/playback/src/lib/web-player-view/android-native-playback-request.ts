@@ -132,7 +132,7 @@ export function createAndroidNativePlaybackMessage(options: {
     captions: boolean;
     volume: number;
     audibleVolume: number;
-    engine?: 'mpv';
+    engine?: 'mpv' | 'exo';
     /** Leave a failed stream at once: the page opens it in the second engine. */
     fallback?: boolean;
 }): string {

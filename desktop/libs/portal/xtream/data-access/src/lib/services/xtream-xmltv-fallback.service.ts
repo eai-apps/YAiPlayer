@@ -10,6 +10,7 @@ import {
     EpgPreferencesService,
     EpgSourceSettingsService,
     SettingsStore,
+    yaiEpgBridge,
 } from '@iptvnator/services';
 import { normalizeEpgName } from './epg-name-normalization';
 import { EpgRuntimeBridgeService } from '@iptvnator/epg/data-access';
@@ -75,10 +76,7 @@ export class XtreamXmltvFallbackService {
      */
     private get bridge(): ElectronEpgBridge | null {
         if (typeof window === 'undefined') return null;
-        const candidate = (
-            window as unknown as { electron?: ElectronEpgBridge }
-        ).electron;
-        return candidate ?? null;
+        return (yaiEpgBridge() as ElectronEpgBridge | undefined) ?? null;
     }
 
     /**

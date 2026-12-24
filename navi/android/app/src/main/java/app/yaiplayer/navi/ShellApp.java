@@ -89,6 +89,11 @@ public class ShellApp extends Application {
         return server != null && fallbackPort;
     }
 
+    /** The next page load starts with this player. */
+    public static void setPlayerEngine(String engine) {
+        if (server != null) server.setPlayerEngine(engine);
+    }
+
     public static TvShellServer currentServer() {
         return server;
     }

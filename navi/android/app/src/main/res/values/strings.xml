@@ -158,8 +158,13 @@
         <item>4:3</item>
     </string-array>
     <string name="player_engine_title">Player</string>
-    <string name="player_engine_exo">ExoPlayer</string>
-    <string name="player_engine_mpv">MPV</string>
+    <string name="player_engine_exo">ExoPlayer first (recommended)</string>
+    <string name="player_engine_mpv">MPV first</string>
+    <string name="player_engine_exo_only">Only ExoPlayer</string>
+    <string name="player_engine_mpv_only">Only MPV</string>
+    <string name="switch_to_mpv">Open in MPV</string>
+    <string name="switch_to_exo">Open in ExoPlayer</string>
+    <string name="track_off">off</string>
     <string name="update_check">Check for update</string>
     <string name="update_title">Version %1$s is available</string>
     <string name="update_action">Update</string>
@@ -178,4 +183,6 @@
     <string name="update_fixed">Fixed</string>
     <string name="channel_up">Next channel</string>
     <string name="channel_down">Previous channel</string>
+    <string name="engine_mpv_short" translatable="false">MPV</string>
+    <string name="engine_exo_short" translatable="false">ExoPlayer</string>
 </resources>

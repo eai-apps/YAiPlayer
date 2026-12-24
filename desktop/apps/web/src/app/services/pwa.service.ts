@@ -21,6 +21,7 @@ import {
     isServerAccessChallenge,
     type PlaylistDefinitionFetchOptions,
     ServerStorageStatusService,
+    yaiEpgBridge,
 } from '@iptvnator/services';
 import {
     CONNECTIVITY_GUARD_RESET,
@@ -31,6 +32,10 @@ import {
     STALKER_REQUEST,
     XTREAM_REQUEST,
 } from '@iptvnator/shared/interfaces';
+import {
+    playlistEpgFields,
+    resolveM3uEpgUrlSelection,
+} from '@iptvnator/shared/m3u-utils';
 import { AppConfig } from '../../environments/environment';
 import type { PwaXtreamRequest } from './pwa-xtream-request';
 import {
@@ -62,6 +67,18 @@ interface ErrorStatus {
 
 interface ProviderTargetRegistration {
     readonly targetId: string;
+}
+
+/** The guide addresses the playlist's own header declares; /parse leaves them to the page. */
+function withHeaderEpg(playlist: Playlist): Playlist {
+    return playlist?.playlist && playlist.epgUrls === undefined
+        ? {
+              ...playlist,
+              ...playlistEpgFields(
+                  resolveM3uEpgUrlSelection(playlist.playlist)
+              ),
+          }
+        : playlist;
 }
 
 @Injectable({
@@ -582,7 +599,7 @@ export class PwaService extends DataService {
                                 status,
                             });
                         }
-                        return body;
+                        return yaiEpgBridge() ? withHeaderEpg(body) : body;
                     })
                 )
         );

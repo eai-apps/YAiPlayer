@@ -1004,7 +1004,40 @@
         if (el.closest('[role="menu"],[role="menubar"],[role="listbox"],mat-option,.mat-mdc-autocomplete-panel')) return !horizontal || !!el.closest('[role="menubar"]');
         if (el.closest('.mat-mdc-slider,mat-slider')) return horizontal;
         if (el.closest('[data-tv-passthrough]')) return true;
-        return false;
+        return guideOwnsArrow(el, dir);
+    }
+
+    // The programme grid moves by channel and by programme itself. Up from its first
+    // channel and Left from the channel names lead out of it, like from any other list.
+    function guideOwnsArrow(el, dir) {
+        if (!el.hasAttribute('data-epg-guide-grid')) return false;
+        if (dir === 'left') return el.classList.contains('epg-guide-row__block');
+        if (dir !== 'up') return true;
+        var row = el.closest('[aria-rowindex]');
+        return !row || row.getAttribute('aria-rowindex') !== '1';
+    }
+
+    // Opening the programme guide puts the focus on its grid, not on the button above it. A channel
+    // started from the guide draws the grid again: the focus then returns to that channel.
+    function installGuideEntry() {
+        document.addEventListener('click', function () {
+            if (touchLayout) return;
+            var wasOpen = !!document.querySelector('.epg-guide-host');
+            var waited = 0;
+            (function enter() {
+                if (wasOpen && !document.querySelector('.epg-guide-host')) {
+                    // The guide closed over the list: stand on the channel that plays.
+                    var playing = document.querySelector('.channel-list-item.active .channel-content');
+                    if (playing && isVisible(playing)) { setFocus(playing); return; }
+                }
+                var active = document.activeElement;
+                var lost = !active || active === document.body;
+                var cell = document.querySelector('.epg-guide-host .epg-guide-row__channel[tabindex="0"]') ||
+                    document.querySelector('.epg-guide-host [data-epg-guide-grid][tabindex="0"]');
+                if (cell && isVisible(cell) && (!wasOpen || lost)) setFocus(cell);
+                else if ((waited += 150) <= 1500) setTimeout(enter, 150);
+            })();
+        }, true);
     }
 
     function canSeek(media) {
@@ -1224,7 +1257,7 @@
             }
             // Android's DPAD_CENTER maps to Enter. Native checkboxes/radios only activate
             // with Space in a browser, so handle OK explicitly and prevent form submission.
-            if ((active.tagName === 'INPUT' && /^(checkbox|radio)$/.test(active.type)) || active.hasAttribute(MADE_FOCUSABLE)) {
+            if (active.classList.contains('epg-guide-row__block') || (active.tagName === 'INPUT' && /^(checkbox|radio)$/.test(active.type)) || active.hasAttribute(MADE_FOCUSABLE)) {
                 event.preventDefault();
                 event.stopImmediatePropagation();
                 active.click();
@@ -1340,6 +1373,13 @@
         }
         if (document.fullscreenElement) {
             document.exitFullscreen().catch(function () { /* ignore */ });
+            return true;
+        }
+        // The programme guide covers the channel list: Back closes it first.
+        var guideClose = document.querySelector('.content-container.is-guide .now-playing__close');
+        if (guideClose) {
+            guideClose.click();
+            scheduleRefocus();
             return true;
         }
         // Focus parked on the video: leave "player mode" first. The video is
@@ -2066,6 +2106,7 @@
 
     // ------------------------------------------------------------- init
     function init() {
+        installGuideEntry();
         if (isAndroid) document.documentElement.classList.add('android-tv-shell');
         installNetworkTracking();
         installClipboardHook();
