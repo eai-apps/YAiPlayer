@@ -34,6 +34,11 @@ async function step(name, run) {
         results.push({ name, ok: false, note: error.message });
         console.log(`FAIL ${name} — ${error.message}`);
         await explain();
+        // One failure must not fail the next checks.
+        for (let i = 0; i < 4 && /NativePlayerActivity|MpvPlayerActivity/.test(sh('dumpsys activity activities | grep -E "ResumedActivity" | head -2')); i++) {
+            sh('input keyevent 4');
+            await wait(3000);
+        }
     }
     try {
         shot(name.replace(/[^\p{L}\p{N}]+/gu, '-'));
@@ -389,8 +394,12 @@ try {
         await inPlayer('NativePlayerActivity');
         await playing();
         // The controls hide by themselves: a touch on the picture brings them back.
-        await tap(/^MPV$/i, 'button MPV', 60_000, () => sh('input tap 540 700'));
-        await inPlayer('MpvPlayerActivity');
+        // Reading the screen takes seconds here, so they may be gone again by the time of the press.
+        await until(async () => {
+            await tap(/^MPV$/i, 'button MPV', 30_000, () => sh('input tap 540 700'));
+            await wait(4000);
+            return top().includes('MpvPlayerActivity');
+        }, 'MpvPlayerActivity after the press', 90_000);
         await playing();
         key(4);
         await inPlayer('MainActivity');
