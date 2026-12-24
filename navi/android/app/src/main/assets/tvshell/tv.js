@@ -1017,6 +1017,15 @@
         return !row || row.getAttribute('aria-rowindex') !== '1';
     }
 
+    // The channel that is already chosen opens again on a second press, like any other row.
+    function installReopen() {
+        document.addEventListener('click', function (event) {
+            var row = event.target.closest && event.target.closest('.channel-list-item.active .channel-content');
+            var watch = row && document.querySelector('[data-test-id="native-stage-play"]');
+            if (watch && isVisible(watch) && !isDisabled(watch)) watch.click();
+        }, true);
+    }
+
     // Opening the programme guide puts the focus on its grid, not on the button above it. A channel
     // started from the guide draws the grid again: the focus then returns to that channel.
     function installGuideEntry() {
@@ -2107,6 +2116,7 @@
     // ------------------------------------------------------------- init
     function init() {
         installGuideEntry();
+        installReopen();
         if (isAndroid) document.documentElement.classList.add('android-tv-shell');
         installNetworkTracking();
         installClipboardHook();
