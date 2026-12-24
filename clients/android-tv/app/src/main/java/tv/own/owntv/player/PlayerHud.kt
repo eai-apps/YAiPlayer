@@ -244,6 +244,9 @@ fun PlayerHud(
     onToastOk: (() -> Unit)? = null,
     // Live only: the Sources button and its list. Null hides the button.
     sources: HudSources? = null,
+    /** Vizo's panel under the small picture: «Звук» / «Субтитры» go full screen and open that menu here. */
+    openControls: RemoteShortcutAction? = null,
+    onControlsOpened: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // Nothing that ticks is read in this root scope: with the controls hidden it used to recompose
@@ -493,6 +496,9 @@ fun PlayerHud(
             RemoteShortcutAction.TOGGLE_PLAYBACK_INFO -> showInfo = !showInfo
             else -> remoteShortcuts.dispatch(action)
         }
+    }
+    LaunchedEffect(openControls, inert) {
+        if (openControls != null && !inert) { dispatchPlayerShortcut(openControls); onControlsOpened() }
     }
     Box(
         modifier = modifier.fillMaxSize()

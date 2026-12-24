@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +38,10 @@ data class VizoProgramme(
     val canReplay: Boolean,
     /** 0..1 of the programme on air. */
     val progress: Float = 0f,
+    /** «Сегодня», «Пт, 25 дек.»: a heading is drawn above the first programme of each day. */
+    val day: String? = null,
+    /** «1 ч 43 мин», at the right edge. */
+    val length: String? = null,
 )
 
 /**
@@ -60,9 +63,18 @@ fun VizoSchedule(
     val listState = rememberLazyListState()
     val frames = LocalShellModes.current.frames
     val current = programmes.indexOfFirst { it.onNow }
+    // Programme positions and the day headings between them.
+    val lines = remember(programmes) {
+        buildList {
+            programmes.forEachIndexed { i, p ->
+                if (p.day != null && p.day != programmes.getOrNull(i - 1)?.day) add(p.day to -1)
+                add(null to i)
+            }
+        }
+    }
     LaunchedEffect(programmes.getOrNull(current)?.id) {
         // One earlier programme stays in view above the one on air.
-        if (current >= 0) listState.scrollToItem((current - 1).coerceAtLeast(0))
+        if (current >= 0) listState.scrollToItem((lines.indexOfFirst { it.second == current } - 1).coerceAtLeast(0))
     }
     val entry = if (current >= 0) current else 0
     fun Modifier.entry(): Modifier = if (firstFocus != null) focusRequester(firstFocus) else this
@@ -71,30 +83,27 @@ fun VizoSchedule(
             .onPreviewKeyEvent {
                 if (onLeave != null && it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft) { onLeave(); true } else false
             }
-            .padding(horizontal = 14.dp).padding(top = 18.dp, bottom = 12.dp),
+            // The right and bottom edges are cut off by old televisions (owner's photo 24.12, п.269).
+            .padding(start = 10.dp, end = 30.dp, top = 22.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            VizoText(channel, palette.text, Modifier.weight(1f), size = 21, strong = true, font = palette.font)
-            VizoButton(
-                stringResource(R.string.vizo_fullscreen), palette, onFullScreen,
-                if (programmes.isEmpty()) Modifier.entry() else Modifier,
-                accent = true, icon = VizoIcon.FULLSCREEN, textSize = 14,
-            )
-        }
+        VizoText(channel, palette.text, Modifier.padding(horizontal = 6.dp), size = 20, strong = true, font = palette.font, maxLines = 1)
         if (programmes.isEmpty()) {
-            VizoText(stringResource(R.string.vizo_no_guide), palette.muted, Modifier.padding(horizontal = 6.dp).weight(1f), font = palette.font)
+            VizoText(stringResource(R.string.vizo_no_guide), palette.muted, Modifier.padding(horizontal = 6.dp), font = palette.font)
+            VizoButton(stringResource(R.string.vizo_fullscreen), palette, onFullScreen, Modifier.padding(horizontal = 6.dp).entry(),
+                accent = true, icon = VizoIcon.FULLSCREEN, textSize = 14)
         } else LazyColumn(
             state = listState, modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            itemsIndexed(programmes, key = { _, p -> p.id }) { index, programme ->
-                ProgrammeRow(
+            items(lines.size, key = { i -> lines[i].let { (day, at) -> if (at < 0) "day $day" else programmes[at].id } }) { i ->
+                val (day, at) = lines[i]
+                val programme = programmes.getOrNull(at)
+                if (programme == null) {
+                    VizoText(day.orEmpty(), palette.accent, Modifier.padding(start = 4.dp, top = if (i == 0) 0.dp else 8.dp, bottom = 2.dp),
+                        size = 14, strong = true, font = palette.font, maxLines = 1)
+                } else ProgrammeRow(
                     programme, palette, frames,
                     onClick = {
                         when {
@@ -102,11 +111,11 @@ fun VizoSchedule(
                             programme.onNow -> onFullScreen()
                         }
                     },
-                    modifier = if (index == entry) Modifier.entry() else Modifier,
+                    modifier = if (at == entry) Modifier.entry() else Modifier,
                 )
             }
         }
-        if (hint != null) VizoText(hint, palette.muted, Modifier.padding(horizontal = 6.dp), size = 12, font = palette.font)
+        if (hint != null) VizoText(hint, palette.muted, Modifier.padding(start = 6.dp, end = 6.dp, bottom = 24.dp), size = 12, font = palette.font)
     }
 }
 
@@ -118,14 +127,17 @@ private fun ProgrammeRow(programme: VizoProgramme, palette: VizoPalette, frames:
         modifier.fillMaxWidth()
             .vizoGlass(palette, 16.dp, lit = lit, selected = programme.onNow, frame = frames)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             VizoText(programme.title, palette.text, size = 15, strong = true, font = palette.font)
-            val time = if (programme.onNow) "${stringResource(R.string.vizo_on_now)} · ${programme.time}" else programme.time
-            VizoText(time, if (programme.onNow) palette.focus else palette.muted, size = 13, font = palette.font, maxLines = 1)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                val time = if (programme.onNow) "${stringResource(R.string.vizo_on_now)} · ${programme.time}" else programme.time
+                VizoText(time, if (programme.onNow) palette.focus else palette.muted, Modifier.weight(1f), size = 13, font = palette.font, maxLines = 1)
+                if (programme.length != null) VizoText(programme.length, palette.muted, size = 13, font = palette.font, maxLines = 1)
+            }
             if (programme.onNow) VizoProgress(programme.progress, palette, Modifier.padding(top = 2.dp))
         }
         if (programme.canReplay) VizoGlyph(VizoIcon.REWIND, if (lit) palette.text else palette.accent, Modifier.size(20.dp))

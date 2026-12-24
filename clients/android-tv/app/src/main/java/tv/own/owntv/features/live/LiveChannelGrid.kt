@@ -91,7 +91,7 @@ internal fun LiveChannelGrid(
     val glass = tv.own.owntv.features.shell.tvVizoPalette()
     val frames = app.yai.shells.vizo.LocalShellModes.current.frames
     val cardHeight = when (mode) {
-        LiveViewMode.TILE -> 124.mpx
+        LiveViewMode.TILE -> 188.mpx
         LiveViewMode.GRID -> 190.mpx
         else -> 264.mpx
     }
@@ -125,17 +125,19 @@ internal fun LiveChannelGrid(
                     .onFocusChanged { if (it.hasFocus) onFocus(channel) },
             ) { focused ->
                 when (mode) {
-                    LiveViewMode.TILE -> Row(
-                        Modifier.fillMaxSize().padding(horizontal = 14.mpx),
-                        horizontalArrangement = Arrangement.spacedBy(14.mpx),
-                        verticalAlignment = Alignment.CenterVertically,
+                    // Owner 24.12 (п.264, as in Televizo): the logo and the name on top, the programme on air under them.
+                    LiveViewMode.TILE -> Column(
+                        Modifier.fillMaxSize().padding(horizontal = 16.mpx, vertical = 14.mpx),
+                        verticalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        LivePlate(channel.displayLogoUrl, 84.mpx, 60.mpx, name = channel.name)
-                        Column(Modifier.weight(1f)) {
-                            Text(name, style = stageText(20, 700), color = if (focused) StageColors.FxText else StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (title != null) Text(title, style = stageText(15, 400), color = if (focused) StageColors.FxLine else StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (title != null) ProgrammeLine(nowProgrammes[channel.id], focused, Modifier.padding(top = 6.mpx))
+                        Row(horizontalArrangement = Arrangement.spacedBy(14.mpx), verticalAlignment = Alignment.CenterVertically) {
+                            LivePlate(channel.displayLogoUrl, 92.mpx, 68.mpx, name = channel.name)
+                            Text(name, style = stageText(21, 700), color = if (focused) StageColors.FxText else StageColors.Text,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         }
+                        Text(title.orEmpty(), style = stageText(18, 500), color = if (focused) StageColors.FxLine else StageColors.Body,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        ProgrammeLine(nowProgrammes[channel.id], focused)
                     }
                     LiveViewMode.GRID -> Column(
                         Modifier.fillMaxSize().padding(10.mpx),
