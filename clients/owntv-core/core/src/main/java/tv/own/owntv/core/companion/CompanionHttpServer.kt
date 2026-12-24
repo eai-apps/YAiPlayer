@@ -86,6 +86,10 @@ class CompanionHttpServer(
     @Volatile private var onImage: (bytes: ByteArray, extension: String) -> Unit = { _, _ -> }
     @Volatile private var onServiceConfig: (CompanionServiceConfig) -> Unit = {}
 
+    /** The web remote's app side, and where its uploaded playlists go ([CompanionMode.WEB_REMOTE]). */
+    @Volatile private var webRemote: WebRemoteApi? = null
+    @Volatile private var newPlaylistFile: (String) -> File = { error("no upload") }
+
     /** The backup file served at `/backup.json` in [CompanionMode.BACKUP_DOWNLOAD] mode. */
     @Volatile private var downloadFile: File? = null
 
@@ -117,6 +121,8 @@ class CompanionHttpServer(
         onImage: (bytes: ByteArray, extension: String) -> Unit = { _, _ -> },
         onServiceConfig: (CompanionServiceConfig) -> Unit = {},
         downloadFile: File? = null,
+        webRemote: WebRemoteApi? = null,
+        newPlaylistFile: (String) -> File = { error("no upload") },
         syncInfo: () -> String = { "{}" },
         onPair: (name: String, address: String, deviceId: String) -> String? = { _, _, _ -> null },
         pairedSecrets: () -> Set<String> = { emptySet() },
@@ -134,6 +140,8 @@ class CompanionHttpServer(
         this.onImage = onImage
         this.onServiceConfig = onServiceConfig
         this.downloadFile = downloadFile
+        this.webRemote = webRemote
+        this.newPlaylistFile = newPlaylistFile
         this.syncInfo = syncInfo
         this.onPair = onPair
         this.pairedSecrets = pairedSecrets
@@ -155,6 +163,7 @@ class CompanionHttpServer(
         onImage = { _, _ -> }
         onLocked = {}
         downloadFile = null
+        webRemote = null
         syncInfo = { "{}" }
         onPair = { _, _, _ -> null }
         pairedSecrets = { emptySet() }
@@ -204,7 +213,7 @@ class CompanionHttpServer(
     private suspend fun handleClient(client: Socket) {
         client.use { socket ->
             // Backup/image uploads can be several MB over Wi-Fi; give them more headroom than a tiny form post.
-            socket.soTimeout = if (mode == CompanionMode.BACKUP_RESTORE || mode == CompanionMode.IMAGE_UPLOAD || mode == CompanionMode.LOCAL_SYNC) 30_000 else 10_000
+            socket.soTimeout = if (mode == CompanionMode.BACKUP_RESTORE || mode == CompanionMode.IMAGE_UPLOAD || mode == CompanionMode.LOCAL_SYNC || mode == CompanionMode.WEB_REMOTE) 30_000 else 10_000
             val input = BufferedInputStream(socket.getInputStream())
             // Resolve one locale context for the whole request. This keeps every error and page in a
             // single effective locale even if the user changes the app language while a request is
@@ -264,6 +273,8 @@ class CompanionHttpServer(
                 if (pinRejected()) return sendText(socket, 403, lockoutMessage(pageContext))
                 return sendHtml(socket, 200, CompanionHtml.pinPage(pageContext, pinMismatchMessage(pageContext)))
             }
+
+            if (mode == CompanionMode.WEB_REMOTE && path.startsWith("/api/")) return handleWebRemote(socket, input, method, path.removePrefix("/api"), query, headers)
 
             // --- local sync (LOCAL_SYNC mode) — no web page: the other OwnTV app talks here directly.
 
@@ -409,6 +420,64 @@ class CompanionHttpServer(
         }
     }
 
+    /**
+     * The web remote's calls. The PIN comes only in a header: a page of another site cannot set one, so it can neither
+     * press keys here nor read anything.
+     */
+    private suspend fun handleWebRemote(socket: Socket, input: BufferedInputStream, method: String, path: String, query: String, headers: Map<String, String>) {
+        val api = webRemote ?: return sendJson(socket, 404, "{}")
+        if (!requirePin(headers["x-companion-pin"].orEmpty())) return sendJson(socket, 401, "{}")
+        val args = CompanionHttpProtocol.parseQuery(query)
+        val answer = runCatching {
+            when {
+                method == "GET" -> api.get(path, args)
+                method != "POST" -> null
+                path == "/playlist-file" -> receivePlaylistFile(input, headers, args["file"].orEmpty())?.let { file ->
+                    val ok = api.playlist(CompanionPayload(SourceType.M3U, name = args["name"].orEmpty().trim().take(120), server = file.absolutePath))
+                    if (!ok) file.delete()
+                    DONE.takeIf { ok }
+                }
+                else -> CompanionHttpProtocol.readBody(input, headers, CompanionHttpProtocol.FORM_BODY_LIMIT)?.let { body ->
+                    if (path == "/playlist") CompanionHttpProtocol.parsePayload("application/json", body, SourceType.M3U)?.let { DONE.takeIf { _ -> api.playlist(it) } }
+                    else DONE.takeIf { api.post(path, org.json.JSONObject(body)) }
+                }
+            }
+        }.onFailure {
+            if (it is kotlinx.coroutines.CancellationException) throw it
+            Log.w(TAG, "Web remote $path failed: ${it.javaClass.simpleName}")
+        }.getOrNull()
+        sendJson(socket, if (answer != null) 200 else 400, answer ?: "{}")
+    }
+
+    /** Straight to a file: a playlist can be tens of megabytes, more than a weak box can hold in memory twice. */
+    private fun receivePlaylistFile(input: BufferedInputStream, headers: Map<String, String>, name: String): File? {
+        val length = headers["content-length"]?.toLongOrNull() ?: return null
+        if (length !in 1..PLAYLIST_FILE_LIMIT) return null
+        val file = newPlaylistFile(name)
+        val complete = runCatching {
+            file.outputStream().use { out ->
+                val chunk = ByteArray(64 * 1024)
+                var left = length
+                while (left > 0) {
+                    val n = input.read(chunk, 0, minOf(left, chunk.size.toLong()).toInt())
+                    if (n < 0) break
+                    out.write(chunk, 0, n); left -= n
+                }
+                left == 0L
+            }
+        }.getOrDefault(false)
+        // Any text will do for the name, but not for the content: a photo picked by mistake is refused here.
+        val head = if (complete) file.bufferedReader().use { r -> CharArray(4096).let { c -> String(c, 0, r.read(c).coerceAtLeast(0)) } } else ""
+        val playlist = ("#EXTM3U" in head || "#EXTINF" in head || "://" in head) && '\u0000' !in head
+        if (!playlist) { file.delete(); return null }
+        return file
+    }
+
+    /** The web remote's page for this session: one static file with the PIN and the language put in. */
+    private fun webRemotePage(context: Context): String =
+        context.resources.openRawResource(R.raw.web_remote).use { it.readBytes() }.toString(StandardCharsets.UTF_8)
+            .replace("{{PIN}}", pin).replace("{{LANG}}", context.resources.configuration.locales[0].language.filter { it.isLetter() })
+
     private fun pinOk(candidate: String): Boolean = pin.isNotBlank() && CompanionHttpProtocol.pinEquals(candidate, pin)
 
     /**
@@ -479,6 +548,7 @@ class CompanionHttpServer(
         // Local sync has no browser side. Someone who opens the address in a browser and types the
         // PIN gets told so rather than a blank page.
         CompanionMode.LOCAL_SYNC -> CompanionHtml.localSyncPage(context)
+        CompanionMode.WEB_REMOTE -> webRemotePage(context)
     }
 
     /**
@@ -590,6 +660,9 @@ class CompanionHttpServer(
         /** Fixed pause before answering a wrong PIN — fixed so it carries no timing signal. */
         internal const val FAILED_PIN_DELAY_MS = 500L
 
+
+        private const val DONE = "{\"ok\":true}"
+        private const val PLAYLIST_FILE_LIMIT = 100L * 1024 * 1024
 
         /** Threads the companion server may take from the shared IO pool. */
         private const val MAX_PARALLELISM = 6

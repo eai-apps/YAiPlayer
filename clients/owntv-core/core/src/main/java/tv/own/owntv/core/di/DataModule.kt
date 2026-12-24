@@ -430,6 +430,9 @@ val dataModule = module {
             api = get(), store = get(), profileDao = get(), sourceDao = get(), sources = get(), profiles = get(), catalog = get(),
             favorites = tv.own.owntv.core.account.AccountFavorites(androidContext(), get(), get()), favoriteDao = get(),
             settings = get(),
+            watched = tv.own.owntv.core.account.AccountWatched(androidContext(), get()),
+            settingsSync = tv.own.owntv.core.account.AccountSettingsSync(androidContext(), get()),
+            historyDao = get(),
         )
     }
     single { EpgSyncScheduler(androidContext()) }

@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +51,37 @@ import tv.own.owntv.mobile.ui.stage.stageBackground
 import tv.own.owntv.mobile.ui.stage.stageText
 
 private enum class Mode { SIGN_IN, REGISTER, RECOVER }
+
+/** Owner 24.12 (п.260): opens the bot and waits for its answer; [onAnswer] gets a yes, [onRefused] the reason otherwise. */
+@Composable
+private fun TelegramQuestion(
+    account: AccountService,
+    purpose: AccountService.TelegramPurpose,
+    onRefused: (String) -> Unit,
+    onAnswer: (AccountService.TelegramAnswer) -> Unit,
+) {
+    val ctx = LocalContext.current
+    val palette = LocalStagePalette.current
+    var link by remember { mutableStateOf<String?>(null) }
+    fun open(url: String) = runCatching {
+        ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    LaunchedEffect(purpose) {
+        runCatching { account.askTelegram(purpose, android.os.Build.MODEL ?: "Phone", "phone") { link = it; open(it) } }
+            .onSuccess { a ->
+                when (a.status) {
+                    "ok" -> onAnswer(a)
+                    "denied" -> onRefused(ctx.getString(R.string.account_tg_denied))
+                    else -> onRefused(ctx.getString(R.string.account_tg_expired))
+                }
+            }
+            .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; onRefused(ctx.getString(AccountErrors.messageRes(it))) }
+    }
+    Text(stringResource(R.string.account_tg_go), style = stageText(14f, 600), color = palette.text)
+    if (purpose != AccountService.TelegramPurpose.LINK) Text(stringResource(R.string.account_tg_must_be_linked), style = stageText(13f, 500), color = palette.muted)
+    link?.let { url -> OutlinedButton(onClick = { open(url) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.account_tg_open), color = palette.text) } }
+    Text(stringResource(R.string.account_tg_wait), style = stageText(13f, 500), color = palette.muted)
+}
 
 /**
  * The main account on the phone (owner 13.11): sign in / sign up / recover; when signed in — the account's profiles
@@ -119,6 +151,27 @@ private fun SignedOut(account: AccountService) {
     }
 
     Text(stringResource(R.string.account_intro), style = stageText(14f, 500), color = palette.body)
+    var question by remember { mutableStateOf<AccountService.TelegramPurpose?>(null) }
+    var reset by remember { mutableStateOf<AccountService.TelegramAnswer?>(null) }
+    reset?.let { a ->
+        Text(a.login.orEmpty(), style = stageText(16f, 700), color = palette.text)
+        Field(password, { password = it }, stringResource(R.string.account_new_password), password = true, hint = stringResource(R.string.account_password_hint))
+        Field(code, { code = it }, stringResource(R.string.account_tg_code_optional))
+        error?.let { Text(it, color = androidx.compose.ui.graphics.Color(0xFFEF4444)) }
+        Button(enabled = !busy && password.length >= 8, modifier = Modifier.fillMaxWidth(), onClick = {
+            busy = true; error = null
+            scope.launch {
+                runCatching { account.resetByTelegram(a, password, code, deviceName, "phone") }.onFailure { error = ctx.getString(AccountErrors.messageRes(it)) }
+                busy = false
+            }
+        }) { Text(stringResource(R.string.account_continue)) }
+        return
+    }
+    question?.let { q ->
+        TelegramQuestion(account, q, onRefused = { error = it; question = null }) { a -> question = null; if (a.resetToken != null) { password = ""; code = ""; reset = a } }
+        TextButton(onClick = { question = null }) { Text(stringResource(R.string.account_back)) }
+        return
+    }
     Field(login, { login = it.trim() }, stringResource(R.string.account_login), hint = if (mode == Mode.REGISTER) stringResource(R.string.account_login_hint) else null)
     if (mode == Mode.RECOVER) Field(code, { code = it }, stringResource(R.string.account_recovery_code))
     Field(password, { password = it }, stringResource(if (mode == Mode.RECOVER) R.string.account_new_password else R.string.account_password), password = true,
@@ -148,6 +201,10 @@ private fun SignedOut(account: AccountService) {
         if (mode != Mode.REGISTER) TextButton(onClick = { mode = Mode.REGISTER; error = null }) { Text(stringResource(R.string.account_register)) }
         if (mode != Mode.RECOVER) TextButton(onClick = { mode = Mode.RECOVER; error = null }) { Text(stringResource(R.string.account_recover)) }
     }
+    if (mode != Mode.REGISTER) OutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+        error = null
+        question = if (mode == Mode.RECOVER) AccountService.TelegramPurpose.RECOVER else AccountService.TelegramPurpose.LOGIN
+    }) { Text(stringResource(if (mode == Mode.RECOVER) R.string.account_tg_new_password else R.string.account_tg_sign_in), color = palette.text) }
 }
 
 @Composable
@@ -175,7 +232,14 @@ private fun SignedIn(account: AccountService, login: String, profiles: List<Prof
     }
 
     Text(login, style = stageText(16f, 700), color = tv.own.owntv.mobile.ui.stage.stageAccent.accent)
-    Text(stringResource(R.string.account_link_hint, AccountConfig.SITE_URL.removePrefix("https://")), style = stageText(13f, 500), color = palette.muted)
+    // Owner 24.12: other devices asking to open the playlists (п.260).
+    var asking by remember { mutableStateOf<List<AccountService.KeyRequest>>(emptyList()) }
+    LaunchedEffect(Unit) { while (true) { runCatching { asking = account.keyRequests() }; kotlinx.coroutines.delay(5_000) } }
+    asking.forEach { r ->
+        Button(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+            run { account.grantKey(r); asking = asking - r; status = ctx.getString(R.string.account_allowed) }
+        }) { Text(stringResource(R.string.account_allow_device, r.deviceName)) }
+    }
 
     if (!unlocked) {
         Text(stringResource(R.string.account_locked_title), style = stageText(16f, 700), color = androidx.compose.ui.graphics.Color(0xFFF59E0B))
@@ -188,6 +252,15 @@ private fun SignedIn(account: AccountService, login: String, profiles: List<Prof
         Button(enabled = !busy && unlockText.isNotBlank(), onClick = {
             run { if (!account.unlock(unlockText, unlockByCode)) status = ctx.getString(R.string.account_err_wrong_unlock) else unlockText = "" }
         }) { Text(stringResource(R.string.account_unlock)) }
+        OutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = {
+            // Apart from [run]: the wait lasts minutes and must not block the other buttons.
+            status = ctx.getString(R.string.account_ask_device_wait)
+            scope.launch {
+                runCatching { account.requestDataKey() }.onSuccess { ok -> status = if (ok) null else ctx.getString(R.string.account_tg_expired) }
+                    .onFailure { status = ctx.getString(AccountErrors.messageRes(it)) }
+                unlocked = account.unlocked
+            }
+        }) { Text(stringResource(R.string.account_ask_device), color = palette.text) }
     }
 
     Text(stringResource(R.string.account_profiles), style = stageText(18f, 700), color = palette.text, modifier = Modifier.padding(top = 8.dp))
@@ -248,6 +321,45 @@ private fun SignedIn(account: AccountService, login: String, profiles: List<Prof
     OutlinedButton(enabled = !busy, onClick = {
         run { val r = account.sync(); status = ctx.getString(R.string.account_synced, r.added, r.updated, r.removed, r.pushed) }
     }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.account_sync)) }
+    // Owner 24.12 (п.256): settings travel only when asked to; history and positions always do.
+    account.settingsSync?.let { s ->
+        var on by remember { mutableStateOf(s.enabled) }
+        OutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = { s.enabled = !on; on = s.enabled; if (on) run { account.sync() } }) {
+            Text(stringResource(if (on) R.string.account_sync_settings_on else R.string.account_sync_settings_off), color = palette.text)
+        }
+        Text(stringResource(R.string.account_sync_settings_hint), style = stageText(13f, 500), color = palette.muted)
+    }
+    // Owner 24.12 (п.259–261): Telegram — the bot as a second cabinet, sign-in and a new password.
+    var telegram by remember { mutableStateOf<String?>(null) }
+    var telegramKnown by remember { mutableStateOf(false) }
+    var question by remember { mutableStateOf<AccountService.TelegramPurpose?>(null) }
+    var reset by remember { mutableStateOf<AccountService.TelegramAnswer?>(null) }
+    var newPassword by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) { runCatching { telegram = account.telegramLabel(); telegramKnown = true } }
+    val asked = question
+    val toReset = reset
+    if (toReset != null) {
+        Field(newPassword, { newPassword = it }, stringResource(R.string.account_new_password), password = true, hint = stringResource(R.string.account_password_hint))
+        Button(enabled = !busy && newPassword.length >= 8, modifier = Modifier.fillMaxWidth(), onClick = {
+            run {
+                account.resetByTelegram(toReset, newPassword, null, android.os.Build.MODEL ?: "Phone", "phone")
+                reset = null; newPassword = ""; status = ctx.getString(R.string.account_tg_password_set)
+            }
+        }) { Text(stringResource(R.string.account_continue)) }
+    } else if (asked != null) {
+        TelegramQuestion(account, asked, onRefused = { status = it; question = null }) { a ->
+            question = null
+            if (a.resetToken != null) reset = a else run { telegram = account.telegramLabel(); status = ctx.getString(R.string.account_tg_linked) }
+        }
+        TextButton(onClick = { question = null }) { Text(stringResource(R.string.account_back)) }
+    } else if (telegramKnown) {
+        val label = telegram
+        if (label == null) Button(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = { question = AccountService.TelegramPurpose.LINK }) { Text(stringResource(R.string.account_tg_link)) }
+        else {
+            OutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = { question = AccountService.TelegramPurpose.RECOVER }) { Text(stringResource(R.string.account_tg_new_password), color = palette.text) }
+            OutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth(), onClick = { run { account.unlinkTelegram(); telegram = null } }) { Text(stringResource(R.string.account_tg_unlink, label), color = palette.text) }
+        }
+    }
     // Owner 16.11: show when the server is reached through a relay (Cloudflare blocked).
     val route by tv.own.owntv.core.account.ApiRoutes.apiRoute.collectAsState()
     route?.let { n ->

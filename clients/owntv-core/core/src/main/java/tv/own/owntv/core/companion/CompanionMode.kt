@@ -14,6 +14,7 @@ package tv.own.owntv.core.companion
  *    phone) to the field the TV user is editing; the text arrives in [CompanionServiceConfig.serverUrl];
  *  - [TMDB_CONFIG] / [OPEN_SUBTITLES_CONFIG] — a page the remote device uses to send a service's key
  *    and server (and, for OpenSubtitles, the account) to the TV;
+ *  - [WEB_REMOTE] — the web remote: one page that stays open and talks to [WebRemoteApi];
  *  - [LOCAL_SYNC] — the only mode with no web page behind it: the other OwnTV app on the same Wi-Fi
  *    talks to it directly. It accepts a backup upload AND serves this device's own export, because a
  *    merge sends and receives in one session, and it answers `/sync/hello` and `/sync/pair` so the
@@ -24,7 +25,7 @@ package tv.own.owntv.core.companion
  *
  * One server, one PIN gate; the mode only changes which page is served and which endpoint is accepted.
  */
-enum class CompanionMode { ADD_SOURCE, EDIT_SOURCE, BACKUP_RESTORE, BACKUP_DOWNLOAD, IMAGE_UPLOAD, EPG_SOURCE, TEXT_INPUT, TMDB_CONFIG, OPEN_SUBTITLES_CONFIG, LOCAL_SYNC }
+enum class CompanionMode { ADD_SOURCE, EDIT_SOURCE, BACKUP_RESTORE, BACKUP_DOWNLOAD, IMAGE_UPLOAD, EPG_SOURCE, TEXT_INPUT, TMDB_CONFIG, OPEN_SUBTITLES_CONFIG, LOCAL_SYNC, WEB_REMOTE }
 
 /**
  * A service setup handed over from the remote browser.

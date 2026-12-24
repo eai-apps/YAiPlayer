@@ -59,4 +59,25 @@
     <string name="account_delete_confirm_text">Профили, их плейлисты и настройки будут удалены из аккаунта и со всех ваших устройств. Отменить нельзя.</string>
     <string name="account_deleted_done">Удалено профилей: %1$d</string>
     <string name="account_delete_main_kept">Главный профиль аккаунта удалить нельзя.</string>
+    <string name="account_tg_sign_in">Войти через Telegram</string>
+    <string name="account_tg_link">Привязать Telegram</string>
+    <string name="account_tg_unlink">Отвязать Telegram (%1$s)</string>
+    <string name="account_tg_new_password">Новый пароль через Telegram</string>
+    <string name="account_tg_scan">Наведите камеру телефона на код — откроется бот @YAiPlayer_App_bot. Нажмите там «Да».</string>
+    <string name="account_tg_go">Нажмите «Да» в боте Telegram и вернитесь сюда.</string>
+    <string name="account_tg_must_be_linked">Работает, если Telegram уже привязан к аккаунту.</string>
+    <string name="account_tg_wait">Ждём ответа в Telegram…</string>
+    <string name="account_tg_open">Открыть Telegram</string>
+    <string name="account_tg_denied">В Telegram нажали «Нет».</string>
+    <string name="account_tg_expired">Время вышло. Начните заново.</string>
+    <string name="account_tg_linked">Telegram привязан. Теперь плейлистами можно управлять в боте.</string>
+    <string name="account_tg_password_set">Новый пароль задан.</string>
+    <string name="account_tg_code_optional">Код восстановления (если есть)</string>
+    <string name="account_ask_device">Спросить на другом устройстве</string>
+    <string name="account_ask_device_wait">На устройстве, где вы уже вошли, откройте «Ваш аккаунт» и нажмите «Разрешить».</string>
+    <string name="account_allow_device">Разрешить «%1$s» открыть плейлисты</string>
+    <string name="account_allowed">Разрешено.</string>
+    <string name="account_sync_settings_on">Синхронизация настроек: вкл.</string>
+    <string name="account_sync_settings_off">Синхронизация настроек: выкл.</string>
+    <string name="account_sync_settings_hint">История и место просмотра синхронизируются сами. Настройки (цвета, субтитры, сортировка, языки) — после включения: первое устройство отдаёт свои настройки, остальные их берут.</string>
 </resources>

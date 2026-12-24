@@ -91,6 +91,10 @@ interface HistoryDao {
     )
     suspend fun episodeIdsInHistory(profileId: Long, seriesId: Long): List<Long>
 
+    /** Changes whenever something is watched, or the history cleared (account sync, owner 24.12). */
+    @Query("SELECT COUNT(*) || ':' || IFNULL(MAX(watchedAt), 0) FROM watch_history")
+    fun observeChangeMarker(): Flow<String>
+
     /** Everything, for Backup & Restore. */
     @Query("SELECT * FROM watch_history")
     suspend fun getAllOnce(): List<WatchHistoryEntity>

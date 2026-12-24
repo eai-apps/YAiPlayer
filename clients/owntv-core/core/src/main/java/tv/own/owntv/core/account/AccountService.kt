@@ -43,6 +43,9 @@ class AccountService(
     private val favoriteDao: tv.own.owntv.core.database.dao.FavoriteDao,
     /** For the new sources' defaults (channel icons from the guide on, as when added by hand). */
     private val settings: tv.own.owntv.core.settings.SettingsRepository? = null,
+    private val watched: AccountWatched? = null,
+    val settingsSync: AccountSettingsSync? = null,
+    private val historyDao: tv.own.owntv.core.database.dao.HistoryDao? = null,
 ) {
     val session = store.session
     private val mutex = Mutex()
@@ -157,14 +160,123 @@ class AccountService(
         api.obj("POST", "/v1/pair/confirm", body, token())
     }
 
+    // ---------- Telegram: link, sign in, new password (owner 24.12, п.259–261; docs/SYNC_API.md §15) ----------
+    enum class TelegramPurpose(val wire: String) { LINK("link"), LOGIN("login"), RECOVER("recover") }
+    class TelegramRequest(val purpose: TelegramPurpose, val botUrl: String, val expiresInSec: Int, internal val pollToken: String)
+
+    /** [status]: "waiting", "denied", "expired" or "ok"; for RECOVER "ok" brings the right to set a new password once. */
+    class TelegramAnswer(val status: String, val login: String? = null, val resetToken: String? = null)
+
+    /** The address to open (or show as a QR); the bot asks «Да / Нет» there and [pollTelegram] hears the answer. */
+    suspend fun startTelegram(purpose: TelegramPurpose, deviceName: String, deviceKind: String): TelegramRequest {
+        val r = api.obj("POST", "/v1/auth/telegram/start", JSONObject().put("purpose", purpose.wire).put("device", api.device(deviceName, deviceKind)),
+            if (purpose == TelegramPurpose.LINK) token() else null)
+        return TelegramRequest(purpose, r.getString("botUrl"), r.optInt("expiresIn", 600), r.getString("pollToken"))
+    }
+
+    suspend fun pollTelegram(request: TelegramRequest): TelegramAnswer {
+        val r = api.obj("POST", "/v1/auth/telegram/poll", JSONObject().put("pollToken", request.pollToken))
+        val status = r.optString("status")
+        if (status == "ok" && request.purpose == TelegramPurpose.LOGIN) {
+            val acc = r.getJSONObject("account")
+            store.signIn(r.getString("token"), acc.optString("login"), acc.getString("id"))
+            // Telegram says who it is, not the password: the playlists' secrets are opened by the password, the code or
+            // another device ([requestDataKey]).
+            store.dataKey = null
+            runCatching { sync() }
+        }
+        return TelegramAnswer(status, r.optString("login").ifBlank { null }, r.optString("resetToken").ifBlank { null })
+    }
+
+    /** The whole question: [onLink] gets the address to open, then this waits until the bot answers or the time is up. */
+    suspend fun askTelegram(purpose: TelegramPurpose, deviceName: String, deviceKind: String, onLink: (String) -> Unit): TelegramAnswer {
+        val request = startTelegram(purpose, deviceName, deviceKind)
+        onLink(request.botUrl)
+        val until = System.currentTimeMillis() + request.expiresInSec * 1000L
+        while (System.currentTimeMillis() < until) {
+            delay(2_500)
+            val a = try { pollTelegram(request) } catch (e: AccountApiException) { if (e.status == 0) continue else throw e }
+            if (a.status != "waiting") return a
+        }
+        return TelegramAnswer("expired")
+    }
+
+    /**
+     * The new password after a yes in Telegram. The data key survives when this device still has it, or by the recovery
+     * code; otherwise another signed-in device can hand it over.
+     */
+    suspend fun resetByTelegram(answer: TelegramAnswer, newPassword: String, recoveryCode: String?, deviceName: String, deviceKind: String) {
+        val old = store.session.value
+        val mine = store.dataKey.takeIf { old != null && old.login == answer.login }
+        val body = JSONObject().put("resetToken", answer.resetToken).put("newPassword", newPassword).put("device", api.device(deviceName, deviceKind))
+        mine?.let { AccountCrypto.wrapByPassword(it, newPassword) }?.let {
+            body.put("keys", JSONObject().put("keySalt", it.keySalt).put("wrappedByPassword", it.wrappedByPassword))
+        }
+        val r = api.obj("POST", "/v1/auth/telegram/reset", body)
+        val acc = r.getJSONObject("account")
+        val dk = mine ?: recoveryCode?.takeIf { it.isNotBlank() }?.let { code ->
+            runCatching { AccountCrypto.unlockWithRecovery(r.getJSONObject("keys").getString("wrappedByRecovery"), code) }.getOrNull()
+        }
+        if (old != null) runCatching { api.obj("POST", "/v1/auth/logout", null, old.token) }
+        store.signIn(r.getString("token"), acc.getString("login"), acc.getString("id"))
+        if (mine == null && dk != null) {
+            val w = AccountCrypto.wrapByPassword(dk, newPassword)
+            runCatching { api.obj("PUT", "/v1/keys", JSONObject().put("keySalt", w.keySalt).put("wrappedByPassword", w.wrappedByPassword), token()) }
+        }
+        store.dataKey = dk
+        runCatching { sync() }
+    }
+
+    /** «@name» of the linked Telegram, null when none is linked. */
+    suspend fun telegramLabel(): String? {
+        val a = api.arr("/v1/auth/identities", token())
+        return (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("type") == "telegram" }?.optString("label")?.ifBlank { "Telegram" }
+    }
+
+    suspend fun unlinkTelegram() { api.obj("DELETE", "/v1/auth/identities/telegram", null, token()) }
+
+    // ---------- opening the playlists' secrets with the help of another device ----------
+    class KeyRequest(val id: String, val deviceName: String, internal val devicePub: String)
+
+    /** New devices of this account asking for the data key; empty while this device has none to give. */
+    suspend fun keyRequests(): List<KeyRequest> {
+        if (!unlocked) return emptyList()
+        val a = api.arr("/v1/keys/requests", token())
+        return (0 until a.length()).map { a.getJSONObject(it) }.map { KeyRequest(it.getString("id"), it.optString("deviceName"), it.getString("devicePub")) }
+    }
+
+    suspend fun grantKey(request: KeyRequest) {
+        val dk = store.dataKey ?: return
+        api.obj("POST", "/v1/keys/grant", JSONObject().put("id", request.id).put("wrappedForDevice", AccountCrypto.wrapForDevice(dk, request.devicePub)), token())
+    }
+
+    /** Asks the other devices for the data key and waits; true once one of them allowed it. */
+    suspend fun requestDataKey(): Boolean {
+        val kp = AccountCrypto.newDeviceKeyPair()
+        val r = api.obj("POST", "/v1/keys/request", JSONObject().put("devicePub", AccountCrypto.publicRaw(kp.public)), token())
+        val until = System.currentTimeMillis() + r.optInt("expiresIn", 600) * 1000L
+        while (System.currentTimeMillis() < until) {
+            delay(3_000)
+            val a = try { api.obj("GET", "/v1/keys/request/${r.getString("id")}", null, token()) } catch (e: AccountApiException) {
+                if (e.status == 0) continue else if (e.status == 404) return false else throw e
+            }
+            if (a.optString("status") != "ok") continue
+            store.dataKey = AccountCrypto.unwrapOnDevice(kp.private, a.getString("wrappedForDevice"))
+            runCatching { sync() }
+            return true
+        }
+        return false
+    }
+
     // ---------- sign out ----------
     /** Signs out; the account's profiles and their sources leave this device (they stay in the account). */
     suspend fun signOut() = mutex.withLock {
         runCatching { api.obj("POST", "/v1/auth/logout", null, token()) }
         removeLocalAccountData()
-        store.clear()
-        favorites.clear()
+        clearStores()
     }
+
+    private fun clearStores() { store.clear(); favorites.clear(); watched?.clear(); settingsSync?.clear() }
 
     private suspend fun removeLocalAccountData() {
         for (link in store.sourceLinks.values) sourceDao.getById(link.localId)?.let { runCatching { sources.deleteSource(it) } }
@@ -218,6 +330,8 @@ class AccountService(
             launch {
                 favoriteDao.observeChangeMarker().distinctUntilChanged().drop(1).debounce(PUSH_DEBOUNCE_MS).collect { syncQuietly() }
             }
+            // Owner 24.12: what was watched goes up too — after watching, never during it (syncQuietly waits for that).
+            historyDao?.let { dao -> launch { dao.observeChangeMarker().distinctUntilChanged().drop(1).debounce(PUSH_DEBOUNCE_MS).collect { syncQuietly() } } }
             sourceDao.observeAll()
                 .map { list -> list.joinToString("|") { "${it.id}:${SourceRecords.fingerprint(it)}" } }
                 .distinctUntilChanged()
@@ -246,15 +360,18 @@ class AccountService(
         val dk = store.dataKey
         try {
             val serverProfiles = api.arr("/v1/profiles", t)
-            val records = pullRecords(t)
+            var records = pullRecords(t)
+            if (dk != null && takeInbox(t, dk, records)) records = pullRecords(t)
             val pulled = applyProfiles(serverProfiles)
             val (added, updated, removed) = applySources(records, dk)
             applySharing(serverProfiles)
             val (pushed, locked) = push(t, dk)
             val favPushed = runCatching { syncFavorites(t, records) }.onFailure { Log.w(TAG, "favorites: ${it.message}") }.getOrDefault(0)
+            runCatching { syncWatched(t, records) }.onFailure { Log.w(TAG, "watched: ${it.message}") }
+            runCatching { syncSettings(t, serverProfiles, records) }.onFailure { Log.w(TAG, "settings: ${it.message}") }
             Report(pulled, added, updated, removed, pushed + favPushed, locked).also { Log.i(TAG, "sync $it") }
         } catch (e: AccountApiException) {
-            if (e.status == 401 || e.code == "account_blocked") { removeLocalAccountData(); store.clear(); favorites.clear() }
+            if (e.status == 401 || e.code == "account_blocked") { removeLocalAccountData(); clearStores() }
             throw e
         }
     }
@@ -394,6 +511,53 @@ class AccountService(
             pending[a.getString("id")]?.let { favorites.accepted(a.getString("id"), a.getInt("rev"), it) }
         }
         return applied.length()
+    }
+
+    /**
+     * Playlists added in the Telegram bot (record kind `inbox`): only a device with the data key can read them, so the
+     * first one turns each into an ordinary `source` under a fixed id — a second device doing the same gets a conflict.
+     */
+    private suspend fun takeInbox(t: String, dk: ByteArray, records: Map<String, JSONObject>): Boolean {
+        val inbox = records.values.filter { it.optString("kind") == "inbox" && !it.optBoolean("deleted") }
+        if (inbox.isEmpty()) return false
+        val wrapped = api.obj("GET", "/v1/keys", null, t).optString("wrappedPrivateKey").ifBlank { null } ?: return false
+        val changes = JSONArray()
+        for (r in inbox) runCatching {
+            val secret = AccountCrypto.openInbox(dk, wrapped, r.getString("secret"))
+            changes.put(JSONObject().put("id", r.getString("id") + "-s").put("profileId", r.getString("profileId")).put("kind", "source")
+                .put("baseRev", 0).put("data", r.getJSONObject("data")).put("secret", AccountCrypto.encryptSecret(dk, secret)))
+            changes.put(JSONObject().put("id", r.getString("id")).put("profileId", r.getString("profileId")).put("kind", "inbox")
+                .put("baseRev", r.getInt("rev")).put("deleted", true))
+        }.onFailure { Log.w(TAG, "inbox: ${it.javaClass.simpleName}") }
+        if (changes.length() == 0) return false
+        api.obj("POST", "/v1/sync", JSONObject().put("changes", changes), t)
+        return true
+    }
+
+    /** Watch history and resume positions, both ways (see [AccountWatched]). */
+    private suspend fun syncWatched(t: String, records: Map<String, JSONObject>) {
+        val w = watched ?: return
+        var gone: List<JSONObject>? = null
+        val ridByLocal = store.sourceLinks.entries.associate { it.value.localId to it.key }
+        val rows = HashMap<Long, Map<Pair<Long, AccountWatched.Kind>, List<JSONObject>>>()
+        val changes = JSONArray()
+        for ((sid, lid) in store.profileLinks) for (s in sourceDao.observeForProfile(lid).first()) {
+            val rid = ridByLocal[s.id] ?: continue
+            val local = rows.getOrPut(s.id) { w.localRows(s.id) }
+            for (kind in AccountWatched.Kind.entries) {
+                val server = records[w.recordId(kind, sid, rid)]?.takeUnless { it.optBoolean("deleted") }
+                w.sync(kind, sid, lid, rid, s.id, server, local[lid to kind].orEmpty()) { gone ?: w.localGone().also { gone = it } }?.let(changes::put)
+            }
+        }
+        if (changes.length() > 0) api.obj("POST", "/v1/sync", JSONObject().put("changes", changes), t)
+    }
+
+    /** Settings, when switched on (see [AccountSettingsSync]). */
+    private suspend fun syncSettings(t: String, profiles: JSONArray, records: Map<String, JSONObject>) {
+        val s = settingsSync?.takeIf { it.enabled } ?: return
+        val main = (0 until profiles.length()).map { profiles.getJSONObject(it) }.firstOrNull { it.optBoolean("isMain") }?.getString("id") ?: return
+        val server = records.values.firstOrNull { it.optString("kind") == "setting" && !it.optBoolean("deleted") && it.optString("profileId") == main }
+        s.sync(main, server)?.let { api.obj("POST", "/v1/sync", JSONObject().put("changes", JSONArray().put(it)), t) }
     }
 
     /** Local changes in the account's profiles go up: new sources, edited ones, deleted ones. */

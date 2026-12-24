@@ -828,6 +828,7 @@ fun OwnTVShell(
                 scope.launch { liveVm.tuneRemoteChannel(title) }
             }
         }
+        remoteTvManager.onTuneChannel = { id -> scope.launch { liveVm.ensurePlayingByIdAsync(id) } }
         remoteTvManager.stateSupplier = {
             tv.own.owntv.extras.remote.RemoteState(
                 title = previewChannel?.name ?: dockedEngine.currentMeta.value.title?.takeIf { it.isNotBlank() },
