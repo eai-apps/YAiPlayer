@@ -162,7 +162,18 @@ const playing = () => until(() => {
     const audio = sh('dumpsys audio | grep -E "u/pid.*state:started|state:started" || true');
     return audio.includes('state:started');
 }, 'sound is not playing', 40_000);
-const key = (code) => sh(`input keyevent ${code}`);
+/** The slow emulator's own launcher stops answering and its notice takes the keys. */
+function clearNotices() {
+    const owner = /Application Not Responding: ([\w.]+)/.exec(sh('dumpsys window | grep mCurrentFocus'))?.[1];
+    if (!owner) return;
+    if (owner === PKG) throw new Error('the app itself stopped answering');
+    sh(`am force-stop ${owner}`);
+    sh('sleep 2');
+}
+const key = (code) => {
+    clearNotices();
+    sh(`input keyevent ${code}`);
+};
 
 function preferences(values) {
     sh(`am force-stop ${PKG}`);
@@ -197,6 +208,8 @@ try {
     // System notices would take the keys meant for the app.
     sh('settings put secure immersive_mode_confirmations confirmed; settings put global hide_error_dialogs 1');
     adb('install', '-r', '-g', apk);
+    await wait(20_000); // the launcher finishes its first start
+    clearNotices();
 
     await step('первый запуск', async () => {
         sh(`am start -W -n ${MAIN}`);
@@ -247,6 +260,7 @@ try {
         await wait(700);
     });
     await step('кнопки плеера', async () => {
+        clearNotices();
         sh('uiautomator dump /sdcard/ui.xml');
         const ui = sh('cat /sdcard/ui.xml');
         if (!ui.includes(names[1])) throw new Error('no channel name in the player');

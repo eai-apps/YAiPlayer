@@ -114,6 +114,13 @@ const epgNote = {
     'uk.json': 'Телепрограма джерел Xtream і Stalker завантажується із самого джерела.',
 };
 
+function eachText(node, change) {
+    for (const [key, value] of Object.entries(node)) {
+        if (typeof value === 'string') node[key] = change(value);
+        else if (value && typeof value === 'object') eachText(value, change);
+    }
+}
+
 function patchLocale(name, text) {
     const next = copy[name];
     const data = JSON.parse(text);
@@ -122,6 +129,8 @@ function patchLocale(name, text) {
     if (data.SETTINGS?.EPG_NOTE) data.SETTINGS.EPG_NOTE = epgNote[name] ?? epgNote['en.json'];
     if (data.PLAYBACK_DIAGNOSTICS?.CODEC_HINT)
         data.PLAYBACK_DIAGNOSTICS.CODEC_HINT = data.PLAYBACK_DIAGNOSTICS.CODEC_HINT.replace('/Electron', '');
+    if (name === 'ru.json')
+        eachText(data, (text) => text.replaceAll('этому компьютеру', 'этому устройству').replaceAll('этом компьютере', 'этом устройстве').replaceAll('на компьютере не', 'на устройстве не').replaceAll('с вашего компьютера', 'с устройства').replaceAll('с компьютера', 'с устройства').replaceAll('этот компьютер', 'это устройство').replaceAll('слабых компьютеров', 'слабых устройств'));
     if (!next) return JSON.stringify(data);
     const settings = data.SETTINGS;
     if (settings) {

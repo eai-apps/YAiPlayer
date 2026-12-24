@@ -197,14 +197,16 @@ export class AppComponent implements OnInit {
                         settings.systemLightTheme,
                         settings.systemDarkTheme
                     );
-                    if (settings.theme) {
+                    // The Navi shell has one design of its own: dark glass.
+                    if (settings.theme && !('TvShell' in window)) {
                         this.settingsService.changeTheme(settings.theme);
                     } else {
                         this.detectDarkMode();
                     }
-                    void this.settingsService.changeThemeAccent(
-                        settings.themeAccent
-                    );
+                    if (!('TvShell' in window))
+                        void this.settingsService.changeThemeAccent(
+                            settings.themeAccent
+                        );
                 } else {
                     void this.dateLocales.use(getInitialLanguage());
                     this.detectDarkMode();

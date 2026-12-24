@@ -958,9 +958,9 @@ html.navi .card-thumbnail-container {
 /* ───────────── small tools of a list get a finger's size ───────────── */
 @media (max-width: 640px) {
     html.navi-phone :is(.context-header__actions, .sidebar) .mat-mdc-icon-button.mat-mdc-button-base {
-        width: 38px;
-        height: 38px;
-        padding: 7px;
+        width: 34px;
+        height: 34px;
+        padding: 5px;
     }
 }
 
@@ -1000,4 +1000,61 @@ html.navi .apd .app-dialog__body > app-settings-account-section {
 
 html.navi-tv .apd .app-dialog__body > app-settings-account-section .yai-acc__form {
     max-width: none;
+}
+
+/* One design: the themes of the desktop app do not apply here. */
+html.navi .settings-section:has([data-setting-id="theme"]) {
+    display: none;
+}
+
+html.navi .yai-glass-dialog .mat-mdc-dialog-surface > * {
+    box-sizing: border-box;
+    max-width: 100%;
+    background: linear-gradient(165deg, #1b332d, #0c1714 60%) !important;
+}
+
+@media (max-width: 640px) {
+    html.navi-phone .playlist-switcher-pane {
+        position: fixed !important;
+        left: 8px !important;
+        right: 8px !important;
+        width: auto !important;
+        max-width: none !important;
+    }
+
+    /* Notices stand above the tab bar. */
+    html.navi-phone .mat-mdc-snack-bar-handset {
+        margin-bottom: 92px !important;
+        bottom: 84px;
+    }
+
+    html.navi-phone .mat-mdc-tooltip-panel {
+        display: none;
+    }
+
+    html.navi-phone .stack-actions .action-buttons--with-menu {
+        display: flex;
+        width: auto;
+    }
+
+    /* Groups: names matter more than counters here. */
+    html.navi-phone .groups-content-panel .category-subtitle {
+        display: none;
+    }
+
+    html.navi-phone .groups-nav-actions,
+    html.navi-phone .groups-content-panel .sidebar-header {
+        gap: 0;
+    }
+
+    html.navi-phone .groups-nav-title {
+        font-size: 15px;
+        overflow: visible;
+    }
+}
+
+/* Rows inside a scrolling list: the frame stays inside, or the list cuts it. */
+html.navi-tv :is(.nav-item, .row, a:not(.portal-rail-link), .channel-content, [role="option"], [role="menuitem"]).tv-focus {
+    outline-offset: -3px !important;
+    box-shadow: inset 0 0 22px rgba(82, 219, 200, 0.28) !important;
 }
