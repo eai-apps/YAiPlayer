@@ -352,7 +352,7 @@ try {
         await until(() => page(`document.body.innerText.includes('${names[2]}')`), 'list');
     });
     await step('кнопка второго плеера', async () => {
-        await press(names[1]);
+        await press(names[1], '.channel-list-item.active'); // the channel chosen before opens again
         await inPlayer('NativePlayerActivity');
         await playing();
         key(23);
