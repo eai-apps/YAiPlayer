@@ -88,6 +88,10 @@ class AccountStore(context: Context) {
     var leftOutPairs: Set<String>
         get() = prefs.getStringSet("left_out_pairs", emptySet()).orEmpty().toSet()
         set(v) = prefs.edit().putStringSet("left_out_pairs", v).apply()
+    /** serverProfileId → "rev|recordId,recordId": the playlists of other profiles last agreed for it (SYNC_API §16). */
+    var profilePicks: Map<String, String>
+        get() = readMap("profile_picks") { it }
+        set(v) = writeMap("profile_picks", v)
     var profilesUnmixed: Boolean
         get() = prefs.getBoolean("profiles_unmixed", false)
         set(v) = prefs.edit().putBoolean("profiles_unmixed", v).apply()

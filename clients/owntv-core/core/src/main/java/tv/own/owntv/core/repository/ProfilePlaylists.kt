@@ -45,7 +45,7 @@ object ProfilePlaylists {
         changed()
     }
 
-    private suspend fun changed() {
+    internal suspend fun changed() {
         runCatching { GlobalContext.get().get<BuiltinGuideMatcher>().syncProfiles() }
     }
 

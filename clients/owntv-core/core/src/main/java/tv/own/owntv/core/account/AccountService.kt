@@ -173,9 +173,12 @@ class AccountService(
      * Telegram and the history came to the server with version 1.2. With an older one (or while it cannot be reached)
      * the app shows no Telegram buttons and sends no history, so there is never a button that only gives an error.
      */
-    suspend fun serverKnowsTelegram(): Boolean {
+    suspend fun serverKnowsTelegram(): Boolean = serverAtLeast(2)
+
+    /** Server 1.[minor] or newer. */
+    private suspend fun serverAtLeast(minor: Int): Boolean {
         val v = serverVersion ?: api.obj("GET", "/v1/health").optString("version").split('.').map { it.toIntOrNull() ?: 0 }
-        val known = v.getOrElse(0) { 0 } > 1 || (v.getOrElse(0) { 0 } == 1 && v.getOrElse(1) { 0 } >= 2)
+        val known = v.getOrElse(0) { 0 } > 1 || (v.getOrElse(0) { 0 } == 1 && v.getOrElse(1) { 0 } >= minor)
         // Only a «yes» is kept: the server may be renewed while the app is open.
         if (known) serverVersion = v
         return known
@@ -379,7 +382,8 @@ class AccountService(
             val pulled = applyProfiles(serverProfiles)
             val (added, updated, removed) = applySources(records, dk)
             unmixProfiles(serverProfiles)
-            applySharing(serverProfiles)
+            applySharing(serverProfiles, records)
+            runCatching { syncProfilePicks(t, serverProfiles, records) }.onFailure { Log.w(TAG, "profile picks: ${it.message}") }
             val (pushed, locked) = push(t, dk)
             val favPushed = runCatching { syncFavorites(t, records) }.onFailure { Log.w(TAG, "favorites: ${it.message}") }.getOrDefault(0)
             runCatching { syncWatched(t, records) }.onFailure { Log.w(TAG, "watched: ${it.message}") }
@@ -487,7 +491,7 @@ class AccountService(
     private suspend fun activeProfileNow(): Long? = runCatching { settings?.activeProfileIdNow() }.getOrNull()
 
     /** «Видит плейлисты главного профиля»: link the main profile's sources to that profile on this device. */
-    private suspend fun applySharing(server: JSONArray) {
+    private suspend fun applySharing(server: JSONArray, records: Map<String, JSONObject>) {
         val profileLinks = store.profileLinks
         var mainSid: String? = null
         for (i in 0 until server.length()) server.getJSONObject(i).let { if (it.optBoolean("isMain")) mainSid = it.getString("id") }
@@ -503,6 +507,11 @@ class AccountService(
             val p = server.getJSONObject(i)
             if (p.optBoolean("isMain")) continue
             val lid = profileLinks[p.getString("id")] ?: continue
+            // Chosen one by one (SYNC_API §16): the all-or-nothing sharing no longer speaks for this profile.
+            if (records["ps_" + p.getString("id")]?.optBoolean("deleted") == false) {
+                shared.removeAll { it.startsWith("$lid:") }
+                continue
+            }
             if (p.optBoolean("shareSources")) {
                 for (src in mainSources) {
                     val pair = "$lid:${src.id}"
@@ -519,6 +528,54 @@ class AccountService(
             }
         }
         if (shared != store.sharedPairs) store.sharedPairs = shared
+    }
+
+    /**
+     * Which playlists of other profiles each profile shows (owner 24.12, п.273; SYNC_API §16). A newer choice on the
+     * server is applied here; a playlist added to or taken out of a profile on this device goes up.
+     */
+    private suspend fun syncProfilePicks(t: String, server: JSONArray, records: Map<String, JSONObject>) {
+        if (!serverAtLeast(3)) return
+        val sourceLinks = store.sourceLinks
+        val ridByLocal = sourceLinks.entries.associate { it.value.localId to it.key }
+        val picks = store.profilePicks.toMutableMap()
+        val changes = JSONArray()
+        val sent = HashMap<String, Pair<String, Set<String>>>() // record id → (profile, what is agreed once accepted)
+        var relinked = false
+        for (i in 0 until server.length()) {
+            val p = server.getJSONObject(i)
+            if (p.optBoolean("isMain")) continue
+            val sid = p.getString("id")
+            val lid = store.profileLinks[sid] ?: continue
+            val id = "ps_$sid"
+            val known = sourceLinks.filterValues { it.profileServerId != sid }.keys
+            val here = sourceDao.sourceIdsForProfile(lid).mapNotNull(ridByLocal::get).filterTo(HashSet()) { it in known }
+            val rec = records[id]?.takeUnless { it.optBoolean("deleted") }
+            val items = rec?.optJSONObject("data")?.optJSONArray("sources") ?: JSONArray()
+            val wanted = (0 until items.length()).mapTo(HashSet()) { items.getString(it) }
+            val step = PickMerge.step(
+                hasRecord = rec != null, rev = rec?.optInt("rev") ?: 0, wanted = wanted, known = known, here = here,
+                agreed = picks[sid], leftOut = store.leftOutPairs.any { it.startsWith("$lid:") }, sharing = p.optBoolean("shareSources"),
+                homes = here.mapNotNullTo(HashSet()) { sourceLinks[it]?.profileServerId }.size,
+            )
+            step.link.forEach { rid -> sourceDao.link(ProfileSourceCrossRef(profileId = lid, sourceId = sourceLinks.getValue(rid).localId)) }
+            step.unlink.forEach { rid -> sourceDao.unlink(lid, sourceLinks.getValue(rid).localId) }
+            relinked = relinked || step.link.isNotEmpty() || step.unlink.isNotEmpty()
+            step.agreed?.let { picks[sid] = it }
+            step.push?.let { set ->
+                changes.put(JSONObject().put("id", id).put("profileId", sid).put("kind", "profile_sources")
+                    .put("baseRev", rec?.optInt("rev") ?: records[id]?.optInt("rev") ?: 0).put("data", JSONObject().put("sources", JSONArray(set.sorted()))))
+                sent[id] = sid to here
+            }
+        }
+        store.profilePicks = picks
+        if (relinked) tv.own.owntv.core.repository.ProfilePlaylists.changed()
+        if (changes.length() == 0) return
+        val applied = api.obj("POST", "/v1/sync", JSONObject().put("changes", changes), t).optJSONArray("applied") ?: return
+        for (i in 0 until applied.length()) applied.getJSONObject(i).let { a ->
+            sent[a.getString("id")]?.let { (sid, set) -> picks[sid] = PickMerge.write(a.getInt("rev"), set) }
+        }
+        store.profilePicks = picks
     }
 
     /** Taken out of the profile by the person on this device: sharing does not bring them back. */
