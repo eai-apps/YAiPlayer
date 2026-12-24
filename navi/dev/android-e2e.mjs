@@ -115,6 +115,7 @@ const server = createServer((request, response) => {
 let socket;
 let calls = 0;
 const pending = new Map();
+const lost = new Set();
 async function attach() {
     socket?.close();
     await until(() => {
@@ -132,6 +133,10 @@ async function attach() {
         socket.onopen = resolve;
         socket.onerror = () => reject(new Error('devtools socket'));
     });
+    socket.onclose = () => {
+        for (const give of lost) give(new Error('the app process ended'));
+        lost.clear();
+    };
     socket.onmessage = ({ data }) => {
         const message = JSON.parse(data);
         pending.get(message.id)?.(message);
@@ -142,8 +147,14 @@ function page(expression) {
     return new Promise((resolve, reject) => {
         const id = ++calls;
         const timer = setTimeout(() => reject(new Error('page does not answer')), 100_000);
+        const give = (error) => {
+            clearTimeout(timer);
+            reject(error);
+        };
+        lost.add(give);
         pending.set(id, ({ result, error }) => {
             clearTimeout(timer);
+            lost.delete(give);
             if (error) reject(new Error(error.message));
             else if (result.exceptionDetails) reject(new Error(result.exceptionDetails.exception?.description ?? 'page error'));
             else resolve(result.result.value);
@@ -194,11 +205,21 @@ function preferences(values) {
     const owner = sh(`stat -c %U /data/data/${PKG}`).trim();
     sh(`mkdir -p /data/data/${PKG}/shared_prefs && cp /data/local/tmp/tvshell.xml ${file} && chown -R ${owner}:${owner} /data/data/${PKG}/shared_prefs && restorecon -R /data/data/${PKG}/shared_prefs`);
 }
-async function start() {
+/** Android itself may stop the app when a system service it is bound to dies; a crash of the app is reported at the end. */
+async function start(attempt = 1) {
     sh(`am start -W -n ${MAIN}`);
-    await attach();
-    await until(() => page(`!document.getElementById('initial-splash') && document.querySelector('app-root')?.childElementCount > 0`), 'interface', 60_000);
-    await wait(1500);
+    try {
+        await attach();
+        await until(() => page(`!document.getElementById('initial-splash') && document.querySelector('app-root')?.childElementCount > 0`), 'interface', 60_000);
+        await wait(1500);
+        await page('1');
+    } catch (error) {
+        if (attempt === 3) throw error;
+        console.log(`     start again: ${error.message}`);
+        sh(`am force-stop ${PKG}`);
+        await wait(5000);
+        await start(attempt + 1);
+    }
 }
 
 adb('logcat', '-c');
