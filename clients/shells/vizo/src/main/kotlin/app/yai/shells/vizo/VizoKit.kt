@@ -160,6 +160,7 @@ fun VizoText(
     strong: Boolean = false,
     font: FontFamily? = null,
     maxLines: Int = 2,
+    centered: Boolean = false,
 ) {
     BasicText(
         text = text,
@@ -168,6 +169,7 @@ fun VizoText(
             color = color, fontSize = size.sp, lineHeight = (size * 1.22f).sp, fontFamily = font,
             fontWeight = if (strong) FontWeight.Bold else FontWeight.Medium,
             letterSpacing = if (size >= 20) (-0.3).sp else 0.sp,
+            textAlign = if (centered) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Unspecified,
         ),
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,

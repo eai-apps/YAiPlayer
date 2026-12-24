@@ -264,7 +264,7 @@ private fun VizoChannelTile(
             ) {
                 if (view == VizoChannelView.GRID) logo(62.dp, 44.dp) else logo(104.dp, 66.dp)
                 VizoText(channel.name, palette.text, size = if (view == VizoChannelView.GRID) 12 else 14, strong = true, font = palette.font,
-                    maxLines = if (view == VizoChannelView.GRID) 2 else 1)
+                    maxLines = if (view == VizoChannelView.GRID) 2 else 1, centered = true)
                 if (view == VizoChannelView.POSTER) {
                     VizoText(channel.programme.orEmpty(), soft, size = 12, font = palette.font, maxLines = 1)
                     if (channel.progress != null) VizoProgress(channel.progress, palette)
