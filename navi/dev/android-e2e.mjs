@@ -296,6 +296,7 @@ try {
     });
     await step('телевизор: запуск', async () => {
         sh('wm size 1920x1080; wm density 320; settings put system accelerometer_rotation 0; settings put system user_rotation 0');
+        await wait(5000); // the system redraws itself for the new screen
         preferences({ webDebug: true, layoutMode: 'TV' });
         await start();
         const facts = JSON.parse(await page('JSON.stringify([window.__NAVI_DEVICE_KIND__, innerWidth, innerHeight])'));
