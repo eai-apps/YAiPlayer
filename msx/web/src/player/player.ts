@@ -175,7 +175,7 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
         var url = p.url;
         if (p.how === "pass" || p.how === "cf") url = await relay(p.url, true);
         if (p.how === "hls" || p.how === "ts") {
-          var more = "&d=" + screen + "&a=" + aud + "&ac=" + sounds(p.how === "ts" ? "ts" : p.kind).join(",") + (i.live ? "&live=1" : "&ss=" + at);
+          var more = "&d=" + screen + "&a=" + aud + "&ac=" + sounds(p.how === "ts" ? "ts" : p.kind).join(",") + (i.live ? "&live=1" : "&ss=" + at + (tracks.length && about ? "&k=" + tracks.map(function (x) { return x.codec; }).join(",") + "&kd=" + (about.dur || 0) : ""));
           if (!i.live) { base = at; total = about ? about.dur : 0; }
           if (p.how === "ts") url = gwUrl("/ts", p.url, more);
           else {
@@ -218,7 +218,7 @@ function resumeOf(i: Item): number {
 
 function begin(i: Item, skip: number, quiet: boolean): void {
   busy(false);
-  tries = 0;
+  if (!i.live) tries = 0; // a channel has to play a few seconds first, see watchdog(): no hammering of a server that keeps cutting
   aspect();
   buttons();
   var at = i.live ? 0 : base + skip;
@@ -234,6 +234,8 @@ function useless(m: string): boolean {
   report("dropped " + step0.how + "/" + step0.kind + ": " + m);
   return true;
 }
+/** Seconds already loaded after the current picture. */
+function ahead(): number { if (v.paused || eng && eng.own) return 0; var b = v.buffered, t = v.currentTime; for (var i = 0; i < b.length; i++) if (t >= b.start(i) - 0.2 && t <= b.end(i)) return b.end(i) - t; return 0; }
 function lost(m: string): void {
   if (m !== "ended" && useless(m)) { start("", item.live ? 0 : now()); return; }
   if (!item.live) {
@@ -242,9 +244,13 @@ function lost(m: string): void {
     broken(new Error(m));
     return;
   }
+  var my = run;
+  if (m === "ended" && ahead() > 1.5) { // the line is cut, but there is still something to show: first play that out
+    setTimeout(function () { if (my === run) lost(m); }, 400);
+    return;
+  }
   if (tries++ >= 5) { broken(new Error(m)); return; }
   busy(true);
-  var my = run;
   setTimeout(function () { if (my === run) start("", 0, tries < 3 && step0 ? step0 : undefined); }, Math.min(8000, 700 * tries * tries));
 }
 /** The same film from another minute or with another sound track: the server starts it anew. */
@@ -317,7 +323,7 @@ function deaf(): void {
 function watchdog(): void {
   if (!eng || !want || v.seeking) return;
   var t = now();
-  if (Math.abs(t - seenT) > 0.05) { seenT = t; seenAt = Date.now(); nudged = 0; return; }
+  if (Math.abs(t - seenT) > 0.05) { seenT = t; seenAt = Date.now(); nudged = 0; if (tries && item.live && (v.currentTime || t) - firstT > 5) tries = 0; return; }
   if (!item.live && dur() && t > dur() - 1.5) return;
   var still = Date.now() - seenAt;
   if (still > 2500 * (nudged + 1) && nudged < 3 && !eng.own) {

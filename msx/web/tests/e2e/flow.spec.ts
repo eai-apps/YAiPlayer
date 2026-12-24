@@ -185,6 +185,17 @@ test.describe("Samsung TV", () => {
     }
     expect(packed).toEqual([]);
   });
+  test("a channel that is always cut does not make the player hammer the server", async ({ page, request }) => {
+    await enterTv(page);
+    await page.goto(T + "#/add"); await page.reload();
+    await type(page, "a-url", "http://iptv.test/astra.m3u"); await id(page, "a-save").click();
+    const count = async () => Number(await (await request.get("http://127.0.0.1:4180/play/hits")).text()), was = await count();
+    await id(page, "c-5").click();
+    await page.waitForTimeout(30000);
+    const hits = await count() - was;
+    console.log("opened", hits, "times in 30 s");
+    expect(hits).toBeGreaterThan(1); expect(hits).toBeLessThan(16);
+  });
   test("an MKV film with AC3 plays, seeks and changes the sound track", async ({ page }) => {
     await enterTv(page);
     await id(page, "nav-movies").click(); await id(page, "v-1").click(); await id(page, "t-play").click(); await playing(page);

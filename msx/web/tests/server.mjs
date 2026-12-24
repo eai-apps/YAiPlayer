@@ -4,15 +4,18 @@ import fs from "node:fs";
 const cors = { "Access-Control-Allow-Origin": "*" };
 const M3U = '#EXTM3U url-tvg="http://127.0.0.1:4180/epg.xml"\n' + Array.from({ length: 3000 }, (_, i) => `#EXTINF:-1 tvg-id="ch${i + 1}" group-title="Группа ${i % 12 + 1}",Канал ${i + 1}\nhttp://127.0.0.1:4180/${i % 2 ? "live.ts" : "video.mp4"}`).join("\n");
 const t = (d) => new Date(d).toISOString().replace(/[-:T]/g, "").slice(0, 14) + " +0000";
+let hits = 0;
 const once = new Set(); // one-time film links of the portal
 const app = http.createServer((q, r) => {
   const u = new URL(q.url, "http://x");
   const send = (b, type = "application/json", code = 200) => { r.writeHead(code, { ...cors, "Content-Type": type }); r.end(typeof b === "string" || Buffer.isBuffer(b) ? b : JSON.stringify(b)); };
   if (u.pathname === "/list.m3u") return send(M3U, "audio/x-mpegurl");
-  if (u.pathname === "/astra.m3u") return send('#EXTM3U\n#EXTINF:-1,Астра 1\nhttp://127.0.0.1:4180/play/a01\n#EXTINF:-1,Астра с обрывом\nhttp://127.0.0.1:4180/play/drop\n#EXTINF:-1,Фильм\nhttp://127.0.0.1:4180/film.mkv\n#EXTINF:-1,Астра AAC\nhttp://127.0.0.1:4180/play/aac\n#EXTINF:-1,Астра HLS\nhttp://127.0.0.1:4181/play/h1\n', "audio/x-mpegurl");
+  if (u.pathname === "/astra.m3u") return send('#EXTM3U\n#EXTINF:-1,Астра 1\nhttp://127.0.0.1:4180/play/a01\n#EXTINF:-1,Астра с обрывом\nhttp://127.0.0.1:4180/play/drop\n#EXTINF:-1,Фильм\nhttp://127.0.0.1:4180/film.mkv\n#EXTINF:-1,Астра AAC\nhttp://127.0.0.1:4180/play/aac\n#EXTINF:-1,Астра HLS\nhttp://127.0.0.1:4181/play/h1\n#EXTINF:-1,Рвётся\nhttp://127.0.0.1:4180/play/burst\n', "audio/x-mpegurl");
   if (q.headers.host.endsWith(":4181") && u.pathname === "/play/h1/index.m3u8") return send("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:200\n#EXT-X-MEDIA-SEQUENCE:1\n#EXTINF:60,\n/live.ts\n#EXT-X-ENDLIST\n", "application/vnd.apple.mpegurl");
   if (u.pathname.startsWith("/play/") && u.pathname.endsWith(".m3u8")) return send("no", "text/plain", 404);
   if (u.pathname === "/once.mp4") { if (!once.delete(u.searchParams.get("k"))) return send("expired", "text/plain", 403); return send(fs.readFileSync("/tmp/t.mp4"), "video/mp4"); }
+  if (u.pathname === "/play/hits") return send(String(hits)); // how often the channel below was opened
+  if (u.pathname === "/play/burst") { hits++; const b = fs.readFileSync("/tmp/t.ts"), n = 188 * 1500; return send(b.subarray(0, n), "video/MP2T"); } // a second or so, then the line is cut, always
   if (u.pathname.startsWith("/play/")) { // Astra: endless TS in real time, MP2 sound; "drop" cuts the line every 10 s
     const b = fs.readFileSync(u.pathname.endsWith("aac") ? "/tmp/t.ts" : "/tmp/astra.ts"), n = 188 * 260, t0 = Date.now(); let i = 0;
     r.writeHead(200, { "Content-Type": "video/MP2T" });

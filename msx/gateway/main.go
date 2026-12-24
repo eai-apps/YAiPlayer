@@ -514,8 +514,12 @@ func hInner(w http.ResponseWriter, r *http.Request) {
 	}
 	st, n := relay(w, r, u, link)
 	// a live source that drops the line is picked up again without the viewer noticing
-	for i := 0; in.live && st == 200 && w.Header().Get("Content-Type") != "application/vnd.apple.mpegurl" && w.Header().Get("Content-Length") == "" && n > 0 && i < 20 && r.Context().Err() == nil; i++ {
-		time.Sleep(400 * time.Millisecond)
+	for i := 0; in.live && st == 200 && w.Header().Get("Content-Type") != "application/vnd.apple.mpegurl" && w.Header().Get("Content-Length") == "" && n > 0 && i < 7 && r.Context().Err() == nil; i++ {
+		select { // 0.4, 0.8, 1.6 ... 6 s: a source that keeps cutting is not hammered
+		case <-r.Context().Done():
+			return
+		case <-time.After(min(400*time.Millisecond<<i, 6*time.Second)):
+		}
 		res, err := fetch(r.Context(), u, "")
 		if err != nil {
 			continue
@@ -756,6 +760,21 @@ func command(ctx context.Context, args []string) *exec.Cmd {
 	return c
 }
 
+var knownRe = regexp.MustCompile(`^[a-z0-9_]{1,16}(,[a-z0-9_]{1,16}){0,31}$`)
+
+func known(r *http.Request) *info {
+	q := r.URL.Query()
+	if q.Get("live") == "1" || !knownRe.MatchString(q.Get("k")) {
+		return nil
+	}
+	p := &info{Format: "known"}
+	p.Dur, _ = strconv.ParseFloat(q.Get("kd"), 64)
+	for _, c := range strings.Split(q.Get("k"), ",") {
+		p.Streams = append(p.Streams, stream{Kind: "audio", Codec: c})
+	}
+	return p
+}
+
 func prepare(w http.ResponseWriter, r *http.Request, sub string) (*job, context.Context, *url.URL, *info, bool) {
 	u, err := source(r)
 	if err != nil {
@@ -763,7 +782,11 @@ func prepare(w http.ResponseWriter, r *http.Request, sub string) (*job, context.
 		return nil, nil, nil, nil, false
 	}
 	live := r.URL.Query().Get("live") == "1"
-	p, err := probe(r.Context(), u, live)
+	// the page already knows what the film is made of: its link may open only once, so it is not spent on asking again
+	p := known(r)
+	if p == nil {
+		p, err = probe(r.Context(), u, live)
+	}
 	if err != nil {
 		log.Printf("convert %s: source not readable", sub)
 		fail(w, 502, "probe")
