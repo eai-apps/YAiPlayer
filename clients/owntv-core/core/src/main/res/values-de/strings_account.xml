@@ -59,4 +59,25 @@
     <string name="account_delete_confirm_text">Die Profile, ihre Playlists und Einstellungen werden aus dem Konto und von allen Geräten entfernt. Das kann nicht rückgängig gemacht werden.</string>
     <string name="account_deleted_done">Gelöschte Profile: %1$d</string>
     <string name="account_delete_main_kept">Das Hauptprofil des Kontos kann nicht gelöscht werden.</string>
+    <string name="account_tg_sign_in">Mit Telegram anmelden</string>
+    <string name="account_tg_link">Telegram verknüpfen</string>
+    <string name="account_tg_unlink">Telegram trennen (%1$s)</string>
+    <string name="account_tg_new_password">Neues Passwort über Telegram</string>
+    <string name="account_tg_scan">Scannen Sie den Code mit dem Handy – der Bot @YAiPlayer_App_bot öffnet sich. Drücken Sie dort „Ja“.</string>
+    <string name="account_tg_go">Drücken Sie im Telegram-Bot „Ja“ und kehren Sie hierher zurück.</string>
+    <string name="account_tg_must_be_linked">Funktioniert, wenn Telegram bereits mit dem Konto verknüpft ist.</string>
+    <string name="account_tg_wait">Warten auf Ihre Antwort in Telegram…</string>
+    <string name="account_tg_open">Telegram öffnen</string>
+    <string name="account_tg_denied">In Telegram wurde „Nein“ gedrückt.</string>
+    <string name="account_tg_expired">Zeit abgelaufen. Bitte neu starten.</string>
+    <string name="account_tg_linked">Telegram ist verknüpft. Playlists lassen sich jetzt im Bot verwalten.</string>
+    <string name="account_tg_password_set">Das neue Passwort ist gesetzt.</string>
+    <string name="account_tg_code_optional">Wiederherstellungscode (falls vorhanden)</string>
+    <string name="account_ask_device">Auf anderem Gerät fragen</string>
+    <string name="account_ask_device_wait">Öffnen Sie auf einem angemeldeten Gerät „Ihr Konto“ und drücken Sie „Erlauben“.</string>
+    <string name="account_allow_device">„%1$s“ erlauben, die Playlists zu öffnen</string>
+    <string name="account_allowed">Erlaubt.</string>
+    <string name="account_sync_settings_on">Einstellungen synchronisieren: an</string>
+    <string name="account_sync_settings_off">Einstellungen synchronisieren: aus</string>
+    <string name="account_sync_settings_hint">Verlauf und Wiedergabeposition werden automatisch synchronisiert. Einstellungen (Farben, Untertitel, Sortierung, Sprachen) erst nach dem Einschalten: Das erste Gerät gibt seine Einstellungen weiter, die anderen übernehmen sie.</string>
 </resources>

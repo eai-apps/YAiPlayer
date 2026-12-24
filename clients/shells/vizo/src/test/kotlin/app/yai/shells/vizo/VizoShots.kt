@@ -137,7 +137,7 @@ class VizoShots {
             Column(Modifier.padding(30.dp).width(420.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf("Первый канал", "Россия 1", "Матч ТВ", "Кинозал 1", "Культура", "Наука").forEachIndexed { i, name ->
                     VizoGlassRow(name, SHOT_PALETTE, {}, icon = VizoIcon.TV, value = "20:3$i")
-                    if (i == 0) VizoText("Новости · осталось 12 мин", SHOT_PALETTE.muted)
+                    if (i == 0) VizoText("Новости · осталось 12 мин", androidx.compose.ui.graphics.lerp(SHOT_PALETTE.muted, SHOT_PALETTE.text, 0.6f))
                 }
             }
         }

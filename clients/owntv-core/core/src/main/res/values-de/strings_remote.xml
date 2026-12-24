@@ -65,4 +65,11 @@
     <string name="remote_play">Wiedergabe</string>
     <string name="remote_pause">Pause</string>
     <string name="remote_last_event">Letztes Fernbedienungsereignis</string>
+    <string name="web_remote_title">Web-Fernbedienung per QR</string>
+    <string name="web_remote_desc">Eine Seite auf dem Handy, ohne App: Tasten, Sender und ihre Reihenfolge, Playlists (auch als Datei vom Handy), Programmquellen, Einstellungen.</string>
+    <string name="web_remote_body">Scannen Sie den Code mit einem Handy im selben WLAN und geben Sie die PIN ein. Die Web-Fernbedienung läuft, solange die App offen ist.</string>
+    <string name="web_remote_keep">Schließen, bleibt an</string>
+    <string name="web_remote_stop">Ausschalten</string>
+    <string name="web_remote_on">An</string>
+    <string name="web_remote_open">Öffnen</string>
 </resources>

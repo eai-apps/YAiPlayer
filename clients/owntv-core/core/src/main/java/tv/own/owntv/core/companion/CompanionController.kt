@@ -126,6 +126,9 @@ class CompanionController(context: Context, localeStore: LocaleStore) {
     /** Starts the companion server in image-upload mode: the remote device sends a background image, emitted on [images]. */
     fun startForImageUpload(port: Int) = startInternal(port, CompanionMode.IMAGE_UPLOAD)
 
+    /** The web remote (owner 24.12, п.253). Use a controller of its own: any other start ends this one. */
+    fun startForWebRemote(port: Int, api: WebRemoteApi) = startInternal(port, CompanionMode.WEB_REMOTE, webRemote = api)
+
     fun startForTextInput(port: Int) = startInternal(port, CompanionMode.TEXT_INPUT)
     fun startForEpgSource(port: Int) = startInternal(port, CompanionMode.EPG_SOURCE)
     fun startForTmdbConfig(port: Int) = startInternal(port, CompanionMode.TMDB_CONFIG)
@@ -139,6 +142,7 @@ class CompanionController(context: Context, localeStore: LocaleStore) {
         onPair: (name: String, address: String, deviceId: String) -> String? = { _, _, _ -> null },
         pairedSecrets: () -> Set<String> = { emptySet() },
         editSource: SourceEntity? = null,
+        webRemote: WebRemoteApi? = null,
     ) {
         editing = editSource
         if (port !in 1..65535) {
@@ -176,6 +180,8 @@ class CompanionController(context: Context, localeStore: LocaleStore) {
                     }
                 },
                 downloadFile = downloadFile,
+                webRemote = webRemote,
+                newPlaylistFile = ::newPlaylistFile,
                 syncInfo = syncInfo,
                 onPair = onPair,
                 pairedSecrets = pairedSecrets,
@@ -240,12 +246,7 @@ class CompanionController(context: Context, localeStore: LocaleStore) {
     private fun savePlaylistUpload(payload: CompanionPayload): CompanionPayload {
         if (payload.playlistContent.isBlank()) return payload
         return runCatching {
-            val dir = File(appContext.filesDir, PLAYLIST_UPLOAD_DIR).apply { mkdirs() }
-            // Keep only the newest few: a playlist can be megabytes, and every upload that was never
-            // imported would otherwise sit here forever.
-            dir.listFiles().orEmpty().sortedByDescending { it.lastModified() }
-                .drop(MAX_KEPT_UPLOADS - 1).forEach { it.delete() }
-            val file = File(dir, safePlaylistName(payload.playlistFileName))
+            val file = newPlaylistFile(payload.playlistFileName)
             file.writeText(payload.playlistContent)
             Log.d(TAG, "Saved uploaded playlist (${file.length()} bytes) → ${file.name}")
             payload.copy(server = file.absolutePath, playlistContent = "")
@@ -253,6 +254,24 @@ class CompanionController(context: Context, localeStore: LocaleStore) {
             Log.w(TAG, "Failed to save uploaded playlist", it)
             payload.copy(playlistContent = "")
         }
+    }
+
+    /**
+     * Where the next uploaded playlist goes. The newest few uploads are kept, and every one a playlist of the app reads
+     * from: before 24.12 the sixth upload deleted the first file, and a second «playlist.m3u» replaced the first one — the
+     * playlist made from it then lost its channels at the next refresh.
+     */
+    internal fun newPlaylistFile(name: String): File {
+        val dir = File(appContext.filesDir, PLAYLIST_UPLOAD_DIR).apply { mkdirs() }
+        val used = runCatching {
+            val dao = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.database.dao.SourceDao>()
+            kotlinx.coroutines.runBlocking { dao.getAllOnce() }.mapTo(HashSet()) { it.url }
+        }.getOrNull()
+        // Unknown means nothing is deleted.
+        if (used != null) dir.listFiles().orEmpty().filter { it.absolutePath !in used }.sortedByDescending { it.lastModified() }
+            .drop(MAX_KEPT_UPLOADS - 1).forEach { it.delete() }
+        val safe = safePlaylistName(name)
+        return File(dir, safe).takeUnless { it.exists() } ?: File(dir, "${System.currentTimeMillis()}-$safe")
     }
 
     /**

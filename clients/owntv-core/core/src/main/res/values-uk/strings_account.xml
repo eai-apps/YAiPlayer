@@ -59,4 +59,25 @@
     <string name="account_delete_confirm_text">Профілі, їхні плейлисти та налаштування буде видалено з акаунта та з усіх ваших пристроїв. Скасувати не можна.</string>
     <string name="account_deleted_done">Видалено профілів: %1$d</string>
     <string name="account_delete_main_kept">Головний профіль акаунта видалити не можна.</string>
+    <string name="account_tg_sign_in">Увійти через Telegram</string>
+    <string name="account_tg_link">Привʼязати Telegram</string>
+    <string name="account_tg_unlink">Відвʼязати Telegram (%1$s)</string>
+    <string name="account_tg_new_password">Новий пароль через Telegram</string>
+    <string name="account_tg_scan">Наведіть камеру телефона на код — відкриється бот @YAiPlayer_App_bot. Натисніть там «Так».</string>
+    <string name="account_tg_go">Натисніть «Так» у боті Telegram і поверніться сюди.</string>
+    <string name="account_tg_must_be_linked">Працює, якщо Telegram уже привʼязаний до акаунта.</string>
+    <string name="account_tg_wait">Чекаємо на відповідь у Telegram…</string>
+    <string name="account_tg_open">Відкрити Telegram</string>
+    <string name="account_tg_denied">У Telegram натиснули «Ні».</string>
+    <string name="account_tg_expired">Час вийшов. Почніть знову.</string>
+    <string name="account_tg_linked">Telegram привʼязано. Тепер плейлистами можна керувати в боті.</string>
+    <string name="account_tg_password_set">Новий пароль задано.</string>
+    <string name="account_tg_code_optional">Код відновлення (якщо є)</string>
+    <string name="account_ask_device">Запитати на іншому пристрої</string>
+    <string name="account_ask_device_wait">На пристрої, де ви вже увійшли, відкрийте «Ваш акаунт» і натисніть «Дозволити».</string>
+    <string name="account_allow_device">Дозволити «%1$s» відкрити плейлисти</string>
+    <string name="account_allowed">Дозволено.</string>
+    <string name="account_sync_settings_on">Синхронізація налаштувань: увімк.</string>
+    <string name="account_sync_settings_off">Синхронізація налаштувань: вимк.</string>
+    <string name="account_sync_settings_hint">Історія та місце перегляду синхронізуються самі. Налаштування (кольори, субтитри, сортування, мови) — після ввімкнення: перший пристрій віддає свої налаштування, решта їх беруть.</string>
 </resources>

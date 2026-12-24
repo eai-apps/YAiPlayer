@@ -22,6 +22,7 @@ import tv.own.owntv.mobile.ui.screens.home.timeLeftText
 import tv.own.owntv.mobile.ui.shell.ProvidePageCrumb
 import tv.own.owntv.mobile.ui.shell.PageCrumb
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
+import tv.own.owntv.mobile.ui.stage.overFog
 import tv.own.owntv.mobile.ui.stage.StageIcon
 import tv.own.owntv.mobile.ui.stage.StagePlaylistMark
 import tv.own.owntv.mobile.ui.stage.StageProgress
@@ -438,6 +439,7 @@ fun LiveScreen(
         )
         androidx.compose.runtime.CompositionLocalProvider(
             app.yai.shells.vizo.LocalFogSource provides fogSource.takeIf { shellModes.fog },
+            LocalStagePalette provides LocalStagePalette.current.let { if (shellModes.fog) it.overFog() else it },
         ) {
             if (twoPane) {
                 TwoPane(

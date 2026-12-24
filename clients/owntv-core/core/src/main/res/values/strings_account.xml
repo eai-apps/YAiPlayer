@@ -60,4 +60,25 @@
     <string name="account_delete_confirm_text">The profiles, their playlists and settings will be removed from the account and from all your devices. This cannot be undone.</string>
     <string name="account_deleted_done">Deleted profiles: %1$d</string>
     <string name="account_delete_main_kept">The main profile of the account cannot be deleted.</string>
+    <string name="account_tg_sign_in">Sign in with Telegram</string>
+    <string name="account_tg_link">Link Telegram</string>
+    <string name="account_tg_unlink">Unlink Telegram (%1$s)</string>
+    <string name="account_tg_new_password">New password via Telegram</string>
+    <string name="account_tg_scan">Scan the code with your phone: the bot @YAiPlayer_App_bot opens. Press “Yes” there.</string>
+    <string name="account_tg_go">Press “Yes” in the Telegram bot and come back here.</string>
+    <string name="account_tg_must_be_linked">Works when Telegram is already linked to the account.</string>
+    <string name="account_tg_wait">Waiting for your answer in Telegram…</string>
+    <string name="account_tg_open">Open Telegram</string>
+    <string name="account_tg_denied">“No” was pressed in Telegram.</string>
+    <string name="account_tg_expired">Time is up. Please start again.</string>
+    <string name="account_tg_linked">Telegram is linked. Playlists can now be managed in the bot.</string>
+    <string name="account_tg_password_set">The new password is set.</string>
+    <string name="account_tg_code_optional">Recovery code (if you have it)</string>
+    <string name="account_ask_device">Ask on another device</string>
+    <string name="account_ask_device_wait">On a device that is already signed in, open “Your account” and press “Allow”.</string>
+    <string name="account_allow_device">Allow “%1$s” to open the playlists</string>
+    <string name="account_allowed">Allowed.</string>
+    <string name="account_sync_settings_on">Settings sync: on</string>
+    <string name="account_sync_settings_off">Settings sync: off</string>
+    <string name="account_sync_settings_hint">Watch history and where you stopped sync by themselves. Settings (colors, subtitles, sorting, languages) sync after you switch this on: the first device gives its settings, the others take them.</string>
 </resources>

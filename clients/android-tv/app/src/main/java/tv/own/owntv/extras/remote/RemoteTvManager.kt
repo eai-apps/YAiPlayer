@@ -54,6 +54,8 @@ class RemoteTvManager(private val context: Context) : RemoteCommandHandler, Remo
     var tuneByNumber: ((Int) -> Unit)? = null
     var onSearchText: ((String) -> Boolean)? = null
     var onTune: ((channelId: Long?, streamUrl: String?, title: String?) -> Unit)? = null
+    /** The web remote tunes by the channel itself, not by its name. */
+    var onTuneChannel: ((Long) -> Unit)? = null
     var stateSupplier: (() -> RemoteState)? = null
     var favoritesSupplier: (() -> List<RemoteFavoriteItem>)? = null
     var logsSupplier: (() -> String)? = null
@@ -142,8 +144,13 @@ class RemoteTvManager(private val context: Context) : RemoteCommandHandler, Remo
         _pinExpiresAtMs.value = 0L
     }
 
-    override fun handleCommand(command: RemoteCommand): Boolean = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.Main.immediate) {
-        if (!_enabled.value) return@runBlocking false
+    override fun handleCommand(command: RemoteCommand): Boolean {
+        if (!_enabled.value) return false
+        return execute(command)
+    }
+
+    /** Does it whether or not the phone remote is on: the web remote has a switch and a PIN of its own. */
+    fun execute(command: RemoteCommand): Boolean = kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.Main.immediate) {
         refreshDevices()
         when (command) {
             is RemoteCommand.Nav -> {

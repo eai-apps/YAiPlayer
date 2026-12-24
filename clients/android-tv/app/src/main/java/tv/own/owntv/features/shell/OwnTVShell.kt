@@ -80,6 +80,7 @@ import tv.own.owntv.features.epg.EpgScreen
 import tv.own.owntv.features.home.HomeScreen
 import tv.own.owntv.features.home.HomeViewModel
 import tv.own.owntv.features.live.LiveScreen
+import tv.own.owntv.features.live.OverFog
 import tv.own.owntv.features.live.LiveViewModel
 import tv.own.owntv.features.movies.MoviesScreen
 import tv.own.owntv.features.movies.MovieViewModel
@@ -828,6 +829,7 @@ fun OwnTVShell(
                 scope.launch { liveVm.tuneRemoteChannel(title) }
             }
         }
+        remoteTvManager.onTuneChannel = { id -> scope.launch { liveVm.ensurePlayingByIdAsync(id) } }
         remoteTvManager.stateSupplier = {
             tv.own.owntv.extras.remote.RemoteState(
                 title = previewChannel?.name ?: dockedEngine.currentMeta.value.title?.takeIf { it.isNotBlank() },
@@ -1461,6 +1463,7 @@ fun OwnTVShell(
                                 }
                             }.apply {
                                 if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) add(VizoAction.RADIO)
+                                add(VizoAction.REMOTE)
                                 if (playlists.isNotEmpty()) add(VizoAction.SYNC)
                             },
                             firstFocus = homeFirstRowFocus,
@@ -1474,7 +1477,10 @@ fun OwnTVShell(
                                 when (action) {
                                     VizoAction.CONTINUE -> continueLastWatched()
                                     VizoAction.ACCOUNT -> onSwitchProfile()
-                                    VizoAction.REMOTE -> Unit
+                                    VizoAction.REMOTE -> {
+                                        shellSettingsPage = ShellSettingsPage.REMOTE
+                                        openShortcutSection(MainSection.SETTINGS)
+                                    }
                                     VizoAction.SEARCH -> openShortcutSection(MainSection.SEARCH)
                                     VizoAction.GUIDE -> openShortcutSection(MainSection.EPG)
                                     VizoAction.PLAYLISTS, VizoAction.GUIDE_SOURCES -> {
@@ -1580,7 +1586,7 @@ fun OwnTVShell(
                                 if (it.hasFocus) focusedLayer = ShellLayer.CONTENT
                             }.focusGroup(),
                         ) {
-                            LiveScreen(
+                            OverFog { LiveScreen(
                                 mateLayout = true,
                                 onFullscreen = { openFullscreen(MainSection.LIVE_TV) },
                                 onChildFocused = { focusedLayer = ShellLayer.CONTENT },
@@ -1590,7 +1596,7 @@ fun OwnTVShell(
                                 onOpenGuide = { openShortcutSection(MainSection.EPG) },
                                 onOpenSettings = { modes.openMateSettings() },
                                 modifier = Modifier.fillMaxSize(),
-                            )
+                            ) }
                         }
 
                         // Owner 13.12 23:31 (п.204): no «Настройки» button above Home — the theme lives in Settings.
@@ -1716,7 +1722,7 @@ fun OwnTVShell(
                                 .focusGroup(),
                         )
 
-                        selectedSection == MainSection.LIVE_TV -> LiveScreen(
+                        selectedSection == MainSection.LIVE_TV -> OverFog { LiveScreen(
                             mateLayout = mateEnabled,
                             onFullscreen = { openFullscreen() },
                             onOpenGuide = { setShellLiveView(LiveView.GUIDE) },
@@ -1726,7 +1732,7 @@ fun OwnTVShell(
                             restoreFocus = restoreFocus,
                             onRestored = { restoreFocus = false },
                             modifier = Modifier.fillMaxSize(),
-                        )
+                        ) }
 
                         selectedSection == MainSection.MOVIES -> MoviesScreen(
                             onFullscreen = { openFullscreen() },

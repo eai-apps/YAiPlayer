@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#040E0B">
+<title>YAiPlayer</title>
+<style>
+:root{--bg:#040E0B;--card:#0E1A17;--card2:#15251F;--line:#24433D;--text:#EAF6F3;--muted:#8FA9A3;--accent:#52DBC8;--bad:#FF8A80}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif;overflow-x:clip}
+body{padding:12px 14px calc(84px + env(safe-area-inset-bottom));max-width:640px;margin:0 auto}
+header{display:flex;align-items:center;gap:10px;margin:4px 2px 12px}
+header b{font-size:17px}header span{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
+h2{font-size:15px;margin:0 0 8px}
+.muted{color:var(--muted);font-size:13px}.bad{color:var(--bad);font-size:13px}
+button,select,input{font:inherit;color:var(--text);background:var(--card2);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:8px 12px}
+button{cursor:pointer}button:active{background:var(--accent);color:#04211B}
+form .main{flex:none}button.main{background:var(--accent);color:#04211B;border-color:var(--accent);font-weight:600}
+button.small{min-height:38px;padding:4px 10px;font-size:14px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,select{width:100%;margin-bottom:8px}
+.row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}.grow{flex:1}.wrap{flex-wrap:wrap}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:320px;margin:4px auto 14px}
+.pad button{min-height:74px;font-size:22px;border-radius:20px}.pad .ok{background:var(--accent);color:#04211B;font-weight:700}
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}.keys button{padding:6px 2px;font-size:14px;min-height:52px}
+.item{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.item:first-of-type{border-top:0}
+.item .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left;background:none;border:0;padding:6px 0}
+.item .num{color:var(--muted);font-size:13px;min-width:30px}
+.on{color:var(--accent)}
+nav{position:fixed;left:0;right:0;bottom:0;background:rgba(4,14,11,.96);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:4px}
+nav button{flex:1;max-width:128px;background:none;border:0;color:var(--muted);font-size:12px;padding:6px 2px;overflow:hidden;text-overflow:ellipsis}
+nav button.on{color:var(--accent);font-weight:600}
+#toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:var(--accent);color:#04211B;border-radius:12px;padding:10px 16px;font-weight:600;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .15s}
+#toast.show{opacity:1}#toast.err{background:var(--bad)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><b>YAiPlayer</b><span id="now"></span></header>
+<main id="page"></main>
+<nav id="nav"></nav>
+<div id="toast" role="status"></div>
+<script>
+const PIN = "{{PIN}}", LANG = "{{LANG}}";
+const T = {
+ru:{remote:"Пульт",channels:"Каналы",lists:"Плейлисты",guide:"Телегид",settings:"Настройки",ok:"OK",back:"Назад",home:"Домой",menu:"Меню",mute:"Без звука",live:"Эфир",now:"Сейчас",nothing:"Ничего не играет",all:"Все категории",fav:"Избранное",search:"Поиск канала",find:"Найти",pick:"Выберите категорию или найдите канал.",empty:"Здесь пусто.",move:"Переставить",done:"Готово",moveHint:"Стрелки двигают канал в списке на ТВ, ⤒ ставит первым.",refresh:"Обновить",refreshAll:"Каналы и программа",started:"Обновление началось",add:"Добавить плейлист",m3u:"Ссылка M3U",file:"Файл с телефона",xtream:"Xtream",stalker:"Портал Stalker",name:"Название (можно пусто)",url:"Адрес",login:"Логин",pass:"Пароль",mac:"MAC-адрес",send:"Добавить на ТВ",added:"Добавлено, каналы загружаются",chCount:"каналов",never:"ещё не обновлялся",updated:"обновлён",loading:"загружается…",epgAdd:"Добавить источник телегида",epgNone:"Своих источников нет. Программа берётся из плейлистов.",failed:"Не получилось",gone:"Приставка не отвечает. Проверьте, что приложение открыто, а телефон в той же сети Wi-Fi.",locked:"Ссылка больше не действует. Откройте веб-пульт на ТВ заново.",playing:"Включаю",need:"Заполните поля",big:"Файл больше 100 МБ",sending:"Отправляю файл…",notList:"Это не похоже на плейлист M3U",s:{live_preview:"Видео рядом со списком",live_preview_audio:"Звук в маленьком окне",hero_preview:"Видео на главной",auto_play_next:"Следующая серия сама",auto_refresh_on_startup:"Обновлять при запуске",guide_show_empty:"Каналы без программы в телегиде",timeshift_enabled:"Пауза эфира",night_mode:"Ночной звук",volume_levelling:"Ровная громкость",weather_enabled:"Погода",seek_step_sec:"Шаг перемотки, секунд"},hint:"Страницу можно закрыть — приложение продолжит работать."},
+uk:{remote:"Пульт",channels:"Канали",lists:"Плейлисти",guide:"Телегід",settings:"Налаштування",ok:"OK",back:"Назад",home:"Додому",menu:"Меню",mute:"Без звуку",live:"Ефір",now:"Зараз",nothing:"Нічого не грає",all:"Усі категорії",fav:"Обране",search:"Пошук каналу",find:"Знайти",pick:"Виберіть категорію або знайдіть канал.",empty:"Тут порожньо.",move:"Переставити",done:"Готово",moveHint:"Стрілки рухають канал у списку на ТВ, ⤒ ставить першим.",refresh:"Оновити",refreshAll:"Канали та програма",started:"Оновлення почалося",add:"Додати плейлист",m3u:"Посилання M3U",file:"Файл із телефона",xtream:"Xtream",stalker:"Портал Stalker",name:"Назва (можна порожньо)",url:"Адреса",login:"Логін",pass:"Пароль",mac:"MAC-адреса",send:"Додати на ТВ",added:"Додано, канали завантажуються",chCount:"каналів",never:"ще не оновлювався",updated:"оновлено",loading:"завантажується…",epgAdd:"Додати джерело телегіда",epgNone:"Власних джерел немає. Програма береться з плейлистів.",failed:"Не вийшло",gone:"Приставка не відповідає. Перевірте, що застосунок відкритий, а телефон у тій самій мережі Wi-Fi.",locked:"Посилання вже не діє. Відкрийте веб-пульт на ТВ знову.",playing:"Вмикаю",need:"Заповніть поля",big:"Файл більший за 100 МБ",sending:"Надсилаю файл…",notList:"Це не схоже на плейлист M3U",s:{live_preview:"Відео поруч зі списком",live_preview_audio:"Звук у маленькому вікні",hero_preview:"Відео на головній",auto_play_next:"Наступна серія сама",auto_refresh_on_startup:"Оновлювати під час запуску",guide_show_empty:"Канали без програми в телегіді",timeshift_enabled:"Пауза ефіру",night_mode:"Нічний звук",volume_levelling:"Рівна гучність",weather_enabled:"Погода",seek_step_sec:"Крок перемотування, секунд"},hint:"Сторінку можна закрити — застосунок працюватиме далі."},
+de:{remote:"Fernbedienung",channels:"Sender",lists:"Playlists",guide:"Programm",settings:"Optionen",ok:"OK",back:"Zurück",home:"Start",menu:"Menü",mute:"Stumm",live:"Live",now:"Jetzt",nothing:"Es läuft nichts",all:"Alle Kategorien",fav:"Favoriten",search:"Sender suchen",find:"Suchen",pick:"Kategorie wählen oder Sender suchen.",empty:"Hier ist nichts.",move:"Verschieben",done:"Fertig",moveHint:"Die Pfeile verschieben den Sender in der TV-Liste, ⤒ setzt ihn an den Anfang.",refresh:"Aktualisieren",refreshAll:"Sender und Programm",started:"Aktualisierung läuft",add:"Playlist hinzufügen",m3u:"M3U-Link",file:"Datei vom Handy",xtream:"Xtream",stalker:"Stalker-Portal",name:"Name (optional)",url:"Adresse",login:"Benutzer",pass:"Passwort",mac:"MAC-Adresse",send:"Zum TV hinzufügen",added:"Hinzugefügt, Sender werden geladen",chCount:"Sender",never:"noch nicht aktualisiert",updated:"aktualisiert",loading:"wird geladen…",epgAdd:"Programmquelle hinzufügen",epgNone:"Keine eigenen Quellen. Das Programm kommt aus den Playlists.",failed:"Hat nicht geklappt",gone:"Das TV-Gerät antwortet nicht. Ist die App offen und das Handy im selben WLAN?",locked:"Der Link gilt nicht mehr. Öffnen Sie die Web-Fernbedienung am TV neu.",playing:"Schalte um",need:"Bitte ausfüllen",big:"Datei größer als 100 MB",sending:"Datei wird gesendet…",notList:"Das sieht nicht nach einer M3U-Playlist aus",s:{live_preview:"Video neben der Liste",live_preview_audio:"Ton im kleinen Fenster",hero_preview:"Video auf der Startseite",auto_play_next:"Nächste Folge automatisch",auto_refresh_on_startup:"Beim Start aktualisieren",guide_show_empty:"Sender ohne Programm zeigen",timeshift_enabled:"Live-Pause",night_mode:"Nachtton",volume_levelling:"Gleichmäßige Lautstärke",weather_enabled:"Wetter",seek_step_sec:"Sprungweite, Sekunden"},hint:"Sie können die Seite schließen – die App läuft weiter."},
+en:{remote:"Remote",channels:"Channels",lists:"Playlists",guide:"Guide",settings:"Settings",ok:"OK",back:"Back",home:"Home",menu:"Menu",mute:"Mute",live:"Live",now:"Now",nothing:"Nothing is playing",all:"All categories",fav:"Favorites",search:"Find a channel",find:"Find",pick:"Pick a category or find a channel.",empty:"Nothing here.",move:"Reorder",done:"Done",moveHint:"The arrows move the channel in the TV list, ⤒ puts it first.",refresh:"Refresh",refreshAll:"Channels and guide",started:"Refresh started",add:"Add a playlist",m3u:"M3U link",file:"File from the phone",xtream:"Xtream",stalker:"Stalker portal",name:"Name (optional)",url:"Address",login:"Login",pass:"Password",mac:"MAC address",send:"Add to the TV",added:"Added, channels are loading",chCount:"channels",never:"not refreshed yet",updated:"refreshed",loading:"loading…",epgAdd:"Add a guide source",epgNone:"No sources of your own. The guide comes from the playlists.",failed:"That did not work",gone:"The TV does not answer. Is the app open and the phone on the same Wi-Fi?",locked:"This link is no longer valid. Open the web remote on the TV again.",playing:"Switching",need:"Fill in the fields",big:"The file is larger than 100 MB",sending:"Sending the file…",notList:"This does not look like an M3U playlist",s:{live_preview:"Video beside the list",live_preview_audio:"Sound in the small window",hero_preview:"Video on Home",auto_play_next:"Next episode by itself",auto_refresh_on_startup:"Refresh at start",guide_show_empty:"Channels without a guide",timeshift_enabled:"Pause live TV",night_mode:"Night sound",volume_levelling:"Even volume",weather_enabled:"Weather",seek_step_sec:"Seek step, seconds"},hint:"You can close this page — the app keeps running."}
+};
+const t = T[LANG] || T.en;
+const $ = (s) => document.querySelector(s);
+const el = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k in n) n[k] = v; else n.setAttribute(k, v); } n.append(...kids.filter((x) => x != null)); return n; };
+let toastTimer;
+function toast(text, err) { const n = $("#toast"); n.textContent = text; n.className = "show" + (err ? " err" : ""); clearTimeout(toastTimer); toastTimer = setTimeout(() => { n.className = ""; }, 2200); }
+async function api(method, path, body) {
+  let r;
+  try { r = await fetch("/api" + path, { method, headers: { "X-Companion-Pin": PIN, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }); }
+  catch { throw new Error(t.gone); }
+  if (r.status === 401 || r.status === 403) throw new Error(t.locked);
+  if (!r.ok) throw new Error(t.failed);
+  return r.json();
+}
+const act = (fn) => async () => { try { await fn(); } catch (e) { toast(e.message, true); } };
+const post = (path, body, ok) => act(async () => { await api("POST", path, body); if (ok) toast(ok); });
+
+let state = null, tab = "remote", cat = "", query = "", moving = false, list = [], form = "m3u";
+async function load() { state = await api("GET", "/state"); $("#now").textContent = state.now ? t.now + ": " + state.now : t.nothing; }
+const when = (ms) => ms ? t.updated + " " + new Date(ms).toLocaleString(LANG, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : t.never;
+
+const pages = {
+  remote() {
+    const k = (label, type, key, cls) => el("button", { className: cls || "", ariaLabel: label, onclick: post("/key", type === "number" ? { type, digit: key } : { type, key }) }, label);
+    const gap = () => el("span");
+    return [
+      el("div", { className: "pad" }, gap(), k("▲", "nav", "UP"), gap(), k("◀", "nav", "LEFT"), k(t.ok, "nav", "OK", "ok"), k("▶", "nav", "RIGHT"), k(t.back, "nav", "BACK"), k("▼", "nav", "DOWN"), k(t.menu, "nav", "MENU")),
+      el("div", { className: "keys" }, k("−10", "media", "REWIND_10"), k("⏯", "media", "PLAY_PAUSE"), k("+10", "media", "FORWARD_10"), k(t.live, "media", "TO_LIVE"),
+        k("CH +", "media", "CHANNEL_UP"), k("CH −", "media", "CHANNEL_DOWN"), k("🔊 +", "media", "VOLUME_UP"), k("🔉 −", "media", "VOLUME_DOWN")),
+      el("div", { className: "keys", style: "grid-template-columns:repeat(5,1fr)" }, ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((n) => k(String(n), "number", n))),
+      el("p", { className: "muted" }, t.hint),
+    ];
+  },
+  channels() {
+    const out = el("div", { className: "card" });
+    const find = async () => {
+      list = cat || query ? await api("GET", "/channels?cat=" + encodeURIComponent(cat) + "&q=" + encodeURIComponent(query)) : [];
+      draw();
+    };
+    const draw = () => {
+      out.replaceChildren();
+      if (!list.length) { out.append(el("p", { className: "muted" }, cat || query ? t.empty : t.pick)); return; }
+      const canMove = cat && !query;
+      if (canMove) out.append(el("div", { className: "row" }, el("span", { className: "muted grow" }, moving ? t.moveHint : list.length + " " + t.chCount), el("button", { className: "small", onclick: () => { moving = !moving; draw(); } }, moving ? t.done : t.move)));
+      list.forEach((c, i) => {
+        const go = (to) => act(async () => { if (to < 0 || to >= list.length) return; await api("POST", "/move", { cat, id: c.id, to }); list.splice(to, 0, list.splice(i, 1)[0]); draw(); });
+        const star = el("button", { className: "small" + (c.fav ? " on" : ""), ariaLabel: t.fav, onclick: act(async () => { await api("POST", "/favorite", { id: c.id, on: !c.fav }); c.fav = !c.fav; draw(); }) }, c.fav ? "★" : "☆");
+        out.append(el("div", { className: "item" }, el("span", { className: "num" }, c.n ? String(c.n) : ""),
+          el("button", { className: "name", onclick: post("/tune", { id: c.id }, t.playing + ": " + c.name) }, c.name),
+          ...(moving && canMove ? [el("button", { className: "small", onclick: go(0) }, "⤒"), el("button", { className: "small", onclick: go(i - 1) }, "▲"), el("button", { className: "small", onclick: go(i + 1) }, "▼")] : [star])));
+      });
+    };
+    const sel = el("select", { ariaLabel: t.all, onchange: act(async () => { cat = sel.value; moving = false; await find(); }) }, el("option", { value: "" }, t.all), el("option", { value: "fav" }, "★ " + t.fav));
+    act(async () => { for (const c of await api("GET", "/categories")) sel.append(el("option", { value: String(c.id) }, c.name)); sel.value = cat; await find(); })();
+    const q = el("input", { type: "search", value: query, placeholder: t.search, enterKeyHint: "search" });
+    return [el("form", { className: "row", onsubmit: (e) => { e.preventDefault(); query = q.value.trim(); act(find)(); } }, q, el("button", { className: "main", style: "margin-bottom:8px" }, t.find)), sel, out];
+  },
+  lists() {
+    const again = act(async () => { await load(); render(); });
+    const cards = state.sources.map((s) => el("div", { className: "card" }, el("h2", {}, s.name),
+      el("p", { className: "muted", style: "margin:0 0 8px" }, s.busy ? t.loading : s.channels + " " + t.chCount + " · " + when(s.lastSync)),
+      s.error ? el("p", { className: "bad" }, s.error) : null,
+      el("div", { className: "row wrap" }, el("button", { className: "small", onclick: post("/refresh", { source: s.id, what: "playlist" }, t.started) }, t.refresh), el("button", { className: "small", onclick: post("/refresh", { source: s.id, what: "all" }, t.started) }, t.refreshAll))));
+    const f = {}, inp = (k, ph, type) => (f[k] = el("input", { placeholder: ph, type: type || "text", autocomplete: "off", autocapitalize: "none", spellcheck: false }));
+    const kind = el("select", { onchange: () => { form = kind.value; render(); } }, ...["m3u", "file", "xtream", "stalker"].map((k) => el("option", { value: k }, t[k])));
+    kind.value = form;
+    const fields = { m3u: () => [inp("server", t.url, "url")], file: () => [inp("file", "", "file")], xtream: () => [inp("server", t.url, "url"), inp("user", t.login), inp("pass", t.pass, "password")], stalker: () => [inp("portalUrl", t.url, "url"), inp("mac", "00:1A:79:…")] }[form]();
+    const send = act(async () => {
+      const b = { type: form === "file" ? "m3u" : form, name: f.name.value.trim() };
+      if (form === "file") {
+        const file = f.file.files[0];
+        if (!file) throw new Error(t.need);
+        if (file.size > 100 * 1024 * 1024) throw new Error(t.big);
+        toast(t.sending);
+        const r = await fetch("/api/playlist-file?file=" + encodeURIComponent(file.name) + "&name=" + encodeURIComponent(b.name || file.name.replace(/\.[^.]+$/, "")), { method: "POST", headers: { "X-Companion-Pin": PIN }, body: file }).catch(() => { throw new Error(t.gone); });
+        if (!r.ok) throw new Error(r.status === 401 ? t.locked : t.notList);
+        toast(t.added); await load(); render(); return;
+      } else for (const k in f) { b[k] = k === "pass" ? f[k].value : f[k].value.trim(); if (k !== "name" && !b[k]) throw new Error(t.need); }
+      await api("POST", "/playlist", b); toast(t.added); await load(); render();
+    });
+    return [...cards, el("div", { className: "card" }, el("h2", {}, t.add), kind, ...fields, inp("name", t.name), el("button", { className: "main", onclick: send }, t.send)), el("button", { className: "small", onclick: again }, "↻ " + t.refresh)];
+  },
+  guide() {
+    const name = el("input", { placeholder: t.name }), url = el("input", { placeholder: t.url, type: "url", autocapitalize: "none" });
+    return [
+      ...(state.epg.length ? state.epg.map((s) => el("div", { className: "card" }, el("h2", {}, s.name), el("p", { className: "muted", style: "margin:0 0 8px" }, s.host + " · " + when(s.lastSync)), s.error ? el("p", { className: "bad" }, s.error) : null,
+        el("button", { className: "small", onclick: post("/epg-refresh", { id: s.id }, t.started) }, t.refresh))) : [el("p", { className: "muted" }, t.epgNone)]),
+      el("div", { className: "card" }, el("h2", {}, t.epgAdd), url, name, el("button", { className: "main", onclick: act(async () => { if (!url.value.trim()) throw new Error(t.need); await api("POST", "/epg", { url: url.value.trim(), name: name.value.trim() }); toast(t.started); await load(); render(); }) }, t.send)),
+    ];
+  },
+  settings() {
+    return [el("div", { className: "card" }, ...state.settings.map((s) => {
+      const save = async (value) => { await api("POST", "/setting", { key: s.key, value }); s.value = value; };
+      const ctl = s.options ? el("select", { style: "width:auto;margin:0", onchange: (e) => act(() => save(Number(e.target.value)))() }, ...s.options.map((o) => el("option", { value: String(o), selected: o === s.value }, String(o))))
+        : el("input", { type: "checkbox", style: "width:24px;height:24px;min-height:0;margin:0;accent-color:var(--accent)", checked: s.value, onchange: async (e) => { const on = e.target.checked; try { await save(on); } catch (x) { e.target.checked = !on; toast(x.message, true); } } });
+      return el("label", { className: "item" }, el("span", { className: "grow" }, t.s[s.key] || s.key), ctl);
+    })), el("p", { className: "muted" }, t.hint)];
+  },
+};
+function render() {
+  $("#nav").replaceChildren(...Object.keys(pages).map((p) => el("button", { className: p === tab ? "on" : "", onclick: act(async () => { tab = p; await load(); render(); scrollTo(0, 0); }) }, t[p])));
+  $("#page").replaceChildren(...pages[tab]());
+}
+act(async () => { await load(); render(); })();
+setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 10000);
+</script>
+</body>
+</html>
