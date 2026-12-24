@@ -42,10 +42,10 @@ async function step(name, run) {
 /** What a person would look at first: the open screen, what was asked for, what the app wrote to the log. */
 async function explain() {
     const facts = {
-        top: () => top().trim(),
+        top: () => sh('dumpsys window | grep -E "mCurrentFocus|mFocusedApp"').trim(),
         requests: () => requests.slice(-12).join(' '),
         page: () => Promise.race([page(`location.pathname + ' | ' + (document.querySelector('.native-stage')?.innerText.replace(/\\n/g, ' ') ?? 'no stage') + ' | focus ' + (document.activeElement?.innerText ?? '').slice(0, 60).replace(/\\n/g, ' ')`), wait(4000)]),
-        log: () => sh(`logcat -d -v brief --pid=$(pidof ${PKG}) | grep -vE "chromium|cr_|OpenGLRenderer|EGL_emulation|gralloc|MediaCodec|CCodec|Codec2" | tail -40`),
+        log: () => sh(`logcat -d -v brief --pid=$(pidof ${PKG}) | grep -vE "chromium|cr_|OpenGLRenderer|EGL_emulation|gralloc|MediaCodec|CCodec|Codec2|BufferPool|AudioTrack|PipelineWatcher|SurfaceUtils|ReflectedParam|C2Store|DMABUF|ColorUtils|TrafficStats" | tail -25`),
     };
     for (const [name, read] of Object.entries(facts)) {
         try {
@@ -194,6 +194,8 @@ try {
     adb('root');
     await wait(3000);
     adb('wait-for-device');
+    // System notices would take the keys meant for the app.
+    sh('settings put secure immersive_mode_confirmations confirmed; settings put global hide_error_dialogs 1');
     adb('install', '-r', '-g', apk);
 
     await step('первый запуск', async () => {

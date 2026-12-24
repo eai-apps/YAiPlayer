@@ -701,6 +701,9 @@
         if (path === lastPath) return;
         var prev = liveRoute(lastPath);
         lastPath = path;
+        // A page opened from a dialog starts at its top, not level with the dialog's button.
+        var held = document.activeElement;
+        if (!held || held === document.body || held.closest('.cdk-overlay-container')) lastRect = null;
         var now = liveRoute(path);
         if (!now || now.category || (prev && prev.base === now.base)) return;
         var saved = storageGet(LAST_LIVE_KEY + now.base);
@@ -800,6 +803,22 @@
                     var inContent = findNext(dir, src, content, exclude);
                     if (inContent) next = { el: listEntry(inContent.el, exclude) };
                 }
+            }
+        }
+        // A dialog's buttons float over its long form: Down goes through the whole form first.
+        var form = dir === 'down' && next && exclude && exclude.closest('.mat-mdc-dialog-content,mat-dialog-content');
+        var toAccount = form && next.el.closest('app-settings-account-section') && !exclude.closest('app-settings-account-section');
+        if (form && (toAccount || !form.contains(next.el))) {
+            reach.bottom = 4000;
+            try {
+                var inForm = findNext(dir, src, form, exclude);
+                // The account under the form is optional: Up from the buttons reaches it.
+                var account = 'app-settings-account-section';
+                var submit = document.querySelector('.mat-mdc-dialog-actions .mat-mdc-unelevated-button:not([disabled])');
+                if (inForm && (!inForm.el.closest(account) || exclude.closest(account))) next = { el: inForm.el };
+                else if (submit && isVisible(submit)) next = { el: submit };
+            } finally {
+                reach.bottom = 0;
             }
         }
         // Leaving the page content for the header or the rail: a control of the content that lies

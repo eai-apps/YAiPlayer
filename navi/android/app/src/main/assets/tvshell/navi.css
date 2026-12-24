@@ -938,12 +938,12 @@ html.navi-tv .app-rail .rail-extras button.rail-shortcut.nav-item mat-icon.mat-i
 }
 
 /* A field shows one frame: its box, not the text inside it as well. */
-html.navi-tv :is(input, textarea).tv-focus:is(.search-field *, .mat-mdc-form-field *, .yai-field *, label *) {
+html.navi-tv :is(input, textarea, .mat-mdc-select).tv-focus:is(.search-field *, .mat-mdc-form-field *, .yai-field *, label *) {
     outline: 0 !important;
     box-shadow: none !important;
 }
 
-html.navi-tv :is(.search-field, .mat-mdc-text-field-wrapper):has(.tv-focus:is(input, textarea)) {
+html.navi-tv :is(.search-field, .mat-mdc-text-field-wrapper):has(.tv-focus:is(input, textarea, .mat-mdc-select)) {
     border-radius: 16px;
     outline: 3px solid #7ff5e4;
     outline-offset: 2px;
@@ -979,4 +979,25 @@ html.navi .card-thumbnail-container {
     html.navi-phone .yai-acc__me .mat-mdc-button-base {
         flex: 1 1 100%;
     }
+}
+
+/* ───────────── adding a source: the form first, the account under it ───────────── */
+html.navi .apd .app-dialog__body {
+    display: flex;
+    flex-direction: column;
+}
+
+html.navi .apd .app-dialog__body > * {
+    flex: 0 0 auto;
+}
+
+html.navi .apd .app-dialog__body > app-settings-account-section {
+    order: 9;
+    margin: 18px 0 0;
+    padding-top: 18px;
+    border-top: 1px solid var(--n-line);
+}
+
+html.navi-tv .apd .app-dialog__body > app-settings-account-section .yai-acc__form {
+    max-width: none;
 }
