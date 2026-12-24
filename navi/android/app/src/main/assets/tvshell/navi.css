@@ -1198,3 +1198,117 @@ html.navi app-epg-guide.epg-guide-host .epg-guide-row__block > :is(.epg-guide-ro
     align-self: flex-start;
     max-width: 100%;
 }
+
+/* ───────────── 0.4: side drawer, header and menus that never show what is under them ───────────── */
+html.navi-phone *::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+html.navi-phone * {
+    scrollbar-width: none;
+}
+
+html.navi-tv *::-webkit-scrollbar {
+    width: 6px;
+    height: 0;
+}
+
+html.navi-tv *::-webkit-scrollbar-thumb {
+    border-radius: 3px;
+    background: rgba(82, 219, 200, 0.35);
+}
+
+@media (max-width: 640px) {
+    html.navi-phone app-workspace-shell-context-sidebar.app-context-sidebar,
+    html.navi-phone .workspace-body > app-workspace-shell-context-sidebar {
+        width: min(330px, 88vw);
+        border-radius: 0 26px 26px 0;
+        overflow: hidden;
+        background: linear-gradient(165deg, #15302a, #0a1613 46%, #0c1f1b);
+        box-shadow: inset -1px 0 0 rgba(82, 219, 200, 0.45), 18px 0 60px rgba(0, 0, 0, 0.75), 0 0 44px rgba(82, 219, 200, 0.16);
+    }
+
+    html.navi-phone .workspace-body > app-workspace-shell-context-sidebar .context-panel {
+        width: auto !important;
+        border: 0;
+        background: transparent;
+        padding: 4px 12px 12px;
+        overflow: hidden;
+    }
+
+    html.navi-phone .context-drawer-header {
+        height: 0;
+        padding: 0 !important;
+        overflow: visible;
+        z-index: 2;
+    }
+
+    html.navi-phone .context-drawer-header button {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        border-radius: 14px;
+        background: rgba(255, 255, 255, 0.09);
+    }
+
+    html.navi-phone .workspace-body > app-workspace-shell-context-sidebar .context-panel {
+        padding-top: 18px;
+    }
+
+    html.navi-phone .context-drawer-backdrop {
+        background: rgba(1, 6, 5, 0.72) !important;
+    }
+
+    /* header: nothing squeezed, nothing on top of anything */
+    html.navi-phone .app-rail > .rail-context-region {
+        gap: 6px;
+        padding-right: 6px;
+    }
+
+    html.navi-phone .rail-context-region .rail-links {
+        gap: 6px;
+    }
+
+    html.navi-phone .app-rail .rail-context-region a.portal-rail-link {
+        padding: 0 11px 0 9px;
+        gap: 6px;
+    }
+
+    html.navi-phone .app-rail .rail-context-region a.portal-rail-link[href$='/search'] {
+        width: 42px;
+        padding: 0;
+        justify-content: center;
+    }
+
+    html.navi-phone .app-rail .rail-context-region a.portal-rail-link[href$='/search'] .rail-label {
+        display: none;
+    }
+
+    html.navi-phone .app-rail > .rail-extras .rail-shortcut.nav-item {
+        width: 42px;
+    }
+}
+
+@media (max-width: 640px) {
+    html.navi-phone .workspace-body > app-workspace-shell-context-sidebar .context-header {
+        padding-right: 50px;
+    }
+}
+
+html.navi-tv .app-rail .rail-shortcut.nav-item:not(.is-active):is(.tv-focus, :hover, :focus-visible) mat-icon.mat-icon,
+html.navi-tv .app-rail .rail-shortcut.nav-item:not(.is-active):is(.tv-focus, :hover, :focus-visible) .rail-label {
+    color: #a9fff2 !important;
+}
+
+@media (max-width: 640px) {
+    html.navi-phone .workspace-body > app-workspace-shell-context-sidebar .context-header h2,
+    html.navi-phone .workspace-body > app-workspace-shell-context-sidebar .context-header__title {
+        font-size: 16px;
+    }
+
+    html.navi-phone .workspace-header .search-field > mat-icon {
+        display: none;
+    }
+}

@@ -1,3 +1,4 @@
+import { MatDialog } from '@angular/material/dialog';
 import { startAppMenuActions } from './services/app-menu-actions';
 import {
     Component,
@@ -29,6 +30,8 @@ import {
     EpgSourceSettingsService,
     yaiAccountBridge,
     provideShellEpgDays,
+    DataService,
+    startShellUpdates,
 } from '@iptvnator/services';
 import {
     Language,
@@ -149,6 +152,15 @@ export class AppComponent implements OnInit {
             daysBack: this.settingsStore.epgDaysBack?.(),
             daysAhead: this.settingsStore.epgDaysAhead?.(),
         }));
+
+        startShellUpdates(() => {
+            void import('./settings/shell-update-dialog.component').then(
+                ({ ShellUpdateDialogComponent }) =>
+                    ShellUpdateDialogComponent.open(this.injector.get(MatDialog), {
+                        currentVersion: this.injector.get(DataService).getAppVersion(),
+                    })
+            );
+        });
 
         if (this.runtime.isElectron) {
             document.addEventListener('keydown', (event) => {

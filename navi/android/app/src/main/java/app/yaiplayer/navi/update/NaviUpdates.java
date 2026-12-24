@@ -54,7 +54,43 @@ public final class NaviUpdates {
         // What the last update left behind: the file is as large as the app.
         File old = new File(activity.getCacheDir(), NaviConfig.APK_FILE_NAME);
         if (!busy && old.exists()) old.delete();
-        MAIN.postDelayed(() -> check(activity, false), 8000);
+        // Every start asks: the viewer is told about a new version when the app opens.
+        MAIN.postDelayed(() -> check(activity, false, true), 4000);
+    }
+
+    /** Buttons of the page: "check", "download", and "shown" once its offer is on the screen. */
+    public static void fromPage(Activity activity, String action) {
+        if ("check".equals(action)) check(activity, true);
+        else if ("download".equals(action) && found != null && !downloading) download(activity, found);
+        else if ("shown".equals(action)) MAIN.removeCallbacks(ownOffer);
+        else if ("state".equals(action)) publish(activity, found == null ? "idle" : "available", found, 0, null, false);
+    }
+
+    private static Manifest found;
+    private static boolean downloading;
+    private static Runnable ownOffer = () -> {};
+    private static java.lang.ref.WeakReference<Activity> page = new java.lang.ref.WeakReference<>(null);
+
+    /** Tells the page. False when there is no page to show it, as in the device settings. */
+    private static boolean publish(Activity activity, String status, Manifest manifest, int percent, String error, boolean offer) {
+        if (!(activity instanceof app.yaiplayer.navi.ui.MainActivity)) return false;
+        page = new java.lang.ref.WeakReference<>(activity);
+        try {
+            JSONObject state = new JSONObject().put("status", status).put("offer", offer)
+                .put("percent", percent);
+            if (manifest != null) state.put("latestVersion", manifest.versionName).put("notes", manifest.raw);
+            if (error != null) state.put("error", error);
+            return ((app.yaiplayer.navi.ui.MainActivity) activity).publishUpdate(state.toString());
+        } catch (org.json.JSONException e) {
+            return false;
+        }
+    }
+
+    private static void publishLater(String status, Manifest manifest, String error) {
+        MAIN.post(() -> {
+            Activity activity = page.get();
+            if (activity != null && !activity.isDestroyed()) publish(activity, status, manifest, 0, error, false);
+        });
     }
 
     /** Back from the "allow installs" screen: go on with the update the viewer already accepted. */
@@ -62,20 +98,27 @@ public final class NaviUpdates {
         Manifest manifest = waitingForPermission;
         // A box is seldom restarted: look again when the viewer comes back to the app.
         if (manifest == null) check(activity, false);
-        if (manifest == null || !canInstall(activity)) return;
+        if (manifest == null) return;
         waitingForPermission = null;
+        if (!canInstall(activity)) return;
         download(activity, manifest);
     }
 
     public static void check(Activity activity, boolean manual) {
+        check(activity, manual, manual);
+    }
+
+    private static void check(Activity activity, boolean manual, boolean now) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         long last = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("checkedAt", 0);
-        if (!manual && System.currentTimeMillis() - last < NaviConfig.UPDATE_INTERVAL_MS) return;
+        if (downloading || (!manual && waitingForPermission != null)) return;
+        if (!now && System.currentTimeMillis() - last < NaviConfig.UPDATE_INTERVAL_MS) return;
         if (busy) {
-            if (manual) toast(activity, activity.getString(R.string.update_busy));
+            if (manual && !inPage(activity)) toast(activity, activity.getString(R.string.update_busy));
             return;
         }
         busy = true;
+        if (manual) publish(activity, "checking", null, 0, null, false);
         int installed = installedCode(activity);
         EXECUTOR.execute(() -> {
             try {
@@ -84,19 +127,45 @@ public final class NaviUpdates {
                     .putLong("checkedAt", System.currentTimeMillis()).apply();
                 if (manifest.versionCode <= installed) {
                     busy = false;
-                    if (manual) toast(activity, activity.getString(R.string.update_none, manifest.versionName));
+                    found = null;
+                    MAIN.post(() -> {
+                        boolean told = publish(activity, "not-available", manifest, 0, null, false);
+                        if (manual && !told) toast(activity, activity.getString(R.string.update_none, manifest.versionName));
+                    });
                     return;
                 }
                 MAIN.post(() -> {
                     busy = false;
                     if (activity.isFinishing() || activity.isDestroyed()) return;
-                    offer(activity, manifest);
+                    found = manifest;
+                    tell(activity, manifest, !manual, 0);
                 });
             } catch (Exception e) {
                 busy = false;
-                if (manual) toast(activity, activity.getString(R.string.update_error));
+                if (!manual) return;
+                String error = activity.getString(R.string.update_error);
+                MAIN.post(() -> {
+                    if (!publish(activity, "error", null, 0, error, false)) toast(activity, error);
+                });
             }
         });
+    }
+
+    /** The page shows the offer; without a page that answers, Android's own dialog does. */
+    private static void tell(Activity activity, Manifest manifest, boolean offer, int tries) {
+        if (activity.isFinishing() || activity.isDestroyed()) return;
+        if (publish(activity, "available", manifest, 0, null, offer)) {
+            if (!offer) return;
+            MAIN.removeCallbacks(ownOffer);
+            ownOffer = () -> {
+                if (!activity.isFinishing() && !activity.isDestroyed()) offer(activity, manifest);
+            };
+            MAIN.postDelayed(ownOffer, 6000);
+        } else if (inPage(activity) && tries < 15) {
+            MAIN.postDelayed(() -> tell(activity, manifest, offer, tries + 1), 1000);
+        } else {
+            offer(activity, manifest);
+        }
     }
 
     private static void offer(Activity activity, Manifest manifest) {
@@ -113,6 +182,14 @@ public final class NaviUpdates {
             explainPermission(activity, manifest);
             return;
         }
+        downloading = true;
+        if (publish(activity, "downloading", manifest, 0, null, false)) {
+            fetch(activity, manifest, percent -> publish(activity, "downloading", manifest, percent, null, false), message -> {
+                if (message == 0) publish(activity, "downloaded", manifest, 100, null, false);
+                else publish(activity, "error", manifest, 0, activity.getString(message), false);
+            });
+            return;
+        }
         android.widget.ProgressBar bar = new android.widget.ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);
         bar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xFF52DBC8));
@@ -125,11 +202,25 @@ public final class NaviUpdates {
             .setView(frame)
             .setCancelable(false)
             .show();
+        fetch(activity, manifest, bar::setProgress, message -> {
+            if (!activity.isFinishing() && !activity.isDestroyed()) progress.dismiss();
+            if (message != 0) toast(activity, activity.getString(message));
+        });
+    }
+
+    /** Downloads, checks the sum and hands the file to Android. Both callbacks run on the main thread. */
+    private static void fetch(Activity activity, Manifest manifest, java.util.function.IntConsumer onPercent,
+                              java.util.function.IntConsumer onDone) {
+        int[] last = {-1};
         EXECUTOR.execute(() -> {
             File file = new File(activity.getCacheDir(), NaviConfig.APK_FILE_NAME);
             int failure = 0;
             try {
-                downloadVerified(manifest, file, percent -> MAIN.post(() -> bar.setProgress(percent)));
+                downloadVerified(manifest, file, percent -> {
+                    if (percent == last[0]) return;
+                    last[0] = percent;
+                    MAIN.post(() -> onPercent.accept(percent));
+                });
             } catch (Exception e) {
                 file.delete();
                 failure = R.string.update_verify_failed;
@@ -143,10 +234,14 @@ public final class NaviUpdates {
             }
             int message = failure;
             MAIN.post(() -> {
-                if (!activity.isFinishing() && !activity.isDestroyed()) progress.dismiss();
-                if (message != 0) toast(activity, activity.getString(message));
+                downloading = false;
+                onDone.accept(message);
             });
         });
+    }
+
+    private static boolean inPage(Activity activity) {
+        return activity instanceof app.yaiplayer.navi.ui.MainActivity;
     }
 
     static void downloadVerified(Manifest manifest, File file, java.util.function.IntConsumer onPercent) throws Exception {
@@ -216,6 +311,9 @@ public final class NaviUpdates {
                         status = PackageInstaller.STATUS_FAILURE;
                     }
                 }
+                if (status == PackageInstaller.STATUS_FAILURE_ABORTED) publishLater("available", found, null);
+                else if (status != PackageInstaller.STATUS_SUCCESS)
+                    publishLater("error", found, received.getString(R.string.update_install_failed));
                 if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED) {
                     Toast.makeText(received, R.string.update_install_failed, Toast.LENGTH_LONG).show();
                 }
@@ -271,7 +369,9 @@ public final class NaviUpdates {
         long size = object.optLong("size", 0);
         String notes = notes(object, activity);
         String apkUrl = manifestUrl.substring(0, manifestUrl.lastIndexOf('/') + 1) + NaviConfig.APK_FILE_NAME;
-        return new Manifest(code, name, sha, size, notes, apkUrl);
+        return new Manifest(code, name, sha, size, notes, apkUrl,
+            new JSONObject().putOpt("added", object.optJSONArray("added")).putOpt("changed", object.optJSONArray("changed"))
+                .putOpt("fixed", object.optJSONArray("fixed")));
     }
 
     private static String notes(JSONObject object, Activity activity) {
@@ -318,8 +418,11 @@ public final class NaviUpdates {
         final long size;
         final String notes;
         final String apkUrl;
+        /** The notes as they came, for the page. */
+        final JSONObject raw;
 
-        Manifest(int versionCode, String versionName, String sha256, long size, String notes, String apkUrl) {
+        Manifest(int versionCode, String versionName, String sha256, long size, String notes, String apkUrl, JSONObject raw) {
+            this.raw = raw;
             this.versionCode = versionCode;
             this.versionName = versionName;
             this.sha256 = sha256;

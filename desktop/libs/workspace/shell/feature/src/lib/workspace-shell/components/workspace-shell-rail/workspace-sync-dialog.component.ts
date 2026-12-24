@@ -181,6 +181,15 @@ export class WorkspaceSyncDialogComponent {
     private readonly settings = inject(SettingsStore);
     private readonly daily = inject(DailySyncService);
     private readonly injector = inject(Injector);
+    private daysChanged = false;
+
+    constructor() {
+        // The Android shell cuts the guide to these days while it downloads it.
+        this.ref.afterClosed().subscribe(() => {
+            if (this.daysChanged && !this.data.isStalker && 'TvShell' in window)
+                void this.tools.refreshEpgFrom(this.data.playlist, 'playlist');
+        });
+    }
 
     readonly screen = signal<Screen>('main');
     readonly guideDate =
@@ -264,6 +273,7 @@ export class WorkspaceSyncDialogComponent {
         epgDaysAhead?: number;
     }): void {
         void this.settings.updateSettings(patch);
+        this.daysChanged = true;
         void window.electron?.updateSettings?.(patch as never);
     }
 

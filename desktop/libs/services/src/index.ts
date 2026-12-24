@@ -28,6 +28,7 @@ export * from './lib/yai-account-touch';
 export * from './lib/shell-channel-change';
 export * from './lib/shell-epg-bridge';
 export * from './lib/shell-player-engine';
+export * from './lib/shell-update';
 export * from './lib/stream-probe.service';
 export * from './lib/vod-source-pin.service';
 

@@ -22,7 +22,7 @@ import app.yaiplayer.navi.R;
 import dev.jdtech.mpv.MPVLib;
 
 /** libmpv surface for streams the default player does not open. */
-public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callback, MPVLib.EventObserver {
+public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callback, MPVLib.EventObserver, HeldPlayer {
     private static final AtomicReference<MpvPlayerActivity> CURRENT = new AtomicReference<>();
     private String requestId;
     private String url;
@@ -49,6 +49,16 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     private String zap;
     private boolean switchEngine;
     private int liveRetries;
+    /** The page is choosing the next stream. */
+    private boolean waiting;
+    private boolean timedOut;
+    /** Between "loadfile" and its end. An end asked for by this screen says nothing about the next stream. */
+    private boolean fileOpen;
+    private int endsToSkip;
+    private final Runnable giveUpWaiting = () -> {
+        timedOut = true;
+        finish();
+    };
     private final android.os.Handler ui = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable hideControls = () -> showControls(false);
 
@@ -184,7 +194,10 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         all.addAll(java.util.Arrays.asList(audio, subtitles));
         if (getCallingActivity() != null) {
             Button other = playerButton(R.string.engine_exo_short, surfaceId, v -> {
+                if (waiting) return;
                 switchEngine = true;
+                EngineMemory.forget(this, EngineMemory.key(getIntent()));
+                if (live && hold()) return;
                 finish();
                 overridePendingTransition(0, 0);
             });
@@ -270,10 +283,70 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         if (!loaded) {
             // The picture output needs its surface before the first frame.
             loaded = true;
-            MPVLib.command(new String[] {"loadfile", url});
+            load();
         } else {
             MPVLib.setPropertyString("vo", "gpu");
         }
+    }
+
+    private void load() {
+        fileOpen = true;
+        MPVLib.command(new String[] {"loadfile", url});
+    }
+
+    /** Stays open and black while the page picks the next stream. */
+    private boolean hold() {
+        if (!created || waiting || isFinishing() || getCallingActivity() == null) return false;
+        if (!MainActivity.hold(this, requestId, result())) return false;
+        waiting = true;
+        ui.removeCallbacksAndMessages(null);
+        ui.postDelayed(giveUpWaiting, 12_000);
+        if (fileOpen) endsToSkip++;
+        fileOpen = false;
+        MPVLib.command(new String[] {"stop"});
+        progress.setVisibility(View.VISIBLE);
+        controls.setVisibility(View.GONE);
+        return true;
+    }
+
+    @Override
+    public boolean show(Intent next) {
+        if (!waiting || !created || isFinishing() || next.getComponent() == null
+            || !MpvPlayerActivity.class.getName().equals(next.getComponent().getClassName())) return false;
+        waiting = false;
+        ui.removeCallbacksAndMessages(null);
+        setIntent(next);
+        requestId = next.getStringExtra("requestId");
+        url = next.getStringExtra("url");
+        resumeMs = Math.max(0, next.getLongExtra("resumeMs", 0));
+        live = next.getBooleanExtra("live", false);
+        started = false;
+        failed = false;
+        ended = false;
+        startedAt = 0;
+        position = 0;
+        duration = 0;
+        liveRetries = 0;
+        zap = null;
+        switchEngine = false;
+        titleView.setText(next.getStringExtra("title"));
+        Bundle headers = next.getBundleExtra("headers");
+        String agent = headers == null ? null : headers.getString("user-agent");
+        MPVLib.setPropertyString("user-agent", agent == null || agent.isEmpty() ? "YAiPlayer Navi" : agent);
+        MPVLib.command(new String[] {"change-list", "http-header-fields", "clr", ""});
+        applyHeaders(headers);
+        if (paused) togglePause();
+        showControls(true);
+        load();
+        return true;
+    }
+
+    @Override
+    public void dismissHeld() {
+        if (!waiting) return;
+        waiting = false;
+        if (!isFinishing()) finish();
+        overridePendingTransition(0, 0);
     }
 
     /** Buttons and title hide by themselves while the picture plays. */
@@ -288,7 +361,12 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     }
 
     private void changeChannel(String direction) {
+        if (waiting) {
+            MainActivity.changeHeldChannel(this, direction);
+            return;
+        }
         zap = direction;
+        if (hold()) return;
         finish();
         overridePendingTransition(0, 0);
     }
@@ -366,7 +444,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
         if (!created) return;
         if (eventId == MPVLib.MPV_EVENT_FILE_LOADED) {
             runOnUiThread(() -> {
-                if (!created) return;
+                if (!created || waiting) return;
                 started = true;
                 if (progress != null) progress.setVisibility(View.GONE);
                 showControlsLonger();
@@ -383,25 +461,48 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
     /** A file that never loaded has failed; a film that ended is done; a live channel is opened again. */
     private void onFileEnded() {
         if (!created || isFinishing()) return;
+        if (endsToSkip > 0) {
+            endsToSkip--;
+            return;
+        }
+        fileOpen = false;
+        if (waiting) return;
         if (started && live && liveRetries < 5) {
             liveRetries++;
             if (progress != null) progress.setVisibility(View.VISIBLE);
             ui.postDelayed(() -> {
-                if (created && !isFinishing()) MPVLib.command(new String[] {"loadfile", url});
+                if (created && !isFinishing() && !waiting) load();
             }, 700L * liveRetries);
             return;
         }
         if (started && !live) ended = true;
-        else failed = true;
+        else {
+            failed = true;
+            EngineMemory.forget(this, EngineMemory.key(getIntent()));
+        }
         finish();
     }
 
     @Override
     public void finish() {
         ui.removeCallbacksAndMessages(null);
+        if (waiting) {
+            waiting = false;
+            MainActivity.releaseHeld(this, !timedOut);
+            setResult(RESULT_CANCELED, new Intent().putExtra("requestId", requestId));
+            super.finish();
+            return;
+        }
+        setResult(RESULT_OK, result());
+        super.finish();
+    }
+
+    private Intent result() {
         snapshot();
         long played = startedAt == 0 ? 0 : Math.max(0, System.currentTimeMillis() - startedAt);
-        setResult(RESULT_OK, new Intent()
+        return new Intent()
+            .putExtra("requestId", requestId)
+            .putExtra("engine", "mpv")
             .putExtra("savedAt", System.currentTimeMillis())
             .putExtra("position", position)
             .putExtra("duration", duration)
@@ -410,8 +511,7 @@ public class MpvPlayerActivity extends Activity implements SurfaceHolder.Callbac
             .putExtra("zap", zap)
             .putExtra("switchEngine", switchEngine)
             .putExtra("ended", ended && !live)
-            .putExtra("failed", failed));
-        super.finish();
+            .putExtra("failed", failed);
     }
 
     private void snapshot() {

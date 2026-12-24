@@ -73,7 +73,18 @@ audio. The license text ships alongside this notice in FFmpeg-LGPL-2.1.txt.
 Unmodified corresponding source: https://ffmpeg.org/releases/ffmpeg-6.1.6.tar.xz
 Build instructions: tv-shell/scripts/build-media3-ffmpeg.sh in the YAiPlayer source.
 
-6. YAiPlayer web app
+6. mpv and its libraries (libmpv-android 0.5.1)
+-----------------------------------------------
+
+The second player is libmpv from the libmpv-android project; the Java wrapper
+is under the MIT License. The libmpv, FFmpeg and other native libraries of that
+package are built with GPL parts and are under the GNU General Public License
+version 3 or later. The license text ships alongside this notice in GPL-3.0.txt.
+Source and build scripts: https://github.com/jarnedemeulemeester/libmpv-android/tree/v0.5.1
+mpv: https://github.com/mpv-player/mpv  FFmpeg: https://ffmpeg.org
+Change in this app: one internal option name inside libmpv.so is rewritten.
+
+7. YAiPlayer web app
 --------------------
 
 The bundled web app ships its own dependency licenses at /3rdpartylicenses.txt.

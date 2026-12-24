@@ -85,13 +85,15 @@ const hls = spawn('ffmpeg', ['-loglevel', 'error', '-re', ...pattern(440), ...x2
     '-hls_list_size', '6', '-hls_flags', 'delete_segments', join(media, 'live.m3u8')], { stdio: 'inherit' });
 spawnSync('ffmpeg', ['-loglevel', 'error', '-y', ...pattern(660), '-t', '90', '-c:v', 'wmv2', '-c:a', 'wmav2', join(media, 'film.wmv')], { stdio: 'inherit' });
 spawnSync('ffmpeg', ['-loglevel', 'error', '-y', ...pattern(550), '-t', '60', ...x264, '-c:a', 'ac3', '-f', 'mpegts', join(media, 'loop.ts')], { stdio: 'inherit' });
-const names = ['Канал HLS', 'Канал TS', 'Канал WMV'];
+// Sound in a format ExoPlayer does not even list: the channel would play silently.
+spawnSync('ffmpeg', ['-loglevel', 'error', '-y', ...pattern(330), '-t', '60', ...x264, '-c:a', 's302m', '-strict', '-2', '-ar', '48000', '-ac', '2', '-f', 'mpegts', join(media, 'pcm.ts')], { stdio: 'inherit' });
+const names = ['Канал HLS', 'Канал TS', 'Канал WMV', 'Канал PCM'];
 const nowOn = 'Проверка эфира';
 const stamp = (ms) => `${new Date(ms).toISOString().replace(/[-:T]/g, '').slice(0, 14)} +0000`;
 writeFileSync(join(media, 'guide.xml'), `<?xml version="1.0" encoding="UTF-8"?><tv>${names.map((name, i) => `<channel id="c${i}"><display-name>${name}</display-name></channel>`).join('')}${names.map((_, i) =>
     [-3, -1, 1, 3].map((h) => `<programme start="${stamp(Date.now() + h * 3600_000)}" stop="${stamp(Date.now() + (h + 2) * 3600_000)}" channel="c${i}"><title>${h === -1 ? nowOn : `Другая передача ${h}`}</title></programme>`).join('')).join('')}</tv>`);
 const row = (i, path) => [`#EXTINF:-1 tvg-id="c${i}" group-title="Тест",${names[i]}`, `http://10.0.2.2:18090/${path}`];
-const playlist = ['#EXTM3U url-tvg="http://10.0.2.2:18090/guide.xml"', ...row(0, 'live.m3u8'), ...row(1, 'ts'), ...row(2, 'film.wmv'), ''].join('\n');
+const playlist = ['#EXTM3U url-tvg="http://10.0.2.2:18090/guide.xml"', ...row(0, 'live.m3u8'), ...row(1, 'ts'), ...row(2, 'film.wmv'), ...row(3, 'pcm'), ''].join('\n');
 if (next && !published) {
     copyFileSync(next, join(media, 'YAiPlayer-Navi.apk'));
     const bytes = readFileSync(next);
@@ -99,13 +101,15 @@ if (next && !published) {
         sha256: createHash('sha256').update(bytes).digest('hex'), size: bytes.length, added: ['Проверка'], fixed: [] }));
 }
 const requests = [];
+const seenAt = {};
 const server = createServer((request, response) => {
     const path = new URL(request.url, 'http://x').pathname;
     requests.push(path);
     if (path === '/list.m3u') return response.writeHead(200, { 'content-type': 'audio/x-mpegurl' }).end(playlist);
-    if (path === '/ts') {
+    if (path === '/ts' || path === '/pcm') {
+        seenAt[path] = Date.now();
         response.writeHead(200, { 'content-type': 'video/mp2t' });
-        const feed = spawn('ffmpeg', ['-loglevel', 'quiet', '-re', '-stream_loop', '-1', '-i', join(media, 'loop.ts'), '-c', 'copy', '-f', 'mpegts', 'pipe:1']);
+        const feed = spawn('ffmpeg', ['-loglevel', 'quiet', '-re', '-stream_loop', '-1', '-i', join(media, path === '/ts' ? 'loop.ts' : 'pcm.ts'), '-c', 'copy', '-f', 'mpegts', 'pipe:1']);
         feed.stdout.pipe(response);
         response.on('close', () => feed.kill('SIGKILL'));
         return undefined;
@@ -228,7 +232,13 @@ async function updateItself(code) {
     sh(`appops set ${PKG} REQUEST_INSTALL_PACKAGES allow`);
     preferences({ checkedAt: 0, ...(published ? {} : { manifest: 'http://10.0.2.2:18090/navi-latest.json' }) }, 'navi-update');
     sh(`am start -W -n ${MAIN}`);
-    await tap(/^(Update|Обновить|Install|Установить)$/i, 'the offer of the new version', 90_000);
+    if (published) await tap(/^(Update|Обновить|Install|Установить)$/i, 'the offer of the new version', 90_000);
+    else {
+        // The page offers it with the notes; its button starts the download.
+        await until(() => page(`document.querySelector('[data-test-id=shell-update-notes]')?.innerText.includes('Проверка')`), 'the offer with the notes', 90_000);
+        shot('обновление');
+        await page(`document.querySelector('[data-test-id=shell-update-install]').click()`);
+    }
     await until(async () => {
         if (installedCode() === code) return true;
         // Android's own question, when it asks one; or the offer itself, when a busy emulator lost the touch.
@@ -336,12 +346,26 @@ try {
     });
     await step('следующий канал с пульта', async () => {
         const before = requests.filter((path) => path === '/ts').length;
-        key(167); // CH-: down the list, as in YAiPlayer
+        const player = /ActivityRecord\{(\w+)[^}]*NativePlayerActivity/.exec(top())?.[1];
+        clearNotices();
+        const pressed = Date.now();
+        sh('input keyevent 167'); // CH-: down the list, as in YAiPlayer
         await until(() => requests.filter((path) => path === '/ts').length > before, 'second channel was not asked for');
         await inPlayer('NativePlayerActivity');
+        const took = `${seenAt['/ts'] - pressed} ms from key to stream`;
+        if (/ActivityRecord\{(\w+)[^}]*NativePlayerActivity/.exec(top())?.[1] !== player) throw new Error('the player was closed and opened again');
+        await playing();
+        // Back up and down again without leaving the player.
+        const again = requests.filter((path) => path === '/live.m3u8').length;
+        sh('input keyevent 166');
+        await until(() => requests.filter((path) => path === '/live.m3u8').length > again, 'first channel again');
+        await wait(1500);
+        sh('input keyevent 167');
+        await until(() => requests.filter((path) => path === '/ts').length > before + 1, 'second channel again');
         await playing();
         key(23);
         await wait(700);
+        return took;
     });
     await step('кнопки плеера', async () => {
         clearNotices();
@@ -366,6 +390,30 @@ try {
         await playing();
         key(4);
         await inPlayer('MainActivity');
+    });
+    await step('нет звука в ExoPlayer: MPV сам', async () => {
+        await press(names[3]);
+        await until(() => seenAt['/pcm'], 'the channel was not asked for');
+        const asked = seenAt['/pcm'];
+        await until(() => seenAt['/pcm'] > asked, 'the second player did not ask for it', 15_000);
+        const took = seenAt['/pcm'] - asked;
+        await inPlayer('MpvPlayerActivity');
+        await playing();
+        key(4);
+        await inPlayer('MainActivity');
+        await wait(1500);
+        const before = requests.filter((path) => path === '/pcm').length;
+        await press(names[3], '.channel-list-item.active');
+        await inPlayer('MpvPlayerActivity');
+        await playing();
+        const opened = requests.filter((path) => path === '/pcm').length - before;
+        // Channel up from MPV: the first engine takes over again without the list in between.
+        sh('input keyevent 166');
+        await wait(4000);
+        key(4);
+        await inPlayer('MainActivity');
+        if (opened !== 1) throw new Error(`the second time it was opened ${opened} times`);
+        return `${took} ms until MPV, then at once`;
     });
     await step('выбор плеера: сначала MPV', async () => {
         await page(`window.TvShell.postMessage(JSON.stringify(['setPlayerEngine', 'mpv']))`);

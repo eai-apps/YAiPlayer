@@ -50,6 +50,8 @@ export type AndroidPlaybackResult = {
     readonly zap?: 'up' | 'down';
     /** The viewer asked for the same stream in the other player. */
     readonly switchEngine?: boolean;
+    /** The player that ran, when it was not the default one. */
+    readonly engine?: 'mpv';
 };
 
 export function readAndroidPlaybackResult(

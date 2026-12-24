@@ -152,7 +152,9 @@ export class AndroidTvPlayback {
                 if (!this.relaunch || (!data.switchEngine && (failed.engine || only)))
                     return false;
                 const used =
-                    failed.engine ?? (engine.startsWith('mpv') ? 'mpv' : 'exo');
+                    data.engine ??
+                    failed.engine ??
+                    (engine.startsWith('mpv') ? 'mpv' : 'exo');
                 this.relaunch(
                     used === 'mpv' ? 'exo' : 'mpv',
                     failed.live ? 0 : (data.positionMs ?? 0) / 1000

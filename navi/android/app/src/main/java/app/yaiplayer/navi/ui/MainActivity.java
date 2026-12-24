@@ -134,6 +134,11 @@ public class MainActivity extends ComponentActivity {
     private long lastOfferedAt;
     private AlertDialog externalDialog;
     private boolean resumed;
+    private static java.lang.ref.WeakReference<MainActivity> shown = new java.lang.ref.WeakReference<>(null);
+    /** The player that waits for the page to pick the next stream. */
+    private HeldPlayer heldPlayer;
+    /** The viewer left while the page was still picking it: that launch must not open. */
+    private boolean dropNextLaunch;
     private boolean pageReady;
     private boolean pageFinished;
     private boolean watchdogExtended;
@@ -432,6 +437,7 @@ public class MainActivity extends ComponentActivity {
         } else {
             load();
         }
+        shown = new java.lang.ref.WeakReference<>(this);
         NaviUpdates.schedule(this);
     }
 
@@ -989,9 +995,63 @@ public class MainActivity extends ComponentActivity {
             + ";window.yaiplayerAndroidScopedCheckpoints=true;window.dispatchEvent(new Event('yaiplayer:android-playback-availability'))");
     }
 
+    /** The player hands its result over and stays on screen. False when nobody can answer it. */
+    static boolean hold(HeldPlayer player, String requestId, Intent result) {
+        MainActivity activity = shown.get();
+        if (activity == null || requestId == null || !requestId.equals(activity.nativePlaybackId)
+            || !activity.pageReady || activity.webView == null || !activity.nativePlaybackDocumentCurrent) return false;
+        activity.heldPlayer = player;
+        activity.nativePlaybackId = null;
+        activity.nativePlaybackContent = null;
+        activity.webView.onResume(); // the page has to work while it is covered
+        activity.replyToNativePlayback(requestId, result);
+        activity.deliverNativePlaybackCheckpoint();
+        return true;
+    }
+
+    static void changeHeldChannel(HeldPlayer player, String direction) {
+        MainActivity activity = shown.get();
+        if (activity == null || activity.heldPlayer != player) return;
+        activity.js("window.dispatchEvent(new CustomEvent('yai-shell-channel-change',{detail:'" + direction + "'}))");
+    }
+
+    static void releaseHeld(HeldPlayer player, boolean leftByViewer) {
+        MainActivity activity = shown.get();
+        if (activity == null || activity.heldPlayer != player) return;
+        activity.heldPlayer = null;
+        activity.dropNextLaunch = leftByViewer;
+    }
+
+    @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        dropNextLaunch = false;
+    }
+
     void playNative(String id, Object payload) {
         lastNativePlaybackRequestId = id;
+        if (dropNextLaunch) {
+            dropNextLaunch = false;
+            replyToNativePlayback(id, new Intent());
+            deliverNativePlaybackCheckpoint();
+            return;
+        }
         Intent intent = playbackIntent(id, payload);
+        HeldPlayer held = heldPlayer;
+        heldPlayer = null;
+        if (held != null && intent != null) {
+            intent.putExtra("requestId", id)
+                .putExtra("checkpointContent", NativePlaybackRequest.checkpointContent(payload, bridgeOrigin));
+            if (held.show(intent)) {
+                nativePlaybackId = id;
+                nativePlaybackContent = intent.getBundleExtra("checkpointContent");
+                nativePlaybackDocumentCurrent = true;
+                if (!resumed) webView.onPause();
+                return;
+            }
+        }
+        // The other engine opens over the waiting one, which then goes away unseen.
+        if (held != null) handler.postDelayed(held::dismissHeld, intent == null ? 0 : 600);
         if (intent == null) {
             replyToNativePlayback(id, null);
             deliverNativePlaybackCheckpoint();
@@ -1007,11 +1067,15 @@ public class MainActivity extends ComponentActivity {
     }
 
     private Intent playbackIntent(String id, Object payload) {
-        if (!prefs.nativePlayback() || !resumed || !pageReady || nativePlaybackId != null) return null;
+        if (!prefs.nativePlayback() || (!resumed && heldPlayer == null) || !pageReady || nativePlaybackId != null) return null;
         // The page asks for the other player after a failure or when the viewer switched; the setting decides otherwise.
         Object asked = payload instanceof java.util.Map<?, ?> ? ((java.util.Map<?, ?>) payload).get("engine") : null;
         String engine = asked instanceof String ? (String) asked : prefs.playerEngine();
         if (engine.startsWith("mpv")) return mpvIntent(id, payload);
+        if (asked == null && engine.equals("exo")) {
+            Intent known = mpvIntent(id, payload);
+            if (known != null && EngineMemory.needsMpv(this, EngineMemory.key(known))) return known;
+        }
         return NativePlaybackRequest.toIntent(this, payload);
     }
 
@@ -1036,6 +1100,13 @@ public class MainActivity extends ComponentActivity {
         ShellApp.setPlayerEngine(prefs.playerEngine());
     }
 
+    /** News about the app's own update for the page. False when the page cannot show it. */
+    public boolean publishUpdate(String state) {
+        if (!pageReady || webView == null || loadsRemotePage()) return false;
+        js("window.__naviUpdate=" + state + ";window.dispatchEvent(new Event('yai-app-update'))");
+        return true;
+    }
+
     void openMpv(String url, String title) {
         if (url == null || (!url.startsWith("http://") && !url.startsWith("https://"))) return;
         startActivity(MpvPlayerActivity.intent(this, java.util.UUID.randomUUID().toString(), url, title, null, 0, false));
@@ -1049,6 +1120,7 @@ public class MainActivity extends ComponentActivity {
             + ",started:" + result.getBooleanExtra("started", false)
             + ",ended:" + result.getBooleanExtra("ended", false)
             + ",failed:" + result.getBooleanExtra("failed", false)
+            + ("mpv".equals(result.getStringExtra("engine")) ? ",engine:'mpv'" : "")
             + (result.getBooleanExtra("switchEngine", false) ? ",switchEngine:true" : "")
             + ("up".equals(result.getStringExtra("zap")) ? ",zap:'up'" : "")
             + ("down".equals(result.getStringExtra("zap")) ? ",zap:'down'" : "") + "}";
@@ -1495,6 +1567,12 @@ public class MainActivity extends ComponentActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == NATIVE_PLAYBACK_REQUEST) {
+            String owner = data == null ? null : data.getStringExtra("requestId");
+            // A player that handed its place over: its result was delivered, another one plays now.
+            if (owner != null && !owner.equals(nativePlaybackId)) {
+                if (webView != null) webView.requestFocus(View.FOCUS_DOWN);
+                return;
+            }
             String id = nativePlaybackId;
             Bundle content = nativePlaybackContent;
             nativePlaybackId = null;

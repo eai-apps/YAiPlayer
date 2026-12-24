@@ -14,6 +14,14 @@
         app:show_previous_button="false"
         app:show_subtitle_button="false" />
 
+    <ProgressBar
+        android:id="@+id/native_waiting"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_gravity="center"
+        android:indeterminateTint="#52DBC8"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/native_controls"
         android:layout_width="match_parent"

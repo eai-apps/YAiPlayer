@@ -49,7 +49,7 @@ import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 
 @OptIn(markerClass = UnstableApi.class)
-public final class NativePlayerActivity extends Activity {
+public final class NativePlayerActivity extends Activity implements HeldPlayer {
     private static WeakReference<NativePlayerActivity> current = new WeakReference<>(null);
     private static String checkpointId;
     private static Intent pausedCheckpoint;
@@ -86,6 +86,16 @@ public final class NativePlayerActivity extends Activity {
     private TrackSelectionParameters trackPreferences;
     private String requestId;
     private final Handler checkpointHandler = new Handler(Looper.getMainLooper());
+    /** The page is choosing the next stream; this screen waits for it with the picture off. */
+    private boolean waiting;
+    private boolean timedOut;
+    private boolean firstFrame;
+    private long outputSince;
+    private final Runnable giveUpWaiting = () -> {
+        timedOut = true;
+        finish();
+    };
+    private final Runnable watchOutput = this::checkOutput;
     private final Runnable cacheCheckpoint = new Runnable() {
         @Override
         public void run() {
@@ -98,13 +108,8 @@ public final class NativePlayerActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedState) {
         super.onCreate(savedState);
-        requestId = getIntent().getStringExtra("requestId");
         current = new WeakReference<>(this);
-        if (requestId == null || !requestId.equals(checkpointId)) pausedCheckpoint = null;
-        checkpointId = requestId;
-        String url = getIntent().getStringExtra("url");
-        stream = url == null ? null : HttpUrl.parse(url);
-        if (stream == null) {
+        if (!readStream()) {
             finish();
             return;
         }
@@ -113,15 +118,7 @@ public final class NativePlayerActivity extends Activity {
         if (savedState != null) view.setPictureMode(savedState.getInt("pictureMode"));
         controls = new NativePlayerControls(this, view);
         muteButton = findViewById(R.id.native_mute);
-        nativeVolume = getIntent().getFloatExtra("volume", 1f);
-        audibleVolume = nativeVolume > 0f ? nativeVolume : getIntent().getFloatExtra("audibleVolume", 0.5f);
-        if (audibleVolume == 0f) audibleVolume = 0.5f;
-        live = getIntent().getBooleanExtra("live", false);
-        controls.setTitle(getIntent().getStringExtra("title"), live, this::changeChannel);
-        controls.setSwitch(getCallingActivity() == null ? null : this::switchEngine);
-        hls = getIntent().getBooleanExtra("hls", false);
-        seedCaptions = getIntent().getBooleanExtra("captions", false);
-        position = live ? 0 : getIntent().getLongExtra("position", 0);
+        readRequest();
         if (savedState != null) {
             nativeVolume = savedState.getFloat("volume", nativeVolume);
             position = savedState.getLong("position");
@@ -154,10 +151,35 @@ public final class NativePlayerActivity extends Activity {
         view.requestFocus();
     }
 
+    private boolean readStream() {
+        requestId = getIntent().getStringExtra("requestId");
+        if (requestId == null || !requestId.equals(checkpointId)) pausedCheckpoint = null;
+        checkpointId = requestId;
+        String url = getIntent().getStringExtra("url");
+        stream = url == null ? null : HttpUrl.parse(url);
+        return stream != null;
+    }
+
+    private void readRequest() {
+        nativeVolume = getIntent().getFloatExtra("volume", 1f);
+        audibleVolume = nativeVolume > 0f ? nativeVolume : getIntent().getFloatExtra("audibleVolume", 0.5f);
+        if (audibleVolume == 0f) audibleVolume = 0.5f;
+        live = getIntent().getBooleanExtra("live", false);
+        controls.setTitle(getIntent().getStringExtra("title"), live, this::changeChannel);
+        controls.setSwitch(getCallingActivity() == null ? null : this::switchEngine);
+        hls = getIntent().getBooleanExtra("hls", false);
+        seedCaptions = getIntent().getBooleanExtra("captions", false);
+        position = live ? 0 : getIntent().getLongExtra("position", 0);
+    }
+
     @Override
     protected void onStart() {
         super.onStart();
-        if (stream == null || isFinishing()) return;
+        if (stream == null || isFinishing() || waiting) return;
+        openPlayer();
+    }
+
+    private void openPlayer() {
         if (failed) {
             showError();
             return;
@@ -219,9 +241,17 @@ public final class NativePlayerActivity extends Activity {
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
                 started |= isPlaying;
+                outputSince = isPlaying ? android.os.SystemClock.elapsedRealtime() : 0;
+                checkpointHandler.removeCallbacks(watchOutput);
+                if (isPlaying) checkpointHandler.postDelayed(watchOutput, 250);
                 playingSince = isPlaying ? android.os.SystemClock.elapsedRealtime() : 0;
                 if (isPlaying) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }
+
+            @Override
+            public void onRenderedFirstFrame() {
+                firstFrame = true;
             }
 
             @Override
@@ -229,9 +259,7 @@ public final class NativePlayerActivity extends Activity {
                 controls.updateTracks(tracks);
                 if (hasUnsupportedTrack(tracks, C.TRACK_TYPE_VIDEO)
                     || hasUnsupportedTrack(tracks, C.TRACK_TYPE_AUDIO)) {
-                    failed = true;
-                    player.stop();
-                    leaveOrShowError();
+                    cannotDecode();
                     return;
                 }
                 selectInitialCaption(tracks);
@@ -268,6 +296,10 @@ public final class NativePlayerActivity extends Activity {
                     }
                     retryNeedsFreshLink = true;
                 }
+                if (isDecodingError(error) && canHandOver()) {
+                    cannotDecode();
+                    return;
+                }
                 if (reconnectLive()) return;
                 failed = true;
                 if (retryNeedsFreshLink) {
@@ -299,10 +331,15 @@ public final class NativePlayerActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        resumePlayer();
+    }
+
+    private void resumePlayer() {
         if (player != null && !failed && !isFinishing()) {
             openMediaSession();
             player.setPlayWhenReady(autoplay);
         }
+        checkpointHandler.removeCallbacks(cacheCheckpoint);
         checkpointHandler.post(cacheCheckpoint);
     }
 
@@ -424,23 +461,145 @@ public final class NativePlayerActivity extends Activity {
 
     /** The page opens the stream in the second engine when this one cannot. */
     private void leaveOrShowError() {
-        if (getIntent().getBooleanExtra("fallback", false) && !started) finish();
-        else showError();
+        if (!canHandOver() || started) {
+            showError();
+            return;
+        }
+        if (!hold()) finish();
+    }
+
+    private boolean canHandOver() {
+        return getIntent().getBooleanExtra("fallback", false) && !isFinishing() && !waiting;
+    }
+
+    private static boolean isDecodingError(PlaybackException error) {
+        int code = error.errorCode;
+        return (code >= PlaybackException.ERROR_CODE_DECODER_INIT_FAILED && code < 5000)
+            || code == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED
+            || code == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
+            || code == PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED;
+    }
+
+    /** The sound or the picture has a format this engine cannot play: MPV takes over, now and next time. */
+    private void cannotDecode() {
+        if (failed || isFinishing() || waiting) return;
+        failed = true;
+        checkpointHandler.removeCallbacks(watchOutput);
+        if (!canHandOver()) {
+            player.stop();
+            showError();
+            return;
+        }
+        android.util.Log.i("NaviPlayer", "no sound or picture in this engine, handing over");
+        EngineMemory.remember(this, EngineMemory.key(getIntent()));
+        if (!live || !hold()) finish();
+    }
+
+    /**
+     * Some formats are not reported at all: the stream plays with no sound track, or a decoder stays
+     * silent. Look at what really comes out during the first seconds.
+     */
+    private void checkOutput() {
+        if (player == null || failed || waiting || isFinishing() || outputSince == 0) return;
+        long playing = android.os.SystemClock.elapsedRealtime() - outputSince;
+        if (playing > 4000 || !canHandOver()) return;
+        Tracks tracks = player.getCurrentTracks();
+        boolean video = tracks.containsType(C.TRACK_TYPE_VIDEO);
+        boolean audio = tracks.containsType(C.TRACK_TYPE_AUDIO);
+        boolean missing = playing >= 700 && !tracks.isEmpty() && (!audio || !video);
+        boolean silent = playing >= 1500 && tracks.isTypeSelected(C.TRACK_TYPE_AUDIO)
+            && rendered(player.getAudioDecoderCounters()) == 0;
+        boolean black = playing >= 2500 && tracks.isTypeSelected(C.TRACK_TYPE_VIDEO) && !firstFrame;
+        if (missing || silent || black) cannotDecode();
+        else checkpointHandler.postDelayed(watchOutput, 250);
+    }
+
+    private static int rendered(androidx.media3.exoplayer.DecoderCounters counters) {
+        if (counters == null) return 0;
+        counters.ensureUpdated();
+        return counters.renderedOutputBufferCount;
     }
 
     /** The viewer wants the same stream in the other player. */
     private void switchEngine() {
-        if (isFinishing()) return;
+        if (isFinishing() || waiting) return;
         switchEngine = true;
+        if (live && hold()) return;
         finish();
         overridePendingTransition(0, 0);
     }
 
-    /** Channel up or down: the page knows the list, so it opens the next channel. */
+    /** Channel up or down: the page knows the list, so it opens the next channel, in this same screen. */
     private void changeChannel(String direction) {
         if (!live || isFinishing()) return;
+        if (waiting) {
+            MainActivity.changeHeldChannel(this, direction);
+            return;
+        }
         zap = direction;
+        if (hold()) return;
         finish();
+        overridePendingTransition(0, 0);
+    }
+
+    private boolean hold() {
+        if (getCallingActivity() == null || waiting) return false;
+        Intent result = playbackResult();
+        if (!MainActivity.hold(this, requestId, result)) return false;
+        waiting = true;
+        takeCheckpoint(requestId);
+        checkpointHandler.removeCallbacksAndMessages(null);
+        checkpointHandler.postDelayed(giveUpWaiting, 12_000);
+        controls.dismiss();
+        releaseMediaSession();
+        releasePlayer();
+        findViewById(R.id.native_waiting).setVisibility(android.view.View.VISIBLE);
+        return true;
+    }
+
+    @Override
+    public boolean show(Intent next) {
+        if (!waiting || isFinishing() || next.getComponent() == null
+            || !NativePlayerActivity.class.getName().equals(next.getComponent().getClassName())) return false;
+        waiting = false;
+        checkpointHandler.removeCallbacksAndMessages(null);
+        setIntent(next);
+        readStream();
+        httpClient = null;
+        temporaryEntry = null;
+        retryNeedsFreshLink = false;
+        failed = false;
+        switchEngine = false;
+        zap = null;
+        liveRetries = 0;
+        playingSince = 0;
+        outputSince = 0;
+        firstFrame = false;
+        ended = false;
+        started = false;
+        autoplay = true;
+        positionVerified = false;
+        canSnapshotCurrentPlayer = false;
+        preserveSavedPosition = false;
+        duration = 0;
+        played = 0;
+        trackPreferences = null;
+        readRequest();
+        updateMuteButton();
+        findViewById(R.id.native_waiting).setVisibility(android.view.View.GONE);
+        view.setUseController(true);
+        openPlayer();
+        resumePlayer();
+        view.showController();
+        return true;
+    }
+
+    @Override
+    public void dismissHeld() {
+        if (!waiting) return;
+        waiting = false;
+        checkpointHandler.removeCallbacksAndMessages(null);
+        if (!isFinishing()) finish();
         overridePendingTransition(0, 0);
     }
 
@@ -476,9 +635,8 @@ public final class NativePlayerActivity extends Activity {
         super.onPause();
     }
 
-    @Override
-    protected void onStop() {
-        if (controls != null) controls.dismiss();
+    private void releasePlayer() {
+        checkpointHandler.removeCallbacks(watchOutput);
         if (player != null) {
             snapshot();
             played = playedMs();
@@ -488,6 +646,12 @@ public final class NativePlayerActivity extends Activity {
             player = null;
         }
         if (temporaryEntry != null && httpClient != null) httpClient.connectionPool().evictAll();
+    }
+
+    @Override
+    protected void onStop() {
+        if (controls != null) controls.dismiss();
+        releasePlayer();
         super.onStop();
         // Other ways of leaving the player may stop it without a user leave hint.
         if (!isFinishing() && !isChangingConfigurations()) finish();
@@ -514,6 +678,14 @@ public final class NativePlayerActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (waiting) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                int code = event.getKeyCode();
+                if (code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_DPAD_UP) changeChannel("up");
+                else if (code == KeyEvent.KEYCODE_CHANNEL_DOWN || code == KeyEvent.KEYCODE_DPAD_DOWN) changeChannel("down");
+            }
+            return handleExitKey(event) || isMoveKey(event.getKeyCode()) || super.dispatchKeyEvent(event);
+        }
         if (view != null && findViewById(R.id.native_controls).hasFocus()) view.showController();
         if (live && event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
             int code = event.getKeyCode();
@@ -533,6 +705,11 @@ public final class NativePlayerActivity extends Activity {
         return handleExitKey(event) || super.dispatchKeyEvent(event);
     }
 
+    private static boolean isMoveKey(int code) {
+        return (code >= KeyEvent.KEYCODE_DPAD_UP && code <= KeyEvent.KEYCODE_DPAD_CENTER)
+            || code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_CHANNEL_DOWN;
+    }
+
     private boolean handleExitKey(KeyEvent event) {
         int code = event.getKeyCode();
         if (code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_MEDIA_STOP) {
@@ -544,6 +721,15 @@ public final class NativePlayerActivity extends Activity {
 
     @Override
     public void finish() {
+        if (waiting) {
+            // Nothing plays here any more; the page already has the result of the last stream.
+            waiting = false;
+            checkpointHandler.removeCallbacksAndMessages(null);
+            MainActivity.releaseHeld(this, !timedOut);
+            setResult(RESULT_CANCELED, new Intent().putExtra("requestId", requestId));
+            super.finish();
+            return;
+        }
         Intent result = playbackResult();
         if (ownsCheckpoint() && !isFinishing()) {
             pausedCheckpoint = result;
@@ -598,7 +784,8 @@ public final class NativePlayerActivity extends Activity {
             position = duration;
         }
         boolean savePosition = positionVerified || completed;
-        return new Intent().putExtra("savedAt", System.currentTimeMillis())
+        return new Intent().putExtra("requestId", requestId).putExtra("engine", "exo")
+            .putExtra("savedAt", System.currentTimeMillis())
             .putExtra("position", savePosition ? position : 0)
             .putExtra("duration", savePosition ? duration : 0)
             .putExtra("played", playedMs()).putExtra("started", started)
@@ -608,6 +795,7 @@ public final class NativePlayerActivity extends Activity {
 
     private long playedMs() {
         if (player == null) return played;
+        if (stats == null) return played;
         PlaybackStats snapshot = stats.getCombinedPlaybackStats();
         return played + snapshot.getTotalPlayTimeMs();
     }
