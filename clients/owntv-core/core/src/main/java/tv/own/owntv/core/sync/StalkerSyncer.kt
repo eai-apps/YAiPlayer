@@ -760,7 +760,7 @@ internal class StalkerSyncer(
                             // otherwise fall back to the proven per-category paging. Each item carries its
                             // own category_id, so categories still map (like live channels via tv_genre_id).
                             val bulk = try {
-                                budget.withPermit { fetchPage("*", 1) }
+                                budget.page { fetchPage("*", 1) }
                             } catch (c: CancellationException) {
                                 throw c
                             } catch (e: Exception) {
@@ -797,7 +797,7 @@ internal class StalkerSyncer(
                             val swept = cats.map { cat ->
                                 async {
                                     val page1 = try {
-                                        retryTransient("$label cat=${cat.id} page=1") { sem.withPermit { fetchPage(cat.id, 1) } }
+                                        retryTransient("$label cat=${cat.id} page=1") { sem.page { fetchPage(cat.id, 1) } }
                                     } catch (c: CancellationException) {
                                         throw c
                                     } catch (e: Exception) {
@@ -813,7 +813,7 @@ internal class StalkerSyncer(
                                 if (first.second != null) return@map first
                                 val cat = first.first
                                 val again = try {
-                                    retryTransient("$label cat=${cat.id} page=1") { sem.withPermit { fetchPage(cat.id, 1) } }
+                                    retryTransient("$label cat=${cat.id} page=1") { sem.page { fetchPage(cat.id, 1) } }
                                 } catch (c: CancellationException) {
                                     throw c
                                 } catch (e: Exception) {
@@ -900,7 +900,7 @@ internal class StalkerSyncer(
                                     for (task in taskCh) {
                                         ctx.ensureActive()
                                         val pr = try {
-                                            retryTransient("$label cat=${task.catId} page=${task.page}") { budget.withPermit { fetchPage(task.catId, task.page) } }
+                                            retryTransient("$label cat=${task.catId} page=${task.page}") { budget.page { fetchPage(task.catId, task.page) } }
                                         } catch (c: CancellationException) {
                                             throw c
                                         } catch (e: Exception) {
@@ -921,7 +921,7 @@ internal class StalkerSyncer(
                             for (task in missed.sortedWith(compareBy({ it.catId }, { it.page }))) {
                                 ctx.ensureActive()
                                 val pr = try {
-                                    retryTransient("$label cat=${task.catId} page=${task.page}") { budget.withPermit { fetchPage(task.catId, task.page) } }
+                                    retryTransient("$label cat=${task.catId} page=${task.page}") { budget.page { fetchPage(task.catId, task.page) } }
                                 } catch (c: CancellationException) {
                                     throw c
                                 } catch (e: Exception) {
@@ -1382,7 +1382,30 @@ internal class StalkerSyncer(
         sourceDao.update(s.copy(epgUrl = url))
     }
 
+    /** While something is being watched the pages are asked for one at a time, through this. */
+    private val oneAtATime = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * One page of the film / series catalogue. Owner 25.12 (п.343): the walk asked the portal for several pages at once
+     * without a pause, and a channel opened meanwhile had to wait in the same line for its address. Now an opening
+     * channel goes first, and beside a playing one there is a single request at a time with a gap after each.
+     */
+    private suspend fun <T> AdaptivePortalLimiter.page(ask: suspend () -> T): T {
+        tv.own.owntv.core.util.UserActivity.awaitQuiet()
+        val watch = org.koin.core.context.GlobalContext.getOrNull()?.getOrNull<tv.own.owntv.core.live.WatchSession>()
+        if (watch?.watching?.value.isNullOrEmpty()) return withPermit(ask)
+        oneAtATime.lock()
+        try {
+            tv.own.owntv.core.util.UserActivity.awaitQuiet()
+            return withPermit(ask).also { delay(WATCHING_GAP_MS) }
+        } finally {
+            oneAtATime.unlock()
+        }
+    }
+
     companion object {
+        private const val WATCHING_GAP_MS = 400L
+
         /** Before the film category's id, in the id of the Series category that holds the shows found in it. */
         const val MOVED_SHOWS = "vod:"
 

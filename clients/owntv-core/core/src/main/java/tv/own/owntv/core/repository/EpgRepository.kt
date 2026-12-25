@@ -1041,8 +1041,11 @@ class EpgRepository(
     private suspend fun writeProgrammes(batch: List<EpgProgrammeEntity>) {
         // Owner 20.11: 250 rows a commit meant ~1 000 commits for a reserve guide on a Chromecast — minutes of
         // fixed per-commit cost. 1 000 rows a commit is still short enough for the screens' reads (WAL).
+        // Beside a playing channel the guide is written with rests between the portions (п.344).
+        val watch = org.koin.core.context.GlobalContext.getOrNull()?.getOrNull<tv.own.owntv.core.live.WatchSession>()
         for (part in batch.chunked(WRITE_CHUNK)) {
             tv.own.owntv.core.util.UserActivity.awaitQuiet()
+            if (!watch?.watching?.value.isNullOrEmpty()) kotlinx.coroutines.delay(WATCHING_REST_MS)
             val started = SystemClock.elapsedRealtime()
             db.useWriterConnection { connection ->
                 connection.immediateTransaction {
@@ -1579,6 +1582,7 @@ class EpgRepository(
         // the same heap the old 100k boxed cap took. Channels beyond it fall back to write-through
         // (correct via the natural-key unique index + REPLACE), losing skip-unchanged for this run.
         private const val MAX_TRACKED_PROGRAMMES = 400_000
+        private const val WATCHING_REST_MS = 200L
     }
 }
 
