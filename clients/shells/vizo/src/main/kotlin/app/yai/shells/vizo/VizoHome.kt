@@ -85,10 +85,10 @@ fun VizoHome(
     val modes = LocalShellModes.current
     val channels = categories
     val sections = buildList {
+        // Owner 25.12 (п.315): a tile like «Все каналы» and right after it, with a radio drawn on it.
+        if (VizoAction.RADIO in available) add(VizoCategory(SECTION + VizoAction.RADIO.name, stringResource(R.string.vizo_radio), kind = VizoCategoryKind.RADIO))
         if (portalLibrary && VizoAction.MOVIES in available) add(VizoCategory(SECTION + VizoAction.MOVIES.name, stringResource(R.string.vizo_portal_movies), kind = VizoCategoryKind.MOVIES))
         if (portalLibrary && VizoAction.SERIES in available) add(VizoCategory(SECTION + VizoAction.SERIES.name, stringResource(R.string.vizo_portal_series), kind = VizoCategoryKind.SERIES))
-        // A television has the radio in the header (п.305); a phone's header has no room for one more button.
-        if (!television && VizoAction.RADIO in available) add(VizoCategory(SECTION + VizoAction.RADIO.name, stringResource(R.string.vizo_radio), kind = VizoCategoryKind.RADIO))
     }
     @Suppress("NAME_SHADOWING")
     val categories = if (channels.isEmpty() || sections.isEmpty()) channels else {
@@ -130,7 +130,7 @@ fun VizoHome(
             .padding(top = if (television) 22.dp else 10.dp),
         verticalArrangement = Arrangement.spacedBy(if (television) 10.dp else 8.dp),
     ) {
-        Header(page, palette, television, VizoAction.RADIO in available, onAction, ::goBack) { page = it }
+        Header(page, palette, television, VizoAction.SYNC in available, onAction, ::goBack) { page = it }
         when {
             page != VizoPage.HOME -> {
                 val rows = when (page) {
@@ -205,7 +205,9 @@ fun VizoHome(
                         }
                         val menu: (() -> Unit)? = onCategoryMenu?.takeIf { category.kind == VizoCategoryKind.GROUP }
                             ?.let { show -> { modes.lastCategory = category.id; show(category.id) } }
-                        if (asList) VizoGlassRow(category.title, palette, open, target.fillMaxWidth(), television,
+                        if (category.kind == VizoCategoryKind.RADIO) VizoRadioTile(category.title, palette, open,
+                            target.fillMaxWidth().height(if (asList) 64.dp else if (television) 106.dp else 112.dp), textSize = if (television) 17 else 15, animate = modes.animate)
+                        else if (asList) VizoGlassRow(category.title, palette, open, target.fillMaxWidth(), television,
                             icon = category.icon, value = category.count?.toString(), frame = modes.frames, selected = category.id.startsWith(SECTION), onLongClick = menu)
                         else VizoTile(category.title, palette, open, target.fillMaxWidth().height(if (television) 106.dp else 112.dp),
                             icon = category.icon, count = category.count?.toString(), frame = modes.frames, selected = category.id.startsWith(SECTION),
@@ -222,7 +224,7 @@ private fun Header(
     page: VizoPage,
     palette: VizoPalette,
     television: Boolean,
-    radio: Boolean,
+    sync: Boolean,
     onAction: (VizoAction) -> Unit,
     onBack: () -> Unit,
     onPage: (VizoPage) -> Unit,
@@ -242,11 +244,12 @@ private fun Header(
         }
         VizoText(stringResource(title), palette.text, Modifier.weight(1f), size = if (television) 23 else 20, strong = true, font = palette.font, maxLines = 1)
         if (page == VizoPage.HOME) {
-            VizoIconButton(VizoIcon.SEARCH, stringResource(R.string.vizo_search), palette, { onAction(VizoAction.SEARCH) })
-            VizoIconButton(VizoIcon.GUIDE, stringResource(R.string.vizo_guide), palette, { onAction(VizoAction.GUIDE) })
-            if (radio && television) VizoIconButton(VizoIcon.RADIO, stringResource(R.string.vizo_radio), palette, { onAction(VizoAction.RADIO) })
-            VizoIconButton(VizoIcon.MENU, stringResource(R.string.vizo_menu), palette, { onPage(VizoPage.MENU) })
-            VizoIconButton(VizoIcon.SETTINGS, stringResource(R.string.vizo_settings), palette, { onPage(VizoPage.SETTINGS) })
+            VizoIconButton(VizoIcon.SEARCH, stringResource(R.string.vizo_search), palette, { onAction(VizoAction.SEARCH) }, expand = television)
+            VizoIconButton(VizoIcon.GUIDE, stringResource(R.string.vizo_guide), palette, { onAction(VizoAction.GUIDE) }, expand = television)
+            // Owner 25.12 (п.314): everything anew — the playlist, the guide, the portal — as in Classic.
+            if (sync && television) VizoIconButton(VizoIcon.SYNC, stringResource(R.string.vizo_sync), palette, { onAction(VizoAction.SYNC) }, expand = true)
+            VizoIconButton(VizoIcon.MENU, stringResource(R.string.vizo_menu), palette, { onPage(VizoPage.MENU) }, expand = television)
+            VizoIconButton(VizoIcon.SETTINGS, stringResource(R.string.vizo_settings), palette, { onPage(VizoPage.SETTINGS) }, expand = television)
         }
     }
 }

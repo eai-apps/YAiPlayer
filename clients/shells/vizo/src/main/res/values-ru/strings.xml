@@ -81,4 +81,12 @@
     <string name="vizo_radio_east">Восточная Европа, Кавказ и Средняя Азия</string>
     <string name="vizo_radio_americas">Америка</string>
     <string name="vizo_radio_rest">Азия, Африка и Океания</string>
+    <string name="vizo_radio_brand">YAi Play Радио</string>
+    <string name="vizo_radio_in_themes">Радио в темах</string>
+    <string name="vizo_radio_in_themes_on">Радио в темах: вкл.</string>
+    <string name="vizo_radio_in_themes_off">Радио в темах: выкл.</string>
+    <string name="vizo_radio_in_themes_about">Включено — радио есть в каждой теме у всех профилей: плитка в VIZO, строка в меню Mate и Классики. Выключено — радио открывается только из «Вашего аккаунта». Без входа в аккаунт радио нет.</string>
+    <string name="vizo_radio_clip">Клип на YouTube</string>
+    <string name="vizo_radio_clip_none">Не удалось открыть YouTube на этом устройстве</string>
+    <string name="vizo_no_archive">Здесь нет каналов с архивом. Нажмите «Только с архивом» ещё раз, чтобы увидеть все каналы.</string>
 </resources>

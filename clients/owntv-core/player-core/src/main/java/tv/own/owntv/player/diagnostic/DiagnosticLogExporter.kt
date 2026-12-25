@@ -182,4 +182,23 @@ object DiagnosticLogExporter {
         file.writeText(content, Charsets.UTF_8)
         return file
     }
+
+    /** The report as a file in the device's Downloads, for a file manager or a USB stick; returns its name. */
+    fun saveToDownloads(context: Context, sources: List<SourceEntity> = emptyList()): String {
+        val name = formatFilename()
+        val content = buildReport(context, sources).toByteArray(Charsets.UTF_8)
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
+            }
+            val uri = context.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw java.io.IOException("no Downloads on this device")
+            context.contentResolver.openOutputStream(uri).use { (it ?: throw java.io.IOException("Downloads refused the file")).write(content) }
+        } else {
+            val dir = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: throw java.io.IOException("no storage")
+            File(dir, name).writeBytes(content)
+        }
+        return name
+    }
 }

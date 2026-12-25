@@ -1,5 +1,7 @@
 package tv.own.owntv.mobile.ui.screens.library
 
+import tv.own.owntv.mobile.ui.paging.steadyKey
+import tv.own.owntv.mobile.ui.paging.at
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -50,7 +52,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
-import androidx.paging.compose.itemKey
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -276,8 +277,8 @@ fun LibraryScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 8.dp),
             ) {
-                items(count = items.itemCount, key = items.itemKey { it.id }) { index ->
-                    items[index]?.let { item ->
+                items(count = items.itemCount, key = items.steadyKey { it.id }) { index ->
+                    items.at(index)?.let { item ->
                         VodListRow(
                             item = item,
                             seasons = seasonCounts[item.id]?.takeIf { !movies && it > 0 },
@@ -302,8 +303,8 @@ fun LibraryScreen(
                     .fillMaxSize()
                     .pinchToResize(columns) { vm.setGridColumns(it) },
             ) {
-                items(count = items.itemCount, key = items.itemKey { it.id }) { index ->
-                    items[index]?.let { item ->
+                items(count = items.itemCount, key = items.steadyKey { it.id }) { index ->
+                    items.at(index)?.let { item ->
                         StagePoster(
                             imageUrl = item.posterUrl,
                             title = item.name,

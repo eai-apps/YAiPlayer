@@ -80,4 +80,12 @@
     <string name="vizo_radio_east">Osteuropa, Kaukasus und Zentralasien</string>
     <string name="vizo_radio_americas">Amerika</string>
     <string name="vizo_radio_rest">Asien, Afrika und Ozeanien</string>
+    <string name="vizo_radio_brand">YAi Play Radio</string>
+    <string name="vizo_radio_in_themes">Radio in den Designs</string>
+    <string name="vizo_radio_in_themes_on">Radio in den Designs: an</string>
+    <string name="vizo_radio_in_themes_off">Radio in den Designs: aus</string>
+    <string name="vizo_radio_in_themes_about">Ein — jedes Design aller Profile führt zum Radio: eine Kachel in VIZO, eine Zeile in Mate und Klassisch. Aus — das Radio öffnet nur aus «Ihr Konto». Ohne Anmeldung gibt es kein Radio.</string>
+    <string name="vizo_radio_clip">Clip auf YouTube</string>
+    <string name="vizo_radio_clip_none">YouTube lässt sich auf diesem Gerät nicht öffnen</string>
+    <string name="vizo_no_archive">Hier hat kein Sender ein Archiv. Drücken Sie «Nur mit Archiv» noch einmal, um alle Sender zu sehen.</string>
 </resources>

@@ -1,5 +1,7 @@
 package tv.own.owntv.mobile.ui.screens.guide
 
+import tv.own.owntv.mobile.ui.paging.steadyKey
+import tv.own.owntv.mobile.ui.paging.at
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -47,7 +49,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.LazyPagingItems
-import androidx.paging.compose.itemKey
 import kotlinx.coroutines.delay
 import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.database.entity.EpgProgrammeEntity
@@ -167,8 +168,8 @@ internal fun GuideGrid(
             }
             Box(Modifier.fillMaxSize()) {
                 LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                    items(count = channels.itemCount, key = channels.itemKey { it.id }, contentType = { "row" }) { index ->
-                        val channel = channels[index] ?: return@items
+                    items(count = channels.itemCount, key = channels.steadyKey { it.id }, contentType = { "row" }) { index ->
+                        val channel = channels.at(index) ?: return@items
                         GuideGridRow(
                             vm = vm,
                             channel = channel,
@@ -429,8 +430,8 @@ internal fun GuideTimeline(
             contentPadding = PaddingValues(horizontal = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            items(count = channels.itemCount, key = channels.itemKey { it.id }) { index ->
-                channels[index]?.let { entry ->
+            items(count = channels.itemCount, key = channels.steadyKey { it.id }) { index ->
+                channels.at(index)?.let { entry ->
                     StageTool(
                         onClick = { selected = entry },
                         value = remember(entry.name) { ProviderTags.parse(entry.name).name },

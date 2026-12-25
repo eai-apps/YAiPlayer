@@ -1,5 +1,7 @@
 package tv.own.owntv.features.live
 
+import tv.own.owntv.ui.paging.steadyKey
+import tv.own.owntv.ui.paging.at
 import app.yai.shells.vizo.vizoBackdrop
 import tv.own.owntv.core.parser.XtEpgEntry
 import tv.own.owntv.ui.components.onDpadLeft
@@ -60,7 +62,6 @@ import tv.own.owntv.ui.theme.mpx
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
-import androidx.paging.compose.itemKey
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import androidx.tv.material3.Text
@@ -121,6 +122,8 @@ fun LiveScreen(
     onCategoriesHome: (() -> Unit)? = null,
     editCategory: LiveKey? = null,
     onEditConsumed: () -> Unit = {},
+    /** Vizo (owner 25.12, п.314): the playlist, the guide or the portal anew — the same window as Classic's. */
+    onResync: (() -> Unit)? = null,
 ) {
     val vm: LiveViewModel = koinViewModel()
     val lockVm: tv.own.owntv.features.categorylock.CategoryLockViewModel = koinViewModel()
@@ -888,7 +891,8 @@ fun LiveScreen(
                     television = true,
                     backLabel = stringResource(app.yai.shells.vizo.R.string.vizo_back),
                     onBack = { openCategories() },
-                    actions = listOf(
+                    actions = listOfNotNull(
+                        onResync?.let { app.yai.shells.vizo.VizoHeaderAction(app.yai.shells.vizo.VizoIcon.SYNC, stringResource(app.yai.shells.vizo.R.string.vizo_sync), onClick = it) },
                         app.yai.shells.vizo.VizoHeaderAction(app.yai.shells.vizo.VizoIcon.SEARCH, stringResource(app.yai.shells.vizo.R.string.vizo_search), searchQuery.isNotBlank()) {
                             if (vizoSearch) vm.setSearchQuery("")
                             vizoSearch = !vizoSearch
@@ -913,7 +917,7 @@ fun LiveScreen(
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                         // Nothing is said while the list is still being read.
                         if (shut || channels.loadState.refresh !is androidx.paging.LoadState.Loading) tv.own.owntv.features.categorylock.CategoryEmptyState(
-                            if (shut) stringResource(R.string.content_category_locked_placeholder) else if (searchQuery.isNotBlank()) stringResource(R.string.content_no_channels_found, searchQuery.trim()) else stringResource(R.string.content_no_channels_here),
+                            if (shut) stringResource(R.string.content_category_locked_placeholder) else if (searchQuery.isNotBlank()) stringResource(R.string.content_no_channels_found, searchQuery.trim()) else if (archiveOnly) stringResource(app.yai.shells.vizo.R.string.vizo_no_archive) else stringResource(R.string.content_no_channels_here),
                             sealed = shut, pinFocus = firstItemFocus, horizontalAlignment = Alignment.CenterHorizontally,
                             onEnterPin = { selectedItem?.let { listPin.askedFromList(); lockVm.open(tv.own.owntv.core.model.MediaType.LIVE, it.key) } },
                             onNavigateLeft = { openCategories() }.takeIf { lockedKey == null },
@@ -922,9 +926,9 @@ fun LiveScreen(
                 } else {
                     app.yai.shells.vizo.VizoChannelGrid(
                         count = channels.itemCount,
-                        key = channels.itemKey { it.id },
+                        key = channels.steadyKey { it.id },
                         channel = { index ->
-                            channels[index]?.let { ch ->
+                            channels.at(index)?.let { ch ->
                                 val now = nowProgrammes[ch.id]
                                 app.yai.shells.vizo.VizoChannel(
                                     ProviderTags.parse(ch.name).name, now?.title ?: nowPlaying[ch.id], now?.let(::progressOf), ch.id in favoriteIds,
@@ -1065,10 +1069,10 @@ fun LiveScreen(
                     ) {
                         items(
                             count = channels.itemCount,
-                            key = channels.itemKey { it.id },
+                            key = channels.steadyKey { it.id },
                             contentType = channels.itemContentType { "channel" },
                         ) { index ->
-                            val channel = channels[index]
+                            val channel = channels.at(index)
                             if (channel != null) {
                                 val isPreviewed by remember(channel.id) {
                                     androidx.compose.runtime.derivedStateOf { previewChannel?.id == channel.id }

@@ -1,5 +1,7 @@
 package tv.own.owntv.mobile.ui.screens.guide
 
+import tv.own.owntv.mobile.ui.paging.steadyKey
+import tv.own.owntv.mobile.ui.paging.at
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -60,7 +62,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
-import androidx.paging.compose.itemKey
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -887,8 +888,8 @@ private fun OnNowList(
     }
 
     LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 6.dp)) {
-        items(count = channels.itemCount, key = channels.itemKey { it.id }, contentType = { "onnow" }) { index ->
-            val channel = channels[index] ?: return@items
+        items(count = channels.itemCount, key = channels.steadyKey { it.id }, contentType = { "onnow" }) { index ->
+            val channel = channels.at(index) ?: return@items
             val slot = onNow[channel.id]
             val now = slot?.now?.takeIf { it.stopMs > nowMs }
             val next = slot?.next?.takeIf { it.startMs >= nowMs || now == null }

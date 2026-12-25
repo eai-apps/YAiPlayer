@@ -40,10 +40,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +60,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
@@ -87,6 +92,8 @@ data class VizoRadioItem(
     val flag: String? = null,
     /** The station's own logo; drawn by the app over the cover. */
     val logo: String? = null,
+    /** The cover of the song on the air: fills the picture instead of the logo. */
+    val picture: String? = null,
     /** The letter shown until (or instead of) the logo. */
     val letter: String = "",
     val favorite: Boolean = false,
@@ -393,9 +400,21 @@ private fun RadioLine(
     }
 }
 
-class VizoRadioLabels(val back: String, val stop: String, val playPause: String, val favorite: String, val open: String)
+class VizoRadioLabels(
+    val back: String, val stop: String, val playPause: String, val favorite: String, val open: String,
+    /** The button to the song on YouTube. */
+    val clip: String = "",
+)
 
-class VizoRadioControls(val onToggle: () -> Unit, val onStop: () -> Unit, val onFavorite: () -> Unit, val onOpen: () -> Unit)
+class VizoRadioControls(
+    val onToggle: () -> Unit, val onStop: () -> Unit, val onFavorite: () -> Unit, val onOpen: () -> Unit,
+    /** Null while the station has not said what plays. */
+    val onClip: (() -> Unit)? = null,
+)
+
+/** What the station says is on the air (RDS / stream title). */
+@Immutable
+data class VizoRadioSong(val artist: String, val title: String)
 
 /** What plays now: at the top on a television (▲ from the first row reaches it), at the bottom on a phone. */
 @Composable
@@ -409,7 +428,7 @@ fun VizoRadioNow(
     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
 ) {
     RadioCover(item, animate && item.sounding, Modifier.size(46.dp), 14.dp, 19, palette, logo)
-    Column(if (television) Modifier.widthIn(max = 190.dp) else Modifier.weight(1f)) {
+    Column(if (television) Modifier.widthIn(max = 280.dp) else Modifier.weight(1f)) {
         VizoText(item.title, palette.text, size = 15, strong = true, font = palette.font, maxLines = 1)
         if (!status.isNullOrBlank()) VizoText(status, palette.muted, size = 12, maxLines = 1)
     }
@@ -420,12 +439,70 @@ fun VizoRadioNow(
     if (television) VizoIconButton(VizoIcon.FULLSCREEN, labels.open, palette, controls.onOpen)
 }
 
-/** The full player: the cover (the song's when it is known) in a neon frame, moving bars and three big buttons. */
+/**
+ * Waves and bars that follow the sound (owner 25.12, п.329): [levels] gives the loudness of each band, low to high,
+ * 0..1, for this moment. Without levels (or with [sounding] false) they only breathe or lie still.
+ */
+@Composable
+fun VizoRadioWaves(first: Color, second: Color, sounding: Boolean, animate: Boolean, levels: (() -> FloatArray)?, modifier: Modifier = Modifier) {
+    val moving = sounding && animate
+    val clock = remember { mutableLongStateOf(0L) }
+    val shown = remember { FloatArray(BANDS) }
+    LaunchedEffect(moving) {
+        var skip = false
+        // Every second frame is enough for the eye and half the work for a weak box.
+        while (moving) withFrameNanos { skip = !skip; if (!skip) clock.longValue = it }
+    }
+    Canvas(modifier) {
+        val t = (clock.longValue / 1_000_000L % 3_600_000L) / 1000f
+        val now = if (moving) levels?.invoke() else null
+        for (i in 0 until BANDS) {
+            val want = when {
+                now != null && now.isNotEmpty() -> now[(i * now.size / BANDS).coerceAtMost(now.size - 1)]
+                moving -> 0.30f + 0.26f * kotlin.math.abs(kotlin.math.sin(t * 2.1f + i * 0.7f))
+                else -> 0.10f + 0.05f * ((i * 5) % 4)
+            }.coerceIn(0.04f, 1f)
+            // Up at once, down slowly — as the bars of a stereo do.
+            shown[i] = if (!moving || want > shown[i]) want else shown[i] + (want - shown[i]) * 0.22f
+        }
+        val base = size.height * 0.86f
+        val low = shown.sliceAverage(0, BANDS / 3)
+        val middle = shown.sliceAverage(BANDS / 3, BANDS * 2 / 3)
+        val high = shown.sliceAverage(BANDS * 2 / 3, BANDS)
+        listOf(Triple(low, 1.3f, 0.34f), Triple(middle, 2.2f, 0.26f), Triple(high, 3.6f, 0.20f)).forEachIndexed { k, (loud, turns, alpha) ->
+            val path = Path()
+            for (x in 0..WAVE_STEPS) {
+                val part = x / WAVE_STEPS.toFloat()
+                val edge = kotlin.math.sin(part * Math.PI.toFloat())
+                val y = size.height * 0.46f + kotlin.math.sin(part * turns * 6.2832f + t * (1.6f + k * 0.8f) + k) * size.height * 0.42f * loud * edge
+                if (x == 0) path.moveTo(0f, y) else path.lineTo(part * size.width, y)
+            }
+            drawPath(path, lerp(first, second, k / 2f).copy(alpha = alpha + 0.35f * loud), style = Stroke((3.2f - k * 0.7f).dp.toPx(), cap = StrokeCap.Round))
+        }
+        val step = size.width / BANDS
+        for (i in 0 until BANDS) {
+            val tall = base * shown[i]
+            val color = lerp(first, second, i / (BANDS - 1f))
+            drawRoundRect(
+                Brush.verticalGradient(listOf(color, color.copy(alpha = 0.25f)), startY = base - tall, endY = base),
+                Offset(i * step + step * 0.18f, base - tall), Size(step * 0.64f, tall), CornerRadius(step * 0.3f),
+            )
+            // The glass table under them.
+            drawRoundRect(color.copy(alpha = 0.16f), Offset(i * step + step * 0.18f, base + 3.dp.toPx()), Size(step * 0.64f, (size.height - base) * shown[i]), CornerRadius(step * 0.3f))
+        }
+    }
+}
+
+private const val BANDS = 24
+private const val WAVE_STEPS = 48
+private fun FloatArray.sliceAverage(from: Int, to: Int): Float { var sum = 0f; for (i in from until to) sum += this[i]; return sum / (to - from) }
+
+/** The full player: the cover (the song's when it is known) in a neon frame, the artist and the song, waves under the sound. */
 @Composable
 fun VizoRadioPlayer(
     item: VizoRadioItem, status: String?, pause: Boolean, palette: VizoPalette, television: Boolean, animate: Boolean,
     labels: VizoRadioLabels, controls: VizoRadioControls, onBack: () -> Unit, logo: VizoRadioLogo,
-    modifier: Modifier = Modifier, focus: FocusRequester? = null,
+    modifier: Modifier = Modifier, focus: FocusRequester? = null, song: VizoRadioSong? = null, levels: (() -> FloatArray)? = null,
 ) {
     val neon = remember(item.colors) { neonOf(item.colors) }
     Box(Modifier.fillMaxSize().vizoBackdrop(palette).drawWithCache {
@@ -434,46 +511,80 @@ fun VizoRadioPlayer(
         onDrawWithContent { drawRect(wash); drawRect(light); drawContent() }
     }.then(modifier)) {
         @Composable fun Cover(side: Dp) = Box(Modifier.size(side).radioNeon(neon, 34.dp, 1f)) {
-            RadioCover(item, animate && item.sounding, Modifier.fillMaxSize(), 34.dp, 96, palette, logo)
+            RadioCover(item, animate && item.sounding && item.picture == null, Modifier.fillMaxSize(), 34.dp, 96, palette, logo)
+        }
+        @Composable fun Station() = Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Flag(item.flag, 28.dp)
+            val line = listOfNotNull(item.title.takeIf { song != null }, item.note).joinToString("  ·  ")
+            if (line.isNotEmpty()) VizoText(line, palette.muted, size = if (television) 17 else 15, font = palette.font, maxLines = 1)
         }
         @Composable fun Words(centered: Boolean) {
-            VizoText(item.title, palette.text, size = if (television) 34 else 25, strong = true, font = palette.font, centered = centered)
-            if (!status.isNullOrBlank()) VizoText(status, palette.focus, size = if (television) 20 else 17, font = palette.font, centered = centered)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Flag(item.flag, 28.dp)
-                if (item.note != null) VizoText(item.note, palette.muted, size = if (television) 17 else 15, font = palette.font, maxLines = 1)
+            if (song != null) {
+                VizoText(song.title, palette.text, size = if (television) 34 else 25, strong = true, font = palette.font, centered = centered)
+                VizoText(song.artist, palette.focus, size = if (television) 24 else 19, strong = true, font = palette.font, centered = centered)
+            } else {
+                VizoText(item.title, palette.text, size = if (television) 34 else 25, strong = true, font = palette.font, centered = centered)
+                if (!status.isNullOrBlank()) VizoText(status, palette.focus, size = if (television) 20 else 17, font = palette.font, centered = centered)
             }
+            Station()
         }
         @Composable fun Buttons() = Row(
-            if (television) Modifier.focusGroup() else Modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+            if (television) Modifier.focusGroup() else Modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (television) 16.dp else 12.dp),
         ) {
             VizoButton(labels.playPause, palette, controls.onToggle, if (focus != null) Modifier.height(58.dp).focusRequester(focus) else Modifier.height(58.dp),
-                accent = true, icon = if (pause) VizoIcon.PAUSE else VizoIcon.PLAY, textSize = 18)
-            VizoIconButton(VizoIcon.HEART, labels.favorite, palette, controls.onFavorite, selected = item.favorite)
-            VizoIconButton(VizoIcon.STOP, labels.stop, palette, controls.onStop)
+                accent = true, icon = if (pause) VizoIcon.PAUSE else VizoIcon.PLAY, textSize = if (television) 18 else 16)
+            VizoIconButton(VizoIcon.HEART, labels.favorite, palette, controls.onFavorite, selected = item.favorite, expand = television)
+            if (television) controls.onClip?.let { VizoButton(labels.clip, palette, it, Modifier.height(58.dp), icon = VizoIcon.CLIP, textSize = 18) }
+            VizoIconButton(VizoIcon.STOP, labels.stop, palette, controls.onStop, expand = television)
         }
         if (television) Row(
-            Modifier.fillMaxSize().padding(horizontal = 64.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(52.dp),
+            Modifier.fillMaxSize().padding(horizontal = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(46.dp),
         ) {
             Cover(290.dp)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Words(centered = false)
-                VizoRadioBars(palette.focus, item.sounding, animate, Modifier.padding(vertical = 8.dp).size(200.dp, 54.dp), count = 14)
+                VizoRadioWaves(palette.accent, neon, item.sounding, animate, levels, Modifier.padding(vertical = 4.dp).fillMaxWidth().height(104.dp))
                 Buttons()
             }
         } else BoxWithConstraints(Modifier.fillMaxSize()) {
-            val side = minOf(maxWidth - 72.dp, maxHeight * 0.44f, 340.dp).coerceAtLeast(120.dp)
+            val side = minOf(maxWidth - 72.dp, maxHeight * 0.38f, 340.dp).coerceAtLeast(120.dp)
             Column(
                 Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
             ) {
                 Cover(side)
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
                 Words(centered = true)
-                VizoRadioBars(palette.focus, item.sounding, animate, Modifier.padding(vertical = 6.dp).size(170.dp, 44.dp), count = 14)
+                VizoRadioWaves(palette.accent, neon, item.sounding, animate, levels, Modifier.padding(vertical = 4.dp).fillMaxWidth().height(84.dp))
                 Buttons()
+                controls.onClip?.let { VizoButton(labels.clip, palette, it, icon = VizoIcon.CLIP, textSize = 16) }
             }
             VizoIconButton(VizoIcon.EXPAND_DOWN, labels.back, palette, onBack, Modifier.padding(14.dp))
         }
+    }
+}
+
+private val BRAND = listOf(Color(0xFF7C1FD6), Color(0xFFD6249F), Color(0xFFFF6A3D))
+
+/**
+ * The way into the radio (owner 25.12, п.315–316): a tile of the same size as its neighbours with a radio set drawn on
+ * it, lit in a colour of its own — on the Vizo home and beside the profiles of the account.
+ */
+@Composable
+fun VizoRadioTile(
+    title: String, palette: VizoPalette, onClick: () -> Unit, modifier: Modifier = Modifier, textSize: Int = 17, animate: Boolean = false, radius: Dp = 20.dp,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val lit = rememberLit(interaction)
+    val neon = Color(0xFFFF4FC3)
+    val phase = rememberPhase(lit && animate)
+    Box(modifier.vizoLift(lit).vizoClick(interaction, onClick, null).radioNeon(neon, radius, if (lit) 1f else 0.28f)) {
+        Canvas(Modifier.fillMaxSize().clip(RoundedCornerShape(radius))) {
+            drawRect(Brush.linearGradient(BRAND, Offset.Zero, Offset(size.width, size.height)), alpha = if (lit) 1f else 0.82f)
+            radioMotif(VizoRadioMotif.RECEIVER, Color(0xFFFFE3F6), phase.value)
+            drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.22f), Color.Transparent), endY = size.height * 0.4f))
+            drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.42f)), startY = size.height * 0.45f))
+        }
+        VizoText(title, Color.White, Modifier.align(Alignment.BottomStart).padding(horizontal = 14.dp, vertical = 10.dp), size = textSize, strong = true, font = palette.font, maxLines = 1)
     }
 }

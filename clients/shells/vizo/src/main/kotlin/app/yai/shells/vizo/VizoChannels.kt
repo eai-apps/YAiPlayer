@@ -96,7 +96,7 @@ fun VizoChannelsHeader(
             }
             if (television) {
                 search?.invoke()
-                actions.forEach { VizoIconButton(it.icon, it.label, palette, it.onClick, selected = it.selected) }
+                actions.forEach { VizoIconButton(it.icon, it.label, palette, it.onClick, selected = it.selected, expand = true) }
             }
         }
         if (!television) {

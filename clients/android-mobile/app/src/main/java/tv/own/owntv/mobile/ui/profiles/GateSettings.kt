@@ -51,7 +51,7 @@ import tv.own.owntv.mobile.ui.stage.stageBackground
 import tv.own.owntv.mobile.ui.stage.stageText
 import tv.own.owntv.player.SleepTimer
 
-private enum class GateItem { THEME, PROFILE_THEMES, PROFILE_THEME, FOG, LIGHT, QUICK, SLEEP, PARENTAL, SYNC, DAILY, HOUR, GUIDE_SOURCE, AHEAD, PAST }
+private enum class GateItem { THEME, PROFILE_THEMES, PROFILE_THEME, FOG, LIGHT, QUICK, SLEEP, PARENTAL, SYNC, DAILY, HOUR, GUIDE_SOURCE, AHEAD, PAST, RADIO, ABOUT, UPDATE, NEWS, LOG }
 
 /** «Настройки» of the main menu on the phone (owner 25.12, п.285–297): the television's rows, as sheets. */
 @Composable
@@ -61,6 +61,15 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
         // Registered before the page: leaving its PIN goes through the same Back.
         BackHandler { parentalFor = null }
         Page(p.name, null, { parentalFor = null }) { SettingsParentalPage(forProfile = p.id) }
+        return
+    }
+    var page by remember { mutableStateOf<GateItem?>(null) }
+    page?.let { shown ->
+        BackHandler { page = null }
+        Page(stringResource(if (shown == GateItem.ABOUT) R.string.settings_about else R.string.settings_playback_error_log), null, { page = null }) {
+            if (shown == GateItem.ABOUT) tv.own.owntv.mobile.ui.screens.settings.AboutPage(onOpenLanguage = null)
+            else tv.own.owntv.mobile.ui.screens.settings.SettingsErrorLogPage()
+        }
         return
     }
     BackHandler(onBack = onBack)
@@ -88,16 +97,17 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
     val off = stringResource(R.string.common_off)
 
     fun row(item: GateItem, icon: VizoIcon, text: String, value: String?, about: String, selected: Boolean = false) =
-        VizoSetting(item.name, icon, text, value, about, selected) { open = item }
+        VizoSetting(item.name, icon, text, value, about, selected) { if (item == GateItem.ABOUT || item == GateItem.LOG) page = item else open = item }
 
     val groups = listOf(
-        VizoSettingGroup(stringResource(R.string.gate_group_look), listOf(
+        VizoSettingGroup(stringResource(R.string.gate_group_look), listOfNotNull(
             // The accent: this is the line people come here for (п.294).
             row(GateItem.THEME, VizoIcon.PALETTE, stringResource(VizoR.string.shell_appearance), stringResource(modes.general.title), stringResource(R.string.gate_about_theme), selected = true),
             row(GateItem.PROFILE_THEMES, VizoIcon.USER, stringResource(R.string.gate_theme_profiles),
                 profiles.count { it.id in modes.ownThemes }.takeIf { it > 0 }?.let { stringResource(R.string.gate_theme_own_count, it) }, stringResource(R.string.gate_about_profile_themes)),
             row(GateItem.FOG, VizoIcon.FOG, stringResource(R.string.gate_fog), stringResource(modes.fogLabel), stringResource(R.string.gate_about_fog)),
             row(GateItem.LIGHT, VizoIcon.BOLT, stringResource(R.string.light_mode_title), if (light) on else off, stringResource(R.string.gate_about_light)),
+            if (modes.radioAllowed) row(GateItem.RADIO, VizoIcon.RADIO, stringResource(VizoR.string.vizo_radio_in_themes), if (modes.radioInThemes) on else off, stringResource(VizoR.string.vizo_radio_in_themes_about)) else null,
         )),
         VizoSettingGroup(stringResource(R.string.gate_group_start), listOf(
             row(GateItem.QUICK, VizoIcon.PLAY, stringResource(R.string.quick_start_title), if (quickStart) on else off, stringResource(R.string.gate_about_quick)),
@@ -111,6 +121,13 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
             row(GateItem.GUIDE_SOURCE, VizoIcon.GUIDE, stringResource(R.string.gate_guide_source), null, stringResource(R.string.gate_about_guide_source)),
             row(GateItem.AHEAD, VizoIcon.STEP_FORWARD, stringResource(R.string.gate_guide_ahead), pluralStringResource(R.plurals.settings_epg_guide_days_value, ahead, ahead), stringResource(R.string.gate_about_ahead)),
             row(GateItem.PAST, VizoIcon.REWIND, stringResource(R.string.gate_guide_past), stringResource(pastLabel(past)), stringResource(R.string.gate_about_past)),
+        )),
+        // Owner 25.12 (п.319–322): the version, the updates and the error log without entering a profile.
+        VizoSettingGroup(stringResource(R.string.gate_group_app), listOfNotNull(
+            row(GateItem.ABOUT, VizoIcon.INFO, stringResource(R.string.settings_about), tv.own.owntv.core.CoreBuildInfo.displayVersion, stringResource(R.string.gate_about_app)),
+            if (tv.own.owntv.mobile.BuildConfig.SELF_UPDATE) row(GateItem.UPDATE, VizoIcon.DOWNLOAD, stringResource(R.string.settings_check_updates), null, stringResource(R.string.gate_about_update)) else null,
+            if (tv.own.owntv.mobile.BuildConfig.SELF_UPDATE) row(GateItem.NEWS, VizoIcon.NEWS, stringResource(R.string.update_whats_new), null, stringResource(R.string.gate_about_news)) else null,
+            row(GateItem.LOG, VizoIcon.LIST, stringResource(R.string.settings_playback_error_log), null, stringResource(R.string.gate_about_log)),
         )),
     )
     VizoSettingsPage(
@@ -142,6 +159,12 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
                 selected = modes.ownThemes[p.id], onSelect = { modes.pickForProfile(p.id, it) }, onDismiss = { target = null; open = null },
             )
         }
+        GateItem.RADIO -> OnOffSheet(
+            title = stringResource(VizoR.string.vizo_radio_in_themes), description = stringResource(VizoR.string.vizo_radio_in_themes_about), enabled = modes.radioInThemes,
+            onSet = { if (it != modes.radioInThemes) modes.toggleRadio() }, onDismiss = close,
+        )
+        GateItem.UPDATE, GateItem.NEWS -> tv.own.owntv.mobile.ui.screens.settings.UpdateSheet(onDismiss = close, checkOnOpen = true)
+        GateItem.ABOUT, GateItem.LOG -> Unit // pages of their own, above
         GateItem.FOG -> SettingsChoiceSheet(
             title = stringResource(R.string.gate_fog), description = stringResource(R.string.gate_about_fog),
             choices = FogMode.entries.map { SettingsChoice(it, stringResource(it.title)) }, selected = modes.fogMode, onSelect = modes::pickFog, onDismiss = close,

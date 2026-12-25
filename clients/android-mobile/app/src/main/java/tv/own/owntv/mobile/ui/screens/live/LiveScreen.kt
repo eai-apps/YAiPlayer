@@ -1,5 +1,7 @@
 package tv.own.owntv.mobile.ui.screens.live
 
+import tv.own.owntv.mobile.ui.paging.steadyKey
+import tv.own.owntv.mobile.ui.paging.at
 import androidx.compose.foundation.layout.widthIn
 import tv.own.owntv.mobile.ui.screens.home.formatYear
 import tv.own.owntv.mobile.ui.player.CatchupOptions
@@ -66,7 +68,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
-import androidx.paging.compose.itemKey
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -108,6 +109,8 @@ fun LiveScreen(
     vm: LiveViewModel = koinViewModel(),
     /** Vizo: the page's own «back» to the categories. */
     onBack: () -> Unit = {},
+    /** Vizo: the playlist, the guide or the portal anew. */
+    onResync: () -> Unit = {},
 ) {
     // Channels kept with "Add to Multiview" are spent by playing one. While any are waiting, a tap
     // plays rather than browses — see the tap handler below.
@@ -266,6 +269,7 @@ fun LiveScreen(
                     backLabel = stringResource(app.yai.shells.vizo.R.string.vizo_back),
                     onBack = onBack,
                     actions = listOf(
+                        app.yai.shells.vizo.VizoHeaderAction(app.yai.shells.vizo.VizoIcon.SYNC, stringResource(app.yai.shells.vizo.R.string.vizo_sync), onClick = onResync),
                         app.yai.shells.vizo.VizoHeaderAction(app.yai.shells.vizo.VizoIcon.SEARCH, stringResource(app.yai.shells.vizo.R.string.vizo_search), query.isNotBlank()) {
                             if (vizoSearch) vm.setQuery("")
                             vizoSearch = !vizoSearch
@@ -378,13 +382,13 @@ fun LiveScreen(
             } else if (gridView && channels.itemCount == 0 && channels.loadState.refresh is androidx.paging.LoadState.Loading) {
                 Box(Modifier.fillMaxSize()) // nothing is said while the list is still being read
             } else if (channels.itemCount == 0) {
-                EmptyChannels(query)
+                EmptyChannels(query, archiveOnly)
             } else if (gridView) {
                 app.yai.shells.vizo.VizoChannelGrid(
                     count = channels.itemCount,
-                    key = channels.itemKey { it.id },
+                    key = channels.steadyKey { it.id },
                     channel = { index ->
-                        channels[index]?.let { ch ->
+                        channels.at(index)?.let { ch ->
                             val now = nowPlaying[ch.id]?.takeIf { it.stopMs > nowMs }
                             app.yai.shells.vizo.VizoChannel(
                                 ProviderTags.parse(ch.name).name, now?.title,
@@ -425,8 +429,8 @@ fun LiveScreen(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 6.dp),
                 ) {
-                    items(count = channels.itemCount, key = channels.itemKey { it.id }) { index ->
-                        val channel = channels[index]
+                    items(count = channels.itemCount, key = channels.steadyKey { it.id }) { index ->
+                        val channel = channels.at(index)
                         if (channel != null) {
                             LiveChannelRow(
                                 channel = channel,
@@ -617,10 +621,11 @@ private fun SelectAChannel() {
 
 /** Nothing in the open category, or nothing matching the search — the TV's two sentences. */
 @Composable
-private fun EmptyChannels(query: String) {
+private fun EmptyChannels(query: String, archiveOnly: Boolean = false) {
     Box(Modifier.fillMaxSize().padding(MobileDimens.GapLarge), contentAlignment = Alignment.Center) {
         Text(
-            text = if (query.isNotBlank()) stringResource(R.string.content_no_channels_found, query.trim()) else stringResource(R.string.content_no_channels_here),
+            text = if (query.isNotBlank()) stringResource(R.string.content_no_channels_found, query.trim())
+                else if (archiveOnly) stringResource(app.yai.shells.vizo.R.string.vizo_no_archive) else stringResource(R.string.content_no_channels_here),
             style = stageText(13.5f, 500),
             color = LocalStagePalette.current.muted,
             textAlign = TextAlign.Center,

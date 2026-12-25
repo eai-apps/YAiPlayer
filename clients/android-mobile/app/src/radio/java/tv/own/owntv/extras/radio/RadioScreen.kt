@@ -16,6 +16,7 @@ import tv.own.owntv.mobile.ui.nav.mobileVizoPalette
 import tv.own.owntv.mobile.ui.stage.StageSearchField
 import tv.own.owntv.mobile.ui.theme.LocalMobileMotion
 import tv.own.owntv.radio.RadioGlass
+import tv.own.owntv.radio.RadioSong
 import tv.own.owntv.radio.RadioTexts
 import tv.own.owntv.radio.RadioViewModel
 
@@ -50,6 +51,10 @@ fun RadioScreen(onBack: () -> Unit, vm: RadioViewModel = viewModel()) {
         modifier = Modifier.statusBarsPadding().navigationBarsPadding(),
         search = { text, onText -> StageSearchField(value = text, onValueChange = onText, placeholder = hint, modifier = Modifier) },
         onMessage = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() },
+        onClip = { artist, title ->
+            // YouTube takes the sound; the radio waits paused, as after any other app.
+            RadioSong.openClip(context, artist, title).also { if (it) vm.player.setPlaying(false) }
+        },
     )
 }
 
@@ -65,7 +70,8 @@ private fun radioTexts(): RadioTexts {
         account = stringResource(R.string.radio_account), failed = stringResource(R.string.radio_failed), retry = stringResource(R.string.radio_retry),
         empty = stringResource(R.string.radio_empty), back = stringResource(R.string.radio_back), stop = stringResource(R.string.radio_stop),
         playPause = stringResource(R.string.radio_play_pause), favorite = stringResource(R.string.radio_fav_add),
-        open = stringResource(app.yai.shells.vizo.R.string.vizo_fullscreen), buffering = stringResource(R.string.radio_buffering),
+        open = stringResource(app.yai.shells.vizo.R.string.vizo_fullscreen), clip = stringResource(app.yai.shells.vizo.R.string.vizo_radio_clip),
+        clipNone = stringResource(app.yai.shells.vizo.R.string.vizo_radio_clip_none), buffering = stringResource(R.string.radio_buffering),
         error = stringResource(R.string.radio_error), tiles = stringResource(R.string.radio_view_tiles), list = stringResource(R.string.radio_view_list),
         kbps = { resources.getString(R.string.radio_kbps, it) },
     )

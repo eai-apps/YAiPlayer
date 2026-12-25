@@ -458,6 +458,8 @@ open class MainActivity : ComponentActivity() {
                         guest = activeProfileId != null && activeProfileId == quickStartSettings.guestProfileId.collectAsStateWithLifecycle(-1L).value,
                         previewSound = quickStartSettings.livePreviewAudio.collectAsStateWithLifecycle(true).value,
                         onPreviewSound = { on -> lifecycleScope.launch { quickStartSettings.setLivePreviewAudio(on) } },
+                        // Owner 25.12 (п.318): the radio comes with an account; without signing in there is none.
+                        radio = tv.own.owntv.features.radio.RadioFeature.AVAILABLE && tv.own.owntv.features.profiles.accountSignedIn(),
                         light = quickStartSettings.lightModeEnabled.collectAsStateWithLifecycle(false).value,
                         palette = tv.own.owntv.features.shell.tvVizoPalette(),
                         animate = animationLevel != tv.own.owntv.core.theme.AnimationLevel.OFF,

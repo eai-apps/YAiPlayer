@@ -136,7 +136,12 @@ class StalkerEpgLoader(
         var best: Outcome? = null
         // Hours or days: learnt from the first reply (see below). Null until something answered.
         var unitIsHours: Boolean? = null
-        for (period in PERIODS) {
+        // The request that brought the most guide last time goes first: a portal that counts in hours answered «7» with
+        // a few hours of guide, and all of it was read and stored before «168» was asked for, every time.
+        val learned = File(cacheDir, "portal_epg_period_${source.id}")
+        val order = periodOrder(runCatching { learned.readText().trim().toIntOrNull() }.getOrNull())
+        fun remember(period: Int) { runCatching { learned.writeText(period.toString()) } }
+        for (period in order) {
             // Once a request has answered, only one asking for more hours can improve on it. Owner 20.11:
             // this used to compare the raw numbers — after `7` (read as 7 hours → 10 h of guide) and a failed
             // `168`, the `3` stopped the loop and 72, 48 and 24 hours were never asked for.
@@ -161,11 +166,12 @@ class StalkerEpgLoader(
                     // was asked for says it was read as hours: ask again in hours (the next entries).
                     if (spanH >= wantedSpanHours(period, (to - from) / 3_600_000L)) {
                         tv.own.owntv.core.util.GuideTrace.add("guide ok: period=$period covers ${spanH}h")
+                        remember(period)
                         return outcome
                     }
                     // Far more than `period` hours came back, so the unit is days and the portal simply has
                     // little guide: asking for 168 of them would be a download for nothing.
-                    if (period <= 14 && spanH > period * 2L) return outcome
+                    if (period <= 14 && spanH > period * 2L) { remember(period); return outcome }
                     continue
                 }
                 Log.w(TAG, "portal guide sourceId=${source.id} period=$period returned nothing usable")
@@ -180,7 +186,7 @@ class StalkerEpgLoader(
                 tv.own.owntv.core.util.GuideTrace.add("guide: period=$period failed (${e.javaClass.simpleName} $why)")
             }
         }
-        best?.let { return it }
+        best?.let { remember(it.periodDays); return it }
 
         if (channelIds.isEmpty()) throw lastError ?: PortalHasNoGuideException()
         val programmes = perChannel(creds, mac, channelIds, sink)
@@ -329,6 +335,9 @@ class StalkerEpgLoader(
          * retains anyway; the shorter ones exist for panels that cannot build a week in one go.
          */
         val PERIODS = listOf(7, 168, 3, 72, 48, 1, 24)
+
+        /** [PERIODS] with the one that worked last time in front. */
+        fun periodOrder(learned: Int?): List<Int> = if (learned in PERIODS) listOf(learned!!) + (PERIODS - learned) else PERIODS
 
         /** The hours of guide worth accepting for a request of [period]: half of it, read as days (≤ 14) or hours. */
         fun wantedSpanHours(period: Int, windowHours: Long = Long.MAX_VALUE): Long =

@@ -43,4 +43,12 @@
     <string name="gate_about_ahead">Für wie viele Tage im Voraus das Programm geladen wird. Mehr Tage — weiter voraus, aber längeres Laden und mehr Speicher. Für schwache Boxen genügen 1–3 Tage.</string>
     <string name="gate_about_past">Wie viele vergangene Tage des Programms behalten werden. Sie werden für das Archiv gebraucht, um eine schon gelaufene Sendung zu wählen. Weniger Tage — weniger Speicher.</string>
     <string name="gate_theme_default">Standard (%1$s)</string>
+    <string name="gate_group_app">Über die App</string>
+    <string name="gate_about_app">Version des Players, Nachrichtenkanal, Support und QR-Codes, um sie auf dem Handy zu öffnen.</string>
+    <string name="gate_about_update">Prüft, ob es eine neuere Version gibt, und installiert sie nach Ihrer Zustimmung. Playlists und Einstellungen bleiben.</string>
+    <string name="gate_about_news">Was in der neuesten Version neu, geändert und behoben ist.</string>
+    <string name="gate_about_log">Wenn der Player abstürzt oder ein Sender nicht läuft, öffnen Sie das Protokoll und senden es an den Support: per QR-Code aufs Handy oder als Datei. Links und Passwörter stehen nicht darin.</string>
+    <string name="log_save_file">Als Datei speichern</string>
+    <string name="log_saved_file">Gespeichert: Downloads / %1$s</string>
+    <string name="log_by_qr">Per QR-Code</string>
 </resources>

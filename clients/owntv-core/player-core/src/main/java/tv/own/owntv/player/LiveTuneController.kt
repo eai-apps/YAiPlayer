@@ -190,6 +190,7 @@ class LiveTuneController(
      */
     suspend fun start(channel: ChannelEntity, source: SourceEntity?, resolved: String? = null) {
         previewJob?.cancel()
+        dropOtherPreview(channel)
         cancelLadderJobs()
         current = channel
         recall.onWatched(channel)
@@ -234,6 +235,22 @@ class LiveTuneController(
      */
     fun expectPromotion(channel: ChannelEntity) {
         if (previewedChannelId == channel.id && engines.exoUrl != null && !engines.exoFailed) _liveOnExo.value = true
+        else dropOtherPreview(channel)
+    }
+
+    /**
+     * Owner 25.12 (п.325–326): another channel is still playing as the preview (in the fog behind the list). It used to
+     * play on until the new channel's address had come from the portal — so the full screen first showed the old
+     * channel, and a portal with one stream per account counted two. It stops before anything is asked for.
+     */
+    private fun dropOtherPreview(channel: ChannelEntity) {
+        if (_liveOnExo.value || previewedChannelId == channel.id) return
+        previewJob?.cancel()
+        val url = engines.exoUrl ?: return
+        if (TimeshiftServer.isLocal(url)) return // a saved copy is parked by [openTimeshift]
+        exoStalkerCmd = null
+        stopExoEngine()
+        previewedChannelId = null
     }
 
     /**

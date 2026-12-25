@@ -104,8 +104,15 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
         )
         return
     }
+    // The radio from «Ваш аккаунт» (owner 25.12, п.316); Back returns there.
+    var showRadio by remember { mutableStateOf(false) }
+    if (showRadio) {
+        tv.own.owntv.features.radio.RadioFeature.Screen(onBack = { showRadio = false })
+        return
+    }
     if (showAccount) {
         AccountScreen(
+            onRadio = if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) ({ showRadio = true }) else null,
             profiles = profiles,
             onEnter = { p ->
                 tv.own.owntv.core.settings.ResumeRequest.consume()

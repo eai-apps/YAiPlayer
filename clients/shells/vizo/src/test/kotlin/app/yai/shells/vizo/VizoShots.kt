@@ -347,8 +347,8 @@ class VizoShots {
         VizoRadioShelf("quick", null, covers.take(5)), VizoRadioShelf("popular", "Сейчас слушает мир", stations), VizoRadioShelf("countries", "Страны", lands),
         VizoRadioShelf("a", "Танцевальная и электроника", covers.drop(5).take(6)), VizoRadioShelf("b", "Рок", covers.drop(11)),
     )
-    private val radioLabels = VizoRadioLabels("Назад", "Стоп", "Пуск или пауза", "В избранное", "На весь экран")
-    private val radioControls = VizoRadioControls({ opened += "toggle" }, { opened += "stop" }, { opened += "heart" }, { opened += "open" })
+    private val radioLabels = VizoRadioLabels("Назад", "Стоп", "Пуск или пауза", "В избранное", "На весь экран", "Клип на YouTube")
+    private val radioControls = VizoRadioControls({ opened += "toggle" }, { opened += "stop" }, { opened += "heart" }, { opened += "open" }, { opened += "clip" })
 
     @Composable private fun RadioHome(television: Boolean, focus: FocusRequester? = null) = Column(Modifier.fillMaxSize().vizoBackdrop(SHOT_PALETTE).padding(if (television) 24.dp else 8.dp)) {
         VizoRadioNow(stations[1], "Artist — Song", true, SHOT_PALETTE, television, false, radioLabels, radioControls, {})
@@ -385,11 +385,49 @@ class VizoShots {
 
     @Test fun radioPlayerTv() {
         val focus = FocusRequester()
-        show { VizoRadioPlayer(stations[1], "Artist — Song", true, SHOT_PALETTE, true, false, radioLabels, radioControls, {}, {}, focus = focus) }
+        show { VizoRadioPlayer(stations[1], "Artist — Song", true, SHOT_PALETTE, true, false, radioLabels, radioControls, {}, {}, focus = focus, song = VizoRadioSong("Кино", "Группа крови")) }
         compose.runOnIdle { focus.requestFocus() }
         shot("radio-tv-6-player")
         press(Key.DirectionCenter); assertEquals("toggle", opened.last())
         press(Key.DirectionRight, Key.DirectionCenter); assertEquals("heart", opened.last())
+        press(Key.DirectionRight, Key.DirectionCenter); assertEquals("clip", opened.last())
+        shot("radio-tv-7-player-clip")
+    }
+
+    /** Owner 25.12 (п.329): the waves with sound under them. */
+    @Test fun radioWaves() {
+        val loud = FloatArray(24) { 0.25f + 0.7f * kotlin.math.abs(kotlin.math.sin(it * 0.55f)) }
+        compose.mainClock.autoAdvance = false
+        show { Box(Modifier.fillMaxSize().vizoBackdrop(SHOT_PALETTE).padding(60.dp)) {
+            VizoRadioWaves(SHOT_PALETTE.accent, Color(0xFFFF4FC3), true, true, { loud }, Modifier.fillMaxSize())
+        } }
+        compose.mainClock.advanceTimeBy(900)
+        compose.onRoot().captureRoboImage("${System.getProperty("shots.dir")}/radio-tv-8-waves.png")
+    }
+
+    /**
+     * Owner's log 25.12 (п.312): «only with archive» empties a category while its tiles are on screen. The page is measured
+     * once more with the old number of channels; a key for a channel that is gone must not bring the app down.
+     */
+    @Test fun listEmptiesUnderTheTiles() {
+        val names = androidx.compose.runtime.mutableStateListOf<String>().apply { repeat(40) { add("Канал $it") } }
+        val cells = List(40) { it to FocusRequester() }.toMap()
+        var count by androidx.compose.runtime.mutableIntStateOf(40)
+        show {
+            VizoChannelGrid(
+                count = count, key = { i -> names.getOrNull(i) ?: "gone-$i" }, channel = { i -> names.getOrNull(i)?.let { VizoChannel(it) } },
+                view = VizoChannelView.TILE, palette = SHOT_PALETTE, television = true, state = androidx.compose.foundation.lazy.grid.rememberLazyGridState(),
+                focusOf = { cells.getValue(it) }, onFocus = {}, onClick = {}, onLongClick = {}, onLeft = {}, logo = { _, _, _ -> }, modifier = Modifier.fillMaxSize(),
+            )
+        }
+        compose.runOnIdle { cells.getValue(5).requestFocus() }
+        compose.runOnIdle { names.clear() }
+        compose.waitForIdle()
+        press(Key.DirectionDown, Key.DirectionRight)
+        compose.runOnIdle { count = 0 }
+        compose.waitForIdle()
+        compose.runOnIdle { names.add("Один"); count = 1 }
+        compose.waitForIdle()
     }
 
     private val about = "Включён — без анимаций и тяжёлых эффектов: меню отвечает быстрее, приставка меньше греется. Включите, если меню подтормаживает. Выключен — все движения и подсветка, для быстрой приставки."
@@ -420,7 +458,7 @@ class VizoShots {
                 0 -> RadioHome(false)
                 1 -> Box(Modifier.fillMaxSize().vizoBackdrop(SHOT_PALETTE)) { VizoRadioGroups(listOf(VizoRadioShelf("DE", "Германия", stations, "DE", 7)), SHOT_PALETTE, false, false, "В избранное", { _, _ -> }, {}, {}) }
                 2 -> Box(Modifier.fillMaxSize().vizoBackdrop(SHOT_PALETTE)) { VizoRadioGroups(listOf(VizoRadioShelf("DE", "Германия", stations, "DE", 7)), SHOT_PALETTE, false, false, "В избранное", { _, _ -> }, {}, {}, asList = true) }
-                3 -> VizoRadioPlayer(stations[1], "Artist — Song", true, SHOT_PALETTE, false, false, radioLabels, radioControls, {}, {})
+                3 -> VizoRadioPlayer(stations[1], "Artist — Song", true, SHOT_PALETTE, false, false, radioLabels, radioControls, {}, {}, song = VizoRadioSong("Кино", "Группа крови"))
                 else -> Settings(false)
             }
         }

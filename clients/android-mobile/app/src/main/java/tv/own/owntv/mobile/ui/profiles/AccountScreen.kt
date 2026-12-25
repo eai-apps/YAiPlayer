@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -93,6 +94,7 @@ fun AccountScreen(
     profiles: List<ProfileEntity>,
     onEnter: (ProfileEntity) -> Unit,
     onBack: () -> Unit,
+    onRadio: (() -> Unit)? = null,
 ) {
     BackHandler(onBack = onBack)
     val account: AccountService = koinInject()
@@ -105,7 +107,7 @@ fun AccountScreen(
     ) {
         TextButton(onClick = onBack) { Text("‹ " + stringResource(R.string.account_back), color = palette.muted) }
         Text(stringResource(R.string.account_title), style = stageText(26f, 800), color = palette.text)
-        if (session == null) SignedOut(account) else SignedIn(account, session!!.login, profiles, onEnter)
+        if (session == null) SignedOut(account) else SignedIn(account, session!!.login, profiles, onEnter, onRadio)
     }
 }
 
@@ -210,7 +212,8 @@ private fun SignedOut(account: AccountService) {
 }
 
 @Composable
-private fun SignedIn(account: AccountService, login: String, profiles: List<ProfileEntity>, onEnter: (ProfileEntity) -> Unit) {
+private fun SignedIn(account: AccountService, login: String, profiles: List<ProfileEntity>, onEnter: (ProfileEntity) -> Unit, onRadio: (() -> Unit)?) {
+    val modes = app.yai.shells.vizo.LocalShellModes.current
     val palette = LocalStagePalette.current
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
@@ -278,6 +281,16 @@ private fun SignedIn(account: AccountService, login: String, profiles: List<Prof
             }
         } else {
             OutlinedButton(onClick = { onEnter(p) }, modifier = Modifier.fillMaxWidth()) { Text(p.name, color = palette.text) }
+        }
+    }
+    // Owner 25.12 (п.316–317): the radio beside the profiles, and whether the themes show it.
+    if (onRadio != null && !deleteMode) {
+        app.yai.shells.vizo.VizoRadioTile(
+            stringResource(app.yai.shells.vizo.R.string.vizo_radio_brand), tv.own.owntv.mobile.ui.nav.mobileVizoPalette(), onRadio,
+            Modifier.fillMaxWidth().height(76.dp), textSize = 17, animate = true,
+        )
+        OutlinedButton(onClick = modes::toggleRadio, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(if (modes.radioInThemes) app.yai.shells.vizo.R.string.vizo_radio_in_themes_on else app.yai.shells.vizo.R.string.vizo_radio_in_themes_off), color = palette.text)
         }
     }
     if (mine.size > 1 || deleteMode) {
@@ -386,4 +399,12 @@ private fun SignedIn(account: AccountService, login: String, profiles: List<Prof
     OutlinedButton(enabled = !busy, onClick = { run { account.signOut() } }, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.account_sign_out), color = androidx.compose.ui.graphics.Color(0xFFEF4444))
     }
+}
+
+/** Somebody is signed in on this device; true as well in a build without accounts. */
+@Composable
+internal fun accountSignedIn(): Boolean {
+    if (!tv.own.owntv.core.account.AccountConfig.ENABLED) return true
+    val account: AccountService = koinInject()
+    return account.session.collectAsStateWithLifecycle().value != null
 }

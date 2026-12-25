@@ -54,6 +54,8 @@ fun VizoSettingsPage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     focus: FocusRequester? = null,
+    /** The line that takes [focus]: the one opened last; else the first. */
+    focusId: String? = null,
 ) {
     val all = groups.flatMap { it.items }
     var focused by remember { mutableStateOf(all.firstOrNull()?.id) }
@@ -81,7 +83,7 @@ fun VizoSettingsPage(
                     VizoText(group.title, palette.accent, Modifier.padding(start = 6.dp, top = 10.dp), size = if (television) 17 else 16, strong = true, font = palette.font, maxLines = 1)
                     group.items.forEach { item ->
                         SettingLine(item, palette, television, Modifier.fillMaxWidth()
-                            .then(if (focus != null && item === all.first()) Modifier.focusRequester(focus) else Modifier)
+                            .then(if (focus != null && item === (all.firstOrNull { it.id == focusId } ?: all.first())) Modifier.focusRequester(focus) else Modifier)
                             .onFocusChanged { if (it.isFocused || it.hasFocus) focused = item.id })
                     }
                 }

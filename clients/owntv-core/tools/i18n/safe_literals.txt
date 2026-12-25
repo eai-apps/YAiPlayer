@@ -3876,6 +3876,7 @@
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	`contentHash`,`categories`,`year`,`rating`,`lengthMin`,`episode`) VALUES (nullif(?, 0),?,?,?,?,?,?,?,?,?,?,?,?)
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	accepted=$processedCount written=$writtenCount ms=${SystemClock.elapsedRealtime() - startedAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	analyzeMs=${totalMs - (parsedAt - startedAt) - pruneMs} totalMs=$totalMs min=${"%.1f".format(totalMs / 60_000.0)}
+1	json	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	archive days of ${missingPast.size} channels and tidying ${(SystemClock.elapsedRealtime() - bulkDoneAt) / 1000}s
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	archive guide channelId=${channel.id} listed=${listings.size} kept=${keep.size} changed=$changed
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	archive guide failed channelId=${channel.id}: ${e.javaClass.simpleName}
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	bulkMs=${bulkDoneAt - startedAt} dayTablesAndWriteMs=${SystemClock.elapsedRealtime() - bulkDoneAt}
@@ -3917,6 +3918,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide gap fill sourceId=$sourceId skipped — same gap and same cache as the last empty attempt
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide storage stats failed
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide-sync
+1	json	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	guide: $written read, $rewritten written; portal ${(bulkDoneAt - startedAt) / 1000}s,
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	http://
 2	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	https://
 1	file-path	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	image_cache
@@ -3937,7 +3939,6 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	parseMs=${parsedAt - startedAt - writeMs} writeMs=$writeMs pruneMs=$pruneMs
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	past-days-after
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	past-days-before
-1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	period=${outcome.periodDays} channels=${channels.size} written=$written dayTables=${missingPast.size}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	removedProgrammes=$removedProgrammes removedChannels=$removedChannels
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	removedRows=${prefs.getLong(KEY_LAST_CLEAR_ROWS, -1L)} tookMs=${prefs.getLong(KEY_LAST_CLEAR_MS, -1L)}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	s
@@ -5521,6 +5522,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	portal guide sourceId=${source.id} period=$period failed: ${e.message}
 1	log	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	portal guide sourceId=${source.id} period=$period returned nothing usable
 1	technical	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	portal_epg_$sourceId.json
+1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	portal_epg_period_${source.id}
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	unexpected end of stream
 1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerExpiry.kt	0
 1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerExpiry.kt	0000
@@ -8253,6 +8255,7 @@
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Android : ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	App Version : YAiPlayer $appVer ($appCode)
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Device : ${Build.MANUFACTURER} ${Build.MODEL}
+1	json	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Downloads refused the file
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	EPG URLs : $REDACTED ($count feed(s) configured)
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Export Time : ${dateFmt.format(Date(timestamp))}
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Guide Trace
@@ -8273,9 +8276,12 @@
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	[Source #${idx + 1}]
 1	file-path	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	backup-share
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	live
+1	json	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	no Downloads on this device
+1	json	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	no storage
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	raw : ${maskSensitiveText(it)}
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	reason: ${maskSensitiveText(it)}
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	spec : ${maskSensitiveText(it)}
+1	json	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	text/plain
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	unknown
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	vod
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	yaiplayer-log-

@@ -2,7 +2,8 @@
 package tv.own.owntv.features.profiles
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -24,6 +25,7 @@ import app.yai.shells.vizo.VizoIcon
 import app.yai.shells.vizo.VizoSetting
 import app.yai.shells.vizo.VizoSettingGroup
 import app.yai.shells.vizo.VizoSettingsPage
+import app.yai.shells.vizo.vizoBackdrop
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -44,7 +46,7 @@ import tv.own.owntv.ui.stage.StagePopup
 import tv.own.owntv.ui.stage.StagePopupOption
 import tv.own.owntv.ui.theme.mpx
 
-private enum class GateItem { THEME, PROFILE_THEMES, PROFILE_THEME, FOG, LIGHT, QUICK, SLEEP, PARENTAL, PARENTAL_FOR, SYNC, DAILY, HOUR, GUIDE_SOURCE, AHEAD, PAST }
+private enum class GateItem { THEME, PROFILE_THEMES, PROFILE_THEME, FOG, LIGHT, QUICK, SLEEP, PARENTAL, PARENTAL_FOR, SYNC, DAILY, HOUR, GUIDE_SOURCE, AHEAD, PAST, RADIO, ABOUT, UPDATE, NEWS, LOG }
 
 /**
  * «Настройки» of the main menu (owner 25.12, п.285–297): the most important settings, set before a profile is entered.
@@ -72,23 +74,39 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
     val past by settings.guidePastDays.collectAsStateWithLifecycle(GuideRetention.PAST_DEFAULT_DAYS)
     var open by remember { mutableStateOf<GateItem?>(null) }
     var target by remember { mutableStateOf<ProfileEntity?>(null) }
+    var last by remember { mutableStateOf<String?>(null) }
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }
+    // The same pages as in «Ещё», before any profile is entered.
+    if (open == GateItem.ABOUT || open == GateItem.LOG) {
+        val entry = remember { FocusRequester() }
+        var enter by remember { mutableStateOf<(() -> Boolean)?>(null) }
+        BackHandler { open = null }
+        LaunchedEffect(Unit) { repeat(12) { kotlinx.coroutines.delay(60); if (enter?.invoke() ?: runCatching { entry.requestFocus() }.getOrDefault(false)) return@LaunchedEffect } }
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxSize().vizoBackdrop(tv.own.owntv.features.shell.tvVizoPalette()).padding(horizontal = 96.mpx, vertical = 60.mpx),
+        ) {
+            if (open == GateItem.ABOUT) tv.own.owntv.features.more.AboutPage(vm = koinViewModel(), entry = entry, onOpenLanguage = null)
+            else tv.own.owntv.features.more.ErrorLogPage(setEntry = { enter = it }, onCountChanged = {})
+        }
+        return
+    }
+    LaunchedEffect(open == null) { if (open == null) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } } }
     BackHandler(onBack = onBack)
 
     val on = stringResource(R.string.common_on)
     val off = stringResource(R.string.common_off)
     fun row(item: GateItem, icon: VizoIcon, text: String, value: String?, about: String, selected: Boolean = false) =
-        VizoSetting(item.name, icon, text, value, about, selected) { open = item }
+        VizoSetting(item.name, icon, text, value, about, selected) { last = item.name; open = item }
 
     val groups = listOf(
-        VizoSettingGroup(stringResource(CoreR.string.gate_group_look), listOf(
+        VizoSettingGroup(stringResource(CoreR.string.gate_group_look), listOfNotNull(
             // The accent: this is the line people come here for (п.294).
             row(GateItem.THEME, VizoIcon.PALETTE, stringResource(VizoR.string.shell_appearance), stringResource(modes.general.title), stringResource(CoreR.string.gate_about_theme), selected = true),
             row(GateItem.PROFILE_THEMES, VizoIcon.USER, stringResource(CoreR.string.gate_theme_profiles),
                 profiles.count { it.id in modes.ownThemes }.takeIf { it > 0 }?.let { stringResource(CoreR.string.gate_theme_own_count, it) }, stringResource(CoreR.string.gate_about_profile_themes)),
             row(GateItem.FOG, VizoIcon.FOG, stringResource(CoreR.string.gate_fog), stringResource(modes.fogLabel), stringResource(CoreR.string.gate_about_fog)),
             row(GateItem.LIGHT, VizoIcon.BOLT, stringResource(R.string.light_mode_title), if (light) on else off, stringResource(CoreR.string.gate_about_light)),
+            if (modes.radioAllowed) row(GateItem.RADIO, VizoIcon.RADIO, stringResource(VizoR.string.vizo_radio_in_themes), if (modes.radioInThemes) on else off, stringResource(VizoR.string.vizo_radio_in_themes_about)) else null,
         )),
         VizoSettingGroup(stringResource(CoreR.string.gate_group_start), listOf(
             row(GateItem.QUICK, VizoIcon.PLAY, stringResource(R.string.quick_start_title), if (quickStart) on else off, stringResource(CoreR.string.gate_about_quick)),
@@ -103,11 +121,18 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
             row(GateItem.AHEAD, VizoIcon.STEP_FORWARD, stringResource(CoreR.string.gate_guide_ahead), pluralStringResource(R.plurals.settings_epg_guide_days_value, ahead, ahead), stringResource(CoreR.string.gate_about_ahead)),
             row(GateItem.PAST, VizoIcon.REWIND, stringResource(CoreR.string.gate_guide_past), stringResource(pastLabel(past)), stringResource(CoreR.string.gate_about_past)),
         )),
+        // Owner 25.12 (п.319–322): the version, the updates and the error log without entering a profile.
+        VizoSettingGroup(stringResource(CoreR.string.gate_group_app), listOfNotNull(
+            row(GateItem.ABOUT, VizoIcon.INFO, stringResource(R.string.settings_about), tv.own.owntv.core.CoreBuildInfo.displayVersion, stringResource(CoreR.string.gate_about_app)),
+            if (tv.own.owntv.BuildConfig.SELF_UPDATE) row(GateItem.UPDATE, VizoIcon.DOWNLOAD, stringResource(R.string.settings_check_updates), null, stringResource(CoreR.string.gate_about_update)) else null,
+            if (tv.own.owntv.BuildConfig.SELF_UPDATE) row(GateItem.NEWS, VizoIcon.NEWS, stringResource(R.string.update_whats_new), null, stringResource(CoreR.string.gate_about_news)) else null,
+            row(GateItem.LOG, VizoIcon.LIST, stringResource(R.string.settings_playback_error_log), null, stringResource(CoreR.string.gate_about_log)),
+        )),
     )
     VizoSettingsPage(
         title = stringResource(CoreR.string.gate_settings), hint = current?.let { stringResource(CoreR.string.gate_settings_hint, it.name) }, groups = groups,
         palette = tv.own.owntv.features.shell.tvVizoPalette(), television = true, backLabel = stringResource(R.string.common_back),
-        changeHint = stringResource(VizoR.string.vizo_settings_change), onBack = onBack, focus = first,
+        changeHint = stringResource(VizoR.string.vizo_settings_change), onBack = onBack, focus = first, focusId = last,
     )
 
     val close = { open = null }
@@ -131,6 +156,12 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
                 onDismiss = { open = GateItem.PROFILE_THEMES },
             )
         }
+        GateItem.RADIO -> tv.own.owntv.features.shell.components.OnOffDialog(
+            title = stringResource(VizoR.string.vizo_radio_in_themes), body = stringResource(VizoR.string.vizo_radio_in_themes_about), enabled = modes.radioInThemes,
+            onSet = { if (it != modes.radioInThemes) modes.toggleRadio() }, onDismiss = close,
+        )
+        GateItem.UPDATE, GateItem.NEWS -> tv.own.owntv.features.update.UpdateDialog(onDismiss = close, checkOnOpen = true)
+        GateItem.ABOUT, GateItem.LOG -> Unit // pages of their own, above
         GateItem.FOG -> pick(stringResource(CoreR.string.gate_fog), stringResource(CoreR.string.gate_about_fog),
             FogMode.entries.map { it to stringResource(it.title) }, modes.fogMode, modes::pickFog)
         GateItem.LIGHT -> tv.own.owntv.features.shell.components.LightModeDialog(light, { v -> scope.launch { settings.setLightModeEnabled(v) } }, close)

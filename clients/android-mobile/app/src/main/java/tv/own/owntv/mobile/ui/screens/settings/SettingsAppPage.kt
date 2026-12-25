@@ -75,7 +75,7 @@ import java.util.Date
  * is a preference. The content itself is untouched — only its door moved.
  */
 @Composable
-fun AboutPage(onOpenLanguage: () -> Unit, modifier: Modifier = Modifier) {
+fun AboutPage(onOpenLanguage: (() -> Unit)?, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val palette = LocalStagePalette.current
     val settings: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
@@ -144,7 +144,7 @@ fun AboutPage(onOpenLanguage: () -> Unit, modifier: Modifier = Modifier) {
             StageTool(onClick = { openLink(context, TELEGRAM_CHANNEL_URL) }, label = stringResource(R.string.about_telegram_channel), icon = MobileIcons.Translate)
             StageTool(onClick = { openLink(context, TELEGRAM_SUPPORT_URL) }, label = stringResource(R.string.about_telegram_support), icon = MobileIcons.Translate)
             val languages = tv.own.owntv.core.i18n.SupportedLocales.all.count { it.packaged }
-            StageTool(onClick = onOpenLanguage, label = pluralStringResource(R.plurals.more_about_languages, languages, languages), icon = MobileIcons.Translate)
+            if (onOpenLanguage != null) StageTool(onClick = onOpenLanguage, label = pluralStringResource(R.plurals.more_about_languages, languages, languages), icon = MobileIcons.Translate)
             if (tv.own.owntv.mobile.BuildConfig.SELF_UPDATE) StageTool(onClick = { updateSheet = true }, label = stringResource(R.string.settings_check_updates), icon = MobileIcons.Refresh)
         }
     }
@@ -172,6 +172,9 @@ fun SettingsErrorLogPage(modifier: Modifier = Modifier) {
     }
     val list = entries
     val sep = stringResource(R.string.content_epg_bits_separator)
+    // Owner 25.12 (п.322): the log by QR code too, as on the television.
+    var byQr by remember { mutableStateOf(false) }
+    if (byQr) LogQrSheet { byQr = false }
 
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 24.dp)) {
         item(key = "log-head") {
@@ -207,6 +210,7 @@ fun SettingsErrorLogPage(modifier: Modifier = Modifier) {
                         icon = MobileIcons.OpenInNew,
                         small = true,
                     )
+                    StageButton(onClick = { byQr = true }, text = stringResource(tv.own.owntv.core.R.string.log_by_qr), icon = MobileIcons.Tv, small = true)
                     if (!list.isNullOrEmpty()) {
                         StageButton(
                             onClick = {
@@ -335,3 +339,40 @@ private fun String.engineName(): String = when (trim().lowercase()) {
     else -> this
 }
 
+/** The log for another device in the same Wi-Fi: a QR code and the address, for five minutes or one download. */
+@Composable
+private fun LogQrSheet(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val palette = LocalStagePalette.current
+    val sourceDao: tv.own.owntv.core.database.dao.SourceDao = org.koin.compose.koinInject()
+    val server = remember { tv.own.owntv.player.diagnostic.LogExportServer() }
+    val state by server.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            val sources = runCatching { sourceDao.observeAll().first() }.getOrDefault(emptyList())
+            server.start(tv.own.owntv.player.diagnostic.DiagnosticLogExporter.buildReport(context, sources))
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { server.stop() } }
+    val running = state as? tv.own.owntv.player.diagnostic.LogExportServer.State.Running
+    tv.own.owntv.mobile.ui.components.MobileBottomSheet(onDismissRequest = onDismiss) {
+        tv.own.owntv.mobile.ui.stage.StageSheetHeader(stringResource(R.string.settings_log_export_dialog_title))
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.settings_log_export_lan_hint), style = stageText(13f, 500), color = palette.muted)
+            running?.qrBitmap?.let { qr ->
+                androidx.compose.foundation.Image(
+                    qr.asImageBitmap(), contentDescription = null,
+                    modifier = Modifier.size(200.dp).clip(RoundedCornerShape(14.dp)).background(Color.White).padding(8.dp),
+                )
+            }
+            running?.let { Text(it.url, style = stageText(14f, 700), color = stageAccent.accent) }
+            Text(
+                if (running?.downloaded == true) stringResource(R.string.settings_log_export_downloaded) else stringResource(R.string.settings_log_export_expires_in, 5),
+                style = stageText(12f, 500), color = palette.muted,
+            )
+        }
+    }
+}

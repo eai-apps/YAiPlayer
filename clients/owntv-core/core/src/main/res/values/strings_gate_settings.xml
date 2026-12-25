@@ -43,4 +43,12 @@
     <string name="gate_about_ahead">How many days ahead the guide is loaded. More days — you see further, but loading takes longer and more memory is used. For a weak box 1–3 days are enough.</string>
     <string name="gate_about_past">How many past days of the guide are kept. They are needed for the archive: from there you pick a programme already shown. Fewer days — less memory.</string>
     <string name="gate_theme_default">Default (%1$s)</string>
+    <string name="gate_group_app">About the app</string>
+    <string name="gate_about_app">The version of the player, the news channel, support and the QR codes to open them on a phone.</string>
+    <string name="gate_about_update">Checks whether a newer version is out and installs it when you agree. Your playlists and settings stay.</string>
+    <string name="gate_about_news">What was added, changed and fixed in the latest version.</string>
+    <string name="gate_about_log">If the player crashed or a channel does not play, open the log and send it to support: by QR code to a phone or as a file. There are no links or passwords in it.</string>
+    <string name="log_save_file">Save to a file</string>
+    <string name="log_saved_file">Saved: Downloads / %1$s</string>
+    <string name="log_by_qr">By QR code</string>
 </resources>

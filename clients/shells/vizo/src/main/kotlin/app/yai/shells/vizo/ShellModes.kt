@@ -135,6 +135,17 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     }
 
     fun nextFog() = pickFog(if (fogLabel == R.string.shell_on) FogMode.SILENT else FogMode.entries[(fogMode.ordinal + 1) % FogMode.entries.size])
+    /** Owner 25.12 (п.317): the radio in every theme, or only in «Ваш аккаунт». */
+    var radioInThemes by mutableStateOf(preferences.getBoolean("radio_in_themes", true))
+        private set
+    /** The build has the radio and somebody is signed in (п.318). */
+    var radioAllowed by mutableStateOf(false)
+        internal set
+    /** Whether the themes show the way to the radio. */
+    val radioShown: Boolean get() = radioAllowed && radioInThemes
+    var animate by mutableStateOf(true)
+        internal set
+    fun toggleRadio() { radioInThemes = !radioInThemes; preferences.edit().putBoolean("radio_in_themes", radioInThemes).apply() }
     fun toggleFrames() { frames = !frames; preferences.edit().putBoolean("frames", frames).apply() }
     fun toggleCategoryList() { categoryList = !categoryList; preferences.edit().putBoolean("category_list", categoryList).apply() }
     fun pickLiveView(key: String) { liveView = key; preferences.edit().putString(CHANNEL_VIEW, key).apply() }
@@ -196,6 +207,8 @@ fun ShellModeHost(
     onPreviewSound: (Boolean) -> Unit = {},
     /** The app's light mode: the fog is then off until switched on. */
     light: Boolean = false,
+    /** The radio is in this build and an account is signed in on the device. */
+    radio: Boolean = false,
     updateContent: (@Composable (onDismiss: () -> Unit) -> Unit)? = null,
     /**
      * Owner 14.12 (п.224): the app's own picker for the theme (title, options as value to label, the chosen value,
@@ -214,7 +227,12 @@ fun ShellModeHost(
     }
     // In the composition, not in an effect: the profile's first frame is already in its own theme.
     remember(modes, profileId, guest) { if (profileId != null) modes.enterProfile(profileId, guest); profileId }
-    remember(modes, previewSound, light) { modes.previewSound = previewSound; modes.light = light; light }
+    remember(modes, previewSound, light, radio, animate) {
+        modes.previewSound = previewSound
+        modes.light = light
+        modes.radioAllowed = radio
+        modes.animate = animate && !light
+    }
     modes.onPreviewSound = onPreviewSound
     val flash = remember { Animatable(0f) }
     LaunchedEffect(modes.transition, animate) {

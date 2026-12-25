@@ -168,7 +168,7 @@ fun SyncStatusPill(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .padding(top = 18.mpx)
-            .widthIn(max = 720.mpx)
+            .widthIn(max = if (app.yai.shells.vizo.LocalShellNeon.current) 640.mpx else 720.mpx)
             .stageGlass(radius, overContent = true)
             .padding(horizontal = 18.mpx, vertical = 7.mpx),
         verticalArrangement = Arrangement.spacedBy(4.mpx),
