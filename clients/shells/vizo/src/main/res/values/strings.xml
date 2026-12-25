@@ -64,4 +64,26 @@
     <string name="vizo_subtitles">Subtitles</string>
     <string name="vizo_sound">Sound</string>
     <string name="vizo_len_h">%1$d h</string>
+    <string name="shell_fog_silent">Without sound</string>
+    <string name="shell_fog_sound">With sound</string>
+    <string name="vizo_portal_movies">Portal films</string>
+    <string name="vizo_portal_series">Portal series</string>
+    <string name="vizo_settings_change">Press OK to change</string>
+    <string name="vizo_radio_now">Popular in the world now</string>
+    <string name="vizo_radio_popular_in">Popular: %1$s</string>
+    <string name="vizo_radio_countries">Countries</string>
+    <string name="vizo_radio_all_countries">All countries</string>
+    <string name="vizo_radio_other_countries">Other countries</string>
+    <string name="vizo_radio_other">Other stations</string>
+    <string name="vizo_radio_hits">Hits and pop</string>
+    <string name="vizo_radio_eras">Hits of every decade</string>
+    <string name="vizo_radio_electronic">Dance and electronic</string>
+    <string name="vizo_radio_rock">Rock</string>
+    <string name="vizo_radio_calm">Calm, jazz and classical</string>
+    <string name="vizo_radio_folk">Music of the world</string>
+    <string name="vizo_radio_talk">News, sport and children</string>
+    <string name="vizo_radio_europe">Europe</string>
+    <string name="vizo_radio_east">Eastern Europe, Caucasus and Central Asia</string>
+    <string name="vizo_radio_americas">The Americas</string>
+    <string name="vizo_radio_rest">Asia, Africa and Oceania</string>
 </resources>

@@ -83,7 +83,6 @@ fun ProfileGate(
     var addProfile by remember { mutableStateOf(false) }
     var showTvOptimizer by remember { mutableStateOf(false) }
     var showRemote by remember { mutableStateOf(false) }
-    var showRadio by remember { mutableStateOf(false) }
     var showAccount by remember { mutableStateOf(false) }
     val fallbackName = stringResource(R.string.profiles_default_name)
 
@@ -92,10 +91,6 @@ fun ProfileGate(
         return
     }
 
-    if (showRadio) {
-        tv.own.owntv.extras.radio.RadioFeature.Screen(onBack = { showRadio = false })
-        return
-    }
 
     fun enter(profile: ProfileEntity) = vm.switchTo(profile) { onEntered(profile) }
 
@@ -138,6 +133,7 @@ fun ProfileGate(
         GateSettings(
             profiles = profiles.filter { it.id == guestId || (it.id !in hiddenProfileIds && it.id !in emptyLocalIds) },
             current = profiles.firstOrNull { it.id == activeProfileId },
+            guestId = guestId,
             onBack = { showSettings = false },
         )
         return
@@ -195,7 +191,7 @@ fun ProfileGate(
         } else {
             (if (resumeProfile != null) listOf("continue") else emptyList()) +
                 (if (accountService != null) listOf("account") else emptyList()) + mainProfiles + (if (accountService == null) listOf("add") else emptyList()) + (if (guestMissing) listOf("guest") else emptyList()) + (if (TV_OPTIMIZER_READY) listOf("tv_optimizer") else emptyList()) +
-                (if (tv.own.owntv.extras.radio.RadioFeature.AVAILABLE) listOf("radio") else emptyList()) + listOf("remote", ShellSettingsTile)
+                listOf("remote", ShellSettingsTile)
         }
         tiles.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth().padding(bottom = 26.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -228,12 +224,6 @@ fun ProfileGate(
                                 onClick = { onOpenTvOptimizer?.invoke() ?: run { showTvOptimizer = true } },
                                 label = stringResource(tv.own.owntv.core.R.string.tv_optimizer_tile),
                                 icon = MobileIcons.AutoAwesome,
-                            )
-                        } else if (tile == "radio") {
-                            AddProfileTile(
-                                onClick = { showRadio = true },
-                                label = tv.own.owntv.extras.radio.RadioFeature.label(),
-                                icon = MobileIcons.MusicNote,
                             )
                         } else if (tile == "remote") {
                             AddProfileTile(

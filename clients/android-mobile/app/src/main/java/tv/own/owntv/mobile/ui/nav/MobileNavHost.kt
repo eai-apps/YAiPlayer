@@ -152,7 +152,7 @@ fun MobileNavHost(
                         MobileVizoHome(
                             navController, koinViewModel(viewModelStoreOwner = vizoOwner),
                             onSwitchProfile, modes::openAppearance,
-                            available = vizoSections, onRadio = onRadio,
+                            available = vizoSections, onRadio = onRadio, portalLibrary = portalLibrary,
                         )
                     } else Column {
                         // Owner 13.12 23:31 (п.204, parity): no «Настройки» button above Home.

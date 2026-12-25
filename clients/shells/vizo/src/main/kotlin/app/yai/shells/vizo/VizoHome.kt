@@ -46,7 +46,8 @@ enum class VizoAction {
 }
 
 enum class VizoCategoryKind(val icon: VizoIcon?) {
-    ALL(VizoIcon.TV), HISTORY(VizoIcon.CLOCK), FAVORITES(VizoIcon.HEART), ARCHIVE(VizoIcon.REWIND), GROUP(null), LOCKED(VizoIcon.LOCK),
+    ALL(VizoIcon.TV), HISTORY(VizoIcon.CLOCK), FAVORITES(VizoIcon.HEART), ARCHIVE(VizoIcon.REWIND),
+    MOVIES(VizoIcon.FILM), SERIES(VizoIcon.SERIES), RADIO(VizoIcon.RADIO), GROUP(null), LOCKED(VizoIcon.LOCK),
 }
 
 data class VizoCategory(
@@ -78,8 +79,22 @@ fun VizoHome(
     firstFocus: FocusRequester? = null,
     /** Holding OK (a finger) on a category: rename, hide, lock, move. */
     onCategoryMenu: ((String) -> Unit)? = null,
+    /** Owner 25.12 (п.304): a Stalker portal's films and series get tiles of their own among the categories. */
+    portalLibrary: Boolean = false,
 ) {
     val modes = LocalShellModes.current
+    val channels = categories
+    val sections = buildList {
+        if (portalLibrary && VizoAction.MOVIES in available) add(VizoCategory(SECTION + VizoAction.MOVIES.name, stringResource(R.string.vizo_portal_movies), kind = VizoCategoryKind.MOVIES))
+        if (portalLibrary && VizoAction.SERIES in available) add(VizoCategory(SECTION + VizoAction.SERIES.name, stringResource(R.string.vizo_portal_series), kind = VizoCategoryKind.SERIES))
+        // A television has the radio in the header (п.305); a phone's header has no room for one more button.
+        if (!television && VizoAction.RADIO in available) add(VizoCategory(SECTION + VizoAction.RADIO.name, stringResource(R.string.vizo_radio), kind = VizoCategoryKind.RADIO))
+    }
+    @Suppress("NAME_SHADOWING")
+    val categories = if (channels.isEmpty() || sections.isEmpty()) channels else {
+        val own = channels.takeWhile { it.kind != VizoCategoryKind.GROUP && it.kind != VizoCategoryKind.LOCKED }
+        own + sections + channels.drop(own.size)
+    }
     var page by rememberSaveable { mutableStateOf(VizoPage.HOME) }
     var sourcesParent by rememberSaveable { mutableStateOf(VizoPage.HOME) }
     val internalFocus = remember { FocusRequester() }
@@ -115,7 +130,7 @@ fun VizoHome(
             .padding(top = if (television) 22.dp else 10.dp),
         verticalArrangement = Arrangement.spacedBy(if (television) 10.dp else 8.dp),
     ) {
-        Header(page, palette, television, onAction, ::goBack) { page = it }
+        Header(page, palette, television, VizoAction.RADIO in available, onAction, ::goBack) { page = it }
         when {
             page != VizoPage.HOME -> {
                 val rows = when (page) {
@@ -149,7 +164,7 @@ fun VizoHome(
                         MenuItem(R.string.shell_frames, VizoIcon.FRAME,
                             stringResource(if (modes.frames) R.string.shell_on else R.string.shell_off), modes::toggleFrames),
                         MenuItem(R.string.shell_fog, VizoIcon.TV,
-                            stringResource(if (modes.fog) R.string.shell_on else R.string.shell_off), modes::toggleFog),
+                            stringResource(modes.fogLabel), modes::nextFog),
                         MenuItem(R.string.vizo_playlists, VizoIcon.PLAYLIST) { onAction(VizoAction.PLAYLISTS) },
                         MenuItem(R.string.vizo_add, VizoIcon.PLUS) { openSources() },
                         MenuItem(R.string.vizo_epg, VizoIcon.GUIDE) { onAction(VizoAction.GUIDE_SOURCES) },
@@ -186,14 +201,14 @@ fun VizoHome(
                         val target = if (index == current) Modifier.focusRequester(focus) else Modifier
                         val open = {
                             modes.lastCategory = category.id
-                            onCategory(category.id)
+                            if (category.id.startsWith(SECTION)) onAction(VizoAction.valueOf(category.id.removePrefix(SECTION))) else onCategory(category.id)
                         }
                         val menu: (() -> Unit)? = onCategoryMenu?.takeIf { category.kind == VizoCategoryKind.GROUP }
                             ?.let { show -> { modes.lastCategory = category.id; show(category.id) } }
                         if (asList) VizoGlassRow(category.title, palette, open, target.fillMaxWidth(), television,
-                            icon = category.icon, value = category.count?.toString(), frame = modes.frames, onLongClick = menu)
+                            icon = category.icon, value = category.count?.toString(), frame = modes.frames, selected = category.id.startsWith(SECTION), onLongClick = menu)
                         else VizoTile(category.title, palette, open, target.fillMaxWidth().height(if (television) 106.dp else 112.dp),
-                            icon = category.icon, count = category.count?.toString(), frame = modes.frames,
+                            icon = category.icon, count = category.count?.toString(), frame = modes.frames, selected = category.id.startsWith(SECTION),
                             textSize = if (television) 17 else 15, onLongClick = menu)
                     }
                 }
@@ -207,6 +222,7 @@ private fun Header(
     page: VizoPage,
     palette: VizoPalette,
     television: Boolean,
+    radio: Boolean,
     onAction: (VizoAction) -> Unit,
     onBack: () -> Unit,
     onPage: (VizoPage) -> Unit,
@@ -228,6 +244,7 @@ private fun Header(
         if (page == VizoPage.HOME) {
             VizoIconButton(VizoIcon.SEARCH, stringResource(R.string.vizo_search), palette, { onAction(VizoAction.SEARCH) })
             VizoIconButton(VizoIcon.GUIDE, stringResource(R.string.vizo_guide), palette, { onAction(VizoAction.GUIDE) })
+            if (radio && television) VizoIconButton(VizoIcon.RADIO, stringResource(R.string.vizo_radio), palette, { onAction(VizoAction.RADIO) })
             VizoIconButton(VizoIcon.MENU, stringResource(R.string.vizo_menu), palette, { onPage(VizoPage.MENU) })
             VizoIconButton(VizoIcon.SETTINGS, stringResource(R.string.vizo_settings), palette, { onPage(VizoPage.SETTINGS) })
         }
@@ -262,6 +279,7 @@ private enum class VizoPage { HOME, SOURCES, SETTINGS, MENU }
 
 private class MenuItem(val title: Int, val icon: VizoIcon, val value: String? = null, val onClick: () -> Unit)
 
+private const val SECTION = "section:"
 private const val FOCUS_TRIES = 6
 
 /** The theme's mark: a play sign in a glowing glass square. */

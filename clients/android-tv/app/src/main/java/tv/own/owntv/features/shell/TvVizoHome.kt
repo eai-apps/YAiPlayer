@@ -45,6 +45,8 @@ internal fun TvVizoHome(
     modifier: Modifier = Modifier,
     /** Holding OK on a category: the Live TV category menu (rename, hide, lock, move). */
     onCategoryMenu: ((LiveKey) -> Unit)? = null,
+    /** The playlist in use is a Stalker portal: its films and series get tiles (п.304). */
+    portalLibrary: Boolean = false,
 ) {
     val groups by live.railItems.collectAsStateWithLifecycle()
     val counts by live.railCounts.collectAsStateWithLifecycle()
@@ -85,6 +87,7 @@ internal fun TvVizoHome(
         },
         modifier = modifier,
         firstFocus = firstFocus,
+        portalLibrary = portalLibrary,
         onCategoryMenu = onCategoryMenu?.let { menu -> { id -> groups.firstOrNull { it.key.serialize() == id }?.let { menu(it.key) } } },
     )
 }

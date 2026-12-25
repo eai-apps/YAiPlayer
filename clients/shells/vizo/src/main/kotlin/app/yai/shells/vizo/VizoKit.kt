@@ -135,7 +135,7 @@ fun Modifier.vizoGlass(
     }
 }
 
-private val GLOW = listOf(3f to 0.26f, 7f to 0.15f, 12f to 0.085f, 18f to 0.045f)
+internal val GLOW = listOf(3f to 0.26f, 7f to 0.15f, 12f to 0.085f, 18f to 0.045f)
 
 /** Pressed or focused, with the small lift both share. */
 @Composable
@@ -296,16 +296,16 @@ fun VizoTile(
 }
 
 @Composable
-private fun VizoIconChip(icon: VizoIcon, palette: VizoPalette, lit: Boolean) {
+internal fun VizoIconChip(icon: VizoIcon, palette: VizoPalette, lit: Boolean, side: Dp = 34.dp) {
     Box(
-        Modifier.size(34.dp).drawWithCache {
+        Modifier.size(side).drawWithCache {
             val fill = Brush.linearGradient(
                 listOf(palette.accent.copy(alpha = if (lit) 0.62f else 0.30f), palette.accent.copy(alpha = if (lit) 0.34f else 0.10f)),
             )
-            onDrawBehind { drawRoundRect(fill, cornerRadius = CornerRadius(11.dp.toPx())) }
+            onDrawBehind { drawRoundRect(fill, cornerRadius = CornerRadius((side * 0.32f).toPx())) }
         },
         contentAlignment = Alignment.Center,
-    ) { VizoGlyph(icon, if (lit) palette.text else palette.focus, Modifier.size(19.dp)) }
+    ) { VizoGlyph(icon, if (lit) palette.text else palette.focus, Modifier.size(side * 0.56f)) }
 }
 
 /** The thin progress line of the programme on air. */
@@ -324,7 +324,7 @@ fun VizoProgress(fraction: Float, palette: VizoPalette, modifier: Modifier = Mod
 enum class VizoIcon {
     SEARCH, MENU, GUIDE, SETTINGS, PLAY, HEART, CLOCK, REWIND, TV, FILM, SERIES, RADIO, SPORT, DOWNLOAD, SYNC, USER,
     PALETTE, PLUS, PLAYLIST, LOCK, REMOTE, FRAME, TILES, LIST, BACK, CHEVRON, UPDATE, KIDS, NEWS, FULLSCREEN, FOLDER,
-    PAUSE, STEP_BACK, STEP_FORWARD, LIVE, INFO, SUBTITLES, SOUND, SORT;
+    PAUSE, STEP_BACK, STEP_FORWARD, LIVE, INFO, SUBTITLES, SOUND, SORT, BOLT, MOON, FOG, STOP, EXPAND_DOWN;
 
     companion object {
         /** An icon for a provider's category, guessed from its name (ru / uk / en / de); a folder otherwise. */
@@ -419,6 +419,20 @@ fun VizoGlyph(icon: VizoIcon, color: Color, modifier: Modifier = Modifier) {
             VizoIcon.SUBTITLES -> { box(3f, 5f, 18f, 14f, 3f); line(6.5f, 11.5f, 11f, 11.5f); line(14f, 11.5f, 17.5f, 11.5f); line(6.5f, 15f, 9f, 15f); line(12f, 15f, 17.5f, 15f) }
             VizoIcon.SOUND -> { line(4f, 9.5f, 7.5f, 9.5f, 12f, 5.5f, 12f, 18.5f, 7.5f, 14.5f, 4f, 14.5f, close = true); arc(12f, 12f, 4f, -45f, 90f); arc(12f, 12f, 8f, -45f, 90f) }
             VizoIcon.SORT -> { line(4f, 6.5f, 20f, 6.5f); line(7f, 12f, 17f, 12f); line(10f, 17.5f, 14f, 17.5f) }
+            VizoIcon.BOLT -> line(13f, 2.8f, 5f, 13.5f, 11.4f, 13.5f, 10.4f, 21.2f, 19f, 10f, 12.6f, 10f, close = true)
+            VizoIcon.MOON -> drawPath(
+                Path().apply {
+                    moveTo(10f * u, 3.6f * u)
+                    cubicTo(5.4f * u, 4.8f * u, 3.2f * u, 9.4f * u, 4.4f * u, 13.6f * u)
+                    cubicTo(6f * u, 19.6f * u, 14f * u, 22f * u, 19.6f * u, 15.4f * u)
+                    cubicTo(13f * u, 16.8f * u, 8f * u, 11f * u, 10f * u, 3.6f * u)
+                    close()
+                },
+                color, style = stroke,
+            )
+            VizoIcon.FOG -> { line(4f, 7f, 14f, 7f); line(17.5f, 7f, 20f, 7f); line(4f, 12f, 7f, 12f); line(10.5f, 12f, 20f, 12f); line(4f, 17f, 15.5f, 17f); line(19f, 17f, 20f, 17f) }
+            VizoIcon.STOP -> box(6f, 6f, 12f, 12f, 2.5f)
+            VizoIcon.EXPAND_DOWN -> line(5f, 9f, 12f, 16f, 19f, 9f)
             VizoIcon.FOLDER -> line(3f, 19f, 3f, 5.5f, 9.5f, 5.5f, 12f, 8.5f, 21f, 8.5f, 21f, 19f, close = true)
         }
     }

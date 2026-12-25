@@ -79,8 +79,8 @@ class VizoShots {
         }
     }
 
-    @Composable private fun Home(television: Boolean, sources: Boolean = true) = VizoHome(
-        SHOT_PALETTE, television, if (sources) SHOT_CATEGORIES else emptyList(), sources, true, VizoAction.entries.toSet(),
+    @Composable private fun Home(television: Boolean, sources: Boolean = true, portal: Boolean = false) = VizoHome(
+        SHOT_PALETTE, television, if (sources) SHOT_CATEGORIES else emptyList(), sources, true, VizoAction.entries.toSet(), portalLibrary = portal,
         onAppearance = { opened += "appearance" }, onCategory = { opened += it }, onAction = { opened += it }, onAddSource = { opened += it },
     )
 
@@ -328,6 +328,138 @@ private fun Remote(content: @Composable () -> Unit) = androidx.compose.runtime.C
     androidx.compose.ui.platform.LocalInputModeManager provides object : androidx.compose.ui.input.InputModeManager {
         override val inputMode = androidx.compose.ui.input.InputMode.Keyboard
         override fun requestInputMode(inputMode: androidx.compose.ui.input.InputMode) = true
-    },
-    content = content,
-)
+    
+    // --- Radio (п.307–310) and the settings of the main menu (п.298–300) ---
+
+    private fun colors(vararg c: Long) = c.map { Color(it) }
+    private fun station(name: String, note: String, code: String, motif: VizoRadioMotif, vararg c: Long, favorite: Boolean = false, current: Boolean = false) =
+        VizoRadioItem(name, name, colors(*c), motif, note, flag = code, letter = name.take(1), favorite = favorite, current = current, sounding = current)
+
+    private val stations = listOf(
+        station("Rock Antenne", "Рок · 128 кбит/с", "DE", VizoRadioMotif.STRINGS, 0xFF0F172A, 0xFF083344, 0xFF4C1D95, favorite = true),
+        station("Sunshine Live", "Dance", "DE", VizoRadioMotif.BARS, 0xFF06B6D4, 0xFF2563EB, 0xFF4338CA, current = true),
+        station("Kiss FM", "Хаус", "UA", VizoRadioMotif.WAVES, 0xFF2563EB, 0xFF0891B2, 0xFF14B8A6),
+        station("Jazz 24", "Джаз", "US", VizoRadioMotif.KEYS, 0xFF1E293B, 0xFF1E3A8A, 0xFF155E75),
+        station("Retro 80", "Диско 80-х", "PL", VizoRadioMotif.SUN, 0xFF1D4ED8, 0xFF0891B2, 0xFF7C3AED),
+        station("Vinyl Club", "Ретро 70-х", "FR", VizoRadioMotif.VINYL, 0xFF78350F, 0xFF7C2D12, 0xFF854D0E),
+        station("Night Lounge", "Лаунж", "IT", VizoRadioMotif.STARS, 0xFF0D9488, 0xFF7C3AED, 0xFF06B6D4),
+    )
+    private val covers = VizoRadioMotif.entries.mapIndexed { i, m ->
+        val c = listOf(colors(0xFF7C3AED, 0xFFDB2777, 0xFFF59E0B), colors(0xFF09090B, 0xFF171717, 0xFF2E1065), colors(0xFF1D4ED8, 0xFF0891B2, 0xFF7C3AED),
+            colors(0xFF0D9488, 0xFF7C3AED, 0xFF06B6D4), colors(0xFFB91C1C, 0xFF0E7490, 0xFF5B21B6), colors(0xFF9A3412, 0xFFB45309, 0xFFCA8A04))[i % 6]
+        VizoRadioItem(m.name, listOf("Диско 80-х", "Хаус", "Рок", "Джаз", "Мне повезёт")[i % 5], c, m, "Клубные сеты и хиты", VizoRadioKind.COVER)
+    }
+    private fun land(code: String, name: String) = VizoRadioItem(code, name, colors(0xFF0E7490, 0xFF2563EB), VizoRadioMotif.GLOBE, kind = VizoRadioKind.COUNTRY, flag = code)
+    private val lands = listOf(land("DE", "Германия"), land("UA", "Украина"), land("FR", "Франция"), land("US", "США"), land("PL", "Польша"), land("BR", "Бразилия"), land("JP", "Япония"), land("KZ", "Казахстан"))
+    private val shelves = listOf(
+        VizoRadioShelf("quick", null, covers.take(5)), VizoRadioShelf("popular", "Сейчас слушает мир", stations), VizoRadioShelf("countries", "Страны", lands),
+        VizoRadioShelf("a", "Танцевальная и электроника", covers.drop(5).take(6)), VizoRadioShelf("b", "Рок", covers.drop(11)),
+    )
+    private val radioLabels = VizoRadioLabels("Назад", "Стоп", "Пуск или пауза", "В избранное", "На весь экран")
+    private val radioControls = VizoRadioControls({ opened += "toggle" }, { opened += "stop" }, { opened += "heart" }, { opened += "open" })
+
+    @Composable private fun RadioHome(television: Boolean, focus: FocusRequester? = null) = Column(Modifier.fillMaxSize().vizoBackdrop(SHOT_PALETTE).padding(if (television) 24.dp else 8.dp)) {
+        VizoRadioNow(stations[1], "Artist — Song", true, SHOT_PALETTE, television, false, radioLabels, radioControls, {})
+        VizoRadioShelves(shelves, SHOT_PALETTE, television, false, "В избранное", { s, i -> opened += radioPlace(s, i) }, { opened += "heart " + it.key }, {}, focus = focus)
+    }
+
+    @Test fun radioTv() {
+        val focus = FocusRequester()
+        show { RadioHome(true, focus) }
+        compose.runOnIdle { focus.requestFocus() }
+        shot("radio-tv-1-home")
+        press(Key.DirectionDown, Key.DirectionRight)
+        shot("radio-tv-2-stations")
+        press(Key.DirectionCenter)
+        check((opened.last() as String).startsWith("popular/")) { opened.last() }
+        press(Key.DirectionDown); press(Key.DirectionDown)
+        shot("radio-tv-3-countries")
+        press(Key.DirectionDown)
+        shot("radio-tv-4-genres")
+    }
+
+    @Test fun radioGroupsTv() {
+        val focus = FocusRequester()
+        show { Box(Modifier.fillMaxSize().vizoBackdrop(SHOT_PALETTE).padding(24.dp)) {
+            VizoRadioGroups(listOf(VizoRadioShelf("DE", "Германия", stations.take(5), "DE", 5), VizoRadioShelf("UA", "Украина", stations, "UA", 7)),
+                SHOT_PALETTE, true, false, "В избранное", { s, i -> opened += radioPlace(s, i) }, {}, {}, focus = focus)
+        } }
+        compose.runOnIdle { focus.requestFocus() }
+        shot("radio-tv-5-by-country")
+        press(Key.DirectionDown); press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        check((opened.last() as String).startsWith("UA/")) { "the cursor stays in the first country: ${opened.last()}" }
+    }
+
+    @Test fun radioPlayerTv() {
+        val focus = FocusRequester()
+        show { VizoRadioPlayer(stations[1], "Artist — Song", true, SHOT_PALETTE, true, false, radioLabels, radioControls, {}, {}, focus = focus) }
+        compose.runOnIdle { focus.requestFocus() }
+        shot("radio-tv-6-player")
+        press(Key.DirectionCenter); assertEquals("toggle", opened.last())
+        press(Key.DirectionRight, Key.DirectionCenter); assertEquals("heart", opened.last())
+    }
+
+    private val about = "Включён — без анимаций и тяжёлых эффектов: меню отвечает быстрее, приставка меньше греется. Включите, если меню подтормаживает. Выключен — все движения и подсветка, для быстрой приставки."
+    @Composable private fun Settings(television: Boolean, focus: FocusRequester? = null) {
+        fun row(id: String, icon: VizoIcon, title: String, value: String?, selected: Boolean = false) = VizoSetting(id, icon, title, value, about, selected) { opened += id }
+        VizoSettingsPage("Настройки", "Настройте заранее, до входа в плеер. Строки про плейлист — для профиля «Гость».", listOf(
+            VizoSettingGroup("Внешний вид", listOf(row("theme", VizoIcon.PALETTE, "Тема оформления", "YAiPlayer VIZO", true), row("own", VizoIcon.USER, "Тема для каждого профиля", null),
+                row("fog", VizoIcon.FOG, "Туман за каналами", "Без звука"), row("light", VizoIcon.BOLT, "Лёгкий режим", "Выкл."))),
+            VizoSettingGroup("Запуск и просмотр", listOf(row("quick", VizoIcon.PLAY, "Быстрая загрузка портала", "Выкл."), row("sleep", VizoIcon.MOON, "Таймер отключения", "90 мин"), row("lock", VizoIcon.LOCK, "Родительский контроль", null))),
+            VizoSettingGroup("Обновление и телепрограмма", listOf(row("sync", VizoIcon.SYNC, "Синхронизация: обновить сейчас", "miptvStalker"))),
+        ), SHOT_PALETTE, television, "Назад", "Нажмите OK, чтобы изменить", {}, focus = focus)
+    }
+
+    @Test fun settingsTv() {
+        val focus = FocusRequester()
+        show { Settings(true, focus) }
+        compose.runOnIdle { focus.requestFocus() }
+        shot("settings-tv-1")
+        repeat(3) { press(Key.DirectionDown) }
+        shot("settings-tv-2")
+        press(Key.DirectionCenter); assertEquals("light", opened.last())
+    }
+
+    @Test @Config(qualifiers = "ru-w400dp-h860dp-port-xhdpi") fun radioAndSettingsPhone() {
+        val page = androidx.compose.runtime.mutableIntStateOf(0)
+        show(false) {
+            when (page.intValue) {
+                0 -> RadioHome(false)
+                1 -> Box(Modifier.fillMaxSize().vizoBackdrop(SHOT_PALETTE)) { VizoRadioGroups(listOf(VizoRadioShelf("DE", "Германия", stations, "DE", 7)), SHOT_PALETTE, false, false, "В избранное", { _, _ -> }, {}, {}) }
+                2 -> Box(Modifier.fillMaxSize().vizoBackdrop(SHOT_PALETTE)) { VizoRadioGroups(listOf(VizoRadioShelf("DE", "Германия", stations, "DE", 7)), SHOT_PALETTE, false, false, "В избранное", { _, _ -> }, {}, {}, asList = true) }
+                3 -> VizoRadioPlayer(stations[1], "Artist — Song", true, SHOT_PALETTE, false, false, radioLabels, radioControls, {}, {})
+                else -> Settings(false)
+            }
+        }
+        listOf("radio-phone-1-home", "radio-phone-2-stations", "radio-phone-3-list", "radio-phone-4-player", "settings-phone").forEachIndexed { i, name ->
+            compose.runOnIdle { page.intValue = i }
+            shot(name)
+        }
+    }
+
+    /** Owner 25.12 (п.301–303): the fog's three states and the guest's own theme. */
+    @Test fun fogAndGuest() {
+        show { Home(true) }
+        compose.runOnIdle {
+            check(modes.fog && !modes.fogSoundPicked)
+            modes.pickFog(FogMode.SOUND); assertEquals(FogMode.SOUND, modes.fogMode)
+            modes.nextFog(); check(!modes.fog)
+            modes.nextFog(); assertEquals(FogMode.SILENT, modes.fogMode)
+            modes.pickGeneral(ShellMode.CLASSIC)
+            modes.enterProfile(7L, guest = true); assertEquals(ShellMode.VIZO, modes.selected)
+            modes.enterProfile(8L); assertEquals(ShellMode.CLASSIC, modes.selected)
+            modes.pickForProfile(7L, ShellMode.MATE); modes.enterProfile(7L, guest = true); assertEquals(ShellMode.MATE, modes.selected)
+        }
+    }
+
+    /** Owner 25.12 (п.304): the portal's films from their own tile. */
+    @Test fun portalTiles() {
+        show { Home(true, portal = true) }
+        shot("vizo-tv-8-portal")
+        compose.onNode(hasText("Фильмы портала")).performClick()
+        assertEquals(VizoAction.MOVIES, opened.last())
+        compose.onNode(hasText("Сериалы портала")).performClick()
+        assertEquals(VizoAction.SERIES, opened.last())
+    }
+}

@@ -93,18 +93,13 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
     var pinForEnter by remember { mutableStateOf<ProfileEntity?>(null) }
     var pinForDelete by remember { mutableStateOf<ProfileEntity?>(null) }
     var pinError by remember { mutableStateOf(false) }
-    // Radio: a tile next to Guest; Back returns here.
-    var showRadio by remember { mutableStateOf(false) }
-    if (showRadio) {
-        tv.own.owntv.features.radio.RadioFeature.Screen(onBack = { showRadio = false })
-        return
-    }
     // «Настройки» of the main menu (owner 25.12, п.285).
     var showSettings by remember { mutableStateOf(false) }
     if (showSettings) {
         GateSettings(
             profiles = profiles.filter { it.id == guestId || (it.id !in hiddenProfileIds && it.id !in emptyLocalIds) },
             current = profiles.firstOrNull { it.id == lastProfileId },
+            guestId = guestId,
             onBack = { showSettings = false },
         )
         return
@@ -247,9 +242,6 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                             icon = OwnTVIcon.PERSON,
                         )
                     }
-                }
-                if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) {
-                    item { AddTile(onClick = { showRadio = true }, label = tv.own.owntv.features.radio.RadioFeature.label(), icon = OwnTVIcon.EQ) }
                 }
                 item {
                     AddTile(

@@ -11,7 +11,6 @@
     <string name="gate_theme_as_general">As everywhere (%1$s)</string>
     <string name="gate_theme_own_count">Own: %1$d</string>
     <string name="gate_fog">Fog behind the channels</string>
-    <string name="gate_fog_hint">The playing channel is seen behind the channel list as if in fog. Switch it off on a weak box.</string>
     <string name="gate_sleep">Auto-off timer</string>
     <string name="gate_sleep_hint">Starts by itself with every viewing and stops playback when the time is up.</string>
     <string name="gate_sync">Update now</string>
@@ -29,4 +28,19 @@
     <string name="daily_hour_hint">From this hour, in the background. A box that was off catches up when it is switched on.</string>
     <string name="daily_hour_value">%1$d:00</string>
     <string name="home_auto_daily_only_guide">The guide updates every day at %1$d:00 — change in Settings</string>
+    <!-- What each setting does (owner 25.12, п.300). -->
+    <string name="gate_about_theme">How the whole player looks. Classic has the menu on the side. VIZO shows the categories as large glass tiles. Mate shows the channels, the guide and the picture at once. Channels and settings stay the same.</string>
+    <string name="gate_about_profile_themes">Every profile can have a theme of its own: Classic for one, VIZO for another. A profile without its own theme opens in the general one, and the guest opens in VIZO.</string>
+    <string name="gate_about_fog">The channel that plays shows softly behind the list, as if in fog. Without sound — only the moving picture. With sound — you also hear it while you choose the next one. Off — a plain background; best for a weak box.</string>
+    <string name="gate_about_light">On — animations and heavy effects are off, the menu answers faster and the device warms up less. Turn it on if the menu stutters. Off — all the movement and light; right for a fast device.</string>
+    <string name="gate_about_quick">On — the app skips «Who is watching?» and opens the profile used last with its portal at once. A profile with a PIN still asks for it. Off — you choose the profile at every start.</string>
+    <string name="gate_about_sleep">The player stops by itself after the chosen time — handy if you fall asleep in front of the TV. It counts from the start of every viewing. Off — it plays until you stop it.</string>
+    <string name="gate_about_parental">Hides categories you pick behind a PIN, so children cannot open them. Set for each profile on its own.</string>
+    <string name="gate_about_sync">Reloads the playlist right now: the channels, the guide, films and series — everything or only a part. Use it when the provider changed something or channels are missing.</string>
+    <string name="gate_about_daily">Once a day the player refreshes by itself, in the background. Choose what: channels and guide, only one of them, ask first, or never. Never — refresh by hand with the line above.</string>
+    <string name="gate_about_hour">The hour from which the daily refresh may start. Pick a time when nobody is watching. If the device was off, it refreshes once you turn it on.</string>
+    <string name="gate_about_guide_source">Where the programme listings come from: the provider itself or the additional sources. Change it if channels have no programme or it is wrong.</string>
+    <string name="gate_about_ahead">How many days ahead the guide is loaded. More days — you see further, but loading takes longer and more memory is used. For a weak box 1–3 days are enough.</string>
+    <string name="gate_about_past">How many past days of the guide are kept. They are needed for the archive: from there you pick a programme already shown. Fewer days — less memory.</string>
+    <string name="gate_theme_default">Default (%1$s)</string>
 </resources>

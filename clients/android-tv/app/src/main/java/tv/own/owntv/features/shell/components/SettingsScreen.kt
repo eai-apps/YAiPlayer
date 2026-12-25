@@ -616,8 +616,8 @@ fun SettingsScreen(
         RootRow(
             "channel_fog", if (shellModes.fog) TileTone.PRIMARY else TileTone.SECONDARY, OwnTVIcon.LIVE_TV,
             title = stringResource(app.yai.shells.vizo.R.string.shell_fog),
-            chip = stringResource(if (shellModes.fog) app.yai.shells.vizo.R.string.shell_on else app.yai.shells.vizo.R.string.shell_off),
-            onClick = shellModes::toggleFog,
+            chip = stringResource(shellModes.fogLabel),
+            onClick = shellModes::nextFog,
         ),
         RootRow(
             "theme", TileTone.PRIMARY, OwnTVIcon.THEME,

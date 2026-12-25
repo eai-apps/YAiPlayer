@@ -20,7 +20,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.yai.shells.vizo.LocalShellModes
+import app.yai.shells.vizo.FogMode
+import app.yai.shells.vizo.R as VizoR
 import app.yai.shells.vizo.ShellMode
+import app.yai.shells.vizo.VizoIcon
+import app.yai.shells.vizo.VizoSetting
+import app.yai.shells.vizo.VizoSettingGroup
+import app.yai.shells.vizo.VizoSettingsPage
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -35,18 +41,12 @@ import tv.own.owntv.extras.portal.PortalResyncSheet
 import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.mobile.ui.screens.settings.SettingsChoice
 import tv.own.owntv.mobile.ui.screens.settings.SettingsChoiceSheet
-import tv.own.owntv.mobile.ui.screens.settings.SettingsPage
 import tv.own.owntv.mobile.ui.screens.settings.SettingsParentalPage
-import tv.own.owntv.mobile.ui.screens.settings.SettingsSectionLabel
-import tv.own.owntv.mobile.ui.screens.settings.settingsGroup
 import tv.own.owntv.mobile.ui.shell.LightModeSheet
 import tv.own.owntv.mobile.ui.shell.OnOffSheet
 import tv.own.owntv.mobile.ui.shell.ShellViewModel
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.StageButton
-import tv.own.owntv.mobile.ui.stage.StageChevron
-import tv.own.owntv.mobile.ui.stage.StageRowValue
-import tv.own.owntv.mobile.ui.stage.StageSettingRow
 import tv.own.owntv.mobile.ui.stage.stageBackground
 import tv.own.owntv.mobile.ui.stage.stageText
 import tv.own.owntv.player.SleepTimer
@@ -55,7 +55,7 @@ private enum class GateItem { THEME, PROFILE_THEMES, PROFILE_THEME, FOG, LIGHT, 
 
 /** «Настройки» of the main menu on the phone (owner 25.12, п.285–297): the television's rows, as sheets. */
 @Composable
-internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?, onBack: () -> Unit) {
+internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?, guestId: Long, onBack: () -> Unit) {
     var parentalFor by remember { mutableStateOf<ProfileEntity?>(null) }
     parentalFor?.let { p ->
         // Registered before the page: leaving its PIN goes through the same Back.
@@ -87,61 +87,64 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
     val on = stringResource(R.string.common_on)
     val off = stringResource(R.string.common_off)
 
-    @Composable fun row(item: GateItem, icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, value: String?, selected: Boolean = false) =
-        StageSettingRow(title = text, icon = icon, current = selected, onClick = { open = item }) { StageRowValue(value.orEmpty(), StageChevron.DOWN) }
+    fun row(item: GateItem, icon: VizoIcon, text: String, value: String?, about: String, selected: Boolean = false) =
+        VizoSetting(item.name, icon, text, value, about, selected) { open = item }
 
-    Page(stringResource(R.string.gate_settings), current?.let { stringResource(R.string.gate_settings_hint, it.name) }, onBack) {
-        SettingsPage {
-            settingsGroup("look") {
-                SettingsSectionLabel(stringResource(R.string.gate_group_look))
-                row(GateItem.THEME, MobileIcons.Palette, stringResource(app.yai.shells.vizo.R.string.shell_appearance), stringResource(modes.general.title), selected = true)
-                row(GateItem.PROFILE_THEMES, MobileIcons.Person, stringResource(R.string.gate_theme_profiles),
-                    profiles.count { it.id in modes.ownThemes }.takeIf { it > 0 }?.let { stringResource(R.string.gate_theme_own_count, it) })
-                row(GateItem.FOG, MobileIcons.Layers, stringResource(R.string.gate_fog), if (modes.fog) on else off)
-                row(GateItem.LIGHT, MobileIcons.AutoAwesome, stringResource(R.string.light_mode_title), if (light) on else off)
-            }
-            settingsGroup("start") {
-                SettingsSectionLabel(stringResource(R.string.gate_group_start))
-                row(GateItem.QUICK, MobileIcons.PlayCircle, stringResource(R.string.quick_start_title), if (quickStart) on else off)
-                row(GateItem.SLEEP, MobileIcons.Bedtime, stringResource(R.string.gate_sleep), if (sleep > 0) stringResource(R.string.player_duration_minutes, sleep) else off)
-                row(GateItem.PARENTAL, MobileIcons.Lock, stringResource(R.string.parental_title), null)
-            }
-            settingsGroup("refresh") {
-                SettingsSectionLabel(stringResource(R.string.gate_group_refresh))
-                row(GateItem.SYNC, MobileIcons.Refresh, stringResource(R.string.gate_sync), source?.name?.take(14) ?: "—")
-                row(GateItem.DAILY, MobileIcons.CalendarMonth, stringResource(R.string.daily_refresh_title), stringResource(daily.label))
-                row(GateItem.HOUR, MobileIcons.Schedule, stringResource(R.string.daily_hour_title), stringResource(R.string.daily_hour_value, hour))
-                row(GateItem.GUIDE_SOURCE, MobileIcons.Guide, stringResource(R.string.gate_guide_source), null)
-                row(GateItem.AHEAD, MobileIcons.Guide, stringResource(R.string.gate_guide_ahead), pluralStringResource(R.plurals.settings_epg_guide_days_value, ahead, ahead))
-                row(GateItem.PAST, MobileIcons.History, stringResource(R.string.gate_guide_past), stringResource(pastLabel(past)))
-            }
-        }
-    }
+    val groups = listOf(
+        VizoSettingGroup(stringResource(R.string.gate_group_look), listOf(
+            // The accent: this is the line people come here for (п.294).
+            row(GateItem.THEME, VizoIcon.PALETTE, stringResource(VizoR.string.shell_appearance), stringResource(modes.general.title), stringResource(R.string.gate_about_theme), selected = true),
+            row(GateItem.PROFILE_THEMES, VizoIcon.USER, stringResource(R.string.gate_theme_profiles),
+                profiles.count { it.id in modes.ownThemes }.takeIf { it > 0 }?.let { stringResource(R.string.gate_theme_own_count, it) }, stringResource(R.string.gate_about_profile_themes)),
+            row(GateItem.FOG, VizoIcon.FOG, stringResource(R.string.gate_fog), stringResource(modes.fogLabel), stringResource(R.string.gate_about_fog)),
+            row(GateItem.LIGHT, VizoIcon.BOLT, stringResource(R.string.light_mode_title), if (light) on else off, stringResource(R.string.gate_about_light)),
+        )),
+        VizoSettingGroup(stringResource(R.string.gate_group_start), listOf(
+            row(GateItem.QUICK, VizoIcon.PLAY, stringResource(R.string.quick_start_title), if (quickStart) on else off, stringResource(R.string.gate_about_quick)),
+            row(GateItem.SLEEP, VizoIcon.MOON, stringResource(R.string.gate_sleep), if (sleep > 0) stringResource(R.string.player_duration_minutes, sleep) else off, stringResource(R.string.gate_about_sleep)),
+            row(GateItem.PARENTAL, VizoIcon.LOCK, stringResource(R.string.parental_title), null, stringResource(R.string.gate_about_parental)),
+        )),
+        VizoSettingGroup(stringResource(R.string.gate_group_refresh), listOf(
+            row(GateItem.SYNC, VizoIcon.SYNC, stringResource(R.string.gate_sync), source?.name?.take(24) ?: "—", stringResource(R.string.gate_about_sync)),
+            row(GateItem.DAILY, VizoIcon.UPDATE, stringResource(R.string.daily_refresh_title), stringResource(daily.label), stringResource(R.string.gate_about_daily)),
+            row(GateItem.HOUR, VizoIcon.CLOCK, stringResource(R.string.daily_hour_title), stringResource(R.string.daily_hour_value, hour), stringResource(R.string.gate_about_hour)),
+            row(GateItem.GUIDE_SOURCE, VizoIcon.GUIDE, stringResource(R.string.gate_guide_source), null, stringResource(R.string.gate_about_guide_source)),
+            row(GateItem.AHEAD, VizoIcon.STEP_FORWARD, stringResource(R.string.gate_guide_ahead), pluralStringResource(R.plurals.settings_epg_guide_days_value, ahead, ahead), stringResource(R.string.gate_about_ahead)),
+            row(GateItem.PAST, VizoIcon.REWIND, stringResource(R.string.gate_guide_past), stringResource(pastLabel(past)), stringResource(R.string.gate_about_past)),
+        )),
+    )
+    VizoSettingsPage(
+        modifier = Modifier.statusBarsPadding(),
+        title = stringResource(R.string.gate_settings), hint = current?.let { stringResource(R.string.gate_settings_hint, it.name) }, groups = groups,
+        palette = tv.own.owntv.mobile.ui.nav.mobileVizoPalette(), television = false, backLabel = stringResource(R.string.common_back),
+        changeHint = stringResource(VizoR.string.vizo_settings_change), onBack = onBack,
+    )
 
     val close = { open = null }
     val themes = ShellMode.entries.filter { it in modes.available }.map { SettingsChoice<ShellMode?>(it, stringResource(it.title)) }
     when (open) {
         null -> Unit
         GateItem.THEME -> SettingsChoiceSheet(
-            title = stringResource(app.yai.shells.vizo.R.string.shell_appearance), choices = themes, selected = modes.general,
+            title = stringResource(VizoR.string.shell_appearance), choices = themes, selected = modes.general,
             onSelect = { it?.let(modes::pickGeneral) }, onDismiss = close,
         )
         GateItem.PROFILE_THEMES -> SettingsChoiceSheet(
             title = stringResource(R.string.gate_theme_profiles), description = stringResource(R.string.gate_theme_profiles_hint),
-            choices = profiles.map { SettingsChoice<ProfileEntity?>(it, it.name, stringResource((modes.ownThemes[it.id] ?: modes.general).title)) }, selected = null,
+            choices = profiles.map { SettingsChoice<ProfileEntity?>(it, it.name, stringResource(modes.themeOf(it.id, it.id == guestId).title)) }, selected = null,
             // The sheet closes itself after a choice, so the next one opens from its closing.
             onSelect = { target = it }, onDismiss = { open = if (target != null) GateItem.PROFILE_THEME else null },
         )
         GateItem.PROFILE_THEME -> target?.let { p ->
             SettingsChoiceSheet(
                 title = p.name,
-                choices = listOf(SettingsChoice<ShellMode?>(null, stringResource(R.string.gate_theme_as_general, stringResource(modes.general.title)))) + themes,
+                choices = listOf(SettingsChoice<ShellMode?>(null, if (p.id == guestId) stringResource(R.string.gate_theme_default, stringResource(ShellMode.VIZO.title))
+                    else stringResource(R.string.gate_theme_as_general, stringResource(modes.general.title)))) + themes,
                 selected = modes.ownThemes[p.id], onSelect = { modes.pickForProfile(p.id, it) }, onDismiss = { target = null; open = null },
             )
         }
-        GateItem.FOG -> OnOffSheet(
-            title = stringResource(R.string.gate_fog), description = stringResource(R.string.gate_fog_hint), enabled = modes.fog,
-            onSet = { if (it != modes.fog) modes.toggleFog() }, onDismiss = close,
+        GateItem.FOG -> SettingsChoiceSheet(
+            title = stringResource(R.string.gate_fog), description = stringResource(R.string.gate_about_fog),
+            choices = FogMode.entries.map { SettingsChoice(it, stringResource(it.title)) }, selected = modes.fogMode, onSelect = modes::pickFog, onDismiss = close,
         )
         GateItem.LIGHT -> LightModeSheet(enabled = light, onSet = { v -> scope.launch { settings.setLightModeEnabled(v) } }, onDismiss = close)
         GateItem.QUICK -> OnOffSheet(

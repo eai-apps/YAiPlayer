@@ -181,7 +181,7 @@ fun SyncStatusPill(modifier: Modifier = Modifier) {
                 OwnTVSpinner(sizeDp = 12)
                 Text(
                     line.text(),
-                    style = stageText(14, 600),
+                    style = stageText(17, 600),
                     color = StageColors.ItemText,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -191,7 +191,7 @@ fun SyncStatusPill(modifier: Modifier = Modifier) {
         if (hidden > 0) {
             Text(
                 pluralStringResource(R.plurals.sync_status_more, hidden, hidden),
-                style = stageText(14, 600),
+                style = stageText(17, 600),
                 color = StageColors.ItemText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -200,7 +200,7 @@ fun SyncStatusPill(modifier: Modifier = Modifier) {
         currentCompleted?.takeIf { idleNotes }?.let { completed ->
             Text(
                 completedLine(completed, online = connectivity.isOnlineNow()),
-                style = stageText(14, 600),
+                style = stageText(17, 600),
                 color = StageColors.ItemText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -209,7 +209,7 @@ fun SyncStatusPill(modifier: Modifier = Modifier) {
         if (sportsFailed) {
             Text(
                 stringResource(R.string.sports_rebuild_failed),
-                style = stageText(14, 600),
+                style = stageText(17, 600),
                 color = StageColors.ItemText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -218,14 +218,14 @@ fun SyncStatusPill(modifier: Modifier = Modifier) {
         currentTrendingCompleted?.takeIf { idleNotes }?.let { completed ->
             Text(
                 trendingCompletedLine(completed),
-                style = stageText(14, 600),
+                style = stageText(17, 600),
                 color = StageColors.ItemText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 trendingCompletedDetailLine(completed),
-                style = stageText(14, 600),
+                style = stageText(17, 600),
                 color = StageColors.ItemText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -469,7 +469,7 @@ fun SyncHeavyNotice(modifier: Modifier = Modifier) {
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier
-            .padding(top = 72.mpx)
+            .padding(top = 10.mpx)
             .widthIn(max = 900.mpx)
             .stageGlass(radius = 28.mpx, overContent = true)
             .padding(horizontal = 28.mpx, vertical = 14.mpx),

@@ -152,6 +152,8 @@ fun MateHome(
                 section(ShellR.string.vizo_search, VizoIcon.SEARCH) { onAction(MateAction.SEARCH) }
                 section(R.string.mate_library, VizoIcon.FILM, selected = shown == MatePage.LIBRARY) { open(MatePage.LIBRARY) }
             }
+            // Owner 25.12 (п.305): the radio beside the sections, as in Classic's side menu — with or without a playlist.
+            if (MateAction.RADIO in available) section(ShellR.string.vizo_radio, VizoIcon.RADIO) { onAction(MateAction.RADIO) }
             section(ShellR.string.vizo_settings, VizoIcon.SETTINGS, selected = page == MatePage.SETTINGS) { open(MatePage.SETTINGS) }
         }
         Column(
@@ -180,7 +182,6 @@ fun MateHome(
                         add(Item(ShellR.string.vizo_archive, VizoIcon.REWIND, MateAction.ARCHIVE))
                         add(Item(R.string.mate_movies, VizoIcon.FILM, MateAction.MOVIES))
                         add(Item(R.string.mate_series, VizoIcon.SERIES, MateAction.SERIES))
-                        add(Item(ShellR.string.vizo_radio, VizoIcon.RADIO, MateAction.RADIO))
                         add(Item(ShellR.string.vizo_sport, VizoIcon.SPORT, MateAction.SPORTS))
                         add(Item(R.string.mate_downloads, VizoIcon.DOWNLOAD, MateAction.DOWNLOADS))
                     }.filter { it.action !in OPTIONAL || it.action in available }
@@ -216,7 +217,7 @@ fun MateHome(
                         }
                         row(ShellR.string.shell_appearance, VizoIcon.PALETTE, text = "Mate") { onAction(MateAction.APPEARANCE) }
                         row(ShellR.string.shell_frames, VizoIcon.FRAME, value = if (modes.frames) ShellR.string.shell_on else ShellR.string.shell_off, onClick = modes::toggleFrames)
-                        row(ShellR.string.shell_fog, VizoIcon.TV, value = if (modes.fog) ShellR.string.shell_on else ShellR.string.shell_off, onClick = modes::toggleFog)
+                        row(ShellR.string.shell_fog, VizoIcon.TV, value = modes.fogLabel, onClick = modes::nextFog)
                         row(ShellR.string.vizo_playlists, VizoIcon.PLAYLIST) { onAction(MateAction.PLAYLISTS) }
                         row(ShellR.string.vizo_add, VizoIcon.PLUS, onClick = ::openSources)
                         row(ShellR.string.vizo_epg, VizoIcon.GUIDE) { onAction(MateAction.GUIDE_SOURCES) }
@@ -255,5 +256,5 @@ fun ShellModes.openMateSettings() {
 }
 
 /** Sections a build or profile may not have. */
-private val OPTIONAL = setOf(MateAction.MOVIES, MateAction.SERIES, MateAction.RADIO, MateAction.SPORTS, MateAction.DOWNLOADS, MateAction.FAVORITES)
+private val OPTIONAL = setOf(MateAction.MOVIES, MateAction.SERIES, MateAction.SPORTS, MateAction.DOWNLOADS, MateAction.FAVORITES)
 private const val FOCUS_TRIES = 6
