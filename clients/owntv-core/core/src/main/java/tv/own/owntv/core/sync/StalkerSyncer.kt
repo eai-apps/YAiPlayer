@@ -563,7 +563,7 @@ internal class StalkerSyncer(
             val film = c.remoteId!!.removePrefix(MOVED_SHOWS)
             film !in found && (films == null || !films.complete || film in films.skipped) && (counts[c.id] ?: 0) > 0
         }.associateBy { it.remoteId!! }
-        Log.i(TAG, "SERIES beside films sourceId=${s.id} filmCategories=${found.size} shows=${found.values.sumOf { it.size }} kept=${kept.size}")
+        Log.i(TAG, "SERIES beside films sourceId=${s.id} filmCategories=${found.size} kept=${kept.size}")
         syncSeries(
             s, progress, stats, creds, budget,
             fetchCategories = { session ->

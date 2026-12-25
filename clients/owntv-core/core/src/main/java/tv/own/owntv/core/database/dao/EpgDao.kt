@@ -34,7 +34,8 @@ interface EpgDao {
     suspend fun guideEnds(keys: List<String>): List<Long>
 
     /** What each guide holds of one guide id: its first start and last stop. */
-    @Query("SELECT sourceId, MIN(startMs) AS startMs, MAX(stopMs) AS stopMs FROM epg_programmes WHERE epgChannelId = :epgChannelId GROUP BY sourceId")
+    @Query("SELECT sourceId, MIN(startMs) AS startMs, MAX(stopMs) AS stopMs FROM epg_programmes " +
+        "WHERE epgChannelId = :epgChannelId GROUP BY sourceId")
     suspend fun guideSpans(epgChannelId: String): List<EpgGuideSpan>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

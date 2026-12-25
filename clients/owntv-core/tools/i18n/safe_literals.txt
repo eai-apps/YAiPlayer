@@ -1437,6 +1437,7 @@
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/CatalogBackfillDao.kt	UPDATE catalog_backfill SET nextPage = :nextPage WHERE sourceId = :sourceId
 2	json	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	AND NOT EXISTS (SELECT 1 FROM movies WHERE movies.categoryId = categories.id)
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	DELETE FROM categories WHERE sourceId = :sourceId AND mediaType = 'MOVIE'
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	DELETE FROM categories WHERE sourceId = :sourceId AND mediaType = 'MOVIE' AND remoteId IN (:remoteIds)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	DELETE FROM categories WHERE sourceId = :sourceId AND mediaType = :type
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	DELETE FROM categories WHERE sourceId = :sourceId AND mediaType = :type AND remoteId IN (:remoteIds)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	JOIN sources ON sources.id = categories.sourceId
@@ -1691,7 +1692,9 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT id, epgChannelId, startMs, contentHash FROM epg_programmes WHERE sourceId = :sourceId AND epgChannelId = :epgChannelId
 1	json	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT id, epgChannelId, startMs, stopMs, title, categories, sourceId FROM epg_programmes
 3	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT id, sourceId, epgChannelId, startMs, stopMs, title, NULL AS description, 0 AS contentHash,
+1	json	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT sourceId, MIN(startMs) AS startMs, MAX(stopMs) AS stopMs FROM epg_programmes
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT startMs FROM epg_programmes WHERE sourceId = :sourceId ORDER BY startMs LIMIT 1
+1	json	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	WHERE epgChannelId = :epgChannelId GROUP BY sourceId
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	WHERE startMs >= :from AND startMs < :to AND +stopMs > :minStop LIMIT :limit
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	categories, year, rating, lengthMin, episode
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/FavoriteDao.kt	(:type = 'LIVE' AND itemId NOT IN (SELECT id FROM channels)) OR
@@ -5879,6 +5882,7 @@
 1	json	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	MOVIES moved-show category cleanup failed sourceId=${s.id}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	MOVIES show-only categories removed sourceId=${s.id} count=$it
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	MOVIES show-only category cleanup failed sourceId=${s.id}
+1	json	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	SERIES beside films sourceId=${s.id} filmCategories=${found.size} kept=${kept.size}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	SERIES from film catalogue sourceId=${s.id} categories=${films.elsewhere.size} shows=${films.elsewhere.values.sumOf { it.size }} filmWalkComplete=${films.complete}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	SERIES no series categories sourceId=${s.id} — shows come from the film catalogue
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	SERIES no series section sourceId=${s.id} (${e.message}) — shows come from the film catalogue
