@@ -55,6 +55,12 @@ import tv.own.owntv.mobile.ui.theme.MobileTheme
 @OptIn(ExperimentalCoroutinesApi::class)
 open class MainActivity : FragmentActivity() {
 
+    /** Every touch, a drag included: the guide's writes wait while the lists are being moved (п.336). */
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        tv.own.owntv.core.util.UserActivity.touched()
+        return super.dispatchTouchEvent(event)
+    }
+
     private val tuner: LiveTuner by inject()
     private val pip: PipController by inject()
     private val cast: CastController by inject()

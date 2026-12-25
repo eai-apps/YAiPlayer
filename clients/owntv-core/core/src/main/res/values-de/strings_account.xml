@@ -83,6 +83,6 @@
     <string name="playlist_keep_only">Nur diese im Profil behalten</string>
     <string name="playlist_leave_profile">Aus diesem Profil entfernen</string>
     <string name="playlists_share_title">Playlists aller Profile hinzufügen?</string>
-    <string name="playlists_share_text">Dieses Profil bekommt die Kanäle und Programme aller Playlists des Geräts. Rückgängig: Playlist-Menü → „Nur diese im Profil behalten“.</string>
+    <string name="playlists_share_text">Dieses Profil bekommt alle Playlists des Geräts. Sie werden nicht vermischt: Die aktuelle bleibt sichtbar, umschalten in der Playlist-Liste. Rückgängig: Playlist-Menü → „Nur diese im Profil behalten“.</string>
     <string name="playlists_share_confirm">Alle hinzufügen</string>
 </resources>

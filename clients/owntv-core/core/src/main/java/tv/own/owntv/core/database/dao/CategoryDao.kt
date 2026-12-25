@@ -58,4 +58,10 @@ interface CategoryDao {
             "AND NOT EXISTS (SELECT 1 FROM movies WHERE movies.categoryId = categories.id)",
     )
     suspend fun deleteEmptyMovieCategories(sourceId: Long): Int
+
+    @Query(
+        "DELETE FROM categories WHERE sourceId = :sourceId AND mediaType = 'MOVIE' AND remoteId IN (:remoteIds) " +
+            "AND NOT EXISTS (SELECT 1 FROM movies WHERE movies.categoryId = categories.id)",
+    )
+    suspend fun deleteEmptyMovieCategories(sourceId: Long, remoteIds: List<String>): Int
 }

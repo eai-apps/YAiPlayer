@@ -38,6 +38,14 @@ internal class PortalCeilingStore(private val context: Context) {
         }
     }
 
+    /** Whether the portal's film catalogue was walked whole since shows are kept out of it (owner 25.12, п.334). */
+    suspend fun filmsSplit(sourceId: Long): Boolean = context.portalCeilingStore.data.first()[filmsSplitKey(sourceId)] == 1
+
+    suspend fun setFilmsSplit(sourceId: Long) {
+        if (!filmsSplit(sourceId)) context.portalCeilingStore.edit { it[filmsSplitKey(sourceId)] = 1 }
+    }
+
+    private fun filmsSplitKey(sourceId: Long) = intPreferencesKey("films_split_$sourceId")
     private fun ceilingKey(sourceId: Long) = intPreferencesKey("ceiling_$sourceId")
     private fun cleanRunsKey(sourceId: Long) = intPreferencesKey("clean_runs_$sourceId")
 }

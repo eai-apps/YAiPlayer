@@ -84,6 +84,6 @@
     <string name="playlist_keep_only">Keep only this one in the profile</string>
     <string name="playlist_leave_profile">Remove from this profile</string>
     <string name="playlists_share_title">Add the playlists of all profiles?</string>
-    <string name="playlists_share_text">This profile will get the channels and guides of every playlist on this device. To undo: playlist menu → “Keep only this one in the profile”.</string>
+    <string name="playlists_share_text">This profile will get every playlist on this device. They are not mixed: the one shown now stays, switch in the playlist list. To undo: playlist menu → “Keep only this one in the profile”.</string>
     <string name="playlists_share_confirm">Add all</string>
 </resources>

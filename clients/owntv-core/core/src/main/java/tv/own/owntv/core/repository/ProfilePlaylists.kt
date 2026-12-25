@@ -1,12 +1,20 @@
 // Copyright (C) 2026 YAiPlayer authors. Original code, written for YAiPlayer.
 package tv.own.owntv.core.repository
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 import tv.own.owntv.core.account.AccountService
 import tv.own.owntv.core.database.dao.SourceDao
 import tv.own.owntv.core.database.entity.ProfileSourceCrossRef
 import tv.own.owntv.core.database.entity.SourceEntity
 import tv.own.owntv.core.epg.BuiltinGuideMatcher
+import tv.own.owntv.core.model.SourceType
+import tv.own.owntv.core.settings.SettingsRepository
 
 /** The one playlist chosen in the profile, or all of its own when none is ([SourceDao] order kept). */
 fun List<SourceEntity>.chosenOnly(defaultSourceId: Long): List<SourceEntity> =
@@ -19,6 +27,11 @@ fun List<SourceEntity>.chosenOnly(defaultSourceId: Long): List<SourceEntity> =
 object ProfilePlaylists {
     suspend fun addAll(dao: SourceDao, profileId: Long) {
         if (profileId < 0) return
+        // The profile goes on showing what it showed: the added playlists are there to switch to, not mixed in (п.332).
+        GlobalContext.getOrNull()?.getOrNull<SettingsRepository>()?.let { settings ->
+            val own = dao.observeForProfile(profileId).first()
+            if (own.isNotEmpty() && own.none { it.id == settings.defaultSourceId.first() }) settings.setDefaultSource(own.first().id)
+        }
         dao.allSourceIds().forEach { dao.link(ProfileSourceCrossRef(profileId = profileId, sourceId = it)) }
         changed()
     }
@@ -43,6 +56,35 @@ object ProfilePlaylists {
         runCatching { GlobalContext.getOrNull()?.getOrNull<AccountService>()?.leaveOut(profileId, gone) }
         gone.forEach { dao.unlink(profileId, it) }
         changed()
+    }
+
+    /**
+     * Owner 25.12 (п.332): «плейлист — только его каналы, Сталкер — только свои». A profile with a portal and a playlist
+     * showed both in one list whenever no playlist was chosen in it: at first, and after another profile's choice. Such
+     * a profile now opens on one of them, the last one shown there or the first. «All playlists» picked by hand stays.
+     */
+    fun keepApart(scope: CoroutineScope, settings: SettingsRepository, dao: SourceDao) {
+        scope.launch {
+            runCatching { settings.forgetOldAllPlaylistsOnce() }
+            settings.activeProfileId.collectLatest { profile ->
+                if (profile < 0) return@collectLatest
+                combine(dao.observeForProfile(profile), settings.chosenSourceId) { own, chosen -> own to chosen }
+                    .distinctUntilChanged()
+                    .collect { (own, chosen) ->
+                        runCatching {
+                            if (chosen != null && own.any { it.id == chosen }) settings.rememberSourceOf(profile, chosen)
+                            else toShow(own.map { it.id to it.type }, chosen, settings.lastSourceOf(profile))?.let { settings.setDefaultSource(it) }
+                        }
+                    }
+            }
+        }
+    }
+
+    /** Which playlist a profile without a choice of its own opens on; null = leave it as it is. */
+    internal fun toShow(own: List<Pair<Long, SourceType>>, chosen: Long?, last: Long?): Long? {
+        if (chosen != null && (chosen <= 0 || own.any { it.first == chosen })) return null
+        if (own.none { it.second == SourceType.STALKER } || own.all { it.second == SourceType.STALKER }) return null
+        return last?.takeIf { id -> own.any { it.first == id } } ?: own.first().first
     }
 
     internal suspend fun changed() {

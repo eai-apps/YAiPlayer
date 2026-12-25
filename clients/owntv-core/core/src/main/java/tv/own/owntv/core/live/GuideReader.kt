@@ -11,6 +11,7 @@ import tv.own.owntv.core.database.entity.ChannelEntity
 import tv.own.owntv.core.database.entity.EpgProgrammeEntity
 import tv.own.owntv.core.epg.EpgShift
 import tv.own.owntv.core.epg.EpgSourceStore
+import tv.own.owntv.core.epg.GuideScope
 
 /** Guide rows are looked up by epg id in chunks, to stay inside SQLite's variable limit. */
 private const val KEY_CHUNK = 400
@@ -84,13 +85,13 @@ class GuideReader(
         val startedAt = SystemClock.elapsedRealtime()
         val epgKey = epgKeyOf(channel, cust)
         val shift = EpgShift.minutesFor(cust, channel, globalShiftMinutes)
-        val stored = when {
+        val stored = GuideScope.current().of(channel, cust, when {
             epgKey == null -> emptyList()
             shift == 0 -> epgDao.programmeSummariesForChannel(epgKey, from, to)
             else -> epgDao
                 .programmeSummariesForChannel(epgKey, EpgShift.toStored(from, shift), EpgShift.toStored(to, shift))
                 .map { EpgShift.apply(it, shift) }
-        }
+        })
         if (stored.isNotEmpty()) {
             return@withContext epgSourceStore.priority().resolve(stored).also { collapsed ->
                 CorePerf.log {
@@ -135,7 +136,7 @@ class GuideReader(
     ): Map<Long, List<EpgProgrammeEntity>> = withContext(Dispatchers.IO) {
         if (channels.isEmpty()) return@withContext emptyMap()
         val keyed = channels.mapNotNull { ch ->
-            epgKeyOf(ch, cust)?.let { key -> Triple(ch.id, key, EpgShift.minutesFor(cust, ch, globalShiftMinutes)) }
+            epgKeyOf(ch, cust)?.let { key -> Triple(ch, key, EpgShift.minutesFor(cust, ch, globalShiftMinutes)) }
         }
         if (keyed.isEmpty()) return@withContext emptyMap()
         val startedAt = SystemClock.elapsedRealtime()
@@ -143,6 +144,7 @@ class GuideReader(
         var rowsRead = 0
         val collected = HashMap<Long, List<EpgProgrammeEntity>>()
         val priority = epgSourceStore.priority()
+        val scope = GuideScope.current()
         for ((shift, group) in keyed.groupBy { it.third }) {
             val rowsByKey = group
                 .map { it.second }.distinct()
@@ -156,9 +158,9 @@ class GuideReader(
                     ).also { rowsRead += it.size }
                 }
                 .groupBy { it.epgChannelId }
-            for ((channelId, epgKey, _) in group) {
-                rowsByKey[epgKey]?.takeIf { it.isNotEmpty() }
-                    ?.let { collected[channelId] = EpgShift.apply(priority.resolve(it), shift) }
+            for ((channel, epgKey, _) in group) {
+                rowsByKey[epgKey]?.let { scope.of(channel, cust, it) }?.takeIf { it.isNotEmpty() }
+                    ?.let { collected[channel.id] = EpgShift.apply(priority.resolve(it), shift) }
             }
         }
         val ordered = LinkedHashMap<Long, List<EpgProgrammeEntity>>(collected.size)

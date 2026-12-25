@@ -189,6 +189,7 @@ class SearchReader(
         val candidates = keys.chunked(KEY_CHUNK).flatMap { channelDao.byEpgKeys(liveSourceIds, it) } +
             matchedTails.chunked(KEY_CHUNK).flatMap { channelDao.byRemoteIdsOrNames(liveSourceIds, it) }
         val globalShift = settings.epgOffsetMinutes.first()
+        val scope = tv.own.owntv.core.epg.GuideScope.current()
         val mapped = candidates
             .distinctBy { it.id }
             .filter { CustomizeKeys.channel(it) !in cust.hiddenItems && (it.categoryId == null || it.categoryId !in hiddenCats) }
@@ -197,7 +198,7 @@ class SearchReader(
                 val key = epgKeyOf(ch, cust) ?: return@flatMap emptyList()
                 val shift = EpgShift.minutesFor(cust, ch, globalShift)
                 val named = cust.itemNames[CustomizeKeys.channel(ch)]?.let { ch.copy(name = it) } ?: ch
-                EpgShift.apply(EpgDedupe.collapse(byKey[key].orEmpty()), shift)
+                EpgShift.apply(EpgDedupe.collapse(scope.of(ch, cust, byKey[key].orEmpty())), shift)
                     .filter { it.stopMs > now && it.startMs < now + PROGRAMME_HORIZON_MS }
                     .map { ProgrammeSearchResult(it, named) }
             }

@@ -83,6 +83,6 @@
     <string name="playlist_keep_only">Оставить в профиле только этот</string>
     <string name="playlist_leave_profile">Убрать из этого профиля</string>
     <string name="playlists_share_title">Добавить плейлисты всех профилей?</string>
-    <string name="playlists_share_text">В этом профиле появятся каналы и телегид всех плейлистов устройства. Вернуть обратно: меню плейлиста → «Оставить в профиле только этот».</string>
+    <string name="playlists_share_text">В этом профиле появятся все плейлисты устройства. Они не смешиваются: останется показан нынешний, переключить можно в списке плейлистов. Вернуть обратно: меню плейлиста → «Оставить в профиле только этот».</string>
     <string name="playlists_share_confirm">Добавить все</string>
 </resources>

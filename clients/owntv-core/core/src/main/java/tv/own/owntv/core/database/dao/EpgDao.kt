@@ -10,6 +10,7 @@ import tv.own.owntv.core.database.entity.EpgChannelEntity
 import tv.own.owntv.core.database.entity.EpgChannelIcon
 import tv.own.owntv.core.database.entity.EpgChannelNameIcon
 import tv.own.owntv.core.database.entity.EpgChannelName
+import tv.own.owntv.core.database.entity.EpgGuideSpan
 import tv.own.owntv.core.database.entity.EpgProgrammeEntity
 import tv.own.owntv.core.database.entity.EpgProgrammeLite
 import tv.own.owntv.core.database.entity.EpgProgrammeText
@@ -31,6 +32,11 @@ interface EpgDao {
      *  not useful, so the caller takes a low percentile of these per-key ends. */
     @Query("SELECT MAX(stopMs) FROM epg_programmes WHERE epgChannelId IN (:keys) GROUP BY epgChannelId")
     suspend fun guideEnds(keys: List<String>): List<Long>
+
+    /** What each guide holds of one guide id: its first start and last stop. */
+    @Query("SELECT sourceId, MIN(startMs) AS startMs, MAX(stopMs) AS stopMs FROM epg_programmes " +
+        "WHERE epgChannelId = :epgChannelId GROUP BY sourceId")
+    suspend fun guideSpans(epgChannelId: String): List<EpgGuideSpan>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertChannels(channels: List<EpgChannelEntity>)
@@ -228,7 +234,7 @@ interface EpgDao {
      * No synopsis — [programmeDescriptions] reads those only for the rows the title did not match.
      */
     @Query(
-        "SELECT id, epgChannelId, startMs, stopMs, title, categories FROM epg_programmes " +
+        "SELECT id, epgChannelId, startMs, stopMs, title, categories, sourceId FROM epg_programmes " +
             "WHERE startMs >= :from AND startMs < :to AND +stopMs > :minStop LIMIT :limit",
     )
     suspend fun sportsProgrammes(from: Long, to: Long, minStop: Long, limit: Int): List<EpgProgrammeLite>

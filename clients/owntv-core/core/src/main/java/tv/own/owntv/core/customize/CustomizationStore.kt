@@ -66,12 +66,12 @@ object CustomizeKeys {
  */
 class EpgMatchResolver(private val matches: Map<String, String>) {
 
-    /** Provider id → guide id, for ids that are unambiguous across every source. */
-    private val byTail: Map<String, String> by lazy { unambiguous { CustomizeKeys.tailOf(it) } }
+    /** Provider id → the stored matches under it, whatever source they were made in. */
+    private val byTail: Map<String, List<Link>> by lazy { grouped { CustomizeKeys.tailOf(it) } }
 
-    /** Normalised tail → guide id. Answers for channels keyed by name because they have no id. */
-    private val byName: Map<String, String> by lazy {
-        unambiguous { EpgMatcher.normalizeForEpg(CustomizeKeys.tailOf(it)) }
+    /** Normalised tail → stored matches. Answers for channels keyed by name because they have no id. */
+    private val byName: Map<String, List<Link>> by lazy {
+        grouped { EpgMatcher.normalizeForEpg(CustomizeKeys.tailOf(it)) }
     }
 
     /** The guide id this channel's stored match points at, or null if it has none. */
@@ -79,26 +79,34 @@ class EpgMatchResolver(private val matches: Map<String, String>) {
         if (matches.isEmpty()) return null
         val key = CustomizeKeys.channel(channel)
         matches[key]?.let { return it }
-        byTail[CustomizeKeys.tailOf(key)]?.let { return it }
-        return byName[EpgMatcher.normalizeForEpg(channel.matchName)]
+        byTail[CustomizeKeys.tailOf(key)]?.agreedFor(channel.sourceId)?.let { return it }
+        return byName[EpgMatcher.normalizeForEpg(channel.matchName)]?.agreedFor(channel.sourceId)
     }
 
-    /** Groups the stored matches by [keyOf], keeping only groups that agree on one guide id. */
-    private inline fun unambiguous(keyOf: (String) -> String): Map<String, String> {
-        val grouped = HashMap<String, String?>(matches.size)
+    private class Link(val sourceId: Long?, val epgId: String)
+
+    /**
+     * The one guide id these matches agree on. Owner 25.12 (п.333): a match of ANOTHER playlist that is still on the
+     * device does not count — playlist and portal both number channels «5», and the portal's 5 took the playlist's
+     * guide. Only what a deleted playlist left behind is carried over, which is what these tiers are for.
+     */
+    private fun List<Link>.agreedFor(sourceId: Long): String? {
+        val live = livePlaylists
+        return filter { it.sourceId == sourceId || (live != null && it.sourceId !in live) }.map { it.epgId }.distinct().singleOrNull()
+    }
+
+    private inline fun grouped(keyOf: (String) -> String): Map<String, List<Link>> {
+        val out = HashMap<String, MutableList<Link>>(matches.size)
         for ((key, epgId) in matches) {
             val group = keyOf(key)
-            if (group.isEmpty()) continue
-            if (group in grouped) {
-                // Seen before: agreeing entries are harmless, disagreeing ones poison the group.
-                if (grouped[group] != epgId) grouped[group] = null
-            } else {
-                grouped[group] = epgId
-            }
+            if (group.isNotEmpty()) out.getOrPut(group) { ArrayList(1) }.add(Link(key.substringBefore(':').toLongOrNull(), epgId))
         }
-        val result = HashMap<String, String>(grouped.size)
-        for ((group, epgId) in grouped) if (epgId != null) result[group] = epgId
-        return result
+        return out
+    }
+
+    companion object {
+        /** Ids of the playlists on the device now; null until they are read. */
+        @Volatile var livePlaylists: Set<Long?>? = null
     }
 }
 
