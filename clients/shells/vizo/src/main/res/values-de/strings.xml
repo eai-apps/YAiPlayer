@@ -88,4 +88,5 @@
     <string name="vizo_radio_clip">Clip auf YouTube</string>
     <string name="vizo_radio_clip_none">YouTube lässt sich auf diesem Gerät nicht öffnen</string>
     <string name="vizo_no_archive">Hier hat kein Sender ein Archiv. Drücken Sie «Nur mit Archiv» noch einmal, um alle Sender zu sehen.</string>
+    <string name="vizo_radio_listen">Hören</string>
 </resources>

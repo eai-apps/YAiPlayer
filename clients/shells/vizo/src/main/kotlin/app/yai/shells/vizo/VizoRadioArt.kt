@@ -112,10 +112,11 @@ internal fun DrawScope.radioMotif(motif: VizoRadioMotif, color: Color, phase: Fl
         }
         VizoRadioMotif.RECEIVER -> {
             // A radio set: the case, the speaker, the dial and the knobs, an aerial with its waves.
-            val wide = r * 2.5f
-            val tall = r * 1.36f
-            val left = centre.x - wide / 2f
-            val top = centre.y - tall * 0.20f
+            // It fits whole into a wide line and into a narrow tile.
+            val wide = minOf(h * 0.78f, w * 0.44f)
+            val tall = wide * 0.55f
+            val left = w * 0.94f - wide
+            val top = h * 0.62f - tall * 0.55f
             val round = CornerRadius(tall * 0.2f)
             drawRoundRect(Color.Black.copy(alpha = 0.34f), Offset(left, top), Size(wide, tall), round)
             drawRoundRect(color, Offset(left, top), Size(wide, tall), round, style = bold)

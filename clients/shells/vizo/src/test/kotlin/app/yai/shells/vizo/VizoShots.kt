@@ -91,7 +91,7 @@ class VizoShots {
         press(Key.DirectionRight, Key.DirectionDown)
         shot("vizo-tv-2-home-moved")
         press(Key.DirectionCenter)
-        assertEquals("Россия", opened.last())
+        assertEquals("Украина", opened.last()) // the radio (п.315) stands after the four own tiles
         assertEquals("tile", modes.liveView) // п.264: channels are tiles unless picked otherwise
         compose.runOnIdle { modes.toggleFrames() }
         shot("vizo-tv-3-home-no-frames")

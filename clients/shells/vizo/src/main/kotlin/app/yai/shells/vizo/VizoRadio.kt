@@ -66,6 +66,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -531,16 +532,16 @@ fun VizoRadioPlayer(
         @Composable fun Buttons() = Row(
             if (television) Modifier.focusGroup() else Modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (television) 16.dp else 12.dp),
         ) {
-            VizoButton(labels.playPause, palette, controls.onToggle, if (focus != null) Modifier.height(58.dp).focusRequester(focus) else Modifier.height(58.dp),
+            VizoButton(stringResource(if (pause) R.string.vizo_pause else R.string.vizo_radio_listen), palette, controls.onToggle, if (focus != null) Modifier.height(58.dp).focusRequester(focus) else Modifier.height(58.dp),
                 accent = true, icon = if (pause) VizoIcon.PAUSE else VizoIcon.PLAY, textSize = if (television) 18 else 16)
             VizoIconButton(VizoIcon.HEART, labels.favorite, palette, controls.onFavorite, selected = item.favorite, expand = television)
             if (television) controls.onClip?.let { VizoButton(labels.clip, palette, it, Modifier.height(58.dp), icon = VizoIcon.CLIP, textSize = 18) }
             VizoIconButton(VizoIcon.STOP, labels.stop, palette, controls.onStop, expand = television)
         }
         if (television) Row(
-            Modifier.fillMaxSize().padding(horizontal = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(46.dp),
+            Modifier.fillMaxSize().padding(horizontal = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(38.dp),
         ) {
-            Cover(290.dp)
+            Cover(270.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Words(centered = false)
                 VizoRadioWaves(palette.accent, neon, item.sounding, animate, levels, Modifier.padding(vertical = 4.dp).fillMaxWidth().height(104.dp))
