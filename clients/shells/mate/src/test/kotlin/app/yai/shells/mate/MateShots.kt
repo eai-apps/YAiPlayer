@@ -99,7 +99,8 @@ class MateShots {
     /** Owner 24.12 (п.248): settings in one press from the channels, and Back returns to the channels. */
     @Test fun settingsFromChannels() {
         show(true)
-        compose.runOnIdle { modes.openMateSettings() }
+        // In Mate itself: Classic has a fog of its own, off by default (п.341).
+        compose.runOnIdle { modes.pickGeneral(app.yai.shells.vizo.ShellMode.MATE); modes.openMateSettings() }
         compose.onNode(hasText("Рамки плиток")).assertExists()
         check(modes.fog) // п.302: on until switched off
         compose.onNode(hasText("Канал в тумане за списком")).performClick()

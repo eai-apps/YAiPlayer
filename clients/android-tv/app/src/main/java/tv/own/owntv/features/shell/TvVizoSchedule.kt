@@ -38,35 +38,51 @@ internal fun TvVizoSchedule(
     hint: String? = null,
 ) {
     val playing by live.nowNext.collectAsStateWithLifecycle()
-    val schedule by produceState(emptyList<EpgProgrammeEntity>(), channel, playing?.now?.startMs) {
-        value = emptyList()
+    // Owner 25.12 (п.337): the near hours first, then everything there is — the archive's days and the days ahead. While
+    // it is read again the old list stays, so the cursor is not thrown out of it when a programme changes.
+    val loaded by produceState(Loaded(channel.id), channel.id, playing?.now?.startMs) {
         val now = System.currentTimeMillis()
-        value = live.pastProgrammes(channel, now - 2 * HOUR, now + 24 * HOUR)
+        if (value.channelId != channel.id || value.programmes.isEmpty()) {
+            value = Loaded(channel.id, live.pastProgrammes(channel, now - 2 * HOUR, now + 24 * HOUR))
+        }
+        val archive = if (channel.catchup) live.catchupProgrammes(channel) else emptyList()
+        val around = live.pastProgrammes(channel, now - 24 * HOUR, now + 72 * HOUR)
+        value = Loaded(channel.id, (archive + around).distinctBy { it.startMs }.sortedBy { it.startMs }, archive.mapTo(HashSet()) { it.id })
     }
-    val archives by produceState(emptySet<Long>(), channel, playing?.now?.startMs) {
-        value = emptySet()
-        if (channel.catchup) value = live.catchupProgrammes(channel).mapTo(mutableSetOf()) { it.id }
-    }
+    val schedule = loaded.takeIf { it.channelId == channel.id }?.programmes.orEmpty()
+    val archives = loaded.archives
+    val fromArchive by live.catchupActive.collectAsStateWithLifecycle()
+    val replayed by live.replayed.collectAsStateWithLifecycle()
+    val replayStart = replayed?.startMs.takeIf { fromArchive }
     val context = LocalContext.current
-    val timeFormat = android.text.format.DateFormat.getTimeFormat(context)
     val clock by rememberClock()
     val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
-    val dayFormat = remember(locale) { java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale) }
-    val today = dayFormat.format(Date(clock))
+    // A week of programmes: their texts are made once, not at every tick of the clock.
+    val texts = remember(schedule, locale) {
+        val timeFormat = android.text.format.DateFormat.getTimeFormat(context)
+        val dayFormat = java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEdMMM"), locale)
+        schedule.map { p ->
+            val start = Date(p.startMs)
+            VizoProgramme(
+                id = p.id, title = p.title,
+                time = context.getString(VizoR.string.vizo_time_range, timeFormat.format(start), timeFormat.format(Date(p.stopMs))),
+                onNow = false, canReplay = false, day = dayFormat.format(start), length = lengthText(context, p.stopMs - p.startMs),
+            )
+        } to dayFormat
+    }
     val todayLabel = stringResource(VizoR.string.vizo_today)
-    val rows = schedule.map { programme ->
-        val startDate = Date(programme.startMs)
-        val day = dayFormat.format(startDate)
-        VizoProgramme(
-            id = programme.id,
-            title = programme.title,
-            time = stringResource(VizoR.string.vizo_time_range, timeFormat.format(startDate), timeFormat.format(Date(programme.stopMs))),
-            onNow = programme.startMs <= clock && programme.stopMs > clock,
-            canReplay = programme.id in archives && programme.stopMs <= clock,
-            progress = (clock - programme.startMs).toFloat() / (programme.stopMs - programme.startMs).coerceAtLeast(1L),
-            day = if (day == today) todayLabel else day,
-            length = lengthText(programme.stopMs - programme.startMs),
-        )
+    val rows = remember(texts, archives, clock, replayStart, todayLabel) {
+        val today = texts.second.format(Date(clock))
+        texts.first.mapIndexed { i, row ->
+            val p = schedule[i]
+            row.copy(
+                onNow = p.startMs <= clock && p.stopMs > clock,
+                canReplay = p.id in archives && p.stopMs <= clock,
+                progress = (clock - p.startMs).toFloat() / (p.stopMs - p.startMs).coerceAtLeast(1L),
+                day = if (row.day == today) todayLabel else row.day,
+                replaying = p.startMs == replayStart,
+            )
+        }
     }
     VizoSchedule(
         channel.name, rows, tvVizoPalette(), onFullScreen,
@@ -80,17 +96,20 @@ internal fun TvVizoSchedule(
         firstFocus = firstFocus,
         onLeave = onLeave,
         hint = hint,
+        onLive = if (fromArchive) live::goToLive else null,
     )
 }
 
+/** What was read for one channel; [archives] are the ids that can be replayed. */
+private class Loaded(val channelId: Long, val programmes: List<EpgProgrammeEntity> = emptyList(), val archives: Set<Long> = emptySet())
+
 /** «1 ч 43 мин». */
-@Composable
-private fun lengthText(ms: Long): String {
+private fun lengthText(context: android.content.Context, ms: Long): String {
     val minutes = ((ms + 30_000L) / 60_000L).toInt().coerceAtLeast(0)
     return when {
-        minutes < 60 -> stringResource(VizoR.string.vizo_len_m, minutes)
-        minutes % 60 == 0 -> stringResource(VizoR.string.vizo_len_h, minutes / 60)
-        else -> stringResource(VizoR.string.vizo_len_hm, minutes / 60, minutes % 60)
+        minutes < 60 -> context.getString(VizoR.string.vizo_len_m, minutes)
+        minutes % 60 == 0 -> context.getString(VizoR.string.vizo_len_h, minutes / 60)
+        else -> context.getString(VizoR.string.vizo_len_hm, minutes / 60, minutes % 60)
     }
 }
 
@@ -124,15 +143,35 @@ internal fun TvVizoPlayer(
     val behind = behindSec()
     val at = clock - (behind ?: 0) * 1000L
     val now = guide?.now?.takeIf { behind == null || at >= it.startMs }
-    val timeFormat = android.text.format.DateFormat.getTimeFormat(LocalContext.current)
-    val state = VizoNowPlaying(
+    val context = LocalContext.current
+    val timeFormat = android.text.format.DateFormat.getTimeFormat(context)
+    val fromArchive by live.catchupActive.collectAsStateWithLifecycle()
+    val replayed by live.replayed.collectAsStateWithLifecycle()
+    val replay = replayed.takeIf { fromArchive }
+    // Where the archive programme stands: read once a second, the player reports it far more often.
+    val seen by produceState(0L, engine, replay) {
+        while (replay != null) { value = engine.position.value; kotlinx.coroutines.delay(1_000) }
+    }
+    val state = if (replay != null) {
+        val length = (replay.stopMs - replay.startMs).coerceAtLeast(1L)
+        VizoNowPlaying(
+            channel = tv.own.owntv.core.live.ProviderTags.parse(channel.name).name,
+            now = replay.title,
+            about = replay.description?.takeIf { it.isNotBlank() },
+            starts = timeFormat.format(Date(replay.startMs)),
+            ends = timeFormat.format(Date(replay.stopMs)),
+            left = stringResource(VizoR.string.vizo_from_archive),
+            progress = seen.toFloat() / length,
+            playing = playing, favorite = favorite, behind = true,
+        )
+    } else VizoNowPlaying(
         channel = tv.own.owntv.core.live.ProviderTags.parse(channel.name).name,
         now = now?.title,
         next = guide?.next?.title.takeIf { now != null },
         about = now?.description?.takeIf { it.isNotBlank() },
         starts = now?.let { timeFormat.format(Date(it.startMs)) }.orEmpty(),
         ends = now?.let { timeFormat.format(Date(it.stopMs)) }.orEmpty(),
-        left = now?.takeIf { it.stopMs > at }?.let { stringResource(VizoR.string.vizo_left, lengthText(it.stopMs - at)) },
+        left = now?.takeIf { it.stopMs > at }?.let { stringResource(VizoR.string.vizo_left, lengthText(context, it.stopMs - at)) },
         progress = now?.let { (at - it.startMs).toFloat() / (it.stopMs - it.startMs).coerceAtLeast(1L) } ?: 0f,
         playing = playing,
         favorite = favorite,

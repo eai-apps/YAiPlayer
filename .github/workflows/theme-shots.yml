@@ -21,14 +21,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
+      # 26.12: Maven Central answered 429 on run after run. By default only the main branch saves what was downloaded,
+      # so every run here fetched it all again; this workflow keeps its own copy.
       - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('clients/shells/*/build.gradle.kts') }}
       - name: Draw and click through the themes
         working-directory: clients/android-tv
         run: |
           chmod +x gradlew
-          for attempt in 1 2; do
+          for attempt in 1 2 3; do
             ./gradlew :vizo:testDebugUnitTest :mate:testDebugUnitTest --continue -Powntv.corePath=${GITHUB_WORKSPACE}/clients/owntv-core --no-daemon --stacktrace && exit 0
-            [ "$attempt" = 1 ] && sleep 60
+            [ "$attempt" != 3 ] && sleep $((attempt * 90))
           done
           exit 1
       - name: Test reports in the log
@@ -54,6 +61,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 25 }
       - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
       - name: Compile
         working-directory: clients/${{ matrix.app }}
         run: |

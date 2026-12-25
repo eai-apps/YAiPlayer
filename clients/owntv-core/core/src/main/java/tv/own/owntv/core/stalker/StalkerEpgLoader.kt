@@ -139,7 +139,10 @@ class StalkerEpgLoader(
         // The request that brought the most guide last time goes first: a portal that counts in hours answered «7» with
         // a few hours of guide, and all of it was read and stored before «168» was asked for, every time.
         val learned = File(cacheDir, "portal_epg_period_${source.id}")
-        val order = periodOrder(runCatching { learned.readText().trim().toIntOrNull() }.getOrNull())
+        // Beside a playing channel only the small first request goes out; the longer ones wait for a quieter refresh.
+        val order = if (tv.own.owntv.core.util.UserActivity.watching()) PERIODS
+            else periodOrder(runCatching { learned.readText().trim().toIntOrNull() }.getOrNull())
+        var bestBytes = 0L
         fun remember(period: Int) { runCatching { learned.writeText(period.toString()) } }
         for (period in order) {
             // Once a request has answered, only one asking for more hours can improve on it. Owner 20.11:
@@ -148,10 +151,23 @@ class StalkerEpgLoader(
             if (best != null) {
                 val askedHours = if (unitIsHours == true) period.toLong() else period * 24L
                 if (askedHours <= bestSpanH) continue
+                // Owner's log 25.12 (п.343): after «7» (10 h of guide) it asked for 168 and 72 hours, and both ran to the
+                // 192 MB limit and were thrown away — 400 MB from the portal while he was trying to open channels, on
+                // every refresh. The first reply tells how much an hour weighs, so a hopeless one is not asked for.
+                val mb = expectedBytes(bestBytes, bestSpanH, askedHours) / 1_000_000
+                if (mb > MAX_LONGER_MB) {
+                    tv.own.owntv.core.util.GuideTrace.add("guide: period=$period not asked, about $mb MB")
+                    continue
+                }
+                if (tv.own.owntv.core.util.UserActivity.watching()) {
+                    tv.own.owntv.core.util.GuideTrace.add("guide: period=$period left for later, a channel is on")
+                    continue
+                }
             }
             val attemptSink = Sink(from, to, onProgress, onBatch)
             try {
-                val programmes = bulk(creds, mac, period, cacheDir, source.id, attemptSink)
+                var bytes = 0L
+                val programmes = bulk(creds, mac, period, cacheDir, source.id, attemptSink) { bytes = it }
                 // A portal that answers 200 with an empty guide has told us the bulk route is useless
                 // here; fall through to the per-channel one rather than storing nothing.
                 if (programmes > 0) {
@@ -161,7 +177,7 @@ class StalkerEpgLoader(
                     tv.own.owntv.core.util.GuideTrace.add("guide: period=$period channels=${attemptSink.channels} programmes=${attemptSink.kept} covers ${spanH}h")
                     val outcome = Outcome(Method.BULK, period, attemptSink.channels, attemptSink.kept)
                     if (unitIsHours == null && period <= 14) unitIsHours = spanH < period * 12L
-                    if (best == null || spanH > bestSpanH) { best = outcome; bestSpanH = spanH }
+                    if (best == null || spanH > bestSpanH) { best = outcome; bestSpanH = spanH; bestBytes = bytes }
                     // `period` is DAYS on some portals and HOURS on others. A reply covering far less than
                     // was asked for says it was read as hours: ask again in hours (the next entries).
                     if (spanH >= wantedSpanHours(period, (to - from) / 3_600_000L)) {
@@ -203,6 +219,7 @@ class StalkerEpgLoader(
      */
     private suspend fun bulk(
         creds: StalkerCredentials, mac: String, periodDays: Int, cacheDir: File, sourceId: Long, sink: Sink,
+        onDownloaded: (bytes: Long) -> Unit,
     ): Int {
         val dest = File(cacheDir, "portal_epg_$sourceId.json")
         try {
@@ -223,6 +240,7 @@ class StalkerEpgLoader(
                     attempt++
                 }
             }
+            onDownloaded(dest.length())
             val before = sink.kept
             client.parseEpgInfoFile(dest) { channelId, entry -> sink.add(channelId, entry) }
             return sink.kept - before
@@ -338,6 +356,12 @@ class StalkerEpgLoader(
 
         /** [PERIODS] with the one that worked last time in front. */
         fun periodOrder(learned: Int?): List<Int> = if (learned in PERIODS) listOf(learned!!) + (PERIODS - learned) else PERIODS
+
+        /** The largest reply worth asking for after the first one, in megabytes. */
+        const val MAX_LONGER_MB = 80L
+
+        /** How much a request for [hours] will weigh, when [bytes] brought [spanHours] of guide. */
+        fun expectedBytes(bytes: Long, spanHours: Long, hours: Long): Long = bytes / spanHours.coerceAtLeast(1L) * hours
 
         /** The hours of guide worth accepting for a request of [period]: half of it, read as days (≤ 14) or hours. */
         fun wantedSpanHours(period: Int, windowHours: Long = Long.MAX_VALUE): Long =

@@ -89,4 +89,6 @@
     <string name="vizo_radio_clip_none">Не вдалося відкрити YouTube на цьому пристрої</string>
     <string name="vizo_no_archive">Тут немає каналів з архівом. Натисніть «Лише з архівом» ще раз, щоб побачити всі канали.</string>
     <string name="vizo_radio_listen">Слухати</string>
+    <string name="vizo_split_hint_archive">▲ — архів · OK — дивитися · ◀ — картинка</string>
+    <string name="vizo_from_archive">З архіву</string>
 </resources>

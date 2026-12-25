@@ -181,6 +181,37 @@ class VizoShots {
 
     @Test fun tvEmpty() { show { Home(true, sources = false) }; shot("vizo-tv-8-empty") }
 
+    /** Owner 25.12 (п.337–338): the archive's days arrive after the near hours; the whole list is paged and replayed. */
+    @Test fun tvScheduleArchive() {
+        val guide = FocusRequester(); val picture = FocusRequester()
+        fun row(i: Int, playing: Long?) = VizoProgramme(i.toLong(), "Передача $i", "$i:00", i == 60, i < 60, day = "День ${i / 24}", replaying = i.toLong() == playing)
+        var from by androidx.compose.runtime.mutableIntStateOf(58)
+        var playing by androidx.compose.runtime.mutableStateOf<Long?>(null)
+        show {
+            Row(Modifier.fillMaxSize()) {
+                VizoPicture(SHOT_PALETTE, picture, { opened += "full" }, {}, { guide.requestFocus() }, Modifier.weight(0.58f).fillMaxHeight())
+                VizoSchedule("Канал", (from..70).map { row(it, playing) }, SHOT_PALETTE, { opened += "full" }, { opened += it; playing = it },
+                    Modifier.weight(0.42f).fillMaxHeight(), guide, onLeave = { picture.requestFocus() },
+                    hint = androidx.compose.ui.res.stringResource(R.string.vizo_split_hint_archive),
+                    onLive = if (playing != null) ({ opened += "live"; playing = null }) else null)
+            }
+        }
+        compose.runOnIdle { guide.requestFocus() }
+        press(Key.DirectionUp)
+        compose.runOnIdle { from = 0 } // the week arrives above the cursor
+        compose.waitForIdle()
+        repeat(40) { press(Key.DirectionUp) }
+        press(Key.DirectionCenter); assertEquals(19L, opened.last())
+        shot("vizo-tv-9-split-archive")
+        press(Key.DirectionCenter); assertEquals("full", opened.last()) // the one playing: full screen
+        press(Key.DirectionLeft, Key.DirectionRight); opened += "-"
+        press(Key.DirectionCenter); assertEquals("full", opened.last()) // back on the same line
+        repeat(41) { press(Key.DirectionDown) }
+        press(Key.DirectionCenter); assertEquals("live", opened.last())
+        repeat(80) { press(Key.DirectionUp) }
+        press(Key.DirectionCenter); assertEquals(0L, opened.last())
+    }
+
     @Test fun tvSchedule() {
         val guide = FocusRequester(); val picture = FocusRequester(); val full = FocusRequester()
         val today = "Сегодня"; val friday = "Пт, 25 дек."
@@ -229,7 +260,7 @@ class VizoShots {
         press(Key.DirectionCenter); assertEquals("full", opened.last())
         press(Key.DirectionUp, Key.DirectionCenter); assertEquals(2L, opened.last())
         press(Key.DirectionLeft, Key.DirectionDown); press(Key.DirectionCenter); assertEquals("full", opened.last())
-        press(Key.DirectionRight, Key.DirectionDown); opened += "-"
+        press(Key.DirectionRight, Key.DirectionDown); press(Key.DirectionDown); opened += "-" // ▶ returns to the line left, not to the one on air
         press(Key.DirectionCenter); assertEquals("-", opened.last()) // a later programme does nothing
     }
 
@@ -472,11 +503,16 @@ class VizoShots {
     @Test fun fogAndGuest() {
         show { Home(true) }
         compose.runOnIdle {
-            check(modes.fog && !modes.fogSoundPicked)
+            // п.341: Classic starts without the fog and keeps a choice of its own; Vizo and Mate start with it.
+            modes.pickGeneral(ShellMode.CLASSIC); check(!modes.fog)
+            modes.pickGeneral(ShellMode.VIZO); check(modes.fog && !modes.fogSoundPicked)
             modes.pickFog(FogMode.SOUND); assertEquals(FogMode.SOUND, modes.fogMode)
             modes.nextFog(); check(!modes.fog)
             modes.nextFog(); assertEquals(FogMode.SILENT, modes.fogMode)
-            modes.pickGeneral(ShellMode.CLASSIC)
+            modes.pickGeneral(ShellMode.CLASSIC); check(!modes.fog)
+            modes.pickFog(FogMode.SILENT); check(modes.fog); modes.pickFog(FogMode.OFF)
+            modes.pickGeneral(ShellMode.MATE); check(modes.fog)
+            modes.pickGeneral(ShellMode.CLASSIC); check(!modes.fog)
             modes.enterProfile(7L, guest = true); assertEquals(ShellMode.VIZO, modes.selected)
             modes.enterProfile(8L); assertEquals(ShellMode.CLASSIC, modes.selected)
             modes.pickForProfile(7L, ShellMode.MATE); modes.enterProfile(7L, guest = true); assertEquals(ShellMode.MATE, modes.selected)

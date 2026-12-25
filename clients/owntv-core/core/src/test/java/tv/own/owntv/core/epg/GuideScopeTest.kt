@@ -77,5 +77,8 @@ class GuideScopeTest {
         assertTrue(UserActivity.waitMs(sinceTouchMs = 100, waitedMs = 0) > 0)
         assertEquals(0L, UserActivity.waitMs(sinceTouchMs = 900, waitedMs = 0))
         assertEquals(0L, UserActivity.waitMs(sinceTouchMs = 100, waitedMs = 3_000))
+        assertTrue(UserActivity.openingWaitMs(leftMs = 2_000, waitedMs = 3_000) > 0) // a channel is opening: longer
+        assertEquals(0L, UserActivity.openingWaitMs(leftMs = 0, waitedMs = 0))
+        assertEquals(0L, UserActivity.openingWaitMs(leftMs = 2_000, waitedMs = 12_000))
     }
 }

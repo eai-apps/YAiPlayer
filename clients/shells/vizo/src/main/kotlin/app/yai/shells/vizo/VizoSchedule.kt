@@ -16,11 +16,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -42,11 +46,15 @@ data class VizoProgramme(
     val day: String? = null,
     /** «1 ч 43 мин», at the right edge. */
     val length: String? = null,
+    /** This one is being watched from the archive now. */
+    val replaying: Boolean = false,
 )
 
 /**
- * The programme beside the picture. [firstFocus] is the programme on air (OK = full screen); a past one with an
- * archive replays; ◀ hands the cursor back to the picture through [onLeave].
+ * The programme beside the picture. [firstFocus] is the line the cursor was on last, else the programme on air (OK =
+ * full screen); a past one with an archive replays beside the list, and OK on it once more is full screen; ◀ hands the
+ * cursor back to the picture through [onLeave]. Owner 25.12 (п.337–338): the whole programme can be paged through, the
+ * days of the archive included — the list may get them later than the rest, so it keeps its place when it grows upwards.
  */
 @Composable
 fun VizoSchedule(
@@ -59,6 +67,8 @@ fun VizoSchedule(
     firstFocus: FocusRequester? = null,
     onLeave: (() -> Unit)? = null,
     hint: String? = null,
+    /** While the archive is on screen: OK on the programme on air goes back to it. */
+    onLive: (() -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
     val frames = LocalShellModes.current.frames
@@ -72,14 +82,21 @@ fun VizoSchedule(
             }
         }
     }
-    LaunchedEffect(programmes.getOrNull(current)?.id) {
-        // One earlier programme stays in view above the one on air.
-        if (current >= 0) listState.scrollToItem((lines.indexOfFirst { it.second == current } - 1).coerceAtLeast(0))
+    var last by remember(channel) { mutableStateOf<Long?>(null) }
+    var inside by remember { mutableStateOf(false) }
+    val lastAt = programmes.indexOfFirst { it.id == last }
+    suspend fun show(at: Int) {
+        // One earlier programme stays in view above it.
+        if (at >= 0) listState.scrollToItem((lines.indexOfFirst { it.second == at } - 1).coerceAtLeast(0))
     }
-    val entry = if (current >= 0) current else 0
+    // The next programme began: the list follows it, unless somebody is paging through it.
+    LaunchedEffect(channel, programmes.getOrNull(current)?.id) { if (!inside) show(current) }
+    LaunchedEffect(programmes.firstOrNull()?.id) { show(if (lastAt >= 0) lastAt else current) }
+    val entry = if (lastAt >= 0) lastAt else if (current >= 0) current else 0
     fun Modifier.entry(): Modifier = if (firstFocus != null) focusRequester(firstFocus) else this
     Column(
         modifier.vizoBackdrop(palette)
+            .onFocusChanged { inside = it.hasFocus }
             .onPreviewKeyEvent {
                 if (onLeave != null && it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft) { onLeave(); true } else false
             }
@@ -107,11 +124,12 @@ fun VizoSchedule(
                     programme, palette, frames,
                     onClick = {
                         when {
+                            programme.replaying -> onFullScreen()
                             programme.canReplay -> onReplay(programme.id)
-                            programme.onNow -> onFullScreen()
+                            programme.onNow -> if (onLive != null) onLive() else onFullScreen()
                         }
                     },
-                    modifier = if (at == entry) Modifier.entry() else Modifier,
+                    modifier = (if (at == entry) Modifier.entry() else Modifier).onFocusChanged { if (it.isFocused) last = programme.id },
                 )
             }
         }
@@ -125,7 +143,7 @@ private fun ProgrammeRow(programme: VizoProgramme, palette: VizoPalette, frames:
     val lit = rememberLit(interaction)
     Row(
         modifier.fillMaxWidth()
-            .vizoGlass(palette, 16.dp, lit = lit, selected = programme.onNow, frame = frames)
+            .vizoGlass(palette, 16.dp, lit = lit, selected = programme.onNow || programme.replaying, frame = frames)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -134,14 +152,15 @@ private fun ProgrammeRow(programme: VizoProgramme, palette: VizoPalette, frames:
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             VizoText(programme.title, palette.text, size = 15, strong = true, font = palette.font)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val time = if (programme.onNow) "${stringResource(R.string.vizo_on_now)} · ${programme.time}" else programme.time
-                VizoText(time, if (programme.onNow) palette.focus else palette.muted, Modifier.weight(1f), size = 13, font = palette.font, maxLines = 1)
+                val state = if (programme.replaying) R.string.vizo_from_archive else if (programme.onNow) R.string.vizo_on_now else null
+                val time = if (state != null) "${stringResource(state)} · ${programme.time}" else programme.time
+                VizoText(time, if (state != null) palette.focus else palette.muted, Modifier.weight(1f), size = 13, font = palette.font, maxLines = 1)
                 if (programme.length != null) VizoText(programme.length, palette.muted, size = 13, font = palette.font, maxLines = 1)
             }
             if (programme.onNow) VizoProgress(programme.progress, palette, Modifier.padding(top = 2.dp))
         }
-        if (programme.canReplay) VizoGlyph(VizoIcon.REWIND, if (lit) palette.text else palette.accent, Modifier.size(20.dp))
-        else if (programme.onNow) VizoGlyph(VizoIcon.PLAY, if (lit) palette.text else palette.accent, Modifier.size(18.dp))
+        if (programme.canReplay && !programme.replaying) VizoGlyph(VizoIcon.REWIND, if (lit) palette.text else palette.accent, Modifier.size(20.dp))
+        else if (programme.onNow || programme.replaying) VizoGlyph(VizoIcon.PLAY, if (lit) palette.text else palette.accent, Modifier.size(18.dp))
     }
 }
 
