@@ -320,15 +320,7 @@ class VizoShots {
         compose.onNodeWithContentDescription("Настройки").performClick()
         shot("vizo-phone-4-settings")
     }
-}
 
-/** A remote, not a finger: in touch mode nothing takes the focus. */
-@Composable
-private fun Remote(content: @Composable () -> Unit) = androidx.compose.runtime.CompositionLocalProvider(
-    androidx.compose.ui.platform.LocalInputModeManager provides object : androidx.compose.ui.input.InputModeManager {
-        override val inputMode = androidx.compose.ui.input.InputMode.Keyboard
-        override fun requestInputMode(inputMode: androidx.compose.ui.input.InputMode) = true
-    
     // --- Radio (п.307–310) and the settings of the main menu (п.298–300) ---
 
     private fun colors(vararg c: Long) = c.map { Color(it) }
@@ -462,4 +454,15 @@ private fun Remote(content: @Composable () -> Unit) = androidx.compose.runtime.C
         compose.onNode(hasText("Сериалы портала")).performClick()
         assertEquals(VizoAction.SERIES, opened.last())
     }
+
 }
+
+/** A remote, not a finger: in touch mode nothing takes the focus. */
+@Composable
+private fun Remote(content: @Composable () -> Unit) = androidx.compose.runtime.CompositionLocalProvider(
+    androidx.compose.ui.platform.LocalInputModeManager provides object : androidx.compose.ui.input.InputModeManager {
+        override val inputMode = androidx.compose.ui.input.InputMode.Keyboard
+        override fun requestInputMode(inputMode: androidx.compose.ui.input.InputMode) = true
+    },
+    content = content,
+)
