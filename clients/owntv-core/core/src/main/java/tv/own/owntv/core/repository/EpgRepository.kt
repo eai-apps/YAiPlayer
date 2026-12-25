@@ -1042,10 +1042,10 @@ class EpgRepository(
         // Owner 20.11: 250 rows a commit meant ~1 000 commits for a reserve guide on a Chromecast — minutes of
         // fixed per-commit cost. 1 000 rows a commit is still short enough for the screens' reads (WAL).
         // Beside a playing channel the guide is written with rests between the portions (п.344).
-        val watch = org.koin.core.context.GlobalContext.getOrNull()?.getOrNull<tv.own.owntv.core.live.WatchSession>()
-        for (part in batch.chunked(WRITE_CHUNK)) {
+        // His log 25.12: 1 000 rows a commit took up to 4.7 s on a Chromecast HD that was opening a channel.
+        for (part in batch.chunked(if (tv.own.owntv.core.util.UserActivity.watching()) WRITE_CHUNK / 4 else WRITE_CHUNK)) {
             tv.own.owntv.core.util.UserActivity.awaitQuiet()
-            if (!watch?.watching?.value.isNullOrEmpty()) kotlinx.coroutines.delay(WATCHING_REST_MS)
+            if (tv.own.owntv.core.util.UserActivity.watching()) kotlinx.coroutines.delay(WATCHING_REST_MS)
             val started = SystemClock.elapsedRealtime()
             db.useWriterConnection { connection ->
                 connection.immediateTransaction {

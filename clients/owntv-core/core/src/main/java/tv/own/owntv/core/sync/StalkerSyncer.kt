@@ -1392,8 +1392,7 @@ internal class StalkerSyncer(
      */
     private suspend fun <T> AdaptivePortalLimiter.page(ask: suspend () -> T): T {
         tv.own.owntv.core.util.UserActivity.awaitQuiet()
-        val watch = org.koin.core.context.GlobalContext.getOrNull()?.getOrNull<tv.own.owntv.core.live.WatchSession>()
-        if (watch?.watching?.value.isNullOrEmpty()) return withPermit(ask)
+        if (!tv.own.owntv.core.util.UserActivity.watching()) return withPermit(ask)
         oneAtATime.lock()
         try {
             tv.own.owntv.core.util.UserActivity.awaitQuiet()

@@ -925,6 +925,7 @@ open class StalkerClient(okHttpClient: OkHttpClient) {
                 response.body.byteStream().use { input ->
                     dest.outputStream().buffered().use { out ->
                         val buffer = ByteArray(DOWNLOAD_BUFFER)
+                        var sinceCheck = 0
                         while (true) {
                             val read = input.read(buffer)
                             if (read < 0) break
@@ -933,6 +934,12 @@ open class StalkerClient(okHttpClient: OkHttpClient) {
                                 throw IOException("Portal guide exceeded $MAX_GUIDE_BYTES bytes")
                             }
                             out.write(buffer, 0, read)
+                            // Every megabyte: a channel being opened takes the line first (owner 25.12, п.343).
+                            sinceCheck += read
+                            if (sinceCheck > 1_000_000) {
+                                sinceCheck = 0
+                                tv.own.owntv.core.util.UserActivity.awaitQuiet()
+                            }
                         }
                     }
                 }

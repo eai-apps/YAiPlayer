@@ -23,6 +23,10 @@ object UserActivity {
 
     fun touched() { lastNs = System.nanoTime() }
 
+    /** Something is on screen in the player: the background goes slowly beside it. */
+    fun watching(): Boolean =
+        !org.koin.core.context.GlobalContext.getOrNull()?.getOrNull<tv.own.owntv.core.live.WatchSession>()?.watching?.value.isNullOrEmpty()
+
     /** A channel is being opened (owner 25.12, п.343: «каналы еле включаются»): the portal and the database are left to it. */
     fun opening() {
         touched()
