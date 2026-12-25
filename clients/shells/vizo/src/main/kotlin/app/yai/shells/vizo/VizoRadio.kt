@@ -119,11 +119,11 @@ private fun Modifier.radioNeon(color: Color, radius: Dp, strength: Float): Modif
             val w = spread.dp.toPx() * (if (strength > 0f) 1f else 0.5f)
             drawRoundRect(
                 color.copy(alpha = alpha * (0.42f + 1.05f * strength).coerceAtMost(1.6f)), Offset(-w / 2f, -w / 2f), Size(size.width + w, size.height + w),
-                CornerRadius(r + w / 2f), Stroke(w),
+                CornerRadius(r + w / 2f), style = Stroke(w),
             )
         }
         drawContent()
-        drawRoundRect(edge, Offset(line / 2f, line / 2f), Size(size.width - line, size.height - line), CornerRadius(r - line / 2f), Stroke(line))
+        drawRoundRect(edge, Offset(line / 2f, line / 2f), Size(size.width - line, size.height - line), CornerRadius(r - line / 2f), style = Stroke(line))
     }
 }
 
