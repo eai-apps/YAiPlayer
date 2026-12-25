@@ -8,9 +8,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +39,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
@@ -246,6 +250,22 @@ private fun ShelfTitle(shelf: VizoRadioShelf, palette: VizoPalette, television: 
     }
 }
 
+/** A television keeps the row under the cursor in the upper part of the page: its title and the next row stay in sight. */
+@OptIn(ExperimentalFoundationApi::class)
+private val UpperSpec = object : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = offset - containerSize * 0.26f
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun UpperRows(television: Boolean, page: @Composable (row: @Composable (@Composable () -> Unit) -> Unit) -> Unit) {
+    val usual = LocalBringIntoViewSpec.current
+    if (!television) page { it() }
+    else CompositionLocalProvider(LocalBringIntoViewSpec provides UpperSpec) {
+        page { row -> CompositionLocalProvider(LocalBringIntoViewSpec provides usual, content = row) }
+    }
+}
+
 /** The key the cursor remembers: the same station may stand on two shelves. */
 fun radioPlace(shelf: VizoRadioShelf, item: VizoRadioItem): String = shelf.key + "/" + item.key
 
@@ -267,7 +287,7 @@ fun VizoRadioShelves(
 ) {
     val first = shelves.firstOrNull { it.items.isNotEmpty() }?.let { radioPlace(it, it.items.first()) }
     val target = place?.takeIf { p -> shelves.any { s -> s.items.any { radioPlace(s, it) == p } } } ?: first
-    LazyColumn(
+    UpperRows(television) { inRow -> LazyColumn(
         modifier.fillMaxSize().then(if (television) Modifier.focusGroup() else Modifier),
         contentPadding = PaddingValues(top = 10.dp, bottom = 34.dp),
         verticalArrangement = Arrangement.spacedBy(if (television) 18.dp else 20.dp),
@@ -275,7 +295,7 @@ fun VizoRadioShelves(
         items(shelves, key = { it.key }) { shelf ->
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 ShelfTitle(shelf, palette, television, Modifier.padding(horizontal = 8.dp))
-                LazyRow(
+                inRow { LazyRow(
                     Modifier.fillMaxWidth().then(if (television) Modifier.focusGroup() else Modifier),
                     // Room for the neon: a row clips whatever is drawn past its edge.
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 11.dp),
@@ -291,10 +311,10 @@ fun VizoRadioShelves(
                             coverHeight(item.kind, television),
                         )
                     }
-                }
+                } }
             }
         }
-    }
+    } }
 }
 
 /** A page of stations or countries: groups with their titles, one under another. */
@@ -316,7 +336,7 @@ fun VizoRadioGroups(
 ) {
     val first = groups.firstOrNull { it.items.isNotEmpty() }?.let { radioPlace(it, it.items.first()) }
     val target = place?.takeIf { p -> groups.any { s -> s.items.any { radioPlace(s, it) == p } } } ?: first
-    LazyVerticalGrid(
+    UpperRows(television) { _ -> LazyVerticalGrid(
         columns = when {
             asList -> GridCells.Fixed(1)
             television -> GridCells.Adaptive(142.dp)
@@ -342,7 +362,7 @@ fun VizoRadioGroups(
                 )
             }
         }
-    }
+    } }
 }
 
 @Composable
