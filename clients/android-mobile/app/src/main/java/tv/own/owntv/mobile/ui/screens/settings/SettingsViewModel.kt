@@ -343,7 +343,7 @@ class SettingsViewModel(
                 stalkerAuth.invalidate(source.id)
                 withContext(NonCancellable) {
                     sourceRepository.deleteSource(source)
-                    if (defaultSourceId.value == source.id) settings.setDefaultSource(-1L)
+                    if (defaultSourceId.value == source.id) settings.clearDefaultSource()
                 }
             } finally {
                 _deletingSourceIds.value = _deletingSourceIds.value - source.id

@@ -14,6 +14,7 @@ import tv.own.owntv.core.database.entity.computeContentHash
 import tv.own.owntv.core.epg.ArchiveGuidePlan
 import tv.own.owntv.core.epg.EpgShift
 import tv.own.owntv.core.epg.EpgSourceStore
+import tv.own.owntv.core.epg.GuideScope
 import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.parser.XtEpgEntry
 import tv.own.owntv.core.parser.XtreamClient
@@ -72,6 +73,8 @@ private const val PORTAL_PAST_DAYS = 7
  * afterwards ([tv.own.owntv.core.epg.GuidePriority]) and would otherwise eat the list.
  */
 private const val UPCOMING_LIMIT = 120
+/** How far back the «Before» programme is looked for. */
+private const val PREVIOUS_LOOKBACK_MS = 24L * 60 * 60 * 1000
 private const val UPCOMING_HORIZON_MS = 24L * 60 * 60 * 1000
 
 /**
@@ -195,7 +198,8 @@ class LiveEpgReader(
                 // block started last. Now is read from the same resolved rows, so it is the
                 // higher-priority feed's programme too.
                 val horizon = at + UPCOMING_HORIZON_MS
-                var rows = epgSourceStore.priority().resolve(epgDao.programmesForChannel(epgKey, at, horizon))
+                val scope = GuideScope.current()
+                var rows = epgSourceStore.priority().resolve(scope.of(ch, cust, epgDao.programmesForChannel(epgKey, at, horizon)))
                 if ((rows.maxOfOrNull { it.stopMs } ?: at) < horizon && sourceDao.getById(ch.sourceId)?.type == SourceType.STALKER) {
                     val supplement = providerEntries(ch, shift).orEmpty().map {
                         EpgProgrammeEntity(id = -it.startMs, sourceId = ch.sourceId, epgChannelId = epgKey,
@@ -208,11 +212,17 @@ class LiveEpgReader(
                 val future = rows.filter { it.startMs > (nowProg?.startMs ?: 0) && it.startMs < horizon }
                 val nextProg = future.firstOrNull()
                 if (nowProg != null || nextProg != null) {
-                    val prevProg = epgDao.previousProgramme(epgKey, nowProg?.startMs ?: at)
+                    val from = nowProg?.startMs ?: at
+                    val prevProg = epgSourceStore.priority()
+                        .resolve(scope.of(ch, cust, epgDao.programmesForChannel(epgKey, from - PREVIOUS_LOOKBACK_MS, from)))
+                        .filter { it.stopMs <= from }.maxByOrNull { it.stopMs }
                     // Days of stored guide — accurate for bulk-guide channels (the short-EPG API path
                     // leaves this null, since its ~8 entries only span a few hours).
-                    val days = runCatching { epgDao.coverageDays(epgKey) }.getOrNull()?.takeIf { it > 0 }
-                    val until = runCatching { epgDao.guideUntil(epgKey) }.getOrNull()?.let { it + shift * 60_000L }
+                    val mayShow = scope.tester(ch, linked = cust.epgMatchResolver.epgIdFor(ch) != null)
+                    val spans = runCatching { epgDao.guideSpans(epgKey) }.getOrDefault(emptyList()).filter { mayShow(it.sourceId) }
+                    val end = spans.maxOfOrNull { it.stopMs }
+                    val days = end?.let { ((it - spans.minOf { s -> s.startMs }) / 86_400_000L).toInt() }?.takeIf { it > 0 }
+                    val until = end?.let { it + shift * 60_000L }
                     fun EpgProgrammeEntity.shifted() = EpgShift.apply(this, shift).toXt()
                     val result = EpgNowNext(nowProg?.shifted(), nextProg?.shifted(), future.drop(1).map { it.shifted() }, previous = prevProg?.shifted(), coverageDays = days, nowDetails = nowProg?.details, guideUntilMs = until)
                     cache[ch.id] = CachedEpg(now, result)
@@ -373,7 +383,7 @@ class LiveEpgReader(
         val channelKeys = channels.mapNotNull { ch ->
             val key = (cust.epgMatchResolver.epgIdFor(ch) ?: ch.epgChannelId)
                 ?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-            if (key != null) Triple(ch.id, key, EpgShift.minutesFor(cust, ch, globalShiftMinutes)) else null
+            if (key != null) Triple(ch, key, EpgShift.minutesFor(cust, ch, globalShiftMinutes)) else null
         }
         if (channelKeys.isEmpty()) return@withContext emptyMap()
         val startedAt = android.os.SystemClock.elapsedRealtime()
@@ -381,6 +391,7 @@ class LiveEpgReader(
         var chunks = 0
         val result = HashMap<Long, XtEpgEntry>()
         val priority = epgSourceStore.priority()
+        val scope = GuideScope.current()
         for ((shift, group) in channelKeys.groupBy { it.third }) {
             val delta = shift * 60_000L
             val at = EpgShift.toStored(now, shift)
@@ -392,11 +403,11 @@ class LiveEpgReader(
                     epgDao.programmeSummariesForChannels(keys, at, at + 1)
                 }
                 .groupBy { it.epgChannelId }
-            for ((channelId, epgKey, _) in group) {
+            for ((channel, epgKey, _) in group) {
                 rowsByKey[epgKey]
-                    ?.let { priority.resolve(it) }
+                    ?.let { priority.resolve(scope.of(channel, cust, it)) }
                     ?.firstOrNull { at in it.startMs until it.stopMs }
-                    ?.let { result[channelId] = XtEpgEntry(it.title, null, it.startMs + delta, it.stopMs + delta) }
+                    ?.let { result[channel.id] = XtEpgEntry(it.title, null, it.startMs + delta, it.stopMs + delta) }
             }
         }
         // Second pass: whatever the preview pane has already resolved for a channel the stored guide
@@ -465,7 +476,7 @@ class LiveEpgReader(
         // instant and move what comes back, or the card would disagree with the archive it describes.
         val shift = EpgShift.minutesFor(cust, ch, globalShiftMinutes)
         val at = EpgShift.toStored(atMs, shift)
-        val rows = epgSourceStore.priority().resolve(epgDao.upcoming(epgKey, at, UPCOMING_LIMIT).first())
+        val rows = epgSourceStore.priority().resolve(GuideScope.current().of(ch, cust, epgDao.upcoming(epgKey, at, UPCOMING_LIMIT).first()))
         val playing = rows.onAirAt(at)
         val then = rows.firstOrNull { it.startMs > (playing?.startMs ?: 0) }
         if (playing == null && then == null) return@withContext null
@@ -529,7 +540,9 @@ class LiveEpgReader(
             if (rows.isEmpty()) return true
             val store = ArchiveGuidePlan.storeId(ch.sourceId)
             val existing = epgDao.programmeSummariesForChannel(epgKey, Long.MIN_VALUE / 2, Long.MAX_VALUE)
-            val others = existing.filter { it.sourceId != store }
+            // Only this channel's own rows: another playlist's guide under the same number must not cut its days.
+            val mayShow = GuideScope.current().tester(ch, linked = !epgKey.equals(ch.epgChannelId?.trim(), ignoreCase = true))
+            val others = existing.filter { it.sourceId != store && mayShow(it.sourceId) }
             val lo = others.minOfOrNull { it.startMs }
             val hi = others.maxOfOrNull { it.stopMs }
             val keep = rows.filter { lo == null || hi == null || it.stopMs <= lo || it.startMs >= hi }
@@ -567,7 +580,7 @@ class LiveEpgReader(
         val epgKey = (cust.epgMatchResolver.epgIdFor(ch) ?: ch.epgChannelId)
             ?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return@withContext emptyList()
         val shift = EpgShift.minutesFor(cust, ch, globalShiftMinutes)
-        val raw = epgDao.programmesForChannel(epgKey, EpgShift.toStored(fromMs, shift), EpgShift.toStored(toMs, shift))
+        val raw = GuideScope.current().of(ch, cust, epgDao.programmesForChannel(epgKey, EpgShift.toStored(fromMs, shift), EpgShift.toStored(toMs, shift)))
         val resolved = epgSourceStore.priority().resolve(raw)
         CorePerf.log {
             val now = System.currentTimeMillis()
@@ -599,7 +612,7 @@ class LiveEpgReader(
         // archive URL built from the picked programme asks for the time it really aired.
         val shift = EpgShift.minutesFor(cust, ch, globalShiftMinutes)
         val at = EpgShift.toStored(now, shift)
-        val raw = epgDao.programmesForChannel(epgKey, at - windowMs, at + 60 * 60 * 1000)
+        val raw = GuideScope.current().of(ch, cust, epgDao.programmesForChannel(epgKey, at - windowMs, at + 60 * 60 * 1000))
         val out = epgSourceStore.priority().resolve(raw)
             .filter { it.startMs <= at }           // already started → catch-up applies
             .sortedByDescending { it.startMs }      // most recent first
@@ -630,7 +643,7 @@ class LiveEpgReader(
         val shift = EpgShift.minutesFor(cust, ch, globalShiftMinutes)
         val from = EpgShift.toStored(afterStopMs, shift)
         val ids = liveSourceIds + epgSourceStore.getAll().map { it.id }
-        epgSourceStore.priority().resolve(epgDao.programmesForChannel(epgKey, from, from + NEXT_PROGRAMME_GAP_CAP_MS))
+        epgSourceStore.priority().resolve(GuideScope.current().of(ch, cust, epgDao.programmesForChannel(epgKey, from, from + NEXT_PROGRAMME_GAP_CAP_MS)))
             // The query keeps anything still running at [from]; the next programme is the one that
             // starts at or after it.
             .firstOrNull { it.startMs >= from }

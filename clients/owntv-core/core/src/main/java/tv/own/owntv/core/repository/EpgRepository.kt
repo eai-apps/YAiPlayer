@@ -749,10 +749,7 @@ class EpgRepository(
                 }
                 if (channels.isNotEmpty()) {
                     val channelsStartedAt = SystemClock.elapsedRealtime()
-                    channels.values.chunked(250).forEach {
-                        epgDao.upsertChannels(it)
-                        kotlinx.coroutines.yield()
-                    }
+                    writeChannels(storeId, channels.values)
                     val channelsMs = SystemClock.elapsedRealtime() - channelsStartedAt
                     writeMs += channelsMs
                     Log.d(
@@ -785,10 +782,7 @@ class EpgRepository(
             }
             if (channels.isNotEmpty()) {
                 val channelsStartedAt = SystemClock.elapsedRealtime()
-                channels.values.chunked(250).forEach {
-                    epgDao.upsertChannels(it)
-                    kotlinx.coroutines.yield()
-                }
+                writeChannels(storeId, channels.values)
                 val channelsMs = SystemClock.elapsedRealtime() - channelsStartedAt
                 writeMs += channelsMs
                 Log.d(
@@ -827,6 +821,7 @@ class EpgRepository(
         pruneMs = SystemClock.elapsedRealtime() - parsedAt
         ensureEpgIndexes() // new/refreshed EPG → make sure the Guide read-index exists (no-op if already there)
         val analyzeStartedAt = SystemClock.elapsedRealtime()
+        tv.own.owntv.core.util.UserActivity.awaitQuiet()
         runCatching { bulkInsertHelper.analyzeTables("epg_programmes", "epg_channels") }
             .onSuccess {
                 Log.d("EpgRepository", "EPG analyze sourceId=$storeId ms=${SystemClock.elapsedRealtime() - analyzeStartedAt}")
@@ -963,7 +958,8 @@ class EpgRepository(
         // A guide channel row per channel we saw, so the EPG matcher and the "guide channels" counts
         // treat a portal guide like any other. The portal's EPG payload carries no display name, so
         // the id doubles as the label — the matcher keys on the id regardless.
-        epgDao.upsertChannels(
+        writeChannels(
+            storeId,
             channels.map {
                 EpgChannelEntity(
                     sourceId = storeId,
@@ -981,6 +977,7 @@ class EpgRepository(
         pruneFinishedProgrammes(now)
         logGuideStorage(now)
         ensureEpgIndexes()
+        tv.own.owntv.core.util.UserActivity.awaitQuiet()
         runCatching { bulkInsertHelper.analyzeTables("epg_programmes", "epg_channels") }
             .onFailure { Log.w("EpgRepository", "Unable to analyze EPG tables", it) }
         onProgress(channels.size, written)
@@ -1045,6 +1042,7 @@ class EpgRepository(
         // Owner 20.11: 250 rows a commit meant ~1 000 commits for a reserve guide on a Chromecast — minutes of
         // fixed per-commit cost. 1 000 rows a commit is still short enough for the screens' reads (WAL).
         for (part in batch.chunked(WRITE_CHUNK)) {
+            tv.own.owntv.core.util.UserActivity.awaitQuiet()
             val started = SystemClock.elapsedRealtime()
             db.useWriterConnection { connection ->
                 connection.immediateTransaction {
@@ -1074,10 +1072,26 @@ class EpgRepository(
         }
     }
 
+    /**
+     * Owner 25.12 (п.335): the guide's channel list was replaced whole on every refresh though it hardly ever changes,
+     * and each portion made every screen rebuild its logo tables. Only new and changed channels are written now.
+     */
+    private suspend fun writeChannels(storeId: Long, channels: Collection<EpgChannelEntity>) {
+        val stored = epgDao.fallbackChannels(storeId).associateBy { it.epgChannelId }
+        changedGuideChannels(stored, channels).chunked(250).forEach {
+            tv.own.owntv.core.util.UserActivity.awaitQuiet()
+            epgDao.upsertChannels(it)
+            kotlinx.coroutines.yield()
+        }
+    }
+
     private suspend fun pruneRemovedProgrammes(sourceId: Long, tracker: ProgrammeHashTracker): Int {
         val startedAt = SystemClock.elapsedRealtime()
         val staleIds = tracker.staleTrackedIds() + tracker.staleUntrackedIds()
-        staleIds.chunked(QUERY_CHUNK).forEach { epgDao.deleteProgrammesByIds(it) }
+        staleIds.chunked(QUERY_CHUNK).forEach {
+            tv.own.owntv.core.util.UserActivity.awaitQuiet()
+            epgDao.deleteProgrammesByIds(it)
+        }
         Log.d("EpgRepository", "EPG programme prune sourceId=$sourceId stale=${staleIds.size} overflowed=${tracker.overflowed} ms=${SystemClock.elapsedRealtime() - startedAt}")
         return staleIds.size
     }
@@ -1374,6 +1388,7 @@ class EpgRepository(
             val store = ArchiveGuidePlan.storeId(channel.sourceId)
             val (own, feeds) = epgDao.programmeSummariesForChannel(key, from, Long.MAX_VALUE)
                 .partition { it.sourceId == store }
+                .let { (own, all) -> own to tv.own.owntv.core.epg.GuideScope.current().of(channel, cust, all) }
             val keep = ArchiveGuidePlan.toStore(
                 listings,
                 guideStartMs = feeds.minOfOrNull { it.startMs },
@@ -1774,3 +1789,10 @@ fun isValidEpgUrl(url: String): Boolean {
         trimmed.startsWith("stalker://", ignoreCase = true) ||
         trimmed.startsWith("owntv-stalker://", ignoreCase = true)
 }
+
+/** Of the [parsed] channels of a guide, those not [stored] yet or stored differently; a changed one keeps its row. */
+internal fun changedGuideChannels(stored: Map<String, EpgChannelEntity>, parsed: Collection<EpgChannelEntity>): List<EpgChannelEntity> =
+    parsed.mapNotNull { new ->
+        val old = stored[new.epgChannelId] ?: return@mapNotNull new
+        new.copy(id = old.id).takeIf { it != old }
+    }

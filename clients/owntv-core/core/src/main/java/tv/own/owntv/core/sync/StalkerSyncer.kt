@@ -74,14 +74,19 @@ internal class StalkerSyncer(
         vodTrace("sync start live=${contentTypes.live} movies=${contentTypes.movies} series=${contentTypes.series} fresh=${s.lastSyncAt == null}")
         withLearnedCeiling(s) { budget ->
             if (contentTypes.live) syncLive(s, progress, stats, creds, budget)
-            val showsInFilms = contentTypes.series && showsInFilmCatalogue(s, creds) == true
+            val section = if (contentTypes.series || contentTypes.movies) showsInFilmCatalogue(s, creds) else null
+            val showsInFilms = section == true
             coroutineScope {
                 if (showsInFilms) {
                     // No series section: the shows are in the film catalogue, flagged `is_series`.
                     // The catalogue is walked once — by the film phase, which hands the shows over —
                     // and only walked for shows alone when films are not being synced.
                     launch {
-                        if (contentTypes.movies) {
+                        if (!contentTypes.series) {
+                            // Films alone: the shows are only left out, the stored ones stay as they are.
+                            val split = VodSplit(keepSeries = false, besideSection = true, showPrefix = "")
+                            guardStep("movies", stats) { syncMovies(s, progress, stats, creds, budget, split) }
+                        } else if (contentTypes.movies) {
                             val split = VodSplit(keepSeries = false)
                             guardStep("movies", stats) { syncMovies(s, progress, stats, creds, budget, split) }
                             guardStep("series", stats) { syncSeriesFromFilms(s, progress, stats, creds, budget, split) }
@@ -91,8 +96,21 @@ internal class StalkerSyncer(
                         }
                     }
                 } else {
-                    if (contentTypes.movies) launch { guardStep("movies", stats) { syncMovies(s, progress, stats, creds, budget) } }
-                    if (contentTypes.series) launch { guardStep("series", stats) { syncSeries(s, progress, stats, creds, budget) } }
+                    // Owner 25.12 (п.334: «сериалы попали в фильмы»): a portal with a series section may keep shows in
+                    // its film catalogue as well, and they were stored as films. The film walk hands them over here too;
+                    // the series phase follows it, so it stores the section and those shows in one pass.
+                    launch {
+                        val split = if (contentTypes.movies) VodSplit(keepSeries = false, besideSection = true) else null
+                        if (split != null) {
+                            split.wholeWalk = !ceilings.filmsSplit(s.id)
+                            guardStep("movies", stats) { syncMovies(s, progress, stats, creds, budget, split) }
+                            if (split.complete || s.lastSyncAt == null) ceilings.setFilmsSplit(s.id)
+                        }
+                        if (contentTypes.series) {
+                            guardStep("series", stats) { syncSeriesBesideFilms(s, progress, stats, creds, budget, split, sure = section == false) }
+                            if (split?.complete == true) dropMovedShowCategories(s)
+                        }
+                    }
                 }
             }
         }
@@ -476,6 +494,7 @@ internal class StalkerSyncer(
             { catId, page -> auth.withAuthRetry(creds) { client.getSeriesPage(it.apiBase, creds.mac, it.token, creds.userAgent, catId, page) } },
         split: VodSplit? = null,
         prune: Boolean = true,
+        keepAsIs: Set<String> = emptySet(),
     ) =
         syncPagedCatalog(
             s, progress, stats, creds, budget,
@@ -486,6 +505,7 @@ internal class StalkerSyncer(
             fetchPage = fetchPage,
             split = split,
             prune = prune,
+            keepAsIs = keepAsIs,
             map = { item, catDbId, order -> showRow(s, item, catDbId, order) },
         )
 
@@ -527,6 +547,56 @@ internal class StalkerSyncer(
         )
     }
 
+    /**
+     * The portal's series section together with the shows its film catalogue holds, under a category of their own per
+     * film category ([MOVED_SHOWS]: the two sections number their categories separately). A film category this pass did
+     * not walk (its count did not change, or films are not being synced) keeps the shows it gave before.
+     */
+    private suspend fun syncSeriesBesideFilms(
+        s: SourceEntity, progress: SyncCounters, stats: SyncStatsCollector, creds: StalkerCredentials,
+        budget: AdaptivePortalLimiter, films: VodSplit?, sure: Boolean,
+    ) {
+        val stored = support.categoriesWithPrefix(s.id, MediaType.SERIES, MOVED_SHOWS)
+        val counts = support.seriesAdapter.countsByCategory?.invoke(s.id).orEmpty()
+        val found = films?.elsewhere.orEmpty()
+        val kept = stored.filter { c ->
+            val film = c.remoteId!!.removePrefix(MOVED_SHOWS)
+            film !in found && (films == null || !films.complete || film in films.skipped) && (counts[c.id] ?: 0) > 0
+        }.associateBy { it.remoteId!! }
+        Log.i(TAG, "SERIES beside films sourceId=${s.id} filmCategories=${found.size} shows=${found.values.sumOf { it.size }} kept=${kept.size}")
+        syncSeries(
+            s, progress, stats, creds, budget,
+            fetchCategories = { session ->
+                val section = client.getSeriesCategories(session.apiBase, creds.mac, session.token, creds.userAgent)
+                val titles = if (found.isEmpty()) emptyMap() else
+                    client.getVodCategories(session.apiBase, creds.mac, session.token, creds.userAgent).associate { it.id to it.title }
+                section + found.keys.mapNotNull { id -> titles[id]?.let { StalkerClient.Genre(MOVED_SHOWS + id, it) } } +
+                    kept.values.map { StalkerClient.Genre(it.remoteId!!, it.name) }
+            },
+            fetchPage = { catId, page ->
+                when {
+                    catId in kept -> StalkerClient.Page(counts[kept.getValue(catId).id] ?: 0, 0, emptyList())
+                    catId.startsWith(MOVED_SHOWS) -> found[catId.removePrefix(MOVED_SHOWS)].orEmpty().let { StalkerClient.Page(it.size, it.size, it) }
+                    else -> {
+                        val got = auth.withAuthRetry(creds) { client.getSeriesPage(it.apiBase, creds.mac, it.token, creds.userAgent, catId, page) }
+                        // A section that comes whole in one answer is stored from it alone, so the shows found
+                        // among the films would be lost: such an answer is not used, the categories are walked.
+                        if (catId == "*" && (found.isNotEmpty() || kept.isNotEmpty())) got.copy(items = emptyList()) else got
+                    }
+                }
+            },
+            prune = sure && films?.complete != false,
+            keepAsIs = kept.keys,
+        )
+    }
+
+    /** Film categories whose shows all moved to Series and that hold no film leave Movies. */
+    private suspend fun dropMovedShowCategories(s: SourceEntity) {
+        runCatching {
+            support.deleteEmptyFilmCategories(s.id, support.categoriesWithPrefix(s.id, MediaType.SERIES, MOVED_SHOWS).map { it.remoteId!!.removePrefix(MOVED_SHOWS) })
+        }.onFailure { Log.w(TAG, "MOVIES moved-show category cleanup failed sourceId=${s.id}", it) }
+    }
+
     /** Films are not synced but shows are, and the shows live in the film catalogue: walk it for them alone. */
     private suspend fun syncSeriesInFilms(
         s: SourceEntity, progress: SyncCounters, stats: SyncStatsCollector, creds: StalkerCredentials, budget: AdaptivePortalLimiter,
@@ -547,7 +617,21 @@ internal class StalkerSyncer(
      * that failed): the background drain splits them the same way ([ShowsAmongFilms]). The
      * shows-only walk defers none — that drain only finishes films.
      */
-    internal class VodSplit(val keepSeries: Boolean) {
+    internal class VodSplit(
+        val keepSeries: Boolean,
+        /** The portal has a series section too: categories may be skipped, as in a walk without a split. */
+        val besideSection: Boolean = false,
+        /** What the Series category of the shows found in a film category has before the film category's id. */
+        val showPrefix: String = MOVED_SHOWS,
+    ) {
+        /** Every category is walked whatever its count says: the first time, to find the shows stored as films. */
+        var wholeWalk = false
+
+        /** Film categories (portal ids) this walk left as they are. */
+        val skipped = HashSet<String>()
+
+        val maySkip: Boolean get() = besideSection && !wholeWalk
+
         val elsewhere = LinkedHashMap<String, MutableList<StalkerClient.VodItem>>()
 
         /** Set by the walk: every page arrived, so what [elsewhere] lacks is really gone. */
@@ -580,6 +664,8 @@ internal class StalkerSyncer(
         split: VodSplit? = null,
         /** False when this pass cannot know what is gone (see [syncSeriesFromFilms]). */
         prune: Boolean = true,
+        /** Categories whose stored rows stay as they are, whatever the portal answers. */
+        keepAsIs: Set<String> = emptySet(),
     ) = coroutineScope {
         val ctx = currentCoroutineContext()
         val freshSource = s.lastSyncAt == null
@@ -599,7 +685,11 @@ internal class StalkerSyncer(
         // again by the next one. It is not new to the user — its shows are under Series — so it is
         // neither counted nor hidden as a new category.
         val knownShowCategories =
-            if (split?.keepSeries == false && !freshSource) support.categoryRemoteIds(s.id, MediaType.SERIES) else emptySet()
+            if (split?.keepSeries == false && !freshSource) {
+                support.categoryRemoteIds(s.id, MediaType.SERIES).let { ids ->
+                    if (split.besideSection) ids.filter { it.startsWith(split.showPrefix) }.map { it.removePrefix(split.showPrefix) }.toSet() else ids
+                }
+            } else emptySet()
         val categories = support.refreshCategories(
             s, mediaType, cats.map { XtCategory(it.id, it.title) }, stats, quietRemoteIds = knownShowCategories,
         )
@@ -607,7 +697,7 @@ internal class StalkerSyncer(
         // "Update hidden categories" off (owner 12.11): a category hidden in every profile of this source keeps
         // its rows and its pages are not walked — the same keep-as-is path as an unchanged category below.
         // Only where that path can protect the rows from the prune (a per-category id lookup, no film/show split).
-        val frozen: Set<String> = if (freshSource || split != null || adapter.remoteIdsForCategory == null) emptySet() else runCatching {
+        val frozen: Set<String> = if (freshSource || (split != null && !split.besideSection) || adapter.remoteIdsForCategory == null) emptySet() else runCatching {
             val koin = org.koin.core.context.GlobalContext.get()
             HiddenCategorySync.frozenRemoteIds(koin.get(), sourceDao, koin.get(), s.id, mediaType)
         }.getOrDefault(emptySet())
@@ -634,7 +724,15 @@ internal class StalkerSyncer(
         // first item"). Blind spot: same-count swaps (1 added + 1 removed) keep the old rows until
         // a count change; item *detail* edits are invisible either way (hash-diff needs the row).
         val dbCategoryCounts: Map<Long, Int> =
-            if (!freshSource && split == null) adapter.countsByCategory?.invoke(s.id) ?: emptyMap() else emptyMap()
+            if (!freshSource && (split == null || split.maySkip)) {
+                val own = adapter.countsByCategory?.invoke(s.id) ?: emptyMap()
+                // The portal counts the shows of a film category as well; they are stored under Series.
+                if (split == null) own else {
+                    val shows = support.seriesAdapter.countsByCategory?.invoke(s.id).orEmpty()
+                    val moved = support.categoriesWithPrefix(s.id, MediaType.SERIES, split.showPrefix).associate { it.remoteId!!.removePrefix(split.showPrefix) to (shows[it.id] ?: 0) }
+                    catMap.entries.associate { (remote, db) -> db to (own[db] ?: 0) + (moved[remote] ?: 0) }
+                }
+            } else emptyMap()
         val skippedCatDbIds = ArrayList<Long>() // written by the single producer, read after its join
 
         bulkInsertHelper.withOptimizedBulkInsert(table, ftsTable, eligible = freshSource, ftsOnly = true) {
@@ -740,7 +838,7 @@ internal class StalkerSyncer(
                             for ((cat, page1, catDbId) in firsts) {
                                 if (page1 == null) continue
                                 val maxPer = page1.maxPageItems.takeIf { it > 0 } ?: page1.items.size
-                                if (maxPer > maxPerSeen) maxPerSeen = maxPer
+                                if (maxPer > maxPerSeen && !cat.id.startsWith(MOVED_SHOWS)) maxPerSeen = maxPer
                                 advertisedTotal += page1.totalItems
                                 val sample = page1.items.take(3).map { it.name }
                                 Log.i(TAG, "$label category id=${cat.id} title=${cat.title} total=${page1.totalItems} sample=$sample")
@@ -748,8 +846,9 @@ internal class StalkerSyncer(
                                     .coerceAtMost(MAX_PAGES_PER_GENRE)
                                 // Unchanged count ⇒ keep the category's rows as-is, skip its pages.
                                 // catBase still advances so the other categories' sort layout is stable.
-                                if (catDbId != null && (cat.id in frozen || (page1.totalItems > 0 && dbCategoryCounts[catDbId] == page1.totalItems))) {
+                                if (catDbId != null && (cat.id in frozen || cat.id in keepAsIs || (page1.totalItems > 0 && dbCategoryCounts[catDbId] == page1.totalItems))) {
                                     skippedCatDbIds.add(catDbId)
+                                    split?.skipped?.add(cat.id)
                                     catBase += (pages * maxPer).coerceAtLeast(page1.items.size)
                                     continue
                                 }
@@ -860,6 +959,12 @@ internal class StalkerSyncer(
                         add(map(item, catDbId, sortKey)); emitted++
                     }
                     producer.join()
+                    // Shows an earlier version stored as films go by name, not by the prune: that one refuses to
+                    // remove a large part of a catalogue at once, and does not run after a page that failed.
+                    if (split?.keepSeries == false && !freshSource) {
+                        split.elsewhere.values.flatten().map { it.id }.distinct().chunked(SyncSupport.QUERY_CHUNK)
+                            .forEach { support.movieAdapter.deleteByRemoteIds(s.id, it) }
+                    }
                     Log.i(TAG, "$label fetch done sourceId=${s.id} pages=${pagesFetched.get()} failures=${pageFailures.get()} emitted=$emitted fetchMs=${SystemClock.elapsedRealtime() - fetchStart}")
                 }
             }
@@ -937,7 +1042,7 @@ internal class StalkerSyncer(
         } else {
             when (showsInFilmCatalogue(s, creds)) {
                 true -> ShowsAmongFilms(s)
-                false -> null
+                false -> ShowsAmongFilms(s, MOVED_SHOWS)
                 null -> {
                     Log.i(TAG, "MOVIES backfill skipped sourceId=${s.id} — could not tell whether the films hold the shows")
                     return BackfillOutcome(failedCategories = 1, pendingCategories = filmsPending)
@@ -961,7 +1066,7 @@ internal class StalkerSyncer(
             },
             shows = shows,
         )
-        if (shows != null && movies.complete) dropShowOnlyFilmCategories(s)
+        if (shows != null && movies.complete) if (shows.prefix.isEmpty()) dropShowOnlyFilmCategories(s) else dropMovedShowCategories(s)
         val series = backfillPaged(
             s, MediaType.SERIES, SyncPhase.SERIES.name, "series", "series_fts", support.seriesAdapter, budget, yieldToUser,
             fetchPage = { catId, page -> auth.withAuthRetry(creds) { client.getSeriesPage(it.apiBase, creds.mac, it.token, creds.userAgent, catId, page) } },
@@ -976,12 +1081,12 @@ internal class StalkerSyncer(
      * where setup's walk put the ones on page 1 — and counted when the reconcile compares a category
      * against the portal's total, which counts both kinds.
      */
-    private inner class ShowsAmongFilms(private val s: SourceEntity) {
+    private inner class ShowsAmongFilms(private val s: SourceEntity, val prefix: String = "") {
         private val seriesCategoryIds = HashMap<String, Long?>()
 
         suspend fun store(row: CatalogBackfillEntity, found: List<Pair<StalkerClient.VodItem, Int>>): Int {
             val catDbId = seriesCategoryIds.getOrPut(row.categoryRemoteId) {
-                support.ensureCategoryLike(s.id, MediaType.SERIES, row.categoryRemoteId, row.categoryDbId)
+                support.ensureCategoryLike(s.id, MediaType.SERIES, prefix + row.categoryRemoteId, row.categoryDbId)
             }
             val rows = found.map { (item, order) -> showRow(s, item, catDbId, order) }
             return bulkInsertHelper.withOptimizedBulkInsert("series", "series_fts", eligible = false, ftsOnly = true) {
@@ -992,10 +1097,10 @@ internal class StalkerSyncer(
         /** Films plus shows stored per film category of [rows] — what the portal's per-category total counts. */
         suspend fun withShows(rows: List<CatalogBackfillEntity>, films: Map<Long, Int>): Map<Long, Int> {
             val shows = support.seriesAdapter.countsByCategory?.invoke(s.id).orEmpty()
-            val seriesIds = support.categoryIdsByRemoteId(s.id, MediaType.SERIES, rows.map { it.categoryRemoteId })
+            val seriesIds = support.categoryIdsByRemoteId(s.id, MediaType.SERIES, rows.map { prefix + it.categoryRemoteId })
             return rows.mapNotNull { r ->
                 val filmCat = r.categoryDbId ?: return@mapNotNull null
-                filmCat to (films[filmCat] ?: 0) + (seriesIds[r.categoryRemoteId]?.let { shows[it] } ?: 0)
+                filmCat to (films[filmCat] ?: 0) + (seriesIds[prefix + r.categoryRemoteId]?.let { shows[it] } ?: 0)
             }.toMap()
         }
     }
@@ -1278,6 +1383,9 @@ internal class StalkerSyncer(
     }
 
     companion object {
+        /** Before the film category's id, in the id of the Series category that holds the shows found in it. */
+        const val MOVED_SHOWS = "vod:"
+
         private const val TAG = SyncSupport.TAG
 
         /** Portal-numbered channels sort below this; channels without a number follow in the portal's order. */

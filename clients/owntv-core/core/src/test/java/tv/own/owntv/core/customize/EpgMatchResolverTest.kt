@@ -2,6 +2,8 @@ package tv.own.owntv.core.customize
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 import tv.own.owntv.core.database.entity.ChannelEntity
 
@@ -13,6 +15,19 @@ import tv.own.owntv.core.database.entity.ChannelEntity
  * three tiers, and — just as importantly — the cases where the resolver must decline to guess.
  */
 class EpgMatchResolverTest {
+
+    /** The playlists the matches were made in are gone; 42 is the one that came back. */
+    @Before fun deviceHasOnlyTheNewPlaylist() { EpgMatchResolver.livePlaylists = setOf(42L) }
+
+    @After fun forget() { EpgMatchResolver.livePlaylists = null }
+
+    @Test
+    fun `another playlist that is still here never lends its match`() {
+        EpgMatchResolver.livePlaylists = setOf(7L, 42L)
+        val resolver = EpgMatchResolver(mapOf("7:5" to "pervy.ru", "7:Кино" to "kino.ru"))
+        assertNull(resolver.epgIdFor(channel(sourceId = 42, remoteId = "5")))
+        assertEquals("pervy.ru", resolver.epgIdFor(channel(sourceId = 7, remoteId = "5")))
+    }
 
     @Test
     fun `the exact key always wins`() {

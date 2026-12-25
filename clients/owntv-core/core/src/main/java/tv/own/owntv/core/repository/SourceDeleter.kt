@@ -26,7 +26,7 @@ class SourceDeleter(
         stalkerAuth.invalidate(source.id)
         withContext(NonCancellable) {
             sources.deleteSource(source)
-            if (settings.defaultSourceId.first() == source.id) settings.setDefaultSource(-1L)
+            if (settings.defaultSourceId.first() == source.id) settings.clearDefaultSource()
         }
     }
 }

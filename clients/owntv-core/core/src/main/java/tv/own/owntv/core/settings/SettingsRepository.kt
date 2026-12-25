@@ -2993,6 +2993,35 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         context.dataStore.edit { it[Keys.DEFAULT_SOURCE] = id }
     }
 
+    /** What was chosen in the playlist picker: null = nothing yet, -1 = «All playlists», else the playlist. */
+    val chosenSourceId: Flow<Long?> = context.dataStore.data.map { it[Keys.DEFAULT_SOURCE] }.distinctUntilChanged()
+
+    /** The chosen playlist is gone: nothing is chosen (which is not the same as «All playlists»). */
+    suspend fun clearDefaultSource() {
+        context.dataStore.edit { it.remove(Keys.DEFAULT_SOURCE) }
+    }
+
+    /**
+     * Once: before 25.12 deleting the chosen playlist was stored as «All playlists», so that value does not say the
+     * person picked it. From now on only a pick stores it.
+     */
+    suspend fun forgetOldAllPlaylistsOnce() {
+        val done = longPreferencesKey("all_playlists_by_hand_v1")
+        if (context.dataStore.data.first()[done] != null) return
+        context.dataStore.edit {
+            if (it[Keys.DEFAULT_SOURCE] == -1L) it.remove(Keys.DEFAULT_SOURCE)
+            it[done] = 1L
+        }
+    }
+
+    /** The playlist last shown in [profileId]: one choice is kept for the whole app, so each profile remembers its own. */
+    suspend fun lastSourceOf(profileId: Long): Long? = context.dataStore.data.first()[longPreferencesKey("default_source_profile_$profileId")]
+
+    suspend fun rememberSourceOf(profileId: Long, id: Long) {
+        val key = longPreferencesKey("default_source_profile_$profileId")
+        if (context.dataStore.data.first()[key] != id) context.dataStore.edit { it[key] = id }
+    }
+
     /** User-chosen download base folder; blank = app-specific storage. */
     val downloadRoot: Flow<String> = prefsFlow { it[Keys.DOWNLOAD_ROOT] ?: "" }
 

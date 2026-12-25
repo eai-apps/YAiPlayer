@@ -20,6 +20,7 @@ import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.parser.XtreamClient
 import tv.own.owntv.core.stalker.StalkerAuthManager
 import tv.own.owntv.core.stalker.StalkerClient
+import tv.own.owntv.core.sync.StalkerSyncer.Companion.MOVED_SHOWS
 import tv.own.owntv.core.stalker.stalkerCredentials
 
 /** Positive results live in Room; an empty/failed lookup is attempted once per item per session. */
@@ -96,7 +97,8 @@ class ProviderDetailsRepository(
                     val creds = source.stalkerCredentials(mac)
                     val found = auth.withAuthRetry(creds) { session ->
                         stalker.getCatalogDetails(session.apiBase, mac, session.token, creds.userAgent,
-                            remoteId, category?.remoteId, title, show && category?.mediaType != MediaType.MOVIE)
+                            remoteId, category?.remoteId?.removePrefix(MOVED_SHOWS), title,
+                            show && category?.mediaType != MediaType.MOVIE && category?.remoteId?.startsWith(MOVED_SHOWS) != true)
                     } ?: return null
                     Details(found.details, found.plot)
                 }

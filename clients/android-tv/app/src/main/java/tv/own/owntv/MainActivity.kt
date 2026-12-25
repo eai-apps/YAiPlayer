@@ -123,6 +123,7 @@ open class MainActivity : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+            tv.own.owntv.core.util.UserActivity.touched() // the guide's writes wait while buttons are pressed (п.336)
             val isPlayKey = event.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY || event.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
             val (consumed, resumePlayback) = tv.own.owntv.extras.screensaver.ScreensaverTvManager.onKeyEvent(event.keyCode, isPlayKey)
             if (consumed) {

@@ -106,6 +106,8 @@ val dataModule = module {
     single { tv.own.owntv.core.customize.LockedNotificationTitles(get(), get(), get(), get(), get(), get()) }
     single { tv.own.owntv.core.epg.EpgSourceStore(androidContext()) }
     single { tv.own.owntv.core.epg.GuideOffer(get(), get(), get(), get()) }
+    // sourceDao, epgSourceStore, settings, epgRepository — whose guide a channel may show.
+    single(createdAtStart = true) { tv.own.owntv.core.epg.GuideScopes(get(), get(), get(), get()) }
     single { tv.own.owntv.extras.epg.PlaylistEpgShiftStore(androidContext()) }
     single { tv.own.owntv.core.player.ForceMpvStore(androidContext(), get()) }
     // Per-channel "watched without a picture" memory, for the mobile audio-only mode.

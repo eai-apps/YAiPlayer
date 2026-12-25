@@ -43,6 +43,7 @@ class CleanedNameGuideMatchTest {
     @Test
     fun `a stored match found by name still resolves after cleaning`() {
         // A channel with no provider id is matched by name; the match was saved before cleaning.
+        EpgMatchResolver.livePlaylists = setOf(-1L)
         val resolver = EpgMatchResolver(mapOf("7:Film Club Backup" to "filmclub.example"))
         val channel = synced("Film Club Backup", strip = "Backup", remoteId = null)
         assertEquals("Film Club", channel.name)

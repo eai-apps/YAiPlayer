@@ -298,7 +298,7 @@ class SeriesRepository(
         }
         // The portal's own search, the way the STB menu finds a season record: its title, in its category.
         suspend fun seasonsFromSearch(): List<StalkerClient.SeasonItem> {
-            val catRemote = series.categoryId?.let { categoryDao.getById(it)?.remoteId } ?: return emptyList()
+            val catRemote = series.categoryId?.let { categoryDao.getById(it)?.remoteId?.removePrefix(tv.own.owntv.core.sync.StalkerSyncer.MOVED_SHOWS) } ?: return emptyList()
             // The full title first; then shorter forms (owner 12.11: «Хорошая американская семья / Зразкова
             // американська сім'я [S01]» — a record with its episode list on its own row, which the portal's
             // search did not find by the whole bilingual title with brackets and an apostrophe).

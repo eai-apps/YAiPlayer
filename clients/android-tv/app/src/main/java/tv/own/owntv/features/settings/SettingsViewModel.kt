@@ -1499,7 +1499,7 @@ class SettingsViewModel(
                 // screen mid-delete — an interrupted half-deleted source is worse than a short wait.
                 withContext(NonCancellable) {
                     sourceRepository.deleteSource(source)
-                    if (defaultSourceId.value == source.id) settings.setDefaultSource(-1L)
+                    if (defaultSourceId.value == source.id) settings.clearDefaultSource()
                     refreshActiveTvHome(allowBrowsableRequest = true)
                 }
             } finally {
