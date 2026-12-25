@@ -34,7 +34,7 @@ class RadioRepository(context: Context) {
         var last: Exception? = null
         for (m in RadioUrls.mirrors) {
             try {
-                val list = RadioParser.stations(get(m + path))
+                val list = RadioParser.stations(get(m + path)).distinctBy { it.id } // two cards with one key would crash the list
                 cache[path] = list
                 return@withContext list
             } catch (e: Exception) {
@@ -45,7 +45,7 @@ class RadioRepository(context: Context) {
     }
 
     suspend fun collections(): List<RadioCollection> = withContext(Dispatchers.IO) {
-        runCatching { RadioParser.collections(get(RadioUrls.CATALOG)) }.getOrDefault(emptyList())
+        runCatching { RadioParser.collections(get(RadioUrls.CATALOG)).map { c -> c.copy(stations = c.stations.distinctBy { it.id }) }.distinctBy { it.id } }.getOrDefault(emptyList())
     }
 
     fun isFavorite(id: String) = _favorites.value.any { it.id == id }
