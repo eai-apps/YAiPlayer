@@ -8,7 +8,8 @@ shells and screens) live in the apps next to the code they wrap.
 - The choice is kept in SharedPreferences `yai_shell_appearance`, key `mode`; it is opened from the profile screen
   (tile «Тема оформления») on phone and TV.
 - Copyright (c) 2026 YAi. Built on YAiPlayer's Kotlin/Compose clients, so these files go out under GPL-3.0 with the app.
-- **Slyx Player:** do NOT copy files from here into Slyx without checking each one — the adapters in the apps are
-  derived from GPL code. Only the files in this folder written from scratch (icons, layout ideas) are candidates,
-  and only after the owner confirms the origin.
+- **Slyx Player:** owner 25.12: «Визу — это же наша разработка», it goes into Slyx. Allowed: `vizo/` in this folder — it
+  imports only AndroidX/Kotlin, and a line-by-line comparison with the GPL clients (25.12) found nothing in common but
+  ordinary Compose calls. NOT allowed: everything outside this folder (`TvVizoHome`, `TvVizoSchedule`, `LiveScreen`,
+  `OwnTVShell`, `MobileVizoHome`, `owntv-core`, `radio-shared`) — those are GPL-derived; Slyx writes its own adapters.
 - Strings: English + Russian only (uk/de fall back to English) — to add.

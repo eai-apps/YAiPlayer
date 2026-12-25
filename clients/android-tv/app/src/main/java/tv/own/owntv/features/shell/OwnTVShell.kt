@@ -2554,8 +2554,9 @@ fun OwnTVShell(
                         onPlayPause = { (if (liveOnExo) liveVm.previewEngine else mpvEngine).togglePlayPause() },
                         onFullScreen = fullScreen,
                         onFavorite = favToggle,
-                        onBack = if (rewinds) liveVm::rewindLive else null,
-                        onForward = if (rewinds && timeshifted) liveVm::forwardLive else null,
+                        // An archive programme is stepped through like a film.
+                        onBack = if (catchupActive) ({ mpvEngine.seekBy(-mpvEngine.seekStepMs.value) }) else if (rewinds) liveVm::rewindLive else null,
+                        onForward = if (catchupActive) ({ mpvEngine.seekBy(mpvEngine.seekStepMs.value) }) else if (rewinds && timeshifted) liveVm::forwardLive else null,
                         onLive = if (timeshifted || catchupActive) liveVm::goToLive else null,
                         onSubtitles = { hudControls = tv.own.owntv.core.settings.RemoteShortcutAction.OPEN_SUBTITLE_CONTROLS; fullScreen() },
                         onSound = { hudControls = tv.own.owntv.core.settings.RemoteShortcutAction.OPEN_AUDIO_CONTROLS; fullScreen() },
@@ -2573,9 +2574,12 @@ fun OwnTVShell(
                 modifier = splitKeys.align(Alignment.CenterEnd).fillMaxWidth(0.42f).fillMaxHeight()
                     .onFocusChanged { channelGuideHasFocus = it.hasFocus }.focusGroup(),
                 firstFocus = channelGuideFocus,
-                onReplayStarted = { channelGuideVisible = false },
+                // Vizo (п.338): the archive plays in the picture beside the list; OK on it once more is full screen.
+                onReplayStarted = if (vizoSplit) null else ({ channelGuideVisible = false }),
                 onLeave = leaveGuide,
-                hint = if (vizoEnabled) stringResource(app.yai.shells.vizo.R.string.vizo_split_hint) else null,
+                hint = if (vizoEnabled) stringResource(
+                    if (guideChannel.catchup) app.yai.shells.vizo.R.string.vizo_split_hint_archive else app.yai.shells.vizo.R.string.vizo_split_hint,
+                ) else null,
             )
         }
         // Owner 24.12 (п.247): no «Телепрограмма» button over a full-screen picture in Mate either — it only covered the
