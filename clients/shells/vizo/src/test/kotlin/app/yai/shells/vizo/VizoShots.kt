@@ -260,7 +260,7 @@ class VizoShots {
         press(Key.DirectionCenter); assertEquals("full", opened.last())
         press(Key.DirectionUp, Key.DirectionCenter); assertEquals(2L, opened.last())
         press(Key.DirectionLeft, Key.DirectionDown); press(Key.DirectionCenter); assertEquals("full", opened.last())
-        press(Key.DirectionRight, Key.DirectionDown, Key.DirectionDown); opened += "-" // ▶ returns to the line left, not to the one on air
+        press(Key.DirectionRight, Key.DirectionDown); press(Key.DirectionDown); opened += "-" // ▶ returns to the line left, not to the one on air
         press(Key.DirectionCenter); assertEquals("-", opened.last()) // a later programme does nothing
     }
 
