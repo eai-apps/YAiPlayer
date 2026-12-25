@@ -23,7 +23,7 @@ function bar(p: Prog): FEl { var i = h("fill"); i.style.width = Math.max(0, Math
 
 /** pick: what was chosen and whether it is on air now. at: start of the programme to stand on, 0 for the one on air. */
 export function schedule(s: Source, first: Channel, pick: (c: Channel, p: Prog, now: boolean) => void, at?: number, side?: boolean): Schedule {
-  var c = first, all: Prog[] = [], days: number[] = [], list: VList | null = null, day = 0;
+  var c = first, all: Prog[] = [], days: number[] = [], list: VList | null = null, day = 0, wanted = false;
   var chips = h("days"), body = h("sch-b"), el = h("sch", chips, body);
   function onAir(): number { for (var i = 0, n = 0, t = Date.now(); i < all.length; i++) { if (all[i].a <= t) n = i; else return n; } return Math.max(0, all.length - 1); }
   function mark(i: number): void {
@@ -73,7 +73,8 @@ export function schedule(s: Source, first: Channel, pick: (c: Channel, p: Prog, 
     var to = onAir();
     if (at) all.forEach(function (p, i) { if (p.a === at) to = i; });
     if (was) all.forEach(function (p, i) { if (p.a <= was!.a) to = i; });
-    v.show(to, had);
+    v.show(to, had || (wanted && (!current() || !document.body.contains(current()) || !!side)));
+    wanted = false;
     mark(to);
   }
   chips._key = function (d) { if (d === "down" && list) { list.show(list.index(), true); return true; } return false; };
@@ -82,6 +83,6 @@ export function schedule(s: Source, first: Channel, pick: (c: Channel, p: Prog, 
   return {
     el: el, update: draw,
     channel: function (n) { if (n === c) return; c = n; at = 0; list = null; all = []; draw(); ask(s, n, true).then(function () { if (c === n) draw(); }); },
-    enter: function () { if (list) list.show(list.index(), true); else { var x = el.querySelector(".f") as FEl | null; if (x) focus(x); } }
+    enter: function () { if (list) list.show(list.index(), true); else { wanted = true; var x = el.querySelector(".f") as FEl | null; if (x) focus(x); } }
   };
 }

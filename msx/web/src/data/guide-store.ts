@@ -52,6 +52,11 @@ export function dropGuide(src: string, keep?: number): Promise<void> {
 export interface Order extends CutJob { src: string; urls: string[]; key: string }
 type Packer = new () => any;
 
+/** While a film or a channel plays, the guide stands still: a TV has no strength for both. */
+var held = false, waiting: (() => void)[] = [];
+export function holdWork(on: boolean): void { held = on; if (!on) { var w = waiting; waiting = []; w.forEach(function (f) { f(); }); } }
+function gate(): Promise<void> { return held ? new Promise<void>(function (ok) { waiting.push(ok); }) : Promise.resolve(); }
+
 /** Download → unpack → cut → store, all in small steps. */
 export function runOrder(o: Order, Inflate: Packer, rest: number): Promise<Meta> {
   var gen = Date.now(), cut = new Cutter(o), part = 0, dec: any = new TextDecoder("utf-8"), inf: any = null, first = true;
@@ -67,8 +72,8 @@ export function runOrder(o: Order, Inflate: Packer, rest: number): Promise<Meta>
     var x = queue.shift();
     if (!x) return Promise.resolve();
     cut.push(dec.decode(x, { stream: true }));
-    var next = cut.size > 12e6 ? flush() : Promise.resolve();
-    return next.then(function () { return rest ? new Promise<void>(function (ok) { setTimeout(ok, rest); }) : undefined; }).then(drain);
+    var next = cut.size > 4e6 ? flush() : Promise.resolve();
+    return next.then(gate).then(function () { return rest ? new Promise<void>(function (ok) { setTimeout(ok, rest); }) : undefined; }).then(drain);
   }
   function flush(): Promise<void> {
     var data = cut.out, ids = Object.keys(data), n = part++;
@@ -84,7 +89,7 @@ export function runOrder(o: Order, Inflate: Packer, rest: number): Promise<Meta>
   function load(i: number): Promise<any> {
     return fetch(o.urls[i]).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r; })["catch"](function (e) { if (i + 1 < o.urls.length) return load(i + 1); throw e; });
   }
-  return load(0).then(function (r: any): Promise<void> {
+  return gate().then(function () { return load(0); }).then(function (r: any): Promise<void> {
     if (!r.body || !r.body.getReader) return r.arrayBuffer().then(function (b: ArrayBuffer) {
       var all = new Uint8Array(b), at = 0;
       var step = function (): Promise<void> { if (at >= all.length) return Promise.resolve(); feed(all.subarray(at, at += 131072)); return drain().then(step); };

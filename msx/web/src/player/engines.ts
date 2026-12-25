@@ -10,6 +10,8 @@ export interface Engine {
   subs(): Track[]; subNow(): number; setSub(id: number): void;
   levels(): Track[]; levelNow(): number; setLevel(id: number): void;
   onFatal: (msg: string) => void;
+  /** The sound of a live stream is of a kind many screens cannot decode (MP2, AC3). */
+  odd?: boolean;
   // AVPlay draws outside <video>, so it answers these itself
   own?: { play(): void; pause(): void; paused(): boolean; time(): number; dur(): number; seek(t: number): void; aspect(a: string): void };
 }
@@ -90,7 +92,12 @@ export function plan(urls: string[], live: boolean, choice: string, w: World, au
       if (!w.tv) add("ts", "direct");
       if (abs && !(rec && w.gw)) { if (audioOk) add("ts", "pass"); add("ts", "cf"); }
     }
-    if (abs && rec && w.gw && k === "ts") { add("ts", "ts"); add(w.tv && w.hls ? "native" : "hls", "hls"); add("ts", "pass"); return; }
+    if (abs && rec && w.gw && k === "ts") {
+      // in pieces, taken as needed: an endless body would fill the memory of a TV and then break
+      if (w.tv) { add("hls", "hls"); add("native", "hls"); add("ts", "ts"); } else { add("ts", "ts"); add("hls", "hls"); }
+      add("ts", "pass");
+      return;
+    }
     if (abs && k !== "dash") {
       // live on a TV: its own HLS player first; films: a plain TS first, it can start at any minute
       if (live && w.tv && w.hls) { add("native", "hls"); add("ts", "ts"); add("hls", "hls"); }
@@ -161,7 +168,7 @@ class Hls extends Base {
     var H: any = (await import("hls.js"))["default"];
     if (!H.isSupported()) throw new Error("no MSE");
     var self = this;
-    var h = this.h = new H({ enableWorker: !isTv(), maxBufferLength: S.settings.buffer, maxMaxBufferLength: S.settings.buffer * 3, backBufferLength: 30, liveSyncDurationCount: 3 });
+    var h = this.h = new H({ enableWorker: !isTv(), maxBufferLength: S.settings.buffer, maxMaxBufferLength: S.settings.buffer * 3, backBufferLength: isTv() ? 10 : 30, maxBufferSize: (isTv() ? 24 : 60) * 1e6, liveSyncDurationCount: 3, startPosition: live ? -1 : 0 });
     var up = false, media = 0;
     var wait = this.ready(25000);
     var first = new Promise<void>(function (_ok, bad) {
@@ -190,16 +197,17 @@ class Hls extends Base {
 }
 
 class Ts extends Base {
-  name = "ts"; p: any = null;
+  name = "ts"; p: any = null; odd = false;
   async start(url: string, live: boolean): Promise<void> {
     var m: any = await import("mpegts.js");
     m = m["default"] || m;
     if (!m.isSupported()) throw new Error("no MSE");
     var self = this, up = false;
-    var p = this.p = m.createPlayer({ type: "mpegts", isLive: live, url: url }, { enableWorker: false, enableStashBuffer: true, stashInitialSize: 384 * 1024, lazyLoad: false, autoCleanupSourceBuffer: true, liveBufferLatencyChasing: false });
+    var p = this.p = m.createPlayer({ type: "mpegts", isLive: live, url: url }, { enableWorker: false, enableStashBuffer: true, stashInitialSize: 384 * 1024, lazyLoad: false, autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: isTv() ? 25 : 180, autoCleanupMinBackwardDuration: isTv() ? 12 : 120, liveBufferLatencyChasing: false });
     var wait = this.ready(25000);
     var first = new Promise<void>(function (_ok, bad) {
       p.on(m.Events.ERROR, function (t: any, d: any) { if (up) self.onFatal(t + " " + d); else bad(new Error(t + " " + d)); });
+      p.on(m.Events.MEDIA_INFO, function (i: any) { self.odd = !!i && !!i.audioCodec && !/^mp4a\.40\.(2|5|29)$/.test(i.audioCodec); });
       p.on(m.Events.LOADING_COMPLETE, function () { if (up && live) self.onFatal("ended"); });
     });
     p.attachMediaElement(this.v);

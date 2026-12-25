@@ -13,7 +13,7 @@ MEM=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo); [ "$MEM" -ge 170 
 CRT=$(find /opt/yai-relay/data -name "$HOST.crt" -type f | head -1); KEY=${CRT%.crt}.key
 [ -s "$CRT" ] && [ -s "$KEY" ] || stop "не найден сертификат $HOST"
 snap() { systemctl list-units --type=service --state=running --no-legend --plain | awk '{print $1}' | grep -v -E "^(yai-msx|user@|session)" | sort; docker ps --format '{{.Names}}' 2>/dev/null | sort; }
-echo "== журнал прежней версии (адресов в нём нет)"; journalctl -u yai-msx --since "-2 day" --no-pager -o short-iso 2>/dev/null | grep -E "client|failed|convert|probe|hls|ts " | tail -150 | cut -c1-420
+echo "== журнал прежней версии (адресов в нём нет)"; journalctl -u yai-msx --since "-2 day" --no-pager -o short-iso 2>/dev/null | grep -E "client|failed|convert|probe|hls|ts |get |certificate|limit" | tail -300 | cut -c1-420
 echo "== резервная копия"
 B=/root/yai-backup/msx-$(date +%Y%m%d-%H%M%S); mkdir -p $B
 snap > $B/services-before.txt; ss -tlnp > $B/ports-before.txt; cp -a /etc/systemd/system/yai-*.service $B/; cp -a /opt/yai-relay/Caddyfile $B/

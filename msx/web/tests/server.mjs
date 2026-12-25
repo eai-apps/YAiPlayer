@@ -15,19 +15,19 @@ function big() {
   for (let i = 0; i < 2000; i++) for (let n = -96; n < 192; n += 6) x += `<programme start="${z(h + n * 36e5)}" stop="${z(h + (n + 6) * 36e5)}" channel="b${i}"><title>Передача ${n} &amp; ко</title><desc>Описание</desc></programme>`;
   return bigGz = zlib.gzipSync(x + "</tv>");
 }
-let hits = 0;
+let hits = 0, hangs = 0, arcHang = 0;
 const once = new Set(); // one-time film links of the portal
 const app = http.createServer((q, r) => {
   const u = new URL(q.url, "http://x");
   const send = (b, type = "application/json", code = 200) => { r.writeHead(code, { ...cors, "Content-Type": type }); r.end(typeof b === "string" || Buffer.isBuffer(b) ? b : JSON.stringify(b)); };
   if (u.pathname === "/list.m3u") return send(M3U, "audio/x-mpegurl");
-  if (u.pathname === "/astra.m3u") return send('#EXTM3U\n#EXTINF:-1,Астра 1\nhttp://127.0.0.1:4180/play/a01\n#EXTINF:-1,Астра с обрывом\nhttp://127.0.0.1:4180/play/drop\n#EXTINF:-1,Фильм\nhttp://127.0.0.1:4180/film.mkv\n#EXTINF:-1,Астра AAC\nhttp://127.0.0.1:4180/play/aac\n#EXTINF:-1,Астра HLS\nhttp://127.0.0.1:4181/play/h1\n#EXTINF:-1,Рвётся\nhttp://127.0.0.1:4180/play/burst\n', "audio/x-mpegurl");
+  if (u.pathname === "/astra.m3u") return send('#EXTM3U\n#EXTINF:-1,Астра 1\nhttp://127.0.0.1:4180/play/a01\n#EXTINF:-1,Астра с обрывом\nhttp://127.0.0.1:4180/play/drop\n#EXTINF:-1,Фильм\nhttp://127.0.0.1:4180/film.mkv\n#EXTINF:-1,Астра AAC\nhttp://127.0.0.1:4180/play/aac\n#EXTINF:-1,Астра HLS\nhttp://127.0.0.1:4181/play/h1\n#EXTINF:-1,Рвётся\nhttp://127.0.0.1:4180/play/burst\n#EXTINF:-1,Замолкает\nhttp://127.0.0.1:4180/play/hang\n', "audio/x-mpegurl");
   if (q.headers.host.endsWith(":4181") && u.pathname === "/play/h1/index.m3u8") return send("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:200\n#EXT-X-MEDIA-SEQUENCE:1\n#EXTINF:60,\n/live.ts\n#EXT-X-ENDLIST\n", "application/vnd.apple.mpegurl");
   if (u.pathname.startsWith("/play/") && u.pathname.endsWith(".m3u8")) return send("no", "text/plain", 404);
   if (u.pathname === "/once.mp4") { if (!once.delete(u.searchParams.get("k"))) return send("expired", "text/plain", 403); return send(fs.readFileSync("/tmp/t.mp4"), "video/mp4"); }
   if (u.pathname === "/play/hits") return send(String(hits)); // how often the channel below was opened
   if (u.pathname === "/play/burst") { hits++; const b = fs.readFileSync("/tmp/t.ts"), n = 188 * 1500; return send(b.subarray(0, n), "video/MP2T"); } // a second or so, then the line is cut, always
-  if (u.pathname.startsWith("/play/")) { // Astra: endless TS in real time, MP2 sound; "drop" cuts the line every 10 s
+  if (u.pathname.startsWith("/play/") && u.pathname !== "/play/hang") { // Astra: endless TS in real time, MP2 sound; "drop" cuts the line every 10 s
     const b = fs.readFileSync(u.pathname.endsWith("aac") ? "/tmp/t.ts" : "/tmp/astra.ts"), n = 188 * 260, t0 = Date.now(); let i = 0;
     r.writeHead(200, { "Content-Type": "video/MP2T" });
     const t = setInterval(() => { r.write(b.subarray(i, i + n)); i = (i + n) % (b.length - b.length % 188); if (u.pathname.endsWith("drop") && Date.now() - t0 > 10000) { clearInterval(t); r.destroy(); } }, 110);
@@ -43,6 +43,16 @@ const app = http.createServer((q, r) => {
   if (u.pathname === "/big.xml.gz") return send(big(), "application/gzip");
   if (u.pathname === "/logo.png") return send(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64"), "image/png");
   if (u.pathname.startsWith("/fl/")) { arcs.push(u.pathname.split("/").pop()); return send("#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:200\n#EXTINF:40,\n/live.ts\n#EXT-X-ENDLIST\n", "application/vnd.apple.mpegurl"); }
+  // a source that falls silent with the line still open
+  if (u.pathname === "/hang-reset") { hangs = 0; return send("ok"); }
+  if (u.pathname === "/arc-hang") { arcHang = 1; return send("ok"); }
+  if (u.pathname === "/play/hang") {
+    hangs++; console.log("hang opened", hangs, q.headers["user-agent"]?.slice(0, 30), q.headers.range || ""); const b = fs.readFileSync("/tmp/t.ts"), quiet = hangs <= 2, step = 188 * Math.ceil(b.length / 188 / 80); let at = 0; // t.ts is 40 s: half a second a step
+    r.writeHead(200, { "Content-Type": "video/mp2t", "Access-Control-Allow-Origin": "*" });
+    const go = () => { if ((quiet && at > step * 16) || at >= b.length) return; r.write(b.subarray(at, at += step)); }; go(); go(); go();
+    const t = setInterval(go, 500); r.on("close", () => clearInterval(t)); return;
+  }
+  if (u.pathname.startsWith("/timeshift/") && arcHang > 0) { arcs.push(u.pathname); arcHang = 0; const b = fs.readFileSync("/tmp/t.ts"); r.writeHead(200, { "Content-Type": "video/mp2t" }); r.write(b.subarray(0, 188 * Math.floor(b.length / 188 / 4))); return; }
   if (u.pathname.startsWith("/timeshift/")) { arcs.push(u.pathname); return send(fs.readFileSync("/tmp/t.ts"), "video/mp2t"); }
   if (u.pathname === "/arcs") return send(arcs);
   if (u.pathname === "/arc.mpg") { if (!once.delete(u.searchParams.get("k"))) return send("expired", "text/plain", 403); return send(fs.readFileSync("/tmp/t.ts"), "video/mpeg"); }

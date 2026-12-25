@@ -238,6 +238,31 @@ test.describe("Samsung TV", () => {
     expect(was.some((x) => /^archive-\d+-21600\.m3u8$/.test(x))).toBe(true);
     await leave(page); await expect(page.locator(".pr.on")).toBeVisible();
   });
+  test("a channel that falls silent goes on by itself", async ({ page, request }) => {
+    test.setTimeout(120000);
+    await enterTv(page);
+    await page.goto(T + "#/add"); await page.reload();
+    await type(page, "a-url", "http://iptv.test/astra.m3u"); await id(page, "a-save").click();
+    await request.get("http://127.0.0.1:4180/hang-reset"); await id(page, "c-6").click(); await playing(page);
+    let played = 0, before = 0, late = 0;
+    for (let i = 0; i < 116; i++) {
+      await page.waitForTimeout(500);
+      const t = await page.evaluate(() => { const v = document.querySelector("video"); return v ? v.currentTime : 0; });
+      if (t - before > 0.1 && t - before < 3) { played += t - before; if (i > 86) late += t - before; }
+      before = t;
+    }
+    console.log("silent twice: played", played.toFixed(0), "of 60 s, at the end", late.toFixed(0), "of 14 s");
+    expect(late).toBeGreaterThan(9);
+  });
+  test("an archive that falls silent goes on from the same place", async ({ page, request }) => {
+    test.setTimeout(120000);
+    await enterTv(page);
+    await id(page, "nav-tv").click(); await id(page, "c-0").click(); await playing(page);
+    await id(page, "p-arch").click(); await expect(page.locator(".sched .pr.on.now")).toBeVisible();
+    await page.keyboard.press("ArrowUp"); await request.get("http://127.0.0.1:4180/arc-hang"); await page.keyboard.press("Enter"); await playing(page);
+    const clock = () => page.evaluate(() => { const m = /^(\d+):(\d+)/.exec(document.querySelector(".p-time")!.textContent || ""); return m ? +m[1] * 60 + +m[2] : 0; });
+    await expect.poll(clock, { timeout: 90000 }).toBeGreaterThan(16); // the first line gave ten seconds
+  });
   test("a channel that is always cut does not make the player hammer the server", async ({ page, request }) => {
     await enterTv(page);
     await page.goto(T + "#/add"); await page.reload();

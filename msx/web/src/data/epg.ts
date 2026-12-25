@@ -5,7 +5,7 @@ import { getJson, addresses } from "./net";
 import { xtreamApi } from "./xtream";
 import * as portal from "./portal";
 import { Prog, lines, norm, plain } from "./guide-cut";
-import { Meta, Order, readMeta, readChannels, runOrder, dropGuide } from "./guide-store";
+import { Meta, Order, readMeta, readChannels, runOrder, dropGuide, holdWork } from "./guide-store";
 
 export type { Prog };
 export { norm };
@@ -159,13 +159,23 @@ export async function loadGuide(s: Source, cat: Catalog, fresh?: boolean): Promi
     var got = await work(o);
     metas[s.id] = got;
     if (s.type === "m3u" || s.type === "file") delete data[s.id];
-  } catch (e) { if (!m) asked["g" + s.id] = now - 28 * 60000; }
+  } catch (e) { if (!m) asked["g" + s.id] = cut ? 0 : now - 28 * 60000; else if (cut) asked["g" + s.id] = 0; }
+  cut = false;
   delete busy[s.id];
   await refill(s);
   changed();
 }
 function backMax(cat: Catalog): number { var d = S.settings.guideBack; cat.channels.forEach(function (c) { if (c.arch && c.arch > d) d = c.arch; }); return Math.min(14, d); }
 
+var still = false, cut = false;
+/** The player is open: heavy guide work waits. */
+export function hold(on: boolean): void {
+  if (on === still) return;
+  still = on;
+  if (on) for (var k in busy) if (busy[k]) cut = true;
+  holdWork(on);
+  if (worker) worker.postMessage({ hold: on });
+}
 var worker: Worker | null = null, broken = false, wait: { [src: string]: { ok: (m: Meta) => void; bad: (e: Error) => void } } = {};
 function work(o: Order): Promise<Meta> {
   if (!broken && !worker) try {
@@ -174,7 +184,7 @@ function work(o: Order): Promise<Meta> {
     worker.onerror = function () { broken = true; worker = null; for (var k in wait) wait[k].bad(new Error("worker")); wait = {}; };
   } catch (e) { broken = true; }
   if (!worker) return import("pako").then(function (p: any) { return runOrder(o, p.Inflate || p["default"].Inflate, 24); });
-  return new Promise(function (ok, bad) { wait[o.src] = { ok: ok, bad: bad }; worker!.postMessage(o); });
+  return new Promise(function (ok, bad) { wait[o.src] = { ok: ok, bad: bad }; worker!.postMessage({ hold: still }); worker!.postMessage(o); });
 }
 
 function demo(i: number): Prog[] {

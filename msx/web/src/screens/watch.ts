@@ -21,7 +21,7 @@ function ready(): Promise<any> { return S.token ? getTicket().catch(function () 
 var offs: (() => void)[] = [];
 export function cleanup(): void { offs.forEach(function (x) { x(); }); offs = []; }
 
-export function watch(s: Source, c: Channel, list: Channel[]): void { ask(s, c, !!c.arch); player.open(player.channelItem(s, c, list)); }
+export function watch(s: Source, c: Channel, list: Channel[]): void { ask(s, c); player.open(player.channelItem(s, c, list)); }
 function favText(on: boolean): void { toast(on ? L("Добавлено в избранное", "Added to favourites", "Zu Favoriten hinzugefügt") : L("Убрано из избранного", "Removed from favourites", "Aus Favoriten entfernt")); }
 
 function groupList(groups: Group[], sel: string, pick: (id: string) => void, extra: Group[]): VList {

@@ -1,7 +1,7 @@
 import { S, save, Source, isFav, toggleFav, remember, recentOf } from "../app/state";
 import { Channel, Episode } from "../data/catalog";
 import * as portal from "../data/portal";
-import { ask, look, nowNext, onEpg, progs, Prog } from "../data/epg";
+import { ask, hold, look, nowNext, onEpg, progs, Prog } from "../data/epg";
 import { catchup, recorded } from "../data/catchup";
 import { schedule, Schedule, dayName } from "../ui/schedule";
 import { NetError, netText, pic, getTicket, gateway, wakeGateway, gwUrl, relay, report, open as net } from "../data/net";
@@ -30,6 +30,7 @@ var about: Info | null = null, base = 0, total = 0, step0: Step | null = null, a
 /** Ways that failed on this screen once go to the end of the queue until the page is closed. */
 var slow: { [k: string]: boolean } = {};
 /** An archive that cannot be rewound inside the picture: another minute means another address. zero: where its clock began. */
+var hung: { [k: string]: number } = {}, told = 0, startAt = 0;
 var fluid = false, zero = 0, nth = 0, sched: Schedule | null = null;
 
 export function initPlayer(r: HTMLElement, onOpen: () => void, onClose: () => void): void { root = r; opening = onOpen; closed = onClose; }
@@ -85,6 +86,8 @@ export function open(i: Item): void {
   else persist();
   item = i;
   tries = 0;
+  hold(true);
+  hung = {}; told = 0;
   about = null; aud = 0; bad = {}; base = 0; total = 0; step0 = null; fluid = false; zero = 0;
   texts();
   buttons();
@@ -97,6 +100,7 @@ export function close(): void {
   persist();
   run++;
   stop();
+  hold(false);
   clearInterval(tick); clearTimeout(hideT); clearTimeout(numT);
   if (offEpg) offEpg();
   root.removeChild(box);
@@ -205,6 +209,7 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
         step0 = p;
         nth = Math.max(0, urls.indexOf(p.url));
         firstT = v.currentTime || 0;
+        startAt = Date.now();
         zero = 0;
         if (i.arc) {
           var whole = eng.own ? eng.own.dur() : v.duration;
@@ -251,7 +256,7 @@ function useless(m: string): boolean {
   return true;
 }
 /** Seconds already loaded after the current picture. */
-function ahead(): number { if (v.paused || eng && eng.own) return 0; var b = v.buffered, t = v.currentTime; for (var i = 0; i < b.length; i++) if (t >= b.start(i) - 0.2 && t <= b.end(i)) return b.end(i) - t; return 0; }
+function ahead(): number { if (eng && eng.own) return 0; var b = v.buffered, t = v.currentTime; for (var i = 0; i < b.length; i++) if (t >= b.start(i) - 0.2 && t <= b.end(i)) return b.end(i) - t; return 0; }
 function lost(m: string): void {
   if (m !== "ended" && useless(m)) { start("", item.live ? 0 : now()); return; }
   if (!item.live) {
@@ -261,7 +266,7 @@ function lost(m: string): void {
     return;
   }
   var my = run;
-  if (m === "ended" && ahead() > 1.5) { // the line is cut, but there is still something to show: first play that out
+  if (m === "ended" && !v.paused && ahead() > 1.5) { // the line is cut, but there is still something to show: first play that out
     setTimeout(function () { if (my === run) lost(m); }, 400);
     return;
   }
@@ -329,6 +334,8 @@ function deaf(): void {
   var a = (v as any).webkitAudioDecodedByteCount, p = (v as any).webkitVideoDecodedByteCount;
   if (a === undefined || !(p > 0) || (about && !about.streams.some(function (x) { return x.kind === "audio"; }))) return;
   if (a > 0) { mute = 0; return; }
+  // some TVs never count the sound, so silence is believed only where the kind of sound is a doubtful one
+  if (item.live ? !eng.odd : (about!.streams.filter(function (x) { return x.kind === "audio"; })[aud] || { codec: "" }).codec === "aac") { mute = 0; return; }
   if (++mute > 6 && item.live) {
     mute = 0;
     if (!step0) return;
@@ -341,15 +348,38 @@ function deaf(): void {
 function watchdog(): void {
   if (!eng || !want || v.seeking) return;
   var t = now();
-  if (Math.abs(t - seenT) > 0.05) { seenT = t; seenAt = Date.now(); nudged = 0; if (tries && item.live && (v.currentTime || t) - firstT > 5) tries = 0; return; }
+  if (Math.abs(t - seenT) > 0.05) {
+    if (!(told & 1) && isTv() && Date.now() - startAt > 25000 && !nudged) { told |= 1; report("plays 25 s " + state4()); }
+    seenT = t; seenAt = Date.now(); nudged = 0; if (tries && item.live && (v.currentTime || t) - firstT > 5) tries = 0;
+    return;
+  }
   if (!item.live && dur() && t > dur() - 1.5) return;
   var still = Date.now() - seenAt;
   if (still > 2500 * (nudged + 1) && nudged < 3 && !eng.own) {
     nudged++;
+    if (nudged === 1) report("stall " + state4());
     var b = v.buffered;
     for (var i = 0; i < b.length; i++) if (b.end(i) > t + 0.3) { if (b.start(i) > t - 0.01) { try { v.currentTime = b.start(i) + 0.1; } catch (e) { /* not seekable */ } } break; }
     var p: any = v.play(); if (p && p["catch"]) p["catch"](function () { /* the next step will reconnect */ });
-  } else if (still > 11000 && (item.live || Math.abs((v.currentTime || 0) - firstT) < 3)) { seenAt = Date.now(); lost("stall"); }
+  } else if (still > 9000) { seenAt = Date.now(); nudged = 0; stuck(); }
+}
+/** For the journal: how it played and what was loaded when it stopped. */
+function state4(): string {
+  if (!step0) return "";
+  var q: any = (v as any).getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : {};
+  return (item.arc ? "archive " : item.live ? "live " : "film ") + step0.how + "/" + step0.kind + "/" + kindOf(step0.url) + " t=" + Math.round((v.currentTime || 0) - firstT) + " after=" + Math.round((Date.now() - startAt) / 1000) + " ahead=" + ahead().toFixed(1) + " rs=" + v.readyState + " ns=" + v.networkState + " " + v.videoWidth + "x" + v.videoHeight + " drop=" + (q.droppedVideoFrames || 0) + "/" + (q.totalVideoFrames || 0);
+}
+/** It stands and pressing play did not help: open it again from here, and if this way stops once more, take the next one. */
+function stuck(): void {
+  if (!step0) { lost("stall"); return; }
+  var w = way(step0), at = item.live ? 0 : now();
+  hung[w] = (hung[w] || 0) + 1;
+  if (useless("stall")) { start("", at); return; }
+  if (hung[w] > 1) {
+    bad[w] = true;
+    report("left " + step0.how + "/" + step0.kind + ": stopped twice");
+    start("", at);
+  } else if (item.live) lost("stall"); else again(at);
 }
 export function pause(): void { want = false; pausedAt = Date.now(); if (!eng) return; if (eng.own) eng.own.pause(); else v.pause(); drawPlay(); }
 export function toggle(): void { if (paused()) play(); else pause(); }
@@ -380,6 +410,8 @@ function texts(): void {
 }
 function progress(): void {
   if (!box) return;
+  // the guide goes on being read only if its list is open and still empty
+  hold(!(sched && item.ch && document.body.contains(sched.el) && !progs(item.src.id, item.ch).length));
   watchdog();
   deaf();
   var a = 0, text = "";
@@ -493,17 +525,17 @@ function zap(by: number): boolean {
   return true;
 }
 /** The programme before or after the one being watched; after the last recorded one comes the live channel. */
-function nearby(by: number): void {
-  var c = item.ch!, l = progs(item.src.id, c), at = item.arc!.a, n = -1;
+function nearby(by: number, asked?: boolean): void {
+  var c = item.ch!, l = progs(item.src.id, c), at = item.arc!.a, n = -1, was = item;
   l.forEach(function (p, i) { if (p.a <= at) n = i; });
   var p = l[n + by];
+  if (!p && !asked) { ask(item.src, c, true).then(function () { if (box && item === was) nearby(by, true); }); return; }
   if (p && p.b <= Date.now() && recorded(c, p)) playArchive(item.src, c, p, item.list);
   else if (by > 0) channel(c);
   else toast(L("Раньше в архиве ничего нет", "Nothing earlier in the archive", "Nichts Früheres im Archiv"));
 }
 export function playArchive(s: Source, c: Channel, p: Prog, list?: Channel[]): void {
   open({ src: s, t: "LIVE", rid: c.id, name: p.t, sub: c.name + " · " + L("архив", "archive", "Archiv") + " · " + dayName(p.a) + " " + hm(p.a), url: c.url, img: c.logo, live: false, archive: true, arc: p, ch: c, list: list, at: 0 });
-  ask(s, c, true);
 }
 
 function step(by: number): boolean {

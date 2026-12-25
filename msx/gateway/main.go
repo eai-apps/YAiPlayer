@@ -32,6 +32,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -336,24 +337,37 @@ func relay(w http.ResponseWriter, r *http.Request, u *url.URL, link func(string)
 	if r.Method == "HEAD" {
 		return res.StatusCode, 0
 	}
-	n := pump(w, br)
+	f, _ := r.Context().Value(flowKey{}).(*flow)
+	n := pumpFlow(w, br, f)
 	return res.StatusCode, n
 }
 
-func pump(w http.ResponseWriter, r io.Reader) int64 {
+type flowKey struct{}
+type flow struct{ in, out time.Duration }
+
+func pump(w http.ResponseWriter, r io.Reader) int64 { return pumpFlow(w, r, nil) }
+
+func pumpFlow(w http.ResponseWriter, r io.Reader, fl *flow) int64 {
+	if fl == nil {
+		fl = &flow{}
+	}
 	f, _ := w.(http.Flusher)
 	buf := make([]byte, 64<<10)
 	var total int64
 	for {
+		t := time.Now()
 		n, err := r.Read(buf)
+		fl.in += time.Since(t)
 		if n > 0 {
+			t = time.Now()
 			m, e := w.Write(buf[:n])
 			total += int64(m)
+			if e == nil && f != nil {
+				f.Flush()
+			}
+			fl.out += time.Since(t)
 			if e != nil {
 				return total
-			}
-			if f != nil {
-				f.Flush()
 			}
 		}
 		if err != nil {
@@ -368,21 +382,31 @@ func hGet(w http.ResponseWriter, r *http.Request, sub string) {
 		fail(w, 400, "bad_url")
 		return
 	}
-	if !enter(sub, 16) {
+	// logos from a slow site must never take the places of the picture
+	stream := r.URL.Query().Get("m") == "stream"
+	lane, places := "i"+sub, 16
+	if stream {
+		lane, places = "s"+sub, 24
+	}
+	if !enter(lane, places) {
+		log.Printf("get %s no free place, stream=%v", sub, stream)
 		fail(w, 429, "too_fast")
 		return
 	}
-	defer leave(sub)
+	defer leave(lane)
 	var link func(string) string
-	if r.URL.Query().Get("m") == "stream" {
+	if stream {
 		t := url.QueryEscape(r.URL.Query().Get("t"))
 		link = func(a string) string {
 			return "/get?m=stream&t=" + t + "&u=" + base64.RawURLEncoding.EncodeToString([]byte(a))
 		}
 	}
-	st, n := relay(w, r, u, link)
-	if st >= 400 || n > 20<<20 {
-		log.Printf("get %s status=%d mb=%d", sub, st, n>>20)
+	f := &flow{}
+	began := time.Now()
+	st, n := relay(w, r.WithContext(context.WithValue(r.Context(), flowKey{}, f)), u, link)
+	// who was slow: in = waiting for the provider, out = waiting for the TV
+	if took := time.Since(began); stream && (st >= 400 || took > 4*time.Second) || n > 20<<20 {
+		log.Printf("get %s status=%d kb=%d sec=%.1f in=%.1f out=%.1f %s", sub, st, n>>10, took.Seconds(), f.in.Seconds(), f.out.Seconds(), path.Ext(u.Path))
 	}
 }
 
@@ -813,6 +837,7 @@ func hProbe(w http.ResponseWriter, r *http.Request, sub string) {
 // ---- conversion ----
 
 type job struct {
+	served                atomic.Int64 // last piece the viewer took
 	id, sub, dev, dir, in string
 	cancel                context.CancelFunc
 	last                  time.Time
@@ -854,6 +879,34 @@ func newJob(sub, dev string) (*job, context.Context, bool) {
 	jobs.m[j.id] = j
 	jobs.Unlock()
 	return j, ctx, true
+}
+
+/** A film is packed only a little ahead of the viewer: the disk is small, and a pause may last. */
+func (j *job) pace(p *os.Process, exited chan struct{}) {
+	held := false
+	for {
+		select {
+		case <-exited:
+			return
+		case <-j.done:
+			return
+		case <-time.After(700 * time.Millisecond):
+		}
+		var n int64
+		es, _ := os.ReadDir(j.dir)
+		for _, e := range es {
+			if k, err := strconv.ParseInt(strings.TrimSuffix(e.Name(), ".ts"), 10, 64); err == nil && k > j.served.Load() {
+				if i, err := e.Info(); err == nil {
+					n += i.Size()
+				}
+			}
+		}
+		if !held && n > 30<<20 {
+			held = p.Signal(syscall.SIGSTOP) == nil
+		} else if held && n < 14<<20 {
+			held = p.Signal(syscall.SIGCONT) != nil
+		}
+	}
 }
 func (j *job) end() {
 	j.cancel()
@@ -978,10 +1031,11 @@ func hTS(w http.ResponseWriter, r *http.Request, sub string) {
 	}()
 	w.Header().Set("Content-Type", "video/mp2t")
 	w.Header().Set("Cache-Control", "no-store")
-	n := pump(w, out)
+	f, began := &flow{}, time.Now()
+	n := pumpFlow(w, out, f)
 	j.cancel()
 	c.Wait()
-	log.Printf("ts %s %s mb=%d %s", sub, p.brief(), n>>20, last(errb.String()))
+	log.Printf("ts %s %s live=%v kb=%d sec=%.1f in=%.1f out=%.1f %s", sub, p.brief(), live, n>>10, time.Since(began).Seconds(), f.in.Seconds(), f.out.Seconds(), last(errb.String()))
 }
 
 func last(s string) string {
@@ -1018,14 +1072,17 @@ func hStart(w http.ResponseWriter, r *http.Request, sub string) {
 		fail(w, 500, "convert")
 		return
 	}
-	exited := make(chan struct{})
+	exited, began := make(chan struct{}), time.Now()
+	if !live {
+		go j.pace(c.Process, exited)
+	}
 	go func() {
 		c.Wait()
 		close(exited)
 		if !live && ctx.Err() == nil { // a finished film stays until the viewer leaves
 			<-ctx.Done()
 		}
-		log.Printf("hls %s %s %s", sub, p.brief(), last(errb.String()))
+		log.Printf("hls %s %s live=%v sec=%.1f served=%d %s", sub, p.brief(), live, time.Since(began).Seconds(), j.served.Load(), last(errb.String()))
 		j.end()
 	}()
 	for i := 0; i < 150; i++ {
@@ -1093,6 +1150,7 @@ func hFile(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, "", st.ModTime(), f)
 	if j.film { // what has been watched is not kept
 		n, _ := strconv.Atoi(strings.TrimSuffix(p[1], ".ts"))
+		j.served.Store(int64(n))
 		for i := n - 6; i >= 0 && os.Remove(filepath.Join(j.dir, strconv.Itoa(i)+".ts")) == nil; i-- {
 		}
 	}
