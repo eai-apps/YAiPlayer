@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -26,6 +29,7 @@ import tv.own.owntv.R
 import tv.own.owntv.features.shell.tvVizoPalette
 import tv.own.owntv.radio.RadioGlass
 import tv.own.owntv.radio.RadioPlayer
+import tv.own.owntv.radio.RadioSong
 import tv.own.owntv.radio.RadioTexts
 import tv.own.owntv.radio.RadioViewModel
 import tv.own.owntv.ui.theme.animationsOn
@@ -55,11 +59,19 @@ internal fun genreDescription(id: String): String? {
 fun RadioScreen(onBack: () -> Unit, vm: RadioViewModel = viewModel()) {
     val current by vm.player.current.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var resume by remember { mutableStateOf(false) }
     // Leaving the screen, the Home button or the TV going to sleep stops it (owner 12.11).
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         RadioPlayer.backgroundService = false
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) vm.player.stop() }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> if (vm.player.current.value != null) vm.player.hush()
+                // Back from the clip on YouTube: the station goes on by itself.
+                Lifecycle.Event.ON_START -> if (resume) { resume = false; vm.player.setPlaying(true) }
+                else -> Unit
+            }
+        }
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
@@ -82,6 +94,10 @@ fun RadioScreen(onBack: () -> Unit, vm: RadioViewModel = viewModel()) {
             vm, tvVizoPalette(), television = true, animate = animationsOn, texts = radioTexts(),
             genreName = { genreName(it) }, genreNote = { genreDescription(it) }, onBack = onBack, account = { RadioAccountPanel(vm) },
             onMessage = { Toast.makeText(context, it, Toast.LENGTH_LONG).show() },
+            onClip = { artist, title ->
+                resume = vm.player.status.value == RadioPlayer.Status.PLAYING
+                RadioSong.openClip(context, artist, title).also { if (!it) resume = false }
+            },
         )
     }
 }
@@ -98,7 +114,8 @@ private fun radioTexts(): RadioTexts {
         account = stringResource(R.string.radio_account), failed = stringResource(R.string.radio_failed), retry = stringResource(R.string.radio_retry),
         empty = stringResource(R.string.radio_empty), back = stringResource(R.string.radio_back), stop = stringResource(R.string.radio_stop),
         playPause = stringResource(R.string.radio_play_pause), favorite = stringResource(R.string.radio_fav_add),
-        open = stringResource(app.yai.shells.vizo.R.string.vizo_fullscreen), buffering = stringResource(R.string.radio_buffering),
+        open = stringResource(app.yai.shells.vizo.R.string.vizo_fullscreen), clip = stringResource(app.yai.shells.vizo.R.string.vizo_radio_clip),
+        clipNone = stringResource(app.yai.shells.vizo.R.string.vizo_radio_clip_none), buffering = stringResource(R.string.radio_buffering),
         error = stringResource(R.string.radio_error), tiles = stringResource(R.string.radio_view_tiles), list = stringResource(R.string.radio_view_list),
         kbps = { resources.getString(R.string.radio_kbps, it) },
     )

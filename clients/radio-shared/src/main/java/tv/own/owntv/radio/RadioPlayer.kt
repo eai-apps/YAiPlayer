@@ -6,6 +6,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Metadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
@@ -30,7 +31,9 @@ class RadioPlayer private constructor(context: Context) {
     enum class Status { IDLE, BUFFERING, PLAYING, PAUSED, ERROR }
 
     // Music audio focus: another app's sound pauses the radio, and unplugging headphones does too.
-    private val player = ExoPlayer.Builder(app).build().apply {
+    /** What the waves of the full player follow. */
+    val spectrum = RadioSpectrum()
+    private val player = ExoPlayer.Builder(app, spectrum.renderers(app)).build().apply {
         setAudioAttributes(
             AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
             true,
@@ -61,8 +64,14 @@ class RadioPlayer private constructor(context: Context) {
             override fun onPlayerError(error: PlaybackException) {
                 _status.value = Status.ERROR
             }
-            override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
-                val t = mediaMetadata.title?.toString()?.takeIf { it.isNotBlank() }
+            // Owner 25.12 (п.327): the song never showed. [onMediaMetadataChanged] merges the stream's title with ours,
+            // and ours (the station's name, set in [play] for the notification) wins. The stream's own tags are here.
+            override fun onMetadata(metadata: Metadata) {
+                val said = MediaMetadata.Builder()
+                for (i in 0 until metadata.length()) metadata[i].populateMediaMetadata(said)
+                val tags = said.build()
+                if (tags.title == null) return
+                val t = RadioSong.clean(RadioSong.line(tags.artist?.toString(), tags.title?.toString()), _current.value?.name.orEmpty())
                 if (t == _title.value) return
                 _title.value = t
                 loadCover(t)
@@ -123,6 +132,15 @@ class RadioPlayer private constructor(context: Context) {
             player.pause()
         }
         update()
+    }
+
+    /**
+     * Silent, but the station stays chosen: the television's Home button, sleep, or the clip on YouTube. Nothing is
+     * loaded meanwhile (owner 12.11: never in the background); play starts the station anew.
+     */
+    fun hush() {
+        player.stop()
+        _status.value = Status.PAUSED
     }
 
     fun stop() {

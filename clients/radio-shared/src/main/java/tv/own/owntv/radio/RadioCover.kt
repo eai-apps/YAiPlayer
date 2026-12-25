@@ -34,26 +34,44 @@ object RadioCover {
         val (artist, title) = split(raw) ?: return null
         val key = "${norm(artist)}|${norm(title)}"
         synchronized(cache) { cache[key]?.let { return it.ifEmpty { null } } }
-        return try {
-            val term = "$artist ${title.replace(Regex("[\\[(].*?[\\])]"), "")}"
-            val url = URL("https://itunes.apple.com/search?term=${URLEncoder.encode(term, "UTF-8")}&media=music&entity=song&limit=10")
-            val conn = (url.openConnection() as HttpURLConnection).apply { connectTimeout = 5000; readTimeout = 5000 }
-            val body = try { conn.inputStream.bufferedReader().use { it.readText() } } finally { conn.disconnect() }
-            val results = JSONObject(body).optJSONArray("results")
-            val want = norm(artist)
-            var art = ""
-            if (results != null) for (i in 0 until results.length()) {
-                val r = results.optJSONObject(i) ?: continue
-                val a = norm(r.optString("artistName"))
-                if (a.isNotEmpty() && (a.contains(want) || want.contains(a))) {
-                    art = r.optString("artworkUrl100").replace("100x100bb", "600x600bb")
-                    break
-                }
-            }
-            synchronized(cache) { cache[key] = art }
-            art.ifEmpty { null }
-        } catch (_: Exception) {
-            null
+        val plain = title.replace(Regex("[\\[(].*?[\\])]"), "").trim()
+        var answered = false
+        val art = SOURCES.firstNotNullOfOrNull { source ->
+            runCatching { source(artist, plain).also { answered = true } }.getOrNull()
         }
+        // «None» is remembered only when somebody really said so, not when the network was away.
+        if (art != null || answered) synchronized(cache) { cache[key] = art.orEmpty() }
+        return art
+    }
+
+    /** Asked in turn (owner 25.12, п.330): what one library does not know, the other often does. */
+    private val SOURCES: List<(String, String) -> String?> = listOf(
+        { artist, title ->
+            val results = get("https://itunes.apple.com/search?term=${code("$artist $title")}&media=music&entity=song&limit=10").optJSONArray("results")
+            pick(results, artist, { it.optString("artistName") }) { it.optString("artworkUrl100").replace("100x100bb", "600x600bb") }
+        },
+        { artist, title ->
+            val results = get("https://api.deezer.com/search?limit=10&q=${code("$artist $title")}").optJSONArray("data")
+            pick(results, artist, { it.optJSONObject("artist")?.optString("name").orEmpty() }) { it.optJSONObject("album")?.optString("cover_big").orEmpty() }
+        },
+    )
+
+    private fun code(words: String) = URLEncoder.encode(words, "UTF-8")
+
+    private fun get(address: String): JSONObject {
+        val conn = (URL(address).openConnection() as HttpURLConnection).apply { connectTimeout = 5000; readTimeout = 5000 }
+        return JSONObject(try { conn.inputStream.bufferedReader().use { it.readText() } } finally { conn.disconnect() })
+    }
+
+    /** The first picture whose artist is the one on the air: a wrong cover is worse than none. */
+    internal fun pick(results: org.json.JSONArray?, artist: String, name: (JSONObject) -> String, picture: (JSONObject) -> String): String? {
+        val want = norm(artist)
+        if (results == null || want.isEmpty()) return null
+        for (i in 0 until results.length()) {
+            val r = results.optJSONObject(i) ?: continue
+            val a = norm(name(r))
+            if (a.isNotEmpty() && (a.contains(want) || want.contains(a))) picture(r).takeIf { it.startsWith("http") }?.let { return it }
+        }
+        return null
     }
 }

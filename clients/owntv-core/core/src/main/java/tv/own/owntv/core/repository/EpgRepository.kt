@@ -886,6 +886,32 @@ class EpgRepository(
             .associate { it.remoteId.trim().lowercase() to it.epgChannelId.trim().lowercase() }
         val channelIds = channelDao.remoteIdsForSource(portalSourceId)
         var bulkDoneAt = 0L
+        // Owner 25.12 (п.323: «очень долго грузила»): the portal's guide used to be written whole on every refresh —
+        // hundreds of thousands of rows deleted and inserted again though hardly any had changed. Like an XMLTV feed
+        // it now compares each programme with the stored one and writes only the new and the changed.
+        val tracker = ProgrammeHashTracker(epgDao, storeId, epgDao.countForSources(listOf(storeId)) == 0, MAX_TRACKED_PROGRAMMES)
+        tracker.preload(db)
+        var rewritten = 0
+        suspend fun store(batch: List<tv.own.owntv.core.stalker.StalkerEpgLoader.Row>) {
+            val changed = ArrayList<EpgProgrammeEntity>(batch.size)
+            for (row in batch) {
+                val key = guideKeys[row.epgChannelId] ?: row.epgChannelId
+                val programme = EpgProgrammeEntity(
+                    sourceId = storeId, epgChannelId = key, startMs = row.startMs, stopMs = row.stopMs,
+                    title = row.title, description = row.description,
+                )
+                val hash = programme.computeContentHash()
+                when (val decision = tracker.observe(key, row.startMs, hash)) {
+                    ProgrammeDecision.Unchanged -> Unit
+                    is ProgrammeDecision.Changed -> changed.add(programme.copy(id = decision.id, contentHash = hash))
+                    is ProgrammeDecision.New, ProgrammeDecision.WriteThrough -> changed.add(programme.copy(contentHash = hash))
+                }
+                channels.add(key)
+            }
+            if (changed.isNotEmpty()) writeProgrammes(changed)
+            rewritten += changed.size
+            written += batch.size
+        }
         val outcome = stalkerEpg.crawl(
             source = source,
             from = from,
@@ -898,22 +924,7 @@ class EpgRepository(
                 onProgress(seenChannels, programmes)
                 onFraction(BULK_SHARE * (seenChannels.toFloat() / channelIds.size.coerceAtLeast(1)).coerceAtMost(1f))
             },
-        ) { batch ->
-            writeProgrammes(
-                batch.map {
-                    EpgProgrammeEntity(
-                        sourceId = storeId,
-                        epgChannelId = guideKeys[it.epgChannelId] ?: it.epgChannelId,
-                        startMs = it.startMs,
-                        stopMs = it.stopMs,
-                        title = it.title,
-                        description = it.description,
-                    )
-                },
-            )
-            written += batch.size
-            batch.forEach { channels.add(guideKeys[it.epgChannelId] ?: it.epgChannelId) }
-        }
+        ) { batch -> store(batch) }
         // "Update hidden categories" off (owner 12.11): channels of a category hidden in every profile of this
         // portal are not asked for their day tables (the slow per-channel part); what they already have stays.
         val frozenLive = runCatching {
@@ -945,13 +956,7 @@ class EpgRepository(
             source, missingPast, from, to,
             onChannelDone = { done, total -> onFraction(BULK_SHARE + (1f - BULK_SHARE) * done / total.coerceAtLeast(1)) },
         ) { batch ->
-            writeProgrammes(batch.map {
-                EpgProgrammeEntity(sourceId = storeId,
-                    epgChannelId = guideKeys[it.epgChannelId] ?: it.epgChannelId,
-                    startMs = it.startMs, stopMs = it.stopMs, title = it.title, description = it.description)
-            })
-            written += batch.size
-            batch.forEach { channels.add(guideKeys[it.epgChannelId] ?: it.epgChannelId) }
+            store(batch)
             onProgress(channels.size, written)
         }
         if (written == 0) throw NoProgrammesInWindowException()
@@ -983,12 +988,21 @@ class EpgRepository(
         Log.i(
             "EpgRepository",
             "EPG portal sync storeId=$storeId portalSourceId=$portalSourceId method=${outcome.method} " +
-                "period=${outcome.periodDays} channels=${channels.size} written=$written dayTables=${missingPast.size} " +
+                "period=${outcome.periodDays} channels=${channels.size} accepted=$written written=$rewritten dayTables=${missingPast.size} " +
                 "bulkMs=${bulkDoneAt - startedAt} dayTablesAndWriteMs=${SystemClock.elapsedRealtime() - bulkDoneAt} " +
                 "ms=${SystemClock.elapsedRealtime() - startedAt}",
         )
+        // Into the error log the owner sends: where the time of a portal's guide goes.
+        tv.own.owntv.core.util.GuideTrace.add(
+            "guide: $written read, $rewritten written; portal ${(bulkDoneAt - startedAt) / 1000}s, " +
+                "archive days of ${missingPast.size} channels and tidying ${(SystemClock.elapsedRealtime() - bulkDoneAt) / 1000}s",
+        )
         return written
     }
+
+    /** What to call the guide [url] on screen: a portal's guide goes by its playlist's name of today, not of the day it was added. */
+    suspend fun shownName(url: String, stored: String): String =
+        stalkerSourceIdOf(url)?.let { runCatching { sourceDao.getById(it)?.name }.getOrNull() }?.takeIf { it.isNotBlank() } ?: stored
 
     /**
      * The feed downloaded and parsed in full, and carried no programme for the days we keep.

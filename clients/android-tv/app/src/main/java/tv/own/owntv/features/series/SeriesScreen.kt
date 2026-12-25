@@ -2,6 +2,8 @@
 
 package tv.own.owntv.features.series
 
+import tv.own.owntv.ui.paging.steadyKey
+import tv.own.owntv.ui.paging.at
 import tv.own.owntv.ui.components.onDpadLeft
 import tv.own.owntv.ui.stage.backdropLeftWash
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -117,7 +119,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
-import androidx.paging.compose.itemKey
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -688,8 +689,8 @@ private fun SeriesGrid(
                                 contentPadding = PaddingValues(start = fx(84), end = fx(64), top = 14.mpx, bottom = glowRoom),
                                 modifier = Modifier.fillMaxWidth().weight(1f),
                             ) {
-                                items(count = series.itemCount, key = series.itemKey { it.id }, contentType = series.itemContentType { "series" }) { index ->
-                                    val show = series[index] ?: return@items
+                                items(count = series.itemCount, key = series.steadyKey { it.id }, contentType = series.itemContentType { "series" }) { index ->
+                                    val show = series.at(index) ?: return@items
                                     StagePoster(
                                         title = show.name,
                                         rating = show.rating?.takeIf { it > 0 }?.let(::vodRating),
@@ -803,8 +804,8 @@ private fun SeriesGrid(
                             contentPadding = PaddingValues(start = glowRoom, end = glowRoom, bottom = 16.mpx),
                             modifier = Modifier.fillMaxWidth().weight(1f).then(glowWide),
                         ) {
-                            items(count = series.itemCount, key = series.itemKey { it.id }, contentType = series.itemContentType { "series" }) { index ->
-                                val show = series[index] ?: return@items
+                            items(count = series.itemCount, key = series.steadyKey { it.id }, contentType = series.itemContentType { "series" }) { index ->
+                                val show = series.at(index) ?: return@items
                                 val displayTitle = show.canonicalTitle.ifBlank { show.name }
                                 VodListRow(
                                     title = displayTitle,
@@ -855,8 +856,8 @@ private fun SeriesGrid(
                             contentPadding = PaddingValues(start = glowRoom, end = glowRoom, top = 12.mpx, bottom = 24.mpx),
                             modifier = Modifier.fillMaxWidth().weight(1f).then(glowWide),
                         ) {
-                            items(count = series.itemCount, key = series.itemKey { it.id }, contentType = series.itemContentType { "series" }) { index ->
-                                val show = series[index] ?: return@items
+                            items(count = series.itemCount, key = series.steadyKey { it.id }, contentType = series.itemContentType { "series" }) { index ->
+                                val show = series.at(index) ?: return@items
                                 StagePoster(
                                     title = show.name,
                                     rating = show.rating?.takeIf { it > 0 }?.let(::vodRating),

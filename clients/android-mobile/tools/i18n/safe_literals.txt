@@ -605,6 +605,7 @@
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/nav/MobileNavHost.kt	sports/match
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/nav/MobileNavHost.kt	sports/team
 1	uri	app/src/main/java/tv/own/owntv/mobile/ui/nav/MobileNavHost.kt	tab
+1	json	app/src/main/java/tv/own/owntv/mobile/ui/paging/SteadyItems.kt	gone-$index
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/player/AudioOnlyStage.kt	bar$index
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/player/AudioOnlyStage.kt	waveform
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/player/GuideUpdatePlate.kt	\0

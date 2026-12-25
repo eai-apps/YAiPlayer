@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -59,7 +60,7 @@ import tv.own.owntv.ui.theme.stageText
  * works with any remote.
  */
 @Composable
-fun AccountScreen(profiles: List<ProfileEntity>, onEnter: (ProfileEntity) -> Unit, onBack: () -> Unit) {
+fun AccountScreen(profiles: List<ProfileEntity>, onEnter: (ProfileEntity) -> Unit, onBack: () -> Unit, onRadio: (() -> Unit)? = null) {
     BackHandler(onBack = onBack)
     val account: AccountService = koinInject()
     val session by account.session.collectAsStateWithLifecycle()
@@ -69,9 +70,17 @@ fun AccountScreen(profiles: List<ProfileEntity>, onEnter: (ProfileEntity) -> Uni
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(stringResource(R.string.account_title), style = stageText(44, 800), color = StageColors.Text)
-            if (session == null) SignedOutTv(account) else SignedInTv(account, session!!.login, profiles, onEnter, onBack)
+            if (session == null) SignedOutTv(account) else SignedInTv(account, session!!.login, profiles, onEnter, onBack, onRadio)
         }
     }
+}
+
+/** Somebody is signed in on this device; true as well in a build without accounts. */
+@Composable
+internal fun accountSignedIn(): Boolean {
+    if (!AccountConfig.ENABLED) return true
+    val account: AccountService = koinInject()
+    return account.session.collectAsStateWithLifecycle().value != null
 }
 
 /** The box's own text dialog: D-pad and IME friendly on every Android TV. */
@@ -245,7 +254,11 @@ private fun SignedOutTv(account: AccountService) {
 }
 
 @Composable
-private fun SignedInTv(account: AccountService, login: String, profiles: List<ProfileEntity>, onEnter: (ProfileEntity) -> Unit, onBack: () -> Unit) {
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+private fun SignedInTv(
+    account: AccountService, login: String, profiles: List<ProfileEntity>, onEnter: (ProfileEntity) -> Unit, onBack: () -> Unit, onRadio: (() -> Unit)?,
+) {
+    val modes = app.yai.shells.vizo.LocalShellModes.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<String?>(null) }
@@ -325,7 +338,8 @@ private fun SignedInTv(account: AccountService, login: String, profiles: List<Pr
     var deleteMode by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(setOf<Long>()) }
     var confirmDelete by remember { mutableStateOf(false) }
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    // Many profiles go on to the next line instead of off the screen.
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         mine.forEachIndexed { i, p ->
             val mark = if (p.id in picked) "☑ " else "☐ "
             StageButton(
@@ -340,8 +354,17 @@ private fun SignedInTv(account: AccountService, login: String, profiles: List<Pr
             StageButton("＋ " + stringResource(R.string.account_new_profile), onClick = {
                 askText(ctx, nameLabel, false) { name -> if (name.isNotBlank()) run { account.createProfile(name) } }
             })
+            // Owner 25.12 (п.316): the radio beside the profiles, lit in a colour of its own.
+            if (onRadio != null) app.yai.shells.vizo.VizoRadioTile(
+                stringResource(app.yai.shells.vizo.R.string.vizo_radio_brand), tv.own.owntv.features.shell.tvVizoPalette(), onRadio,
+                Modifier.width(210.dp).height(62.dp), textSize = 16, animate = true, radius = 18.dp,
+            )
         }
     }
+    if (onRadio != null && !deleteMode) StageButton(
+        stringResource(if (modes.radioInThemes) app.yai.shells.vizo.R.string.vizo_radio_in_themes_on else app.yai.shells.vizo.R.string.vizo_radio_in_themes_off),
+        onClick = modes::toggleRadio, tinted = modes.radioInThemes,
+    )
     if (mine.size > 1 || deleteMode) {
         if (deleteMode) Text(stringResource(R.string.account_delete_pick_hint), style = stageText(18, 500), color = StageColors.Muted)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

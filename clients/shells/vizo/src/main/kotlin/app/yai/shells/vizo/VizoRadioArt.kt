@@ -19,7 +19,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** The drawings on the radio's covers (owner 25.12, п.309–310): one per kind of music, drawn with a few strokes. */
-enum class VizoRadioMotif { BARS, WAVES, VINYL, SUN, STRINGS, DISCO, STARS, KEYS, BOLT, RINGS, FILM, BALLOONS, SNOW, BALL, SPARKS, HEART, GLOBE }
+enum class VizoRadioMotif { BARS, WAVES, VINYL, SUN, STRINGS, DISCO, STARS, KEYS, BOLT, RINGS, FILM, BALLOONS, SNOW, BALL, SPARKS, HEART, GLOBE, RECEIVER }
 
 /** The light of a cover: its brightest colour, never too dark to glow. */
 internal fun neonOf(colors: List<Color>): Color {
@@ -108,6 +108,37 @@ internal fun DrawScope.radioMotif(motif: VizoRadioMotif, color: Color, phase: Fl
             if (motif == VizoRadioMotif.DISCO) {
                 drawLine(color.copy(alpha = 0.6f), Offset(centre.x, 0f), Offset(centre.x, centre.y - ball), thin.width)
                 for (k in 0 until 4) spark(at(k * 1.7f + 0.4f, ball * 1.32f), ball * (0.12f + 0.10f * abs(sin(phase * TURN + k))), color)
+            }
+        }
+        VizoRadioMotif.RECEIVER -> {
+            // A radio set: the case, the speaker, the dial and the knobs, an aerial with its waves.
+            // It fits whole into a wide line and into a narrow tile.
+            val wide = minOf(h * 0.78f, w * 0.44f)
+            val tall = wide * 0.55f
+            val left = w * 0.94f - wide
+            val top = h * 0.62f - tall * 0.55f
+            val round = CornerRadius(tall * 0.2f)
+            drawRoundRect(Color.Black.copy(alpha = 0.34f), Offset(left, top), Size(wide, tall), round)
+            drawRoundRect(color, Offset(left, top), Size(wide, tall), round, style = bold)
+            val speaker = Offset(left + tall * 0.52f, top + tall * 0.5f)
+            for (k in 0 until 3) drawCircle(color.copy(alpha = 0.95f - k * 0.2f), tall * (0.34f - k * 0.11f) * (1f + 0.05f * sin(phase * TURN * 2f + k)), speaker, style = if (k == 0) bold else thin)
+            val dial = left + tall * 1.06f
+            val end = left + wide - tall * 0.18f
+            drawLine(color.copy(alpha = 0.85f), Offset(dial, top + tall * 0.34f), Offset(end, top + tall * 0.34f), thin.width)
+            for (k in 0..6) {
+                val x = dial + (end - dial) * k / 6f
+                drawLine(color.copy(alpha = 0.7f), Offset(x, top + tall * 0.34f), Offset(x, top + tall * (if (k % 3 == 0) 0.18f else 0.25f)), thin.width)
+            }
+            val needle = dial + (end - dial) * (0.62f + 0.16f * sin(phase * TURN))
+            drawLine(Color.White, Offset(needle, top + tall * 0.14f), Offset(needle, top + tall * 0.42f), bold.width)
+            drawCircle(color, tall * 0.10f, Offset(dial + (end - dial) * 0.28f, top + tall * 0.68f))
+            drawCircle(color, tall * 0.10f, Offset(dial + (end - dial) * 0.74f, top + tall * 0.68f))
+            val tip = Offset(left + wide * 0.86f, top - tall * 0.62f)
+            drawLine(color, Offset(left + wide * 0.30f, top), tip, bold.width, StrokeCap.Round)
+            for (k in 0 until 2) {
+                val grow = ((k + phase * 2f) % 2f) / 2f
+                val ring = tall * (0.16f + 0.26f * grow)
+                drawArc(color.copy(alpha = 0.9f - 0.5f * grow), -75f, 110f, false, Offset(tip.x - ring, tip.y - ring), Size(ring * 2f, ring * 2f), style = thin)
             }
         }
         VizoRadioMotif.STARS -> {

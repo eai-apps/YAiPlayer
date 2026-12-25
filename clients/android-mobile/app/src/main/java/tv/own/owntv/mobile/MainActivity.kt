@@ -177,6 +177,8 @@ open class MainActivity : FragmentActivity() {
                                 guest = settings.isGuestActive.collectAsStateWithLifecycle(false).value,
                                 previewSound = settings.livePreviewAudio.collectAsStateWithLifecycle(true).value,
                                 onPreviewSound = { on -> lifecycleScope.launch { settings.setLivePreviewAudio(on) } },
+                                // Owner 25.12 (п.318): the radio comes with an account; without signing in there is none.
+                                radio = tv.own.owntv.extras.radio.RadioFeature.AVAILABLE && tv.own.owntv.mobile.ui.profiles.accountSignedIn(),
                                 light = settings.lightModeEnabled.collectAsStateWithLifecycle(false).value,
                                 palette = tv.own.owntv.mobile.ui.nav.mobileVizoPalette(),
                                 updateContent = if (BuildConfig.SELF_UPDATE) @androidx.compose.runtime.Composable { dismiss ->

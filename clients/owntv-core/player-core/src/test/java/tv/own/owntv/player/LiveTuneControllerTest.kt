@@ -227,6 +227,21 @@ class LiveTuneControllerTest {
     }
 
     @Test
+    fun `opening another channel stops the one playing in the fog before the new address is known`() = runTest {
+        val engines = FakeEngines()
+        val host = FakeHost(this).apply { sourceDelayMs = 3_000 }
+        val c = controller(engines, host)
+        c.preview(channel(9), muted = true)
+        advanceTimeBy(4_000)
+        assertEquals(channel(9).streamUrl, engines.exoUrl)
+        c.expectPromotion(channel(12))
+        assertEquals("the old channel is gone at once", null, engines.exoUrl)
+        c.tune(channel(12))
+        advanceTimeBy(4_000)
+        assertEquals("exo:${channel(12).streamUrl}", engines.log.last())
+    }
+
+    @Test
     fun `an expected promotion no tune followed does not freeze the preview pane`() = runTest {
         val engines = FakeEngines()
         val c = controller(engines, FakeHost(this))

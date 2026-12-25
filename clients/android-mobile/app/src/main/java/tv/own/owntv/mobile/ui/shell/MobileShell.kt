@@ -431,6 +431,8 @@ fun MobileShell(
     var updateSheetOpen by remember { mutableStateOf(false) }
     // Radio (RadioFeature.AVAILABLE is false only in a Play-store build, -Powntv.playStore=true).
     var radioOpen by remember { mutableStateOf(false) }
+    val radioShown = app.yai.shells.vizo.LocalShellModes.current.radioShown
+    var resyncOpen by remember { mutableStateOf(false) }
     val vizoPlaylists by shellViewModel.playlists.collectAsStateWithLifecycle()
     val vizoPlaylistId by shellViewModel.activePlaylistId.collectAsStateWithLifecycle()
     LaunchedEffect(updateCheckOnStart) {
@@ -482,6 +484,28 @@ fun MobileShell(
                 },
             )
         }
+    }
+    // Owner 25.12 (п.314): Vizo's refresh button — the playlist, the guide or the portal anew.
+    if (resyncOpen) {
+        val quickActions: tv.own.owntv.core.sync.QuickActionsSync = koinInject()
+        val targets = vizoPlaylists.filter { it.id == vizoPlaylistId }.ifEmpty { vizoPlaylists }
+        tv.own.owntv.extras.portal.PortalResyncSheet(
+            source = targets.firstOrNull(),
+            onSelectOption = { option ->
+                targets.forEach { source ->
+                    when (option) {
+                        tv.own.owntv.extras.portal.PortalResyncOption.ALL -> quickActions.refreshAll(source)
+                        tv.own.owntv.extras.portal.PortalResyncOption.CHANNELS_ONLY -> quickActions.refreshChannelsOnly(source)
+                        tv.own.owntv.extras.portal.PortalResyncOption.EPG_ONLY -> quickActions.refreshEpg(source)
+                        tv.own.owntv.extras.portal.PortalResyncOption.CHANNELS_AND_EPG -> quickActions.refreshChannelsAndEpg(source)
+                        tv.own.owntv.extras.portal.PortalResyncOption.VOD_ONLY -> quickActions.refreshVod(source)
+                        tv.own.owntv.extras.portal.PortalResyncOption.CLEAR_GUIDE -> Unit // handled inside the menu
+                    }
+                }
+                resyncOpen = false
+            },
+            onDismiss = { resyncOpen = false },
+        )
     }
     if (radioOpen && tv.own.owntv.extras.radio.RadioFeature.AVAILABLE) {
         androidx.compose.ui.window.Dialog(
@@ -669,7 +693,7 @@ fun MobileShell(
                             // It appears only when there is a receiver to send to; which way round it is
                             // drawn follows the app's own theme, not the phone's night mode.
                             CastRouteButton(light = onSurfaceLight)
-                            if (tv.own.owntv.extras.radio.RadioFeature.AVAILABLE) {
+                            if (radioShown) {
                                 StagePill(onClick = { radioOpen = true }, icon = MobileIcons.MusicNote, contentDescription = tv.own.owntv.extras.radio.RadioFeature.label())
                             }
                             StagePill(onClick = { navController.navigate(MoreLeaf.REMOTE.route) { launchSingleTop = true } }, icon = MobileIcons.Tv, contentDescription = stringResource(tv.own.owntv.core.R.string.remote_title))
@@ -728,12 +752,13 @@ fun MobileShell(
                             navController = navController,
                             scrollToTop = shellViewModel.scrollToTop,
                             onSwitchProfile = { choosingProfile = true },
-                            vizoSections = remember(destinations) {
+                            vizoSections = remember(destinations, radioShown) {
                                 buildSet {
                                     add(app.yai.shells.vizo.VizoAction.REMOTE)
                                     add(app.yai.shells.vizo.VizoAction.FAVORITES)
                                     add(app.yai.shells.vizo.VizoAction.DOWNLOADS)
-                                    if (tv.own.owntv.extras.radio.RadioFeature.AVAILABLE) add(app.yai.shells.vizo.VizoAction.RADIO)
+                                    if (radioShown) add(app.yai.shells.vizo.VizoAction.RADIO)
+                                    add(app.yai.shells.vizo.VizoAction.SYNC)
                                     val shown = destinations.flatMapTo(HashSet()) { it.sections }
                                     if (tv.own.owntv.core.nav.MainSection.MOVIES in shown) add(app.yai.shells.vizo.VizoAction.MOVIES)
                                     if (tv.own.owntv.core.nav.MainSection.SERIES in shown) add(app.yai.shells.vizo.VizoAction.SERIES)
@@ -741,6 +766,7 @@ fun MobileShell(
                                 }
                             },
                             onRadio = { radioOpen = true },
+                            onResync = { resyncOpen = true },
                             portalLibrary = vizoPlaylists.filter { it.id == vizoPlaylistId }.ifEmpty { vizoPlaylists }
                                 .any { it.type == tv.own.owntv.core.model.SourceType.STALKER },
                         )

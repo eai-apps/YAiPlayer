@@ -641,7 +641,7 @@ internal fun ErrorLogPage(setEntry: (() -> Boolean) -> Unit, onCountChanged: () 
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-internal fun AboutPage(vm: MoreCountsViewModel, entry: FocusRequester, onOpenLanguage: () -> Unit) {
+internal fun AboutPage(vm: MoreCountsViewModel, entry: FocusRequester, onOpenLanguage: (() -> Unit)?) {
     val context = LocalContext.current
     val manager: UpdateManager = koinInject()
     val updateState by manager.state.collectAsStateWithLifecycle()
@@ -698,8 +698,9 @@ internal fun AboutPage(vm: MoreCountsViewModel, entry: FocusRequester, onOpenLan
                 }
             }
             val languages = SupportedLocales.all.count { it.packaged }
-            StageTool(pluralStringResource(R.plurals.more_about_languages, languages, languages), onClick = onOpenLanguage, icon = OwnTVIcon.LIST, boxed = true, modifier = Modifier.focusRequester(entry))
-            if (tv.own.owntv.BuildConfig.SELF_UPDATE) StageTool(stringResource(R.string.settings_check_updates), onClick = { showUpdate = true }, icon = OwnTVIcon.REFRESH, boxed = true, modifier = Modifier.focusRequester(updateFocus))
+            if (onOpenLanguage != null) StageTool(pluralStringResource(R.plurals.more_about_languages, languages, languages), onClick = onOpenLanguage, icon = OwnTVIcon.LIST, boxed = true, modifier = Modifier.focusRequester(entry))
+            if (tv.own.owntv.BuildConfig.SELF_UPDATE) StageTool(stringResource(R.string.settings_check_updates), onClick = { showUpdate = true }, icon = OwnTVIcon.REFRESH, boxed = true,
+                modifier = Modifier.focusRequester(updateFocus).then(if (onOpenLanguage == null) Modifier.focusRequester(entry) else Modifier))
         }
         // Scan with a phone: the channel with news and the support chat (a TV has no browser to open them).
         Row(Modifier.padding(top = 22.mpx), horizontalArrangement = Arrangement.spacedBy(28.mpx)) {
@@ -733,6 +734,9 @@ internal fun LogExportDialog(onDismiss: () -> Unit) {
     val server = remember { tv.own.owntv.player.diagnostic.LogExportServer() }
     val state by server.state.collectAsStateWithLifecycle()
     val stopFocus = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    /** The file's name once saved; empty when that failed. */
+    var saved by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
@@ -755,6 +759,20 @@ internal fun LogExportDialog(onDismiss: () -> Unit) {
         title = stringResource(R.string.settings_log_export_dialog_title),
         width = 820.mpx,
         buttons = {
+            // Owner 25.12 (п.322): by the QR code or simply as a file.
+            tv.own.owntv.ui.stage.StageButton(
+                stringResource(tv.own.owntv.core.R.string.log_save_file),
+                onClick = {
+                    scope.launch {
+                        saved = withContext(Dispatchers.IO) {
+                            val sources = runCatching { sourceDao.observeAll().first() }.getOrDefault(emptyList())
+                            runCatching { tv.own.owntv.player.diagnostic.DiagnosticLogExporter.saveToDownloads(context, sources) }.getOrNull()
+                        }.orEmpty()
+                    }
+                },
+                height = 56.mpx,
+                textSize = 19,
+            )
             tv.own.owntv.ui.stage.StageButton(
                 stringResource(R.string.settings_log_export_stop),
                 onClick = onDismiss,
@@ -796,6 +814,12 @@ internal fun LogExportDialog(onDismiss: () -> Unit) {
                 )
             }
 
+            saved?.let {
+                Text(
+                    if (it.isEmpty()) stringResource(R.string.settings_backup_export_error) else stringResource(tv.own.owntv.core.R.string.log_saved_file, it),
+                    style = stageText(18, 600), color = if (it.isEmpty()) StageColors.Danger else stageAccent.accent,
+                )
+            }
             if (runningState?.downloaded == true) {
                 Text(
                     stringResource(R.string.settings_log_export_downloaded),

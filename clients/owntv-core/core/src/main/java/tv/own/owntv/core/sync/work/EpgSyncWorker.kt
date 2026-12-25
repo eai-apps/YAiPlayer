@@ -61,6 +61,8 @@ class EpgSyncWorker(
             Log.i(TAG, "Skipping stale EPG sync sourceId=$sourceId reason=$reason")
             return Result.success()
         }
+        // Owner's photo 25.12 (п.324): the line said «… · 11 · 203 канала» — an old name of the playlist.
+        val shownName = epgRepository.shownName(source.url, source.name)
 
         // Owner 13.12 (п.193): the morning guide refresh used to wait until playback stopped, so a person who
         // opened a channel right after switching the box on never got the guide updated, and the queued job hung
@@ -69,13 +71,13 @@ class EpgSyncWorker(
             Log.i(TAG, "auto refresh runs under playback sourceId=$sourceId")
         }
         val baseProgrammes = inputData.getInt(KEY_BASE_PROGRAMMES, 0)
-        val progress = ProgressPublisher(baseProgrammes, source.id, source.name) { channels, programmes ->
+        val progress = ProgressPublisher(baseProgrammes, source.id, shownName) { channels, programmes ->
             activityTracker.progress(source.id, channels, programmes)
         }
         val startedAt = SystemClock.elapsedRealtime()
         Log.i(TAG, "Starting EPG sync sourceId=${source.id} reason=$reason")
         if (source.url.startsWith("stalker://")) tv.own.owntv.core.util.GuideTrace.add("guide: started ($reason)")
-        activityTracker.started(source.id, source.name)
+        activityTracker.started(source.id, shownName)
         // Best effort, always: Android 12 and later refuse a foreground service started from the
         // background in some states, and a guide that syncs the old way is what shipped until now.
         // Losing the promotion must never lose the sync with it.

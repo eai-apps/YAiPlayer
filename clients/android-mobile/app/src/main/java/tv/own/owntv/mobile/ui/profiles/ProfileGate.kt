@@ -103,8 +103,15 @@ fun ProfileGate(
     val emptyLocalIds by androidx.compose.runtime.produceState(emptySet<Long>(), profiles, accountProfileIds) {
         value = accountService?.emptyLocalProfileIds(profiles.map { it.id }, vm.guestProfileId.value) ?: emptySet()
     }
+    // The radio from «Ваш аккаунт» (owner 25.12, п.316); Back returns there.
+    var showRadio by remember { mutableStateOf(false) }
+    if (showRadio) {
+        tv.own.owntv.extras.radio.RadioFeature.Screen(onBack = { showRadio = false })
+        return
+    }
     if (showAccount) {
         AccountScreen(
+            onRadio = if (tv.own.owntv.extras.radio.RadioFeature.AVAILABLE) ({ showRadio = true }) else null,
             profiles = profiles,
             onEnter = { p -> showAccount = false; if (p.pinHash == null) enter(p) else pinFor = p },
             onBack = { showAccount = false },

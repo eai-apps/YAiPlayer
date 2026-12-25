@@ -48,6 +48,7 @@ internal fun MobileVizoHome(
     available: Set<VizoAction>,
     onRadio: () -> Unit,
     portalLibrary: Boolean = false,
+    onResync: () -> Unit = {},
 ) {
     val groups by live.categories.collectAsStateWithLifecycle()
     val counts by live.categoryCounts.collectAsStateWithLifecycle()
@@ -118,7 +119,7 @@ internal fun MobileVizoHome(
                 VizoAction.SPORTS -> open(MobileDestination.SPORTS.route)
                 VizoAction.DOWNLOADS -> open(MobileDestination.DOWNLOADS.route)
                 VizoAction.RADIO -> onRadio()
-                VizoAction.SYNC -> Unit // pull down in the channel list refreshes on a phone
+                VizoAction.SYNC -> onResync()
             }
         },
         onAddSource = { source ->

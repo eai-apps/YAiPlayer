@@ -84,6 +84,7 @@ fun MobileNavHost(
     onRadio: () -> Unit = {},
     /** The playlist in use is a Stalker portal: its films and series get tiles in Vizo (п.304). */
     portalLibrary: Boolean = false,
+    onResync: () -> Unit = {},
 ) {
     // One layout around the whole graph: it is what lets a poster tile on one screen and the header
     // image on the next be understood as the same picture rather than two pictures crossfading.
@@ -154,7 +155,7 @@ fun MobileNavHost(
                         MobileVizoHome(
                             navController, koinViewModel(viewModelStoreOwner = vizoOwner),
                             onSwitchProfile, modes::openAppearance,
-                            available = vizoSections, onRadio = onRadio, portalLibrary = portalLibrary,
+                            available = vizoSections, onRadio = onRadio, portalLibrary = portalLibrary, onResync = onResync,
                         )
                     } else Column {
                         // Owner 13.12 23:31 (п.204, parity): no «Настройки» button above Home.
@@ -189,6 +190,7 @@ fun MobileNavHost(
                         onOpenPlayer = { navController.navigate(PLAYER_ROUTE) },
                         vm = if (modes.selected == ShellMode.VIZO) koinViewModel<LiveViewModel>(viewModelStoreOwner = vizoOwner) else koinViewModel(),
                         onBack = { navController.popBackStack() },
+                        onResync = onResync,
                     )
                     MobileDestination.FAVORITES -> tv.own.owntv.extras.favoriteshub.FavoritesHubMobileScreen(
                         scrollToTop = scrollToTop,

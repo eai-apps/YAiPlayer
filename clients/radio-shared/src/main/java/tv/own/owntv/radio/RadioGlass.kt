@@ -49,6 +49,7 @@ import app.yai.shells.vizo.VizoRadioNow
 import app.yai.shells.vizo.VizoRadioPlayer
 import app.yai.shells.vizo.VizoRadioShelf
 import app.yai.shells.vizo.VizoRadioShelves
+import app.yai.shells.vizo.VizoRadioSong
 import app.yai.shells.vizo.VizoRegion
 import app.yai.shells.vizo.VizoText
 import app.yai.shells.vizo.radioPlace
@@ -61,7 +62,7 @@ class RadioTexts(
     val title: String, val lucky: String, val luckyNote: String, val luckyFailed: String, val myCountry: String, val myCountryNote: String,
     val favorites: String, val favoritesEmpty: String, val collections: String, val account: String,
     val failed: String, val retry: String, val empty: String, val back: String, val stop: String, val playPause: String, val favorite: String,
-    val open: String, val buffering: String, val error: String, val tiles: String, val list: String,
+    val open: String, val clip: String, val clipNone: String, val buffering: String, val error: String, val tiles: String, val list: String,
     val kbps: (Int) -> String,
 )
 
@@ -134,6 +135,8 @@ fun RadioGlass(
     /** A phone's search field: the text and what to do with a new one. */
     search: (@Composable (String, (String) -> Unit) -> Unit)? = null,
     onMessage: (String) -> Unit = {},
+    /** Opens the song on YouTube; false when the device cannot. */
+    onClip: (artist: String, title: String) -> Boolean = { _, _ -> false },
 ) {
     val pages by vm.pages.collectAsStateWithLifecycle()
     val home by vm.home.collectAsStateWithLifecycle()
@@ -175,7 +178,9 @@ fun RadioGlass(
         val genre = remember(s.id) { RadioGroups.genreOf(s) }
         val place = s.countryCode?.let(::country) ?: s.country
         val speed = s.bitrate.takeIf { it > 0 }?.let(texts.kbps)
-        val note = if (byCountry) genre?.let { genreName(it) } ?: speed else place ?: speed
+        // The station that plays says what is on the air, wherever it stands in the lists (п.327).
+        val onAir = nowTitle?.takeIf { s.id == current?.id && status != RadioPlayer.Status.ERROR }
+        val note = onAir ?: if (byCountry) genre?.let { genreName(it) } ?: speed else place ?: speed
         return VizoRadioItem(
             key = s.id, title = s.name, colors = (genre?.let(RadioLook::colorsOf) ?: RadioLook.placeholderColors(s.name)).asColors(), motif = motifOf(genre),
             note = note, flag = s.countryCode, logo = s.favicon, letter = RadioLook.initial(s.name),
@@ -197,7 +202,11 @@ fun RadioGlass(
     fun press(shelf: VizoRadioShelf, item: VizoRadioItem) {
         vm.places[pageKey] = radioPlace(shelf, item)
         when {
-            item.kind == VizoRadioKind.STATION -> byId[item.key]?.let { s -> if (s.id == current?.id) expanded = true else vm.player.play(s) }
+            item.kind == VizoRadioKind.STATION -> byId[item.key]?.let { s ->
+                // Owner 25.12 (п.328): the station opens over the whole screen; Back — choose on, it keeps playing.
+                if (s.id != current?.id || status !in setOf(RadioPlayer.Status.PLAYING, RadioPlayer.Status.BUFFERING)) vm.player.play(s)
+                expanded = true
+            }
             item.kind == VizoRadioKind.COUNTRY -> vm.open(RadioMode.Country(item.key), item.title)
             shelf.key == "quick" -> when (item.key) {
                 "lucky" -> vm.lucky { ok -> if (ok) expanded = true else onMessage(texts.luckyFailed) }
@@ -213,20 +222,25 @@ fun RadioGlass(
     }
     fun heart(item: VizoRadioItem) { byId[item.key]?.let(vm::toggleFavorite) }
 
-    val now = current?.let { s -> item(s).let { if (cover.isNullOrBlank()) it else it.copy(logo = cover) } }
+    val song = nowTitle?.let(RadioCover::split)?.let { (artist, title) -> VizoRadioSong(artist, title) }
+    val now = current?.let { s -> item(s).copy(picture = cover?.takeIf { it.isNotBlank() }) }
     val line = when (status) {
         RadioPlayer.Status.BUFFERING -> texts.buffering
         RadioPlayer.Status.ERROR -> texts.error
         else -> nowTitle
     }
     val pause = RadioPlayback.showsPause(status)
-    val labels = VizoRadioLabels(texts.back, texts.stop, texts.playPause, texts.favorite, texts.open)
-    val controls = VizoRadioControls(vm.player::toggle, { vm.player.stop() }, { current?.let(vm::toggleFavorite) }, { expanded = true })
+    val labels = VizoRadioLabels(texts.back, texts.stop, texts.playPause, texts.favorite, texts.open, texts.clip)
+    val controls = VizoRadioControls(vm.player::toggle, { vm.player.stop() }, { current?.let(vm::toggleFavorite) }, { expanded = true },
+        song?.let { s -> { if (!onClip(s.artist, s.title)) onMessage(texts.clipNone) } })
 
     if (expanded && now != null) {
         // Alone on the screen, so the cursor cannot wander into the page behind it.
         if (television) LaunchedEffect(Unit) { repeat(6) { withFrameNanos { }; if (runCatching { playerFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect } }
-        VizoRadioPlayer(now, line, pause, palette, television, animate, labels, controls, { expanded = false }, logo, modifier, if (television) playerFocus else null)
+        // Under a song the line beneath is about the station itself, not the song once more.
+        val station = now.copy(note = listOfNotNull(current?.countryCode?.let(::country), current?.bitrate?.takeIf { it > 0 }?.let(texts.kbps)).joinToString("  ·  "))
+        VizoRadioPlayer(station, line, pause, palette, television, animate, labels, controls, { expanded = false }, logo, modifier,
+            if (television) playerFocus else null, song.takeIf { status != RadioPlayer.Status.BUFFERING && status != RadioPlayer.Status.ERROR }, vm.player.spectrum::levels)
         return
     }
 
@@ -331,6 +345,13 @@ private fun BoxScope.Message(text: String, palette: VizoPalette, button: @Compos
 /** The station's own logo on a light plate, once it has loaded; until then (or without one) the drawn cover stays. */
 @Composable
 private fun BoxScope.StationLogo(item: VizoRadioItem) {
+    // The song's cover fills the picture; the station's logo waits under it until the cover has come.
+    val picture = item.picture
+    var covered by remember(picture) { mutableStateOf(false) }
+    if (picture != null) AsyncImage(
+        model = picture, contentDescription = null, contentScale = ContentScale.Crop, onSuccess = { covered = true }, modifier = Modifier.fillMaxSize(),
+    )
+    if (covered) return
     val address = item.logo?.takeIf { it.isNotBlank() } ?: return
     var shown by remember(address) { mutableStateOf(false) }
     AsyncImage(

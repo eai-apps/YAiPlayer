@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -205,22 +207,33 @@ fun VizoButton(
     }
 }
 
-/** A round glass icon button of the header. */
+/**
+ * A round glass icon button of the header. [expand]: under the remote's cursor it says its name beside the icon (owner
+ * 25.12, п.313: «непонятно, что это означает — часики назад»).
+ */
 @Composable
 fun VizoIconButton(
-    icon: VizoIcon, label: String, palette: VizoPalette, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false,
+    icon: VizoIcon, label: String, palette: VizoPalette, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, expand: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val lit = rememberLit(interaction)
-    Box(
+    val focused by interaction.collectIsFocusedAsState()
+    val named = expand && focused
+    Row(
         modifier
-            .size(46.dp)
-            .vizoLift(lit, 1.07f)
+            .height(46.dp)
+            .then(if (named) Modifier else Modifier.width(46.dp))
+            .vizoLift(lit, if (named) 1.03f else 1.07f)
             .vizoGlass(palette, 23.dp, lit = lit, selected = selected)
             .semantics { contentDescription = label }
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) { VizoGlyph(icon, if (selected && !lit) palette.accent else palette.text, Modifier.size(21.dp)) }
+            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            .padding(horizontal = if (named) 15.dp else 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (named) Arrangement.spacedBy(9.dp) else Arrangement.Center,
+    ) {
+        VizoGlyph(icon, if (selected && !lit) palette.accent else palette.text, Modifier.size(21.dp))
+        if (named) VizoText(label, palette.text, size = 15, strong = true, font = palette.font, maxLines = 1)
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -324,7 +337,7 @@ fun VizoProgress(fraction: Float, palette: VizoPalette, modifier: Modifier = Mod
 enum class VizoIcon {
     SEARCH, MENU, GUIDE, SETTINGS, PLAY, HEART, CLOCK, REWIND, TV, FILM, SERIES, RADIO, SPORT, DOWNLOAD, SYNC, USER,
     PALETTE, PLUS, PLAYLIST, LOCK, REMOTE, FRAME, TILES, LIST, BACK, CHEVRON, UPDATE, KIDS, NEWS, FULLSCREEN, FOLDER,
-    PAUSE, STEP_BACK, STEP_FORWARD, LIVE, INFO, SUBTITLES, SOUND, SORT, BOLT, MOON, FOG, STOP, EXPAND_DOWN;
+    PAUSE, STEP_BACK, STEP_FORWARD, LIVE, INFO, SUBTITLES, SOUND, SORT, BOLT, MOON, FOG, STOP, EXPAND_DOWN, CLIP;
 
     companion object {
         /** An icon for a provider's category, guessed from its name (ru / uk / en / de); a folder otherwise. */
@@ -431,6 +444,7 @@ fun VizoGlyph(icon: VizoIcon, color: Color, modifier: Modifier = Modifier) {
                 color, style = stroke,
             )
             VizoIcon.FOG -> { line(4f, 7f, 14f, 7f); line(17.5f, 7f, 20f, 7f); line(4f, 12f, 7f, 12f); line(10.5f, 12f, 20f, 12f); line(4f, 17f, 15.5f, 17f); line(19f, 17f, 20f, 17f) }
+            VizoIcon.CLIP -> { box(2.5f, 5f, 19f, 14f, 4.5f); line(10f, 9f, 15.4f, 12f, 10f, 15f, close = true, fill = true) }
             VizoIcon.STOP -> box(6f, 6f, 12f, 12f, 2.5f)
             VizoIcon.EXPAND_DOWN -> line(5f, 9f, 12f, 16f, 19f, 9f)
             VizoIcon.FOLDER -> line(3f, 19f, 3f, 5.5f, 9.5f, 5.5f, 12f, 8.5f, 21f, 8.5f, 21f, 19f, close = true)

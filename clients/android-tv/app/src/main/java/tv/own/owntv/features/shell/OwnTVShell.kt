@@ -1479,7 +1479,7 @@ fun OwnTVShell(
                                     else -> null
                                 }
                             }.apply {
-                                if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) add(VizoAction.RADIO)
+                                if (modes.radioShown) add(VizoAction.RADIO)
                                 add(VizoAction.REMOTE)
                                 if (playlists.isNotEmpty()) add(VizoAction.SYNC)
                             },
@@ -1546,7 +1546,7 @@ fun OwnTVShell(
                                     else -> null
                                 }
                             }.apply {
-                                if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) add(MateAction.RADIO)
+                                if (modes.radioShown) add(MateAction.RADIO)
                                 if (playlists.isNotEmpty()) add(MateAction.SYNC)
                             },
                             homeFocus = homeFirstRowFocus,
@@ -1754,6 +1754,7 @@ fun OwnTVShell(
                                 restoreFocus = true
                                 onSelectSection(MainSection.HOME)
                             }) else null,
+                            onResync = if (vizoEnabled && playlists.isNotEmpty()) ({ showResync = true }) else null,
                             editCategory = vizoEditCategory,
                             onEditConsumed = { vizoEditCategory = null },
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT },
@@ -1912,8 +1913,8 @@ fun OwnTVShell(
                 onNowPlaying = enterNowPlaying,
                 onResync = { showResync = true },
                 onManageCategories = { showCategories = true },
-                onRadio = if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) ({ showRadio = true }) else null,
-                radioLabel = if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) tv.own.owntv.features.radio.RadioFeature.label() else null,
+                onRadio = if (modes.radioShown) ({ showRadio = true }) else null,
+                radioLabel = if (modes.radioShown) tv.own.owntv.features.radio.RadioFeature.label() else null,
             )
           }
         }
