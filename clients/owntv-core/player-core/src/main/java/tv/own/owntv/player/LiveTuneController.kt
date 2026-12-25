@@ -189,6 +189,7 @@ class LiveTuneController(
      * rung reuses it and only later rungs mint again.
      */
     suspend fun start(channel: ChannelEntity, source: SourceEntity?, resolved: String? = null) {
+        tv.own.owntv.core.util.UserActivity.opening()
         previewJob?.cancel()
         dropOtherPreview(channel)
         cancelLadderJobs()
@@ -234,6 +235,7 @@ class LiveTuneController(
      * engine, and turns this off again if that is mpv.
      */
     fun expectPromotion(channel: ChannelEntity) {
+        tv.own.owntv.core.util.UserActivity.opening()
         if (previewedChannelId == channel.id && engines.exoUrl != null && !engines.exoFailed) _liveOnExo.value = true
         else dropOtherPreview(channel)
     }
