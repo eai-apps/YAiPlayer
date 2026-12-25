@@ -503,11 +503,16 @@ class VizoShots {
     @Test fun fogAndGuest() {
         show { Home(true) }
         compose.runOnIdle {
-            check(modes.fog && !modes.fogSoundPicked)
+            // п.341: Classic starts without the fog and keeps a choice of its own; Vizo and Mate start with it.
+            modes.pickGeneral(ShellMode.CLASSIC); check(!modes.fog)
+            modes.pickGeneral(ShellMode.VIZO); check(modes.fog && !modes.fogSoundPicked)
             modes.pickFog(FogMode.SOUND); assertEquals(FogMode.SOUND, modes.fogMode)
             modes.nextFog(); check(!modes.fog)
             modes.nextFog(); assertEquals(FogMode.SILENT, modes.fogMode)
-            modes.pickGeneral(ShellMode.CLASSIC)
+            modes.pickGeneral(ShellMode.CLASSIC); check(!modes.fog)
+            modes.pickFog(FogMode.SILENT); check(modes.fog); modes.pickFog(FogMode.OFF)
+            modes.pickGeneral(ShellMode.MATE); check(modes.fog)
+            modes.pickGeneral(ShellMode.CLASSIC); check(!modes.fog)
             modes.enterProfile(7L, guest = true); assertEquals(ShellMode.VIZO, modes.selected)
             modes.enterProfile(8L); assertEquals(ShellMode.CLASSIC, modes.selected)
             modes.pickForProfile(7L, ShellMode.MATE); modes.enterProfile(7L, guest = true); assertEquals(ShellMode.MATE, modes.selected)

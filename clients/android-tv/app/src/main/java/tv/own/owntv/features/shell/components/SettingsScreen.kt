@@ -612,7 +612,7 @@ fun SettingsScreen(
             chip = shellModes.selected.name.lowercase().replaceFirstChar { it.uppercase() },
             onClick = { shellModes.openAppearance() },
         ),
-        // Owner 24.12 (п.250): the playing channel behind the channel lists, in every theme.
+        // Owner 24.12 (п.250): the playing channel behind the channel lists; Classic has its own switch, off at first (п.341).
         RootRow(
             "channel_fog", if (shellModes.fog) TileTone.PRIMARY else TileTone.SECONDARY, OwnTVIcon.LIVE_TV,
             title = stringResource(app.yai.shells.vizo.R.string.shell_fog),

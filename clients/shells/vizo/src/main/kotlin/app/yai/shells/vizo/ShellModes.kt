@@ -103,10 +103,13 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     /**
      * Owner 24.12 (п.250): the playing channel behind every channel list, as if in fog; every theme. Owner 25.12
      * (п.302): on until switched off — except in light mode, which is there to save the box; a choice made is kept.
+     * 23:45 (п.341): that goes for Vizo and Mate. Classic is loaded enough as it is and stuttered with the fog, so it has
+     * a switch of its own, off until somebody turns it on in Classic; what was stored for all themes does not count there.
      */
     private var fogChoice by mutableStateOf(if (preferences.contains("fog")) preferences.getBoolean("fog", true) else null)
+    private var classicFog by mutableStateOf(preferences.getBoolean(CLASSIC_FOG, false))
     internal var light by mutableStateOf(false)
-    val fog: Boolean get() = fogChoice ?: !light
+    val fog: Boolean get() = if (selected == ShellMode.CLASSIC) classicFog else fogChoice ?: !light
 
     /**
      * Owner 25.12 (п.301): the channel in the fog sounds only once somebody picked «со звуком» — a view without a
@@ -125,8 +128,9 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     val fogLabel: Int get() = if (fog && television && !fogSoundPicked) R.string.shell_on else fogMode.title
 
     fun pickFog(mode: FogMode) {
-        fogChoice = mode != FogMode.OFF
-        preferences.edit().putBoolean("fog", mode != FogMode.OFF).apply()
+        val on = mode != FogMode.OFF
+        if (selected == ShellMode.CLASSIC) classicFog = on else fogChoice = on
+        preferences.edit().putBoolean(if (selected == ShellMode.CLASSIC) CLASSIC_FOG else "fog", on).apply()
         if (mode == FogMode.OFF) return
         fogSoundPicked = true
         preferences.edit().putBoolean("fog_sound_picked", true).apply()
@@ -179,6 +183,7 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
 /** The channel behind the lists: none, a silent picture, a picture with its sound. */
 enum class FogMode(val title: Int) { OFF(R.string.shell_off), SILENT(R.string.shell_fog_silent), SOUND(R.string.shell_fog_sound) }
 
+private const val CLASSIC_FOG = "fog_classic"
 private const val OWN_THEME = "mode_profile_"
 private const val CHANNEL_VIEW = "channel_view_2"
 internal val LIVE_VIEWS = listOf("tile", "list", "grid", "poster")
