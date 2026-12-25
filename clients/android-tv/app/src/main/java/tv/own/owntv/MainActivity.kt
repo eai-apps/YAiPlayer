@@ -27,6 +27,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.inject
 import org.koin.androidx.compose.koinViewModel
@@ -453,6 +455,10 @@ open class MainActivity : ComponentActivity() {
                     app.yai.shells.vizo.ShellModeHost(
                         television = true,
                         profileId = activeProfileId,
+                        guest = activeProfileId != null && activeProfileId == quickStartSettings.guestProfileId.collectAsStateWithLifecycle(-1L).value,
+                        previewSound = quickStartSettings.livePreviewAudio.collectAsStateWithLifecycle(true).value,
+                        onPreviewSound = { on -> lifecycleScope.launch { quickStartSettings.setLivePreviewAudio(on) } },
+                        light = quickStartSettings.lightModeEnabled.collectAsStateWithLifecycle(false).value,
                         palette = tv.own.owntv.features.shell.tvVizoPalette(),
                         animate = animationLevel != tv.own.owntv.core.theme.AnimationLevel.OFF,
                         updateContent = if (BuildConfig.SELF_UPDATE) @androidx.compose.runtime.Composable { dismiss ->

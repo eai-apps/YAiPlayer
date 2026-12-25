@@ -775,6 +775,8 @@ fun LiveScreen(
             stageW = when { mateLayout -> row - gapStage - listW; separate -> fx(766); else -> fx(912) }
         }
         val listX = if (separate) margin + colW + gapCat else margin
+        val quietFog = fogOn && !previewShown && !app.yai.shells.vizo.LocalShellModes.current.fogSoundPicked
+        LaunchedEffect(quietFog) { vm.setFogQuiet(quietFog) }
         if (fogOn) LiveFog(fogSource, vm.previewEngine, show = effectivePreview, ownSurface = !previewShown)
         val listWidth = if (previewShown) listW else row - (listX - margin)
 

@@ -174,6 +174,10 @@ open class MainActivity : FragmentActivity() {
                             app.yai.shells.vizo.ShellModeHost(
                                 television = false,
                                 profileId = settings.activeProfileId.collectAsStateWithLifecycle(null as Long?).value,
+                                guest = settings.isGuestActive.collectAsStateWithLifecycle(false).value,
+                                previewSound = settings.livePreviewAudio.collectAsStateWithLifecycle(true).value,
+                                onPreviewSound = { on -> lifecycleScope.launch { settings.setLivePreviewAudio(on) } },
+                                light = settings.lightModeEnabled.collectAsStateWithLifecycle(false).value,
                                 palette = tv.own.owntv.mobile.ui.nav.mobileVizoPalette(),
                                 updateContent = if (BuildConfig.SELF_UPDATE) @androidx.compose.runtime.Composable { dismiss ->
                                     tv.own.owntv.mobile.ui.screens.settings.UpdateSheet(onDismiss = dismiss, checkOnOpen = true)

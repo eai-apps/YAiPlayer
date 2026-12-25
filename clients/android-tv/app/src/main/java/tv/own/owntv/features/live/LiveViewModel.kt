@@ -297,7 +297,11 @@ class LiveViewModel(
         }
     }
 
-    private val livePreviewAudio: StateFlow<Boolean> = settings.livePreviewAudio
+    /** Owner 25.12 (п.301): the channel plays only as fog behind the list, and nobody asked for its sound yet. */
+    private val fogQuiet = MutableStateFlow(false)
+    fun setFogQuiet(quiet: Boolean) { fogQuiet.value = quiet }
+
+    private val livePreviewAudio: StateFlow<Boolean> = combine(settings.livePreviewAudio, fogQuiet) { on, quiet -> on && !quiet }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /** Settings → "Channel numbers": shows the provider number in the lists and the player, and enables

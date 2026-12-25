@@ -161,8 +161,8 @@ fun MoreScreen(
                 MoreItem(app.yai.shells.vizo.R.string.shell_appearance, MobileIcons.Palette, shellModes.selected.name.lowercase().replaceFirstChar { it.uppercase() }) { shellModes.openAppearance() }
                 MoreItem(
                     app.yai.shells.vizo.R.string.shell_fog, MobileIcons.LiveTv,
-                    stringResource(if (shellModes.fog) app.yai.shells.vizo.R.string.shell_on else app.yai.shells.vizo.R.string.shell_off),
-                ) { shellModes.toggleFog() }
+                    stringResource(shellModes.fogLabel),
+                ) { shellModes.nextFog() }
                 if (showQuickStart) {
                     tv.own.owntv.mobile.ui.shell.OnOffSheet(
                         title = stringResource(R.string.quick_start_title),

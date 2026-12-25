@@ -82,6 +82,8 @@ fun MobileNavHost(
     /** The sections Vizo's menu offers, and its way to the radio (owner 23.12, п.241). */
     vizoSections: Set<app.yai.shells.vizo.VizoAction> = emptySet(),
     onRadio: () -> Unit = {},
+    /** The playlist in use is a Stalker portal: its films and series get tiles in Vizo (п.304). */
+    portalLibrary: Boolean = false,
 ) {
     // One layout around the whole graph: it is what lets a poster tile on one screen and the header
     // image on the next be understood as the same picture rather than two pictures crossfading.
@@ -152,7 +154,7 @@ fun MobileNavHost(
                         MobileVizoHome(
                             navController, koinViewModel(viewModelStoreOwner = vizoOwner),
                             onSwitchProfile, modes::openAppearance,
-                            available = vizoSections, onRadio = onRadio,
+                            available = vizoSections, onRadio = onRadio, portalLibrary = portalLibrary,
                         )
                     } else Column {
                         // Owner 13.12 23:31 (п.204, parity): no «Настройки» button above Home.

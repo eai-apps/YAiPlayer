@@ -431,6 +431,8 @@ fun MobileShell(
     var updateSheetOpen by remember { mutableStateOf(false) }
     // Radio (RadioFeature.AVAILABLE is false only in a Play-store build, -Powntv.playStore=true).
     var radioOpen by remember { mutableStateOf(false) }
+    val vizoPlaylists by shellViewModel.playlists.collectAsStateWithLifecycle()
+    val vizoPlaylistId by shellViewModel.activePlaylistId.collectAsStateWithLifecycle()
     LaunchedEffect(updateCheckOnStart) {
         if (tv.own.owntv.mobile.BuildConfig.SELF_UPDATE && updateCheckOnStart && !updateChecked) {
             updateChecked = true
@@ -739,6 +741,8 @@ fun MobileShell(
                                 }
                             },
                             onRadio = { radioOpen = true },
+                            portalLibrary = vizoPlaylists.filter { it.id == vizoPlaylistId }.ifEmpty { vizoPlaylists }
+                                .any { it.type == tv.own.owntv.core.model.SourceType.STALKER },
                         )
                     }
                     // Low over the page, under the mini player: a sync running while the user browses is

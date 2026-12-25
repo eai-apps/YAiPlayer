@@ -101,9 +101,13 @@ class MateShots {
         show(true)
         compose.runOnIdle { modes.openMateSettings() }
         compose.onNode(hasText("Рамки плиток")).assertExists()
-        val fog = modes.fog
+        check(modes.fog) // п.302: on until switched off
         compose.onNode(hasText("Канал в тумане за списком")).performClick()
-        compose.runOnIdle { assertEquals(!fog, modes.fog) }
+        compose.runOnIdle { assertEquals(app.yai.shells.vizo.FogMode.SILENT, modes.fogMode) }
+        compose.onNode(hasText("Канал в тумане за списком")).performClick()
+        compose.runOnIdle { assertEquals(app.yai.shells.vizo.FogMode.SOUND, modes.fogMode) }
+        compose.onNode(hasText("Канал в тумане за списком")).performClick()
+        compose.runOnIdle { assertFalse(modes.fog) }
         shot("mate-tv-6-settings-direct")
         back()
         compose.runOnIdle { assertFalse(modes.mateMenuOpen); assertEquals(0, modes.matePage) }

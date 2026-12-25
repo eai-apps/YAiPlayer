@@ -1466,6 +1466,7 @@ fun OwnTVShell(
 
                         selectedSection == MainSection.HOME && vizoEnabled -> TvVizoHome(
                             live = liveVm,
+                            portalLibrary = playlists.filter { it.id == activePlaylistId }.ifEmpty { playlists }.any { it.type == SourceType.STALKER },
                             hasSources = playlists.isNotEmpty(),
                             canContinue = continueTarget != null,
                             available = shellSections.mapNotNullTo(HashSet()) { section ->
@@ -1931,8 +1932,15 @@ fun OwnTVShell(
       // owner 12.11): visible while any catalog sync runs —
       // backgrounded first import, remainder worker, auto refresh — but never over fullscreen video.
       if (playerMode != PlayerMode.FULLSCREEN) {
-          tv.own.owntv.features.shell.components.SyncStatusPill(modifier = Modifier.align(Alignment.TopCenter))
-          tv.own.owntv.features.shell.components.SyncHeavyNotice(modifier = Modifier.align(Alignment.TopCenter))
+          // Owner's photo 25.12 (п.311): in Vizo and Mate the line was cut by the television's edge and lay under the
+          // notice. One column now, inside the part every television shows.
+          androidx.compose.foundation.layout.Column(
+              Modifier.align(Alignment.TopCenter).padding(top = if (classicMode) 0.dp else 14.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+          ) {
+              tv.own.owntv.features.shell.components.SyncStatusPill()
+              tv.own.owntv.features.shell.components.SyncHeavyNotice()
+          }
       }
 
       // Player surface — hoisted so it persists across fullscreen <-> mini (same call site = the

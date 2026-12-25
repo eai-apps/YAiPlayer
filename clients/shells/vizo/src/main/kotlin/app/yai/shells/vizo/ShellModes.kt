@@ -49,23 +49,28 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     private fun modeOf(name: String?): ShellMode? = available.firstOrNull { it.name == name }
 
     /** The profile in use changed: its own theme, else the general one. */
-    fun enterProfile(id: Long) {
+    fun enterProfile(id: Long, guest: Boolean = false) {
         profileId = id
-        show(ownThemes[id] ?: general)
+        if (guest) guestId = id else if (guestId == id) guestId = -1L
+        show(themeOf(id))
     }
+
+    /** Owner 25.12 (п.303): the guest is always in Vizo, whatever the general theme — unless given a theme of its own. */
+    private var guestId = -1L
+    fun themeOf(id: Long, guest: Boolean = id == guestId): ShellMode = ownThemes[id] ?: if (guest && id >= 0) ShellMode.VIZO else general
 
     fun pickGeneral(mode: ShellMode) {
         if (mode !in available) return
         general = mode
         preferences.edit().putString("mode", mode.name).apply()
-        show(ownThemes[profileId] ?: general)
+        show(themeOf(profileId))
     }
 
     /** [mode] null = as everywhere. */
     fun pickForProfile(id: Long, mode: ShellMode?) {
         ownThemes = if (mode == null) ownThemes - id else ownThemes + (id to mode)
         preferences.edit().apply { if (mode == null) remove(OWN_THEME + id) else putString(OWN_THEME + id, mode.name) }.apply()
-        if (id == profileId) show(mode ?: general)
+        if (id == profileId) show(themeOf(id))
     }
 
     private fun show(mode: ShellMode) {
@@ -95,11 +100,41 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     var liveView by mutableStateOf(preferences.getString(CHANNEL_VIEW, null) ?: LIVE_VIEWS.first())
         private set
 
-    /** Owner 24.12 (п.250): the playing channel behind every channel list, as if in fog. Off until switched on; every theme. */
-    var fog by mutableStateOf(preferences.getBoolean("fog", false))
-        private set
+    /**
+     * Owner 24.12 (п.250): the playing channel behind every channel list, as if in fog; every theme. Owner 25.12
+     * (п.302): on until switched off — except in light mode, which is there to save the box; a choice made is kept.
+     */
+    private var fogChoice by mutableStateOf(if (preferences.contains("fog")) preferences.getBoolean("fog", true) else null)
+    internal var light by mutableStateOf(false)
+    val fog: Boolean get() = fogChoice ?: !light
 
-    fun toggleFog() { fog = !fog; preferences.edit().putBoolean("fog", fog).apply() }
+    /**
+     * Owner 25.12 (п.301): the channel in the fog sounds only once somebody picked «со звуком» — a view without a
+     * preview window never starts to sound by itself. The switch is the app's own preview sound ([previewSound]).
+     */
+    var fogSoundPicked by mutableStateOf(preferences.getBoolean("fog_sound_picked", false))
+        private set
+    internal var previewSound by mutableStateOf(false)
+    internal var onPreviewSound: (Boolean) -> Unit = {}
+    val fogMode: FogMode get() = when {
+        !fog -> FogMode.OFF
+        previewSound && (fogSoundPicked || !television) -> FogMode.SOUND
+        else -> FogMode.SILENT
+    }
+    /** What a settings row says; plain «Вкл.» until the sound was chosen: a preview window keeps its own sound then. */
+    val fogLabel: Int get() = if (fog && television && !fogSoundPicked) R.string.shell_on else fogMode.title
+
+    fun pickFog(mode: FogMode) {
+        fogChoice = mode != FogMode.OFF
+        preferences.edit().putBoolean("fog", mode != FogMode.OFF).apply()
+        if (mode == FogMode.OFF) return
+        fogSoundPicked = true
+        preferences.edit().putBoolean("fog_sound_picked", true).apply()
+        previewSound = mode == FogMode.SOUND
+        onPreviewSound(previewSound)
+    }
+
+    fun nextFog() = pickFog(if (fogLabel == R.string.shell_on) FogMode.SILENT else FogMode.entries[(fogMode.ordinal + 1) % FogMode.entries.size])
     fun toggleFrames() { frames = !frames; preferences.edit().putBoolean("frames", frames).apply() }
     fun toggleCategoryList() { categoryList = !categoryList; preferences.edit().putBoolean("category_list", categoryList).apply() }
     fun pickLiveView(key: String) { liveView = key; preferences.edit().putString(CHANNEL_VIEW, key).apply() }
@@ -125,10 +160,13 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
         matePage = 0
         if (selected == mode) return
         // Inside a profile with a theme of its own the choice is that profile's.
-        if (profileId in ownThemes) pickForProfile(profileId, mode) else pickGeneral(mode)
+        if (profileId in ownThemes || profileId == guestId) pickForProfile(profileId, mode) else pickGeneral(mode)
         transition++
     }
 }
+
+/** The channel behind the lists: none, a silent picture, a picture with its sound. */
+enum class FogMode(val title: Int) { OFF(R.string.shell_off), SILENT(R.string.shell_fog_silent), SOUND(R.string.shell_fog_sound) }
 
 private const val OWN_THEME = "mode_profile_"
 private const val CHANNEL_VIEW = "channel_view_2"
@@ -152,6 +190,12 @@ fun ShellModeHost(
     animate: Boolean = true,
     /** The profile in use; null while it is not known yet. */
     profileId: Long? = null,
+    guest: Boolean = false,
+    /** The app's «sound of the preview», which the fog's «со звуком» switches as well. */
+    previewSound: Boolean = false,
+    onPreviewSound: (Boolean) -> Unit = {},
+    /** The app's light mode: the fog is then off until switched on. */
+    light: Boolean = false,
     updateContent: (@Composable (onDismiss: () -> Unit) -> Unit)? = null,
     /**
      * Owner 14.12 (п.224): the app's own picker for the theme (title, options as value to label, the chosen value,
@@ -169,7 +213,9 @@ fun ShellModeHost(
         ShellModes(app.getSharedPreferences("yai_shell_appearance", 0), television, canCheckUpdates)
     }
     // In the composition, not in an effect: the profile's first frame is already in its own theme.
-    remember(modes, profileId) { if (profileId != null) modes.enterProfile(profileId); profileId }
+    remember(modes, profileId, guest) { if (profileId != null) modes.enterProfile(profileId, guest); profileId }
+    remember(modes, previewSound, light) { modes.previewSound = previewSound; modes.light = light; light }
+    modes.onPreviewSound = onPreviewSound
     val flash = remember { Animatable(0f) }
     LaunchedEffect(modes.transition, animate) {
         if (modes.transition > 0 && animate) {

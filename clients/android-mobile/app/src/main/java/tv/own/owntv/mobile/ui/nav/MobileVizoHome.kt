@@ -47,6 +47,7 @@ internal fun MobileVizoHome(
     onAppearance: () -> Unit,
     available: Set<VizoAction>,
     onRadio: () -> Unit,
+    portalLibrary: Boolean = false,
 ) {
     val groups by live.categories.collectAsStateWithLifecycle()
     val counts by live.categoryCounts.collectAsStateWithLifecycle()
@@ -80,6 +81,7 @@ internal fun MobileVizoHome(
         hasSources = providers.isNotEmpty(),
         canContinue = resume != null,
         available = available,
+        portalLibrary = portalLibrary,
         onAppearance = onAppearance,
         onCategory = { id ->
             groups.firstOrNull { !it.sealed && it.key.serialize() == id }?.let {
