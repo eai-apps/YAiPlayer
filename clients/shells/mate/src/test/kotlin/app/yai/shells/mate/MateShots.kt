@@ -195,6 +195,8 @@ class MateShots {
         press(Key.DirectionDown, Key.DirectionCenter)
         assertEquals("portal", opened.last())
         shot("mate-tv-8-now-pane-button")
+        repeat(3) { press(Key.DirectionRight) }
+        shot("mate-tv-8b-now-pane-fourth")
     }
 
     /** Without a playlist the settings are reached too, and Back returns to what can be added. */

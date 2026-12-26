@@ -17,11 +17,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -120,8 +118,8 @@ fun VizoAddSource(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             VizoText(stringResource(R.string.vizo_add), palette.text, size = 30, strong = true, font = palette.font, maxLines = 1)
-            if (kinds.size > 1) Row(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                kinds.forEachIndexed { i, name -> VizoButton(name, palette, { onKind(i) }, accent = i == kind, textSize = 17) }
+            if (kinds.size > 1) Row(Modifier.focusGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                kinds.forEachIndexed { i, name -> VizoButton(name, palette, { onKind(i) }, accent = i == kind, textSize = 15) }
             }
             fields.forEachIndexed { i, field ->
                 androidx.compose.runtime.key(kind, i) {
@@ -132,13 +130,15 @@ fun VizoAddSource(
                     )
                 }
             }
-            Spacer(Modifier.height(2.dp))
-            VizoBigRow(stringResource(R.string.vizo_save), palette, { if (canSave) onSave() else runCatching { first.requestFocus() } },
-                Modifier.focusRequester(save), VizoIcon.DOWNLOAD, accent = canSave)
-            if (onPhone != null) VizoBigRow(stringResource(R.string.vizo_from_phone), palette, onPhone, icon = VizoIcon.REMOTE)
-            if (onFile != null) VizoBigRow(stringResource(R.string.vizo_from_folder), palette, onFile, icon = VizoIcon.FOLDER)
-            VizoBigRow(stringResource(R.string.vizo_all_fields), palette, onAll, icon = VizoIcon.SETTINGS)
-            VizoBigRow(stringResource(R.string.vizo_back), palette, onBack, icon = VizoIcon.BACK)
+            // Close together: all five are in sight at once, «Назад» included.
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                VizoBigRow(stringResource(R.string.vizo_save), palette, { if (canSave) onSave() else runCatching { first.requestFocus() } },
+                    Modifier.focusRequester(save), VizoIcon.DOWNLOAD, accent = canSave)
+                if (onPhone != null) VizoBigRow(stringResource(R.string.vizo_from_phone), palette, onPhone, icon = VizoIcon.REMOTE)
+                if (onFile != null) VizoBigRow(stringResource(R.string.vizo_from_folder), palette, onFile, icon = VizoIcon.FOLDER)
+                VizoBigRow(stringResource(R.string.vizo_all_fields), palette, onAll, icon = VizoIcon.SETTINGS)
+                VizoBigRow(stringResource(R.string.vizo_back), palette, onBack, icon = VizoIcon.BACK)
+            }
         }
         Column(Modifier.weight(1f).padding(top = 58.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (status != null) status()
@@ -168,10 +168,10 @@ fun VizoBigRow(
     val interaction = remember { MutableInteractionSource() }
     val lit = rememberLit(interaction)
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).vizoLift(lit, 1.02f)
+        modifier.fillMaxWidth().heightIn(min = 50.dp).vizoLift(lit, 1.02f)
             .then(if (lit || accent) Modifier.vizoGlass(palette, 18.dp, lit = lit, selected = accent) else Modifier)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         if (icon != null) VizoGlyph(icon, if (lit) palette.text else palette.accent, Modifier.size(26.dp))

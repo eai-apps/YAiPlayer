@@ -1,6 +1,21 @@
 /* Copyright (c) 2026 YAi. See LICENSE for the terms applicable to this copy. */
 package app.yai.shells.mate
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -8,7 +23,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -79,21 +93,56 @@ fun MateNowPane(
         }
         // Owner 26.12 (п.357): instead of the channels watched last (they have a row of their own): what is changed or
         // refreshed most often, as round buttons that open into their name under the cursor.
-        // ▼ enters on the first one, not on whichever is below the middle of «Смотреть».
-        val start = remember { FocusRequester() }
-        // One line: the open one moves the rest aside, and the line follows the cursor.
-        if (quick.isNotEmpty()) Row(
-            // The neon light around a button needs room before the edge that cuts it off.
-            Modifier.offset(x = (-10).dp).focusProperties { onEnter = { runCatching { start.requestFocus() } } }.focusGroup()
-                .horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+        if (quick.isNotEmpty()) QuickRow(quick, palette)
+    }
+}
+
+/** One line of round buttons: the open one moves the rest aside, and the line follows the cursor. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun QuickRow(quick: List<MateQuick>, palette: VizoPalette) {
+    // ▼ enters on the first one, not on whichever is below the middle of «Смотреть».
+    val start = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    val edge = with(LocalDensity.current) { GLOW.toPx() }
+    // Only as far as the button and its light need; the television's default pulls it a third of the way in.
+    val follow = remember(edge) {
+        object : BringIntoViewSpec {
+            override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+                val before = offset - edge
+                val after = offset + size + edge - containerSize
+                return if (before < 0f) before else if (after > 0f) minOf(after, before) else 0f
+            }
+        }
+    }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides follow) {
+        Row(
+            // The scrolling line cuts off what is outside it: it is made larger by the neon light, and placed back.
+            Modifier.layout { measurable, constraints ->
+                val room = GLOW.roundToPx()
+                val row = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + room * 2, maxWidth = constraints.maxWidth + room * 2))
+                layout(constraints.maxWidth, (row.height - room * 2).coerceAtLeast(0)) { row.place(-room, -room) }
+            }.focusProperties { onEnter = { runCatching { start.requestFocus() } } }.focusGroup()
+                .horizontalScroll(rememberScrollState()).padding(GLOW),
             horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
             quick.forEachIndexed { i, q ->
-                VizoIconButton(q.icon, q.label, palette, q.onClick, if (i == 0) Modifier.focusRequester(start) else Modifier, selected = q.on, expand = true)
+                val view = remember { BringIntoViewRequester() }
+                var focused by remember { mutableStateOf(false) }
+                VizoIconButton(
+                    q.icon, q.label, palette, q.onClick,
+                    // It grows after it took the cursor: the line follows it again, so its name is seen whole.
+                    (if (i == 0) Modifier.focusRequester(start) else Modifier).bringIntoViewRequester(view)
+                        .onFocusChanged { focused = it.hasFocus }
+                        .onSizeChanged { if (focused) scope.launch { view.bringIntoView() } },
+                    selected = q.on, expand = true,
+                )
             }
         }
     }
 }
+
+private val GLOW = 16.dp
 
 /** A round button under the picture; [on] lights a switch that is on. */
 class MateQuick(val icon: VizoIcon, val label: String, val on: Boolean = false, val onClick: () -> Unit)
