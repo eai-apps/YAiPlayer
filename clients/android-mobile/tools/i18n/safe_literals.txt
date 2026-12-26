@@ -77,6 +77,9 @@
 2	preference-key	app/src/main/java/tv/own/owntv/extras/atvremote/SystemRemoteViewModel.kt	touchpad
 2	log	app/src/main/java/tv/own/owntv/extras/atvremote/SystemRemoteViewModel.kt	|
 1	empty	app/src/main/java/tv/own/owntv/extras/categories/CategoriesVisibilitySheet.kt	\0
+2	json	app/src/main/java/tv/own/owntv/extras/portal/PortalResyncSheet.kt	\0
+1	json	app/src/main/java/tv/own/owntv/extras/portal/PortalResyncSheet.kt	:
+1	json	app/src/main/java/tv/own/owntv/extras/portal/PortalResyncSheet.kt	· $hourText
 1	technical	app/src/main/java/tv/own/owntv/extras/remote/RemoteNotificationHelper.kt	CH +
 1	technical	app/src/main/java/tv/own/owntv/extras/remote/RemoteNotificationHelper.kt	CH -
 1	preference-key	app/src/main/java/tv/own/owntv/extras/remote/RemoteNotificationHelper.kt	mobile_remote_prefs

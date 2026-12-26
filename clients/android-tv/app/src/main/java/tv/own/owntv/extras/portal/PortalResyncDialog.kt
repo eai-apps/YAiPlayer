@@ -46,7 +46,7 @@ fun PortalResyncDialog(
     var stampLines by androidx.compose.runtime.remember(source?.id, running) { androidx.compose.runtime.mutableStateOf(emptyList<String>()) }
     LaunchedEffect(source?.id, running) {
         stampLines = source?.let { src ->
-            runCatching { tv.own.owntv.core.sync.SyncStamps.lines(dialogContext, stampsRefresh.stampsOf(src), src.type == tv.own.owntv.core.model.SourceType.STALKER) }.getOrNull()
+            runCatching { tv.own.owntv.core.sync.SyncStamps.lines(dialogContext, stampsRefresh.stampsOf(src), src.type == tv.own.owntv.core.model.SourceType.STALKER, withError = true) }.getOrNull()
         } ?: emptyList()
     }
     // Owner 27.11: «Ежедневное обновление» — quietly every morning (default) or offered once a day.
@@ -87,6 +87,32 @@ fun PortalResyncDialog(
         }
         return
     }
+    // Owner 26.12 (п.346): «нет пункта в 6 утра» — the hour could be changed only in the main menu's settings.
+    val dailyHour by settingsRepo.dailyRefreshHour.collectAsStateWithLifecycle(initialValue = tv.own.owntv.core.sync.WeeklySchedule.DEFAULT_HOUR)
+    val hourText = stringResource(tv.own.owntv.core.R.string.daily_hour_value, dailyHour)
+    val hasHour = daily != tv.own.owntv.core.sync.DailyRefresh.OFF && daily != tv.own.owntv.core.sync.DailyRefresh.OFFER
+    var hourMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (hourMenu) {
+        val hFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { hFocus.requestFocus() } }
+        StagePopup(
+            onDismiss = { hourMenu = false },
+            title = stringResource(tv.own.owntv.core.R.string.daily_hour_title),
+            body = stringResource(tv.own.owntv.core.R.string.daily_hour_hint),
+            buttons = { StageButton(stringResource(R.string.common_cancel), onClick = { hourMenu = false }, height = 56.mpx, textSize = 19) },
+        ) {
+            (tv.own.owntv.core.sync.DailyRefresh.HOURS + dailyHour).distinct().sorted().forEach { hour ->
+                StagePopupOption(
+                    title = stringResource(tv.own.owntv.core.R.string.daily_hour_value, hour),
+                    chosen = hour == dailyHour,
+                    onClick = { scope.launch { settingsRepo.setDailyRefreshHour(hour) }; hourMenu = false },
+                    modifier = if (hour == dailyHour) Modifier.focusRequester(hFocus) else Modifier,
+                    leading = { StagePopupIcon(OwnTVIcon.CALENDAR) },
+                )
+            }
+        }
+        return
+    }
     if (dailyMenu) {
         val dFocus = remember { FocusRequester() }
         LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { dFocus.requestFocus() } }
@@ -105,6 +131,12 @@ fun PortalResyncDialog(
                     leading = { StagePopupIcon(OwnTVIcon.CALENDAR) },
                 )
             }
+            if (hasHour) StagePopupOption(
+                title = stringResource(tv.own.owntv.core.R.string.daily_hour_title),
+                subtitle = hourText,
+                onClick = { hourMenu = true },
+                leading = { StagePopupIcon(OwnTVIcon.CALENDAR) },
+            )
         }
         return
     }
@@ -241,7 +273,7 @@ fun PortalResyncDialog(
         }
         StagePopupOption(
             title = stringResource(tv.own.owntv.core.R.string.daily_refresh_title),
-            subtitle = stringResource(daily.label),
+            subtitle = stringResource(daily.label) + if (hasHour) " · $hourText" else "",
             onClick = { dailyMenu = true },
             leading = { StagePopupIcon(OwnTVIcon.CALENDAR) },
         )

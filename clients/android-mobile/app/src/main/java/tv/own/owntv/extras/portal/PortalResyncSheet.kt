@@ -131,8 +131,59 @@ fun PortalResyncSheet(
         }
         return
     }
+    // Owner 26.12 (п.346): «Ежедневное обновление» and its hour, as on TV; the phone had them only in the main menu.
+    val dailyFlow = androidx.compose.runtime.remember(settingsRepo) { tv.own.owntv.core.sync.DailyRefresh.observe(settingsRepo) }
+    val daily by dailyFlow.collectAsState(initial = tv.own.owntv.core.sync.DailyRefresh.ALL)
+    val dailyHour by settingsRepo.dailyRefreshHour.collectAsState(initial = tv.own.owntv.core.sync.WeeklySchedule.DEFAULT_HOUR)
+    val hourText = stringResource(tv.own.owntv.core.R.string.daily_hour_value, dailyHour)
+    val hasHour = daily != tv.own.owntv.core.sync.DailyRefresh.OFF && daily != tv.own.owntv.core.sync.DailyRefresh.OFFER
+    var dailyMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var hourMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (hourMenu) {
+        val hTitle = stringResource(tv.own.owntv.core.R.string.daily_hour_title)
+        MobileBottomSheet(onDismissRequest = onDismiss, title = hTitle) {
+            StageSheetHeader(title = hTitle, subtitle = stringResource(tv.own.owntv.core.R.string.daily_hour_hint))
+            (tv.own.owntv.core.sync.DailyRefresh.HOURS + dailyHour).distinct().sorted().forEach { hour ->
+                StageMenuItem(
+                    label = stringResource(tv.own.owntv.core.R.string.daily_hour_value, hour),
+                    onClick = { pastScope.launch { settingsRepo.setDailyRefreshHour(hour) }; hourMenu = false },
+                    icon = if (hour == dailyHour) MobileIcons.Check else MobileIcons.Refresh,
+                )
+            }
+        }
+        return
+    }
+    if (dailyMenu) {
+        val dTitle = stringResource(tv.own.owntv.core.R.string.daily_refresh_title)
+        MobileBottomSheet(onDismissRequest = onDismiss, title = dTitle) {
+            StageSheetHeader(title = dTitle, subtitle = subtitle)
+            tv.own.owntv.core.sync.DailyRefresh.entries.forEach { mode ->
+                StageMenuItem(
+                    label = stringResource(mode.label),
+                    onClick = { pastScope.launch { tv.own.owntv.core.sync.DailyRefresh.set(settingsRepo, mode) }; dailyMenu = false },
+                    icon = if (mode == daily) MobileIcons.Check else MobileIcons.Refresh,
+                )
+            }
+            if (hasHour) StageMenuItem(
+                label = stringResource(tv.own.owntv.core.R.string.daily_hour_title) + ": " + hourText,
+                onClick = { hourMenu = true },
+                icon = MobileIcons.Refresh,
+            )
+        }
+        return
+    }
+    // As on TV (п.144, 345): when the channels and the guide came last, and why the last try failed.
+    val sheetContext = androidx.compose.ui.platform.LocalContext.current
+    val refresh: tv.own.owntv.core.sync.AutoRefresh = org.koin.compose.koinInject()
+    val stampLines by androidx.compose.runtime.produceState(emptyList<String>(), source?.id) {
+        value = source?.let { src ->
+            runCatching {
+                tv.own.owntv.core.sync.SyncStamps.lines(sheetContext, refresh.stampsOf(src), src.type == tv.own.owntv.core.model.SourceType.STALKER, withError = true)
+            }.getOrNull()
+        }.orEmpty()
+    }
     MobileBottomSheet(onDismissRequest = onDismiss, title = title) {
-        StageSheetHeader(title = title, subtitle = subtitle)
+        StageSheetHeader(title = title, subtitle = (listOf(subtitle) + stampLines).joinToString("\n"))
         options.filter { manage || it != PortalResyncOption.CLEAR_GUIDE }.forEach { option ->
             val icon = when (option) {
                 PortalResyncOption.ALL -> MobileIcons.Refresh
@@ -154,6 +205,11 @@ fun PortalResyncSheet(
                 icon = icon,
             )
         }
+        StageMenuItem(
+            label = stringResource(tv.own.owntv.core.R.string.daily_refresh_title) + if (hasHour) " · $hourText" else "",
+            onClick = { dailyMenu = true },
+            icon = MobileIcons.Refresh,
+        )
         if (source != null && manage) {
             StageMenuItem(
                 label = stringResource(tv.own.owntv.core.R.string.portal_resync_delete),

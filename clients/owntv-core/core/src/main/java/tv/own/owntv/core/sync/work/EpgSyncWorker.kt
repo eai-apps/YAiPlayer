@@ -74,6 +74,7 @@ class EpgSyncWorker(
         val progress = ProgressPublisher(baseProgrammes, source.id, shownName) { channels, programmes ->
             activityTracker.progress(source.id, channels, programmes)
         }
+        var stored = false
         val startedAt = SystemClock.elapsedRealtime()
         Log.i(TAG, "Starting EPG sync sourceId=${source.id} reason=$reason")
         if (source.url.startsWith("stalker://")) tv.own.owntv.core.util.GuideTrace.add("guide: started ($reason)")
@@ -107,6 +108,14 @@ class EpgSyncWorker(
                     source.id, source.url, source.userAgent,
                     onProgress = { channels, count -> progress.publish(channels, count) },
                     onFraction = { activityTracker.fraction(source.id, it) },
+                    // Owner 26.12 (п.345: «в сталкере не обновляется телепрограмма даже принудительно»): the date was written
+                    // only after the archive days of 40 channels and the tidying, minutes later. Anything that broke in
+                    // between left the guide «not updated», and the next refresh began again from nothing.
+                    onStored = {
+                        stored = true
+                        store.setSynced(source.id, System.currentTimeMillis(), null)
+                        tv.own.owntv.core.util.GuideTrace.add("guide: in, date written")
+                    },
                 )
             } catch (e: tv.own.owntv.core.repository.EpgRepository.NoProgrammesInWindowException) {
                 // The built-in feeds are filtered to channels a playlist links by id; a portal has none.
@@ -139,6 +148,7 @@ class EpgSyncWorker(
             return Result.success()
         } catch (c: CancellationException) {
             Log.i(TAG, "EPG sync cancelled sourceId=${source.id} reason=$reason")
+            if (source.url.startsWith("stalker://")) tv.own.owntv.core.util.GuideTrace.add("guide: stopped before the end")
             throw c
         } catch (e: Exception) {
             val online = connectivity.isOnlineNow()
@@ -146,7 +156,8 @@ class EpgSyncWorker(
             // storing a translated sentence would freeze the language active during the background run.
             // The English comparison needles remain in ErrorMessages.kt and are stable protocol keys.
             val rawMessage = e.message
-            if (source.url.startsWith("stalker://")) tv.own.owntv.core.util.GuideTrace.add("guide: failed (${e.javaClass.simpleName})")
+            if (source.url.startsWith("stalker://")) tv.own.owntv.core.util.GuideTrace.add("guide: failed (${tv.own.owntv.core.util.GuideTrace.why(e)})")
+            if (stored) return Result.success() // the guide is in; only the extras after it failed
             // Record the failure WITHOUT updating lastSyncAt — staleness-based auto-refresh treats
             // lastSyncAt as the last *successful* sync, so a failed attempt must leave it untouched
             // (otherwise a flaky network would falsely reset the threshold and stop retries).

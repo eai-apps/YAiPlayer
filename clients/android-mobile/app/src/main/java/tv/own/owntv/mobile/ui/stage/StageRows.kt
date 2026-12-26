@@ -262,7 +262,7 @@ fun StageSheetHeader(
             eyebrow?.let { StageLabel(it, Modifier.padding(bottom = 3.dp)) }
             Text(title, style = stageText(18f, 800), color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
             subtitle?.let {
-                Text(it, style = stageText(12f, 500), color = palette.muted, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
+                Text(it, style = stageText(12f, 500), color = palette.muted, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 1.dp))
             }
         }
         extra?.let { Text(it, style = stageText(12f, 700), color = palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis) }

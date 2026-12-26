@@ -9,6 +9,7 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 class EpgSyncScheduler(private val context: Context) {
@@ -44,6 +45,18 @@ class EpgSyncScheduler(private val context: Context) {
 
         WorkManager.getInstance(context)
             .enqueueUniqueWork(workName(sourceId), policy, request)
+    }
+
+    /**
+     * Pressed by the person. A guide already loading goes on; one that only waits for its next try (after a failure)
+     * starts now — KEEP left the press without any effect (owner 26.12, п.345).
+     */
+    suspend fun enqueueManual(sourceId: Long, reason: String, baseProgrammes: Int) {
+        val running = runCatching {
+            WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(workName(sourceId)).first()
+                .any { it.state == androidx.work.WorkInfo.State.RUNNING }
+        }.getOrDefault(false)
+        enqueueSync(sourceId, reason, baseProgrammes, if (running) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE)
     }
 
     fun cancelSync(sourceId: Long) {
