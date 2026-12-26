@@ -73,8 +73,8 @@ class MateShots {
         MateEntry(name, name, icon, value, selected, opens) { opened += name }
 
     private val quick = listOf(
-        MateQuick(VizoIcon.SYNC, "Обновить портал") { opened += "portal" }, MateQuick(VizoIcon.GUIDE, "Обновить телепрограмму (EPG)") {},
-        MateQuick(VizoIcon.UPDATE, "Синхронизировать всё") {}, MateQuick(VizoIcon.BOLT, "Быстрая загрузка: вкл", on = true) {},
+        MateQuick(VizoIcon.PLAYLIST, "Обновить портал") { opened += "portal" }, MateQuick(VizoIcon.GUIDE, "Обновить телепрограмму (EPG)") { opened += "epg" },
+        MateQuick(VizoIcon.SYNC, "Синхронизировать всё") { opened += "all" }, MateQuick(VizoIcon.BOLT, "Быстрая загрузка: вкл", on = true) {},
         MateQuick(VizoIcon.FOG, "Канал в тумане за списком", on = true) {},
     )
 
@@ -83,8 +83,8 @@ class MateShots {
         library = listOf(entry("Фильмы портала", VizoIcon.FILM, opens = true), entry("Радио", VizoIcon.RADIO, opens = true)),
         menu = listOf(
             entry("Поиск", VizoIcon.SEARCH), MateEntry("live", "Каналы", VizoIcon.TV, selected = true) { modes.mateLevel = MateLevel.CHANNELS },
-            entry("Телепрограмма", VizoIcon.GUIDE), entry("Фильмы", VizoIcon.FILM), entry("Сериалы", VizoIcon.SERIES), entry("Спорт", VizoIcon.SPORT),
-            entry("Записи и загрузки", VizoIcon.DOWNLOAD), MateEntry("settings", "Настройки", VizoIcon.SETTINGS, opens = true) { modes.mateLevel = MateLevel.SETTINGS },
+            entry("Телепрограмма", VizoIcon.GUIDE), entry("Фильмы", VizoIcon.FILM), entry("Сериалы", VizoIcon.SERIES), MateEntry("settings", "Настройки", VizoIcon.SETTINGS, opens = true) { modes.mateLevel = MateLevel.SETTINGS },
+            entry("Спорт", VizoIcon.SPORT), entry("Избранное ", VizoIcon.HEART), entry("Записи и загрузки", VizoIcon.DOWNLOAD), entry("Радио ", VizoIcon.RADIO),
             entry("Сменить профиль", VizoIcon.USER),
         ),
         settings = listOf(
@@ -141,8 +141,8 @@ class MateShots {
         press(Key.DirectionRight)
         compose.onNode(hasText("Категория 3") and isFocused()).assertExists()
         back()
-        compose.onNode(hasText("Настройки")).performClick()
-        compose.waitForIdle()
+        repeat(4) { press(Key.DirectionDown) }
+        press(Key.DirectionCenter)
         assertEquals(MateLevel.SETTINGS, modes.mateLevel)
         compose.onNode(hasText("Тема") and isFocused()).assertExists()
         shot("mate-tv-4-settings")
@@ -193,7 +193,8 @@ class MateShots {
         compose.runOnIdle { first.requestFocus() }
         shot("mate-tv-7-now-pane")
         press(Key.DirectionDown, Key.DirectionCenter)
-        assertEquals("portal", opened.last())
+        // The one below the middle of «Смотреть».
+        assertEquals("epg", opened.last())
         shot("mate-tv-8-now-pane-button")
     }
 

@@ -82,11 +82,12 @@ internal fun rememberTvMateShell(
         add(MateEntry("guide", stringResource(VizoR.string.vizo_guide), VizoIcon.GUIDE) { actions.open(MainSection.EPG) })
         if (MainSection.MOVIES in sections) add(MateEntry("films", films, VizoIcon.FILM) { actions.open(MainSection.MOVIES) })
         if (MainSection.SERIES in sections) add(MateEntry("series", series, VizoIcon.SERIES) { actions.open(MainSection.SERIES) })
+        // In sight without scrolling: the sections below are opened less often.
+        add(MateEntry("settings", stringResource(VizoR.string.vizo_settings), VizoIcon.SETTINGS, opens = true) { modes.mateLevel = MateLevel.SETTINGS })
         if (MainSection.SPORTS in sections) add(MateEntry("sport", stringResource(VizoR.string.vizo_sport), VizoIcon.SPORT) { actions.open(MainSection.SPORTS) })
         add(MateEntry("favorites", stringResource(VizoR.string.vizo_favorites), VizoIcon.HEART) { actions.open(MainSection.FAVORITES) })
         add(MateEntry("recordings", stringResource(MateR.string.mate_downloads), VizoIcon.DOWNLOAD) { actions.open(MainSection.DOWNLOADS) })
         if (modes.radioShown) add(MateEntry("radio", radio, VizoIcon.RADIO, onClick = actions.radio))
-        add(MateEntry("settings", stringResource(VizoR.string.vizo_settings), VizoIcon.SETTINGS, opens = true) { modes.mateLevel = MateLevel.SETTINGS })
         add(MateEntry("profile", stringResource(VizoR.string.vizo_account), VizoIcon.USER, onClick = actions.profiles))
     }
 
@@ -120,9 +121,9 @@ internal fun rememberTvMateShell(
 
     val quick = buildList {
         if (source != null) {
-            add(MateQuick(VizoIcon.SYNC, stringResource(if (portal) R.string.quick_refresh_portal else R.string.quick_refresh_playlist)) { sync.refreshChannelsOnly(source) })
+            add(MateQuick(VizoIcon.PLAYLIST, stringResource(if (portal) R.string.quick_refresh_portal else R.string.quick_refresh_playlist)) { sync.refreshChannelsOnly(source) })
             add(MateQuick(VizoIcon.GUIDE, stringResource(R.string.quick_refresh_epg)) { sync.refreshEpg(source) })
-            add(MateQuick(VizoIcon.UPDATE, stringResource(R.string.portal_resync_all)) { sync.refreshAll(source) })
+            add(MateQuick(VizoIcon.SYNC, stringResource(R.string.portal_resync_all)) { sync.refreshAll(source) })
         }
         if (profileId >= 0L) add(MateQuick(VizoIcon.BOLT, stringResource(if (fast) R.string.quick_start_on else R.string.quick_start_off), fast) {
             scope.launch { settings.setQuickStart(profileId, !fast) }

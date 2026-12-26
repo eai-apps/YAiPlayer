@@ -109,15 +109,15 @@ class MateShell(
 
 /** Where everything stands, in 1/1920 of the screen: at the channels, categories, menu, settings. */
 internal object MatePlace {
-    val LIST = floatArrayOf(45f, 652f, 1012f, 1212f)
-    val STAGE = floatArrayOf(0f, 14f, 374f, 574f)
-    val CATEGORIES = floatArrayOf(-520f, 136f, 496f, 696f)
+    val LIST = floatArrayOf(45f, 652f, 1072f, 1292f)
+    val STAGE = floatArrayOf(0f, 14f, 434f, 654f)
+    val CATEGORIES = floatArrayOf(-520f, 136f, 556f, 776f)
     val STRIP = floatArrayOf(-120f, 18f, -120f, -120f)
-    val MENU = floatArrayOf(-480f, -480f, 24f, -480f)
-    val SETTINGS = floatArrayOf(-680f, -680f, -680f, 24f)
+    val MENU = floatArrayOf(-540f, -540f, 24f, -540f)
+    val SETTINGS = floatArrayOf(-760f, -760f, -760f, 24f)
     const val CATEGORIES_W = 484f
-    const val MENU_W = 440f
-    const val SETTINGS_W = 640f
+    const val MENU_W = 500f
+    const val SETTINGS_W = 720f
     const val STRIP_W = 96f
 
     fun at(stops: FloatArray, level: Float): Float {
@@ -223,8 +223,8 @@ internal fun MateMenu(
 ) {
     Column(
         modifier.fillMaxHeight().padding(vertical = 12.dp).vizoGlass(palette, 26.dp, frame = LocalShellModes.current.frames)
-            .padding(start = 10.dp, end = 10.dp, top = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(start = 10.dp, end = 10.dp, top = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(Modifier.padding(start = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             VizoMark(palette, Modifier.size(46.dp))
@@ -295,7 +295,7 @@ private fun MateList(
         state = state,
         // The neon light around a row needs room at the sides.
         contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 26.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         itemsIndexed(rows, key = { _, row -> row.key }) { _, row ->
             if (row.heading) VizoText(row.label, palette.muted, Modifier.padding(start = 14.dp, top = 12.dp, bottom = 6.dp),
@@ -315,13 +315,13 @@ internal fun MateRow(row: MateEntry, palette: VizoPalette, modifier: Modifier = 
     val press = if (row.onLongClick == null) Modifier.clickable(interaction, null, role = Role.Button, onClick = row.onClick)
         else Modifier.combinedClickable(interaction, null, role = Role.Button, onLongClick = row.onLongClick, onClick = row.onClick)
     Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp).vizoLift(lit, 1.02f)
+        modifier.fillMaxWidth().heightIn(min = 46.dp).vizoLift(lit, 1.02f)
             .then(if (lit || row.selected) Modifier.vizoGlass(palette, 16.dp, lit = lit, selected = row.selected) else Modifier)
-            .then(press).padding(horizontal = 14.dp, vertical = 8.dp),
+            .then(press).padding(horizontal = 14.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (row.icon != null) VizoGlyph(row.icon, if (lit) palette.text else palette.accent, Modifier.size(23.dp))
-        VizoText(row.label, palette.text, Modifier.weight(1f), size = 17, strong = true, font = palette.font, maxLines = 1)
+        VizoText(row.label, palette.text, Modifier.weight(1f), size = 17, strong = true, font = palette.font, maxLines = 2)
         if (row.value != null) VizoText(row.value, if (lit) palette.text else palette.muted, size = 14, strong = true, font = palette.font, maxLines = 1)
         if (row.opens) VizoGlyph(VizoIcon.CHEVRON, if (lit) palette.text else palette.muted, Modifier.size(15.dp))
     }

@@ -78,7 +78,7 @@ fun MateHome(
             return@Box
         }
         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-            MateMenu(palette, shell, active = false, onRight = { runCatching { homeFocus.requestFocus() } }, modifier = Modifier.width(230.dp))
+            MateMenu(palette, shell, active = false, onRight = { runCatching { homeFocus.requestFocus() } }, modifier = Modifier.width(250.dp))
             Column(Modifier.weight(1f).fillMaxHeight().padding(end = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
                 VizoText(stringResource(ShellR.string.vizo_add), palette.text, size = 30, strong = true, font = palette.font)
                 VizoText(stringResource(ShellR.string.vizo_empty), palette.muted, Modifier.padding(bottom = 10.dp), size = 18, font = palette.font)

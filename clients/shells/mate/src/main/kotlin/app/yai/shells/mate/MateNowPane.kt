@@ -2,10 +2,13 @@
 package app.yai.shells.mate
 
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -74,15 +77,16 @@ fun MateNowPane(
         }
         // Owner 26.12 (п.357): instead of the channels watched last (they have a row of their own): what is changed or
         // refreshed most often, as round buttons that open into their name under the cursor.
-        quick.chunked(QUICK_ROW).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                row.forEach { q -> VizoIconButton(q.icon, q.label, palette, q.onClick, selected = q.on, expand = true) }
-            }
+        // One line: the open one moves the rest aside, and the line follows the cursor.
+        if (quick.isNotEmpty()) Row(
+            // The neon light around a button needs room before the edge that cuts it off.
+            Modifier.offset(x = (-10).dp).horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            quick.forEach { q -> VizoIconButton(q.icon, q.label, palette, q.onClick, selected = q.on, expand = true) }
         }
     }
 }
 
 /** A round button under the picture; [on] lights a switch that is on. */
 class MateQuick(val icon: VizoIcon, val label: String, val on: Boolean = false, val onClick: () -> Unit)
-
-private const val QUICK_ROW = 3
