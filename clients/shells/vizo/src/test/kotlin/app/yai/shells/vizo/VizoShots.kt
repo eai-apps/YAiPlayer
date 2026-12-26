@@ -2,6 +2,7 @@
 package app.yai.shells.vizo
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -177,6 +178,32 @@ class VizoShots {
         assertEquals(ShellMode.VIZO, now())
         compose.runOnIdle { modes.pickForProfile(2, null); profile = 2 }
         assertEquals(ShellMode.VIZO, now())
+    }
+
+    /** Owner 26.12 (п.351–355): the first page for a playlist or a portal, and the code for the phone. */
+    @Test fun tvAddSource() {
+        var link by mutableStateOf("")
+        show {
+            VizoAddSource(SHOT_PALETTE, listOf("Плейлист M3U", "Портал Stalker", "Xtream Codes"), 0, { opened += "kind$it" },
+                listOf(VizoField("Ссылка на плейлист", link, "http://", address = true) { link = it }), "Введите ссылку, которую дал провайдер.",
+                link.isNotBlank(), { opened += "save" }, { opened += "phone" }, { opened += "file" }, { opened += "all" }, { opened += "back" })
+        }
+        shot("vizo-tv-20-add-source")
+        compose.onNode(hasText("Ввести с телефона")).performClick()
+        assertEquals("phone", opened.last())
+        compose.runOnIdle { link = "http://example.com/list.m3u" }
+        compose.onNode(hasText("Сохранить")).performClick()
+        assertEquals("save", opened.last())
+        shot("vizo-tv-21-add-source-filled")
+    }
+
+    @Test fun tvPhoneEntry() {
+        val code = android.graphics.Bitmap.createBitmap(240, 240, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) }
+        show {
+            VizoPhoneEntry(SHOT_PALETTE, code.asImageBitmap(), listOf("http://192.168.1.20:8090"), "4821",
+                "Подключите телефон к той же домашней сети и наведите камеру на код.", "Пока ничего не прислано", false, { opened += "new" }, { opened += "back" })
+        }
+        shot("vizo-tv-22-phone")
     }
 
     @Test fun tvEmpty() { show { Home(true, sources = false) }; shot("vizo-tv-8-empty") }

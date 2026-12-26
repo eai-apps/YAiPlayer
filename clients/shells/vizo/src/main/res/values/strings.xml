@@ -97,4 +97,10 @@
     <string name="vizo_radio_listen">Listen</string>
     <string name="vizo_split_hint_archive">▲ — archive · OK — watch · ◀ — picture</string>
     <string name="vizo_from_archive">From the archive</string>
+    <string name="vizo_save">Save</string>
+    <string name="vizo_from_phone">Enter from the phone</string>
+    <string name="vizo_from_folder">Choose a file on this device</string>
+    <string name="vizo_all_fields">All options</string>
+    <string name="vizo_phone_code">Code: %1$s</string>
+    <string name="vizo_new_code">New code</string>
 </resources>

@@ -13,3 +13,8 @@ shells and screens) live in the apps next to the code they wrap.
   ordinary Compose calls. NOT allowed: everything outside this folder (`TvVizoHome`, `TvVizoSchedule`, `LiveScreen`,
   `OwnTVShell`, `MobileVizoHome`, `owntv-core`, `radio-shared`) — those are GPL-derived; Slyx writes its own adapters.
 - Strings: English + Russian only (uk/de fall back to English) — to add.
+- **Mate (owner 26.12, п.356–365):** one shelf that slides — channels, then ◀ categories, ◀ menu, settings. All of it is
+  here: `MatePanels.kt` (levels in `ShellModes.mateLevel`, places in `MatePlace`), `MateHome.kt`, `MateNowPane.kt`; the
+  programme is `VizoSchedule(bare = true)`. The app only fills `MateShell` (`TvMate.kt`, `LiveMate.kt` — those stay
+  behind when Mate goes to Slyx).
+- **Adding a source (п.351–355):** `VizoAddSource` and `VizoPhoneEntry` in `vizo/`; the app keeps the fields and the import.

@@ -91,4 +91,10 @@
     <string name="vizo_radio_listen">Слухати</string>
     <string name="vizo_split_hint_archive">▲ — архів · OK — дивитися · ◀ — картинка</string>
     <string name="vizo_from_archive">З архіву</string>
+    <string name="vizo_save">Зберегти</string>
+    <string name="vizo_from_phone">Ввести з телефона</string>
+    <string name="vizo_from_folder">Вибрати плейлист із папки</string>
+    <string name="vizo_all_fields">Усі параметри</string>
+    <string name="vizo_phone_code">Код: %1$s</string>
+    <string name="vizo_new_code">Новий код</string>
 </resources>

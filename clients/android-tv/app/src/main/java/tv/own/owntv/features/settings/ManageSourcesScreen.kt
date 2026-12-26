@@ -59,7 +59,6 @@ import tv.own.owntv.core.setup.headline
 import tv.own.owntv.core.settings.PlaylistAutoRefresh
 import tv.own.owntv.core.settings.PlaylistRefresh
 import tv.own.owntv.features.setup.playlistAutoRefreshLabel
-import tv.own.owntv.features.setup.AddSourceChooserScreen
 import tv.own.owntv.features.setup.AddSourceScreen
 import tv.own.owntv.features.setup.RemoteSetupScreen
 import tv.own.owntv.ui.components.OwnTVSpinner
@@ -91,8 +90,11 @@ fun ManageSourcesScreen(
     var showLimitPopup by remember { mutableStateOf(false) }
 
     var showAdd by remember { mutableStateOf(startOnAdd) }
-    // Within "Add source": null = the Remote|Manual chooser, else the chosen path.
-    var addMode by remember { mutableStateOf(if (startSourceType != null) AddMode.MANUAL else null) }
+    // Within "Add source": the page itself or, from its row, the QR code for the phone.
+    var addMode by remember { mutableStateOf(AddMode.MANUAL) }
+    // Opened from Vizo / Mate only to add: Back and a finished import return there, not to the list of playlists.
+    val straightToAdd = remember { startOnAdd }
+    fun closeAdd() { showAdd = false; if (straightToAdd) onBack() }
     var manualType by remember { mutableStateOf(startSourceType) }
     var editingSource by remember { mutableStateOf<SourceEntity?>(null) }
     // Within "Edit source": the Remote page that edits it from a browser on another device.
@@ -152,7 +154,7 @@ fun ManageSourcesScreen(
     }
     // Leaving "Add source" always returns to the Remote|Manual chooser next time (and drops any
     // running Remote listener), so a prior choice never skips the chooser.
-    LaunchedEffect(showAdd) { if (!showAdd) { manualType = null; addMode = null; vm.stopRemoteListener() } }
+    LaunchedEffect(showAdd) { if (!showAdd) { manualType = null; addMode = AddMode.MANUAL; vm.stopRemoteListener() } }
     // A failed import/re-sync swaps the form for an error screen — move focus onto its action button.
     LaunchedEffect(importState) {
         if (importState is SettingsViewModel.ImportState.Failed) {
@@ -162,7 +164,7 @@ fun ManageSourcesScreen(
 
     BackHandler {
         when {
-            showAdd -> { showAdd = false; addMode = null; vm.stopRemoteListener(); vm.cancelImport() }
+            showAdd -> { addMode = AddMode.MANUAL; vm.stopRemoteListener(); vm.cancelImport(); closeAdd() }
             editingSource != null && editRemote -> { vm.stopRemoteListener(); editRemote = false }
             editingSource != null -> { editingSource = null; vm.consumeRemotePayload() }
             else -> onBack()
@@ -181,7 +183,6 @@ fun ManageSourcesScreen(
                 onPayloadReceived = { editRemote = false },
                 onBack = { vm.stopRemoteListener(); editRemote = false },
                 modifier = Modifier,
-                parents = listOf(stringResource(R.string.settings_playlists), stringResource(R.string.setup_edit_source)),
                 note = stringResource(R.string.settings_remote_edit_note),
             )
         } else if (editingSource != null) {
@@ -221,12 +222,6 @@ fun ManageSourcesScreen(
         } else if (showAdd) {
             when (val s = importState) {
                 SettingsViewModel.ImportState.Idle -> when (addMode) {
-                    null -> AddSourceChooserScreen(
-                        onRemote = { addMode = AddMode.REMOTE },
-                        onManual = { addMode = AddMode.MANUAL },
-                        onBack = { showAdd = false },
-                        modifier = Modifier,
-                    )
                     AddMode.REMOTE -> RemoteSetupScreen(
                         state = vm.remoteState.collectAsStateWithLifecycle().value,
                         payloads = vm.remotePayloads,
@@ -234,7 +229,7 @@ fun ManageSourcesScreen(
                         onStopListener = { vm.stopRemoteListener() },
                         // A remote submission hands off to the pre-filled Manual form.
                         onPayloadReceived = { addMode = AddMode.MANUAL },
-                        onBack = { vm.stopRemoteListener(); addMode = null },
+                        onBack = { vm.stopRemoteListener(); addMode = AddMode.MANUAL },
                         modifier = Modifier,
                     )
                     AddMode.MANUAL -> AddSourceScreen(
@@ -251,13 +246,14 @@ fun ManageSourcesScreen(
                             )
                         },
                         syncStats = vm.syncStats.collectAsStateWithLifecycle().value,
-                        onOpenLive = { showAdd = false; addMode = null },
+                        onOpenLive = { closeAdd() },
                         // Submissions from the Remote screen land here pre-filled (type + fields).
                         remotePayload = vm.remotePayload,
                         onRemotePayloadConsumed = { vm.consumeRemotePayload() },
                         // A newly-added playlist can be made default only when others already exist.
                         showDefaultToggle = sources.isNotEmpty(),
-                        onBack = { manualType = null; addMode = null },
+                        onBack = { closeAdd() },
+                        onFromPhone = { type -> manualType = type; addMode = AddMode.REMOTE },
                         modifier = Modifier,
                         initial = vm.lastFailedSource, // pre-fill on retry — no re-typing after a typo
                         initialType = manualType,
@@ -297,10 +293,10 @@ fun ManageSourcesScreen(
                                 Text(remainder, style = stageText(18, 400), color = StageColors.Muted)
                             }
                             Spacer(Modifier.height(30.mpx))
-                            tv.own.owntv.ui.stage.StageButton(stringResource(R.string.common_done), onClick = { showAdd = false; vm.resetImport() }, tinted = true)
+                            tv.own.owntv.ui.stage.StageButton(stringResource(R.string.common_done), onClick = { vm.resetImport(); closeAdd() }, tinted = true)
                         }
                     } else {
-                        LaunchedEffect(Unit) { showAdd = false; vm.resetImport() }
+                        LaunchedEffect(Unit) { vm.resetImport(); closeAdd() }
                     }
                 }
                 is SettingsViewModel.ImportState.Failed -> CenterStatus {

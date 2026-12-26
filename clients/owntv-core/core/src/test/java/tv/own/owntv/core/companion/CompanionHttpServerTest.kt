@@ -165,8 +165,9 @@ class CompanionHttpServerTest {
     }
 
     @Test
-    fun `stalker missing mac is rejected`() {
-        assertNull(protocol.parsePayload(form, "type=stalker&portalUrl=http://h/c/", SourceType.STALKER))
+    fun `a portal needs its address and may come without a mac`() {
+        assertEquals("", protocol.parsePayload(form, "type=stalker&portalUrl=http://h/c/", SourceType.STALKER)!!.mac)
+        assertNull(protocol.parsePayload(form, "type=stalker&mac=00:1A:79:AA:BB:CC", SourceType.STALKER))
     }
 
     // ---- fallback type ----

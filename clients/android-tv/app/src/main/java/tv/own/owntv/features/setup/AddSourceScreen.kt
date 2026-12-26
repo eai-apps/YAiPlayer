@@ -139,14 +139,21 @@ fun AddSourceScreen(
     ) -> Unit)? = null,
     syncStats: tv.own.owntv.core.setup.SyncProgressStats? = null,
     onOpenLive: (() -> Unit)? = null,
+    /** «Ввести с телефона»: the host opens the QR page; what is sent there comes back through [remotePayload]. */
+    onFromPhone: ((SourceType) -> Unit)? = null,
 ) {
     val editing = initial != null
+    // Owner 26.12 (п.351–355): a new source starts as one address in big letters; the whole form is one row further.
+    val startsSimple = initial == null || initial.id == 0L
+    var simple by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(startsSimple) }
+    var arrived by remember { mutableStateOf(false) }
     var kind by remember {
         mutableStateOf(
             when (initial?.type ?: initialType) {
                 SourceType.M3U -> SourceKind.M3U
                 SourceType.STALKER -> SourceKind.STALKER
-                else -> SourceKind.XTREAM
+                SourceType.XTREAM -> SourceKind.XTREAM
+                else -> SourceKind.M3U
             },
         )
     }
@@ -198,7 +205,7 @@ fun AddSourceScreen(
     var showManualDaysPicker by remember { mutableStateOf(false) }
     val firstFocus = remember { FocusRequester() }
     val startImportFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
+    LaunchedEffect(simple) { if (!simple) runCatching { firstFocus.requestFocus() } }
 
     // Profile-wide "hide new categories on sync" default. Written straight to
     // DataStore — no callback signature change — so it lands on the ACTIVE profile at add time. The row
@@ -437,6 +444,7 @@ fun AddSourceScreen(
                     kind = SourceKind.XTREAM
                 }
             }
+            arrived = true
             onRemotePayloadConsumed() // one-shot: don't re-fill a later, unrelated Manual add
             runCatching { kotlinx.coroutines.delay(150); startImportFocus.requestFocus() }
         }
@@ -564,11 +572,64 @@ fun AddSourceScreen(
     }
 
     Box(modifier.fillMaxSize()) {
-    StageFullPage(
+    if (simple) {
+        val kinds = listOfNotNull(SourceKind.M3U, SourceKind.STALKER.takeIf { onStartStalker != null }, SourceKind.XTREAM)
+        val ime = tv.own.owntv.ui.components.LocalTvImeWatcher.current
+        val stats = syncStats
+        app.yai.shells.vizo.VizoAddSource(
+            palette = tv.own.owntv.features.shell.tvVizoPalette(),
+            // A failed import keeps its type: what was typed belongs to it.
+            kinds = (if (editing) listOf(kind) else kinds).map {
+                stringResource(when (it) {
+                    SourceKind.M3U -> app.yai.shells.vizo.R.string.vizo_m3u
+                    SourceKind.STALKER -> app.yai.shells.vizo.R.string.vizo_stalker
+                    SourceKind.XTREAM -> app.yai.shells.vizo.R.string.vizo_xtream
+                })
+            },
+            kind = if (editing) 0 else kinds.indexOf(kind).coerceAtLeast(0),
+            onKind = { if (!editing) kind = kinds[it] },
+            fields = when (kind) {
+                SourceKind.M3U -> listOf(
+                    app.yai.shells.vizo.VizoField(stringResource(tv.own.owntv.core.R.string.companion_playlist_link), m3uUrl, "http://", address = true) { m3uUrl = it.trim() },
+                )
+                SourceKind.STALKER -> listOf(
+                    app.yai.shells.vizo.VizoField(stringResource(R.string.setup_portal_url), portalUrl, "http://", address = true) { portalUrl = it.trim() },
+                    app.yai.shells.vizo.VizoField(stringResource(R.string.setup_mac_address), mac, stringResource(R.string.setup_mac_example)) { mac = it.trim() },
+                )
+                SourceKind.XTREAM -> listOf(
+                    app.yai.shells.vizo.VizoField(stringResource(R.string.setup_server_url), server, "http://", address = true) { server = it.trim() },
+                    app.yai.shells.vizo.VizoField(stringResource(R.string.setup_username), username) { username = it.trim() },
+                    app.yai.shells.vizo.VizoField(stringResource(R.string.setup_password), password, secret = true) { password = it },
+                )
+            },
+            help = stringResource(when (kind) {
+                SourceKind.M3U -> tv.own.owntv.core.R.string.add_simple_m3u
+                SourceKind.STALKER -> tv.own.owntv.core.R.string.add_simple_stalker
+                SourceKind.XTREAM -> tv.own.owntv.core.R.string.add_simple_xtream
+            }),
+            canSave = canStart,
+            onSave = { submit() },
+            onPhone = onFromPhone?.let { open ->
+                {
+                    open(when (kind) {
+                        SourceKind.M3U -> SourceType.M3U
+                        SourceKind.STALKER -> SourceType.STALKER
+                        SourceKind.XTREAM -> SourceType.XTREAM
+                    })
+                }
+            },
+            onFile = if (kind == SourceKind.M3U) ({ showFileBrowser = true }) else null,
+            onAll = { simple = false },
+            onBack = onBack,
+            arrived = arrived,
+            onTyping = { on -> if (on) ime?.onImeRequested() else ime?.onImeDismissed() },
+            status = if (stats != null && (stats.isRunning || stats.isSuccess || stats.isFailed)) ({ SyncProgressPanel(stats = stats, onOpenLive = onOpenLive) }) else null,
+        )
+    } else StageFullPage(
         parents = listOf(parent),
         title = pageTitle,
         count = "",
-        onBack = onBack,
+        onBack = { if (startsSimple) simple = true else onBack() },
         rowsFocus = firstFocus,
         settingsRoot = false,
         panelTop = {

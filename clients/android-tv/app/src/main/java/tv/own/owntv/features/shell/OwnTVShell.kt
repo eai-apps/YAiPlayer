@@ -40,10 +40,7 @@ import app.yai.shells.vizo.LocalShellModes
 import app.yai.shells.vizo.ShellMode
 import app.yai.shells.vizo.VizoSource
 import tv.own.owntv.core.live.serialize
-import app.yai.shells.mate.MateAction
 import app.yai.shells.mate.MateHome
-import app.yai.shells.mate.openMateSettings
-import tv.own.owntv.features.shell.components.SettingsGroup
 import tv.own.owntv.features.shell.components.SettingsStart
 import tv.own.owntv.features.shell.components.ShellSettingsPage
 import tv.own.owntv.core.model.SourceType
@@ -182,7 +179,6 @@ fun OwnTVShell(
     val mateEnabled = modes.selected == ShellMode.MATE
     // Owner 23.12 (п.241): Vizo and Mate offer every section the profile has. Favourites and downloads always open.
     val shellSections = visibleSections + setOf(MainSection.FAVORITES, MainSection.DOWNLOADS)
-    val mateAtHome = mateEnabled && selectedSection == MainSection.HOME
     var shellSettingsPage by remember { mutableStateOf<ShellSettingsPage?>(null) }
     // Vizo: the category whose menu was asked for on the home (hold OK); Live TV opens it.
     var vizoEditCategory by remember { mutableStateOf<tv.own.owntv.core.live.LiveKey?>(null) }
@@ -304,6 +300,8 @@ fun OwnTVShell(
     val configuredLiveView by liveVm.liveView.collectAsStateWithLifecycle()
     var mateLiveView by rememberSaveable { mutableStateOf(LiveView.LIST) }
     val shellLiveView = if (mateEnabled) mateLiveView else configuredLiveView
+    // Mate's channels are its home: Live TV opened from the search or a reminder is the same page, not a second one.
+    val mateAtHome = mateEnabled && (selectedSection == MainSection.HOME || (selectedSection == MainSection.LIVE_TV && shellLiveView != LiveView.GUIDE))
     val setShellLiveView: (LiveView) -> Unit = { view ->
         if (mateEnabled) mateLiveView = view else liveVm.setLiveView(view)
     }
@@ -1133,12 +1131,12 @@ fun OwnTVShell(
             }
             // Reached from a Search result: Back returns to Search once, its query, tab and row kept.
             searchReturn == selectedSection && focusedLayer != ShellLayer.SIDEBAR -> returnToSearch()
-            !classicMode && selectedSection != MainSection.HOME -> {
+            !classicMode && selectedSection != MainSection.HOME && !mateAtHome -> {
                 restoreFocus = true
                 onSelectSection(MainSection.HOME)
             }
             // Owner 25.12 (п.284): Vizo and Mate go back to the main menu (profiles, guest, radio, settings); the app is left from there.
-            !classicMode -> onMainMenu()
+            !classicMode -> { modes.mateLevel = 0; onMainMenu() }
             focusedLayer == ShellLayer.SIDEBAR -> showExit = true
             else -> focusRail()
         }
@@ -1531,94 +1529,56 @@ fun OwnTVShell(
                             }.focusGroup(),
                         )
 
-                        mateAtHome -> MateHome(
-                            active = !browseHidden,
-                            palette = tvVizoPalette(),
-                            hasSources = playlists.isNotEmpty(),
-                            canContinue = continueTarget != null,
-                            available = shellSections.mapNotNullTo(HashSet()) { section ->
-                                when (section) {
-                                    MainSection.MOVIES -> MateAction.MOVIES
-                                    MainSection.SERIES -> MateAction.SERIES
-                                    MainSection.FAVORITES -> MateAction.FAVORITES
-                                    MainSection.SPORTS -> MateAction.SPORTS
-                                    MainSection.DOWNLOADS -> MateAction.DOWNLOADS
-                                    else -> null
-                                }
-                            }.apply {
-                                if (modes.radioShown) add(MateAction.RADIO)
-                                if (playlists.isNotEmpty()) add(MateAction.SYNC)
-                            },
-                            homeFocus = homeFirstRowFocus,
-                            onEnterGuide = { openShortcutSection(MainSection.EPG) },
-                            onAction = { action ->
-                                when (action) {
-                                    MateAction.CONTINUE -> continueLastWatched()
-                                    MateAction.ACCOUNT -> onSwitchProfile()
-                                    MateAction.SEARCH -> openShortcutSection(MainSection.SEARCH)
-                                    MateAction.CHANNELS, MateAction.HISTORY, MateAction.ARCHIVE -> {
-                                        val category = when (action) {
-                                            MateAction.ARCHIVE -> tv.own.owntv.core.live.LiveKey.Catchup
-                                            MateAction.HISTORY -> tv.own.owntv.core.live.LiveKey.History
-                                            else -> tv.own.owntv.core.live.LiveKey.All
-                                        }
-                                        liveVm.select(category)
-                                        setShellLiveView(LiveView.LIST)
-                                        openShortcutSection(MainSection.LIVE_TV)
+                        mateAtHome -> {
+                            val mate = rememberTvMateShell(
+                                playlist = playlistLabel,
+                                profile = profileName.ifBlank { stringResource(R.string.common_own_tv_user) },
+                                source = activeSource,
+                                profileId = activeProfileId ?: -1L,
+                                sections = shellSections,
+                                canContinue = continueTarget != null,
+                                actions = TvMateActions(
+                                    open = openShortcutSection,
+                                    playlists = { showPlaylistPicker = true },
+                                    resume = { continueLastWatched() },
+                                    radio = { showRadio = true },
+                                    resync = { showResync = true },
+                                    profiles = onSwitchProfile,
+                                    settingsPage = { shellSettingsPage = it; openShortcutSection(MainSection.SETTINGS) },
+                                    settingsGroup = { settingsStart = SettingsStart(it.ordinal, search = false); openShortcutSection(MainSection.SETTINGS) },
+                                    addSource = { openSourcesAdd = true; openShortcutSection(MainSection.SETTINGS) },
+                                ),
+                            )
+                            MateHome(
+                                active = !browseHidden,
+                                palette = tvVizoPalette(),
+                                hasSources = playlists.isNotEmpty(),
+                                shell = mate,
+                                homeFocus = homeFirstRowFocus,
+                                onAddSource = { kind ->
+                                    vizoSourceType = when (kind) {
+                                        VizoSource.M3U -> SourceType.M3U
+                                        VizoSource.XTREAM -> SourceType.XTREAM
+                                        VizoSource.STALKER -> SourceType.STALKER
                                     }
-                                    MateAction.FAVORITES -> openShortcutSection(MainSection.FAVORITES)
-                                    MateAction.MOVIES -> openShortcutSection(MainSection.MOVIES)
-                                    MateAction.SERIES -> openShortcutSection(MainSection.SERIES)
-                                    MateAction.DOWNLOADS -> openShortcutSection(MainSection.DOWNLOADS)
-                                    MateAction.SPORTS -> openShortcutSection(MainSection.SPORTS)
-                                    MateAction.RADIO -> showRadio = true
-                                    MateAction.SYNC -> showResync = true
-                                    MateAction.APPEARANCE -> modes.openAppearance()
-                                    MateAction.PLAYLISTS, MateAction.GUIDE_SOURCES, MateAction.PHONE_REMOTE, MateAction.REMOTE_SHORTCUTS -> {
-                                        shellSettingsPage = when (action) {
-                                            MateAction.PLAYLISTS -> ShellSettingsPage.SOURCES
-                                            MateAction.GUIDE_SOURCES -> ShellSettingsPage.GUIDE
-                                            MateAction.PHONE_REMOTE -> ShellSettingsPage.REMOTE
-                                            else -> ShellSettingsPage.SHORTCUTS
-                                        }
-                                        openShortcutSection(MainSection.SETTINGS)
-                                    }
-                                    MateAction.PLAYER, MateAction.RECORDING_SETTINGS, MateAction.PARENTAL, MateAction.SETTINGS -> {
-                                        val group = when (action) {
-                                            MateAction.PLAYER -> SettingsGroup.PLAYER
-                                            MateAction.RECORDING_SETTINGS -> SettingsGroup.WATCHING
-                                            MateAction.PARENTAL -> SettingsGroup.PROFILE
-                                            else -> SettingsGroup.QUICK
-                                        }
-                                        settingsStart = SettingsStart(group.ordinal, search = false)
-                                        openShortcutSection(MainSection.SETTINGS)
-                                    }
-                                }
-                            },
-                            onAddSource = { kind ->
-                                vizoSourceType = when (kind) {
-                                    VizoSource.M3U -> SourceType.M3U
-                                    VizoSource.XTREAM -> SourceType.XTREAM
-                                    VizoSource.STALKER -> SourceType.STALKER
-                                }
-                                openSourcesAdd = true
-                                openShortcutSection(MainSection.SETTINGS)
-                            },
-                            modifier = Modifier.fillMaxSize().onFocusChanged {
-                                if (it.hasFocus) focusedLayer = ShellLayer.CONTENT
-                            }.focusGroup(),
-                        ) {
-                            OverFog { LiveScreen(
-                                mateLayout = true,
-                                onFullscreen = { openFullscreen(MainSection.LIVE_TV) },
-                                onChildFocused = { focusedLayer = ShellLayer.CONTENT },
-                                previewEnabled = playerMode == PlayerMode.NONE,
-                                restoreFocus = restoreFocus && playerMode == PlayerMode.NONE,
-                                onRestored = { restoreFocus = false },
-                                onOpenGuide = { openShortcutSection(MainSection.EPG) },
-                                onOpenSettings = { modes.openMateSettings() },
-                                modifier = Modifier.fillMaxSize(),
-                            ) }
+                                    openSourcesAdd = true
+                                    openShortcutSection(MainSection.SETTINGS)
+                                },
+                                modifier = Modifier.fillMaxSize().onFocusChanged {
+                                    if (it.hasFocus) focusedLayer = ShellLayer.CONTENT
+                                }.focusGroup(),
+                            ) {
+                                OverFog { LiveScreen(
+                                    mate = mate,
+                                    onFullscreen = { openFullscreen(MainSection.LIVE_TV) },
+                                    onChildFocused = { focusedLayer = ShellLayer.CONTENT },
+                                    previewEnabled = playerMode == PlayerMode.NONE,
+                                    restoreFocus = restoreFocus && playerMode == PlayerMode.NONE && modes.mateLevel == 0,
+                                    onRestored = { restoreFocus = false },
+                                    onOpenGuide = { openShortcutSection(MainSection.EPG) },
+                                    modifier = Modifier.fillMaxSize(),
+                                ) }
+                            }
                         }
 
                         // Owner 13.12 23:31 (п.204): no «Настройки» button above Home — the theme lives in Settings.
@@ -1745,10 +1705,8 @@ fun OwnTVShell(
                         )
 
                         selectedSection == MainSection.LIVE_TV -> OverFog { LiveScreen(
-                            mateLayout = mateEnabled,
                             onFullscreen = { openFullscreen() },
                             onOpenGuide = { setShellLiveView(LiveView.GUIDE) },
-                            onOpenSettings = if (mateEnabled) ({ modes.openMateSettings(); onSelectSection(MainSection.HOME) }) else null,
                             onCategoriesHome = if (vizoEnabled) ({
                                 modes.lastCategory = liveVm.selectedKey.value.serialize()
                                 restoreFocus = true

@@ -188,7 +188,7 @@
     <string name="companion_sync_stalker_hint">Що синхронізувати: для «ТБ наживо» за замовчуванням «Одразу», для «Фільмів» і «Серіалів» «У фоні» (VOD у Stalker повільний).</string>
     <string name="companion_saved_page_title">YAiPlayer — Надіслано</string>
     <string name="companion_saved_heading">Надіслано на ваш телевізор ✓</string>
-    <string name="companion_saved_source_body"><xliff:g id="name">%1$s</xliff:g> тепер на екрані «Додати джерело» на телевізорі. Перевірте там дані й натисніть «Почати імпорт» на пульті дистанційного керування.</string>
+    <string name="companion_saved_source_body"><xliff:g id="name">%1$s</xliff:g> тепер на екрані «Додати джерело» на телевізорі. Перевірте там дані й натисніть «Зберегти» на пульті дистанційного керування.</string>
     <string name="companion_saved_send_another">Надіслати ще одне джерело</string>
     <string name="companion_edit_page_title">YAiPlayer — Редагувати джерело</string>
     <string name="companion_edit_heading">Редагувати <xliff:g id="name">%1$s</xliff:g></string>
