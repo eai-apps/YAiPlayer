@@ -223,13 +223,14 @@ fun VizoIconButton(
     Row(
         modifier
             .height(46.dp)
-            // It opens into its name and closes again, not in one jump (owner 26.12, п.357).
-            .then(if (expand) Modifier.animateContentSize(tween(200)) else Modifier)
-            .then(if (named) Modifier else Modifier.width(46.dp))
             .vizoLift(lit, if (named) 1.03f else 1.07f)
             .vizoGlass(palette, 23.dp, lit = lit, selected = selected)
             .semantics { contentDescription = label }
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
+            // It opens into its name and closes again, not in one jump (owner 26.12, п.357). Inside the glass: the
+            // animation cuts off what is outside it, and that was the neon light.
+            .then(if (expand) Modifier.animateContentSize(tween(200)) else Modifier)
+            .then(if (named) Modifier else Modifier.width(46.dp))
             .padding(horizontal = if (named) 15.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (named) Arrangement.spacedBy(9.dp) else Arrangement.Center,

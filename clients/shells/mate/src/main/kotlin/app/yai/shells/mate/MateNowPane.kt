@@ -33,6 +33,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.yai.shells.vizo.LocalShellModes
 import app.yai.shells.vizo.R as ShellR
@@ -120,7 +121,7 @@ private fun QuickRow(quick: List<MateQuick>, palette: VizoPalette) {
             // The scrolling line cuts off what is outside it: it is made larger by the neon light, and placed back.
             Modifier.layout { measurable, constraints ->
                 val room = GLOW.roundToPx()
-                val row = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + room * 2, maxWidth = constraints.maxWidth + room * 2))
+                val row = measurable.measure(Constraints.fixedWidth(constraints.maxWidth + room * 2))
                 layout(constraints.maxWidth, (row.height - room * 2).coerceAtLeast(0)) { row.place(-room, -room) }
             }.focusProperties { onEnter = { runCatching { start.requestFocus() } } }.focusGroup()
                 .horizontalScroll(rememberScrollState()).padding(GLOW),
