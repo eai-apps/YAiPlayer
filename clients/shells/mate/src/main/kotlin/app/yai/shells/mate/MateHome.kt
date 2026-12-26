@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 YAi. See LICENSE for the terms applicable to this copy. */
 package app.yai.shells.mate
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,9 +54,9 @@ fun MateHome(
 ) {
     val modes = LocalShellModes.current
     val atChannels = modes.mateLevel == MateLevel.CHANNELS
-    LaunchedEffect(active, hasSources) {
+    LaunchedEffect(active, hasSources, hasSources || atChannels) {
         // Further left the panels take the cursor themselves.
-        if (active && (atChannels || !hasSources)) repeat(FOCUS_TRIES) {
+        if (active && atChannels) repeat(FOCUS_TRIES) {
             withFrameNanos { }
             if (runCatching { homeFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
         }
@@ -79,7 +80,15 @@ fun MateHome(
         }
         Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
             MateMenu(palette, shell, active = false, onRight = { runCatching { homeFocus.requestFocus() } }, modifier = Modifier.width(250.dp))
-            Column(Modifier.weight(1f).fillMaxHeight().padding(end = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
+            // Nothing to slide aside without channels: the settings take the place of what can be added.
+            if (modes.mateLevel == MateLevel.SETTINGS) {
+                BackHandler(active) { modes.mateLevel = MateLevel.CHANNELS }
+                Column(Modifier.width(380.dp).fillMaxHeight().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    VizoText(stringResource(ShellR.string.vizo_settings), palette.text, Modifier.padding(start = 14.dp), size = 24, strong = true, font = palette.font)
+                    MateList(shell.settings, palette, MateLevel.SETTINGS, active, remember { FocusRequester() },
+                        onLeft = { modes.mateLevel = MateLevel.CHANNELS }, onRight = {}, start = null)
+                }
+            } else Column(Modifier.weight(1f).fillMaxHeight().padding(end = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)) {
                 VizoText(stringResource(ShellR.string.vizo_add), palette.text, size = 30, strong = true, font = palette.font)
                 VizoText(stringResource(ShellR.string.vizo_empty), palette.muted, Modifier.padding(bottom = 10.dp), size = 18, font = palette.font)
                 VizoBigRow(stringResource(ShellR.string.vizo_m3u), palette, { onAddSource(VizoSource.M3U) }, Modifier.focusRequester(homeFocus), VizoIcon.PLAYLIST, accent = true)

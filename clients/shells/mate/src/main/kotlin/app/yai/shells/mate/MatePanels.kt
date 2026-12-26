@@ -257,7 +257,7 @@ private fun MateStrip(menu: List<MateEntry>, palette: VizoPalette, modifier: Mod
  * panel's own.
  */
 @Composable
-private fun MateList(
+internal fun MateList(
     rows: List<MateEntry>,
     palette: VizoPalette,
     level: Int,

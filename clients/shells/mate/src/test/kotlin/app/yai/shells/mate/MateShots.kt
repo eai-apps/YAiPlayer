@@ -193,12 +193,20 @@ class MateShots {
         compose.runOnIdle { first.requestFocus() }
         shot("mate-tv-7-now-pane")
         press(Key.DirectionDown, Key.DirectionCenter)
-        // The one below the middle of «Смотреть».
-        assertEquals("epg", opened.last())
+        assertEquals("portal", opened.last())
         shot("mate-tv-8-now-pane-button")
     }
 
-    @Test fun empty() { show(false); shot("mate-tv-5-empty") }
+    /** Without a playlist the settings are reached too, and Back returns to what can be added. */
+    @Test fun empty() {
+        show(false)
+        shot("mate-tv-5-empty")
+        compose.runOnIdle { modes.mateLevel = MateLevel.SETTINGS }
+        compose.onNode(hasText("Тема") and isFocused()).assertExists()
+        shot("mate-tv-9-empty-settings")
+        back()
+        compose.onNode(hasText("Плейлист M3U") and isFocused()).assertExists()
+    }
 }
 
 /** A remote, not a finger: in touch mode nothing takes the focus. */

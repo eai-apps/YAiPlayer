@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -77,13 +79,18 @@ fun MateNowPane(
         }
         // Owner 26.12 (п.357): instead of the channels watched last (they have a row of their own): what is changed or
         // refreshed most often, as round buttons that open into their name under the cursor.
+        // ▼ enters on the first one, not on whichever is below the middle of «Смотреть».
+        val start = remember { FocusRequester() }
         // One line: the open one moves the rest aside, and the line follows the cursor.
         if (quick.isNotEmpty()) Row(
             // The neon light around a button needs room before the edge that cuts it off.
-            Modifier.offset(x = (-10).dp).horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
+            Modifier.offset(x = (-10).dp).focusProperties { onEnter = { runCatching { start.requestFocus() } } }.focusGroup()
+                .horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(9.dp),
         ) {
-            quick.forEach { q -> VizoIconButton(q.icon, q.label, palette, q.onClick, selected = q.on, expand = true) }
+            quick.forEachIndexed { i, q ->
+                VizoIconButton(q.icon, q.label, palette, q.onClick, if (i == 0) Modifier.focusRequester(start) else Modifier, selected = q.on, expand = true)
+            }
         }
     }
 }

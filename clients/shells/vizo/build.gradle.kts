@@ -16,6 +16,8 @@ android {
 
 // Pictures of the screens, taken by CI (theme-shots.yml) — nothing here reaches the apps.
 tasks.withType<Test>().configureEach {
+    // A result taken from the build cache brings no pictures with it (26.12).
+    outputs.cacheIf { false }
     systemProperty("roborazzi.test.record", "true")
     systemProperty("shots.dir", rootProject.layout.buildDirectory.dir("theme-shots").get().asFile.absolutePath)
     maxHeapSize = "2g"
