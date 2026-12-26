@@ -50,6 +50,7 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
 
     /** The profile in use changed: its own theme, else the general one. */
     fun enterProfile(id: Long, guest: Boolean = false) {
+        if (profileId != id) mateLevel = 0
         profileId = id
         if (guest) guestId = id else if (guestId == id) guestId = -1L
         show(themeOf(id))
@@ -75,8 +76,7 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
 
     private fun show(mode: ShellMode) {
         if (selected == mode) return
-        mateMenuOpen = false
-        matePage = 0
+        mateLevel = 0
         selected = mode
     }
     internal var page by mutableStateOf<DialogPage?>(null)
@@ -155,13 +155,19 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     fun pickLiveView(key: String) { liveView = key; preferences.edit().putString(CHANNEL_VIEW, key).apply() }
     fun nextLiveView() = pickLiveView(LIVE_VIEWS[(LIVE_VIEWS.indexOf(liveView) + 1) % LIVE_VIEWS.size])
 
-    /** Where the person was, for the way back: the category opened last, its place in the list, Mate's menu. */
+    /** Where the person was, for the way back: the category opened last, its place in the list. */
     var lastCategory by mutableStateOf<String?>(null)
     var homeScroll = 0
-    var mateMenuOpen by mutableStateOf(false)
-    var matePage by mutableIntStateOf(0)
-    /** Mate's settings were opened straight from the channels, so Back returns to them and not to the menu. */
-    var mateFromChannels = false
+    /** Mate: how far to the left the panels are out (`MateLevel`): channels, categories, menu, settings. */
+    var mateLevel: Int
+        get() = mateLevelState
+        set(value) {
+            if (value == 0) mateRows.clear()
+            mateLevelState = value
+        }
+    private var mateLevelState by mutableIntStateOf(0)
+    /** Mate: the row each panel's cursor was on, until the person is back at the channels. */
+    val mateRows = HashMap<Int, String>()
 
     fun openSettings() { page = DialogPage.SETTINGS }
     fun openAppearance() { appearanceFromSettings = false; page = DialogPage.APPEARANCE }
@@ -171,8 +177,7 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     internal fun select(mode: ShellMode) {
         if (mode !in available) return
         page = null
-        mateMenuOpen = false
-        matePage = 0
+        mateLevel = 0
         if (selected == mode) return
         // Inside a profile with a theme of its own the choice is that profile's.
         if (profileId in ownThemes || profileId == guestId) pickForProfile(profileId, mode) else pickGeneral(mode)

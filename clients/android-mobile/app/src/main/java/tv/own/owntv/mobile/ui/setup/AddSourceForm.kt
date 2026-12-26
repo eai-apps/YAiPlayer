@@ -62,6 +62,9 @@ import androidx.compose.ui.semantics.Role
 /** Which kind of provider the form is asking about. */
 enum class SourceKind { XTREAM, M3U, STALKER }
 
+/** The order the form offers them in: a link first. */
+private val FORM_KINDS = listOf(SourceKind.M3U, SourceKind.STALKER, SourceKind.XTREAM)
+
 /**
  * Everything the form holds, so editing an existing playlist can fill it and take it back whole.
  * Only the edit path uses it; adding still calls the three start callbacks, one per kind.
@@ -129,7 +132,9 @@ fun AddSourceForm(
     val activeProfileId by settings.activeProfileId.collectAsStateWithLifecycle(initialValue = -1L)
     val sources by sourceDao.observeForProfile(activeProfileId).collectAsStateWithLifecycle(initialValue = emptyList())
     var showLimitSheet by remember { mutableStateOf(false) }
-    var kind by rememberSaveable { mutableStateOf(initial?.kind ?: SourceKind.XTREAM) }
+    var kind by rememberSaveable { mutableStateOf(initial?.kind ?: SourceKind.M3U) }
+    // Owner 26.12 (п.351–355): a new source starts as its address and one button, as on the TV; the rest is one tap away.
+    var full by rememberSaveable { mutableStateOf(editing) }
     var name by rememberSaveable { mutableStateOf(initial?.name.orEmpty()) }
     var server by rememberSaveable {
         mutableStateOf(if (initial?.kind == SourceKind.XTREAM) initial.urlOrServer else "")
@@ -240,10 +245,10 @@ fun AddSourceForm(
                 // Stalker portals answer one item at a time, so a full film catalogue on the spot is an hour of
                 // requests; the television makes the same choice for the same reason.
                 StageSegmented(
-                    options = listOf(stringResource(R.string.setup_xtream), stringResource(R.string.setup_m3u), stringResource(R.string.setup_stalker_mac)),
-                    selected = kind.ordinal,
+                    options = listOf(stringResource(R.string.setup_m3u), stringResource(R.string.setup_stalker_mac), stringResource(R.string.setup_xtream)),
+                    selected = FORM_KINDS.indexOf(kind),
                     onSelect = { index ->
-                        kind = SourceKind.entries[index]
+                        kind = FORM_KINDS[index]
                         // Owner 16.11: a portal loads films and series at once too (full package from the start).
                     },
                     fill = true,
@@ -251,7 +256,7 @@ fun AddSourceForm(
                 )
             }
         }
-        item(key = "name") {
+        if (full) item(key = "name") {
             StageTextRow(MobileIcons.Edit, stringResource(R.string.setup_source_name_optional), name, { name = it }, placeholder = stringResource(R.string.setup_default_iptv))
         }
         when (kind) {
@@ -269,7 +274,7 @@ fun AddSourceForm(
                         password, { password = it }, password = true,
                     )
                 }
-                item(key = "hls") {
+                if (full) item(key = "hls") {
                     StageSettingRow(
                         icon = MobileIcons.LiveTv,
                         title = stringResource(R.string.setup_prefer_hls_live_tv),
@@ -295,7 +300,7 @@ fun AddSourceForm(
                         onClick = { pickPlaylist() },
                     ) { StageIcon(MobileIcons.KeyboardArrowRight, 14.dp, palette.muted) }
                 }
-                item(key = "m3u-protect-adult") {
+                if (full) item(key = "m3u-protect-adult") {
                     StageSettingRow(
                         icon = MobileIcons.Lock,
                         title = stringResource(R.string.setup_checkbox_protect_adult),
@@ -303,7 +308,7 @@ fun AddSourceForm(
                         onClick = { protectAdult = !protectAdult },
                     ) { StageSwitch(protectAdult) }
                 }
-                if (protectAdult) {
+                if (full && protectAdult) {
                     item(key = "m3u-protect-pin") {
                         StageTextRow(
                             MobileIcons.Lock, stringResource(R.string.setup_protect_pin), protectPin,
@@ -333,6 +338,7 @@ fun AddSourceForm(
                         onClick = { mac = StalkerDeviceDerivation.randomMac() },
                     ) { }
                 }
+                if (full) {
                 item(key = "mac-generate-reliable") {
                     StageSettingRow(
                         icon = MobileIcons.Edit,
@@ -352,12 +358,14 @@ fun AddSourceForm(
                         ) { }
                     }
                 }
+                }
                 item(key = "mac-note") { PageNote(stringResource(R.string.setup_mac_optional_note)) }
                 if (mac.isNotBlank() && !macValid) {
                     item(key = "mac-bad") {
                         Text(stringResource(R.string.setup_mac_invalid), style = stageText(11.5f, 600), color = palette.danger, modifier = Modifier.padding(horizontal = 12.dp))
                     }
                 }
+                if (full) {
                 // Username & Password
                 item(key = "portal-user") {
                     StageTextRow(
@@ -405,6 +413,7 @@ fun AddSourceForm(
                         onClick = { showDeviceSheet = true },
                     ) { StageRowValue(stringResource(MAG_USER_AGENTS.firstOrNull { it.userAgent == userAgent }?.labelRes ?: MAG_USER_AGENTS.first().labelRes), StageChevron.DOWN) }
                 }
+                }
 
                 // Requirement 1: Primary connect button immediately after last identity parameter
                 item(key = "stalker-connect-btn") {
@@ -430,6 +439,7 @@ fun AddSourceForm(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
                     )
                 }
+                if (full) {
                 // Requirement 3: Two checkboxes under the button
                 item(key = "stalker-checkbox-logos") {
                     StageSettingRow(
@@ -464,6 +474,7 @@ fun AddSourceForm(
                         )
                     }
                 }
+                }
                 // Requirement 4: In-place sync progress card
                 if (syncStats != null && (syncStats.isRunning || syncStats.isSuccess || syncStats.isFailed)) {
                     item(key = "stalker-sync-progress") {
@@ -476,7 +487,7 @@ fun AddSourceForm(
                 }
             }
         }
-        if (kind == SourceKind.XTREAM || kind == SourceKind.M3U) {
+        if (full && (kind == SourceKind.XTREAM || kind == SourceKind.M3U)) {
             item(key = "epg-head") {
                 StageSectionHead(stringResource(R.string.setup_epg_section_title))
             }
@@ -525,6 +536,7 @@ fun AddSourceForm(
                 }
             }
         }
+        if (full) {
         item(key = "optional") { StageSectionHead(stringResource(R.string.settings_form_optional)) }
         item(key = "ua") {
             StageTextRow(MobileIcons.Edit, stringResource(R.string.setup_user_agent_optional), userAgent, { userAgent = it }, placeholder = stringResource(R.string.setup_user_agent_example))
@@ -554,6 +566,7 @@ fun AddSourceForm(
             item(key = "sync-live") { ScopeRow(MobileIcons.LiveTv, stringResource(R.string.setup_live_tv), stringResource(R.string.setup_channels_categories), syncLive) { syncLive = it } }
             item(key = "sync-movies") { ScopeRow(MobileIcons.Movie, stringResource(R.string.setup_movies), stringResource(R.string.setup_vod_movie_catalog), syncMovies) { syncMovies = it } }
             item(key = "sync-series") { ScopeRow(MobileIcons.Series, stringResource(R.string.setup_series), stringResource(R.string.setup_tv_series_catalog), syncSeries) { syncSeries = it } }
+        }
         }
         if (kind != SourceKind.STALKER || editing) {
             item(key = "start") {
@@ -587,13 +600,20 @@ fun AddSourceForm(
                             )
                         }
                     },
-                    text = stringResource(if (editing) R.string.common_save else R.string.setup_start_import),
-                    icon = if (editing) MobileIcons.Check else MobileIcons.Download,
+                    text = stringResource(R.string.common_save),
+                    icon = MobileIcons.Check,
                     style = StageButtonStyle.PRIMARY,
                     enabled = canStart,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 16.dp),
                 )
             }
+        }
+        if (!full) item(key = "all-options") {
+            StageSettingRow(
+                icon = MobileIcons.Edit,
+                title = stringResource(tv.own.owntv.core.R.string.companion_all_fields),
+                onClick = { full = true },
+            ) { StageIcon(MobileIcons.KeyboardArrowRight, 14.dp, palette.muted) }
         }
     }
 

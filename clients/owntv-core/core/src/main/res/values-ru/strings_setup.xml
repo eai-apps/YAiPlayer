@@ -183,7 +183,7 @@
     <string name="companion_sync_stalker_hint">Что синхронизировать: по умолчанию для прямого эфира выбрано «Сейчас», а для фильмов и сериалов — «Позже» (VOD в Stalker работает медленно).</string>
     <string name="companion_saved_page_title">YAiPlayer — отправлено</string>
     <string name="companion_saved_heading">Отправлено на телевизор ✓</string>
-    <string name="companion_saved_source_body">Источник <xliff:g id="name">%1$s</xliff:g> теперь отображается на экране добавления источника на телевизоре. Проверьте там данные и нажмите «Начать импорт» на пульте ДУ.</string>
+    <string name="companion_saved_source_body">Источник <xliff:g id="name">%1$s</xliff:g> теперь отображается на экране добавления источника на телевизоре. Проверьте там данные и нажмите «Сохранить» на пульте ДУ.</string>
     <string name="companion_saved_send_another">Отправить другой источник</string>
     <string name="companion_edit_page_title">YAiPlayer — Изменить источник</string>
     <string name="companion_edit_heading">Изменить <xliff:g id="name">%1$s</xliff:g></string>

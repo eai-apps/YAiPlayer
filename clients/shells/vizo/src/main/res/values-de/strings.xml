@@ -91,4 +91,10 @@
     <string name="vizo_radio_listen">Hören</string>
     <string name="vizo_split_hint_archive">▲ — Archiv · OK — ansehen · ◀ — Bild</string>
     <string name="vizo_from_archive">Aus dem Archiv</string>
+    <string name="vizo_save">Speichern</string>
+    <string name="vizo_from_phone">Mit dem Handy eingeben</string>
+    <string name="vizo_from_folder">Playlist aus Ordner wählen</string>
+    <string name="vizo_all_fields">Alle Optionen</string>
+    <string name="vizo_phone_code">Code: %1$s</string>
+    <string name="vizo_new_code">Neuer Code</string>
 </resources>

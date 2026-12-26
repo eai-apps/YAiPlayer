@@ -264,7 +264,10 @@ internal fun LiveStagePane(
     onBackToList: () -> Unit,
     modifier: Modifier = Modifier,
     mateLayout: Boolean = false,
-    archive: List<XtEpgEntry> = emptyList(),
+    /** Mate: the programme between the channels and the picture; the second value reports the line under the cursor. */
+    mateSchedule: @Composable (Modifier, (XtEpgEntry?) -> Unit) -> Unit = { _, _ -> },
+    /** Mate: the programme gives way when the panels slide in (п.359). */
+    mateFade: Modifier = Modifier,
     /** Mate: what stands under the picture, for the programme on air or under the cursor. */
     mateFooter: @Composable (XtEpgEntry?) -> Unit = {},
     /** The fog reads the picture from a TextureView on every box (п.250). */
@@ -344,14 +347,9 @@ internal fun LiveStagePane(
     }
     val now = nowNext?.now
     var inspectedProgramme by remember(channel?.id) { mutableStateOf<XtEpgEntry?>(null) }
-    fun programmeFocus(programme: XtEpgEntry) = Modifier.onFocusChanged {
-        if (mateLayout && it.isFocused) inspectedProgramme = programme
-    }.onPreviewKeyEvent {
-        if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft) {
-            inspectedProgramme = null
-            onBackToList()
-            true
-        } else false
+    // ◀ from what is next goes back to the channel it belongs to, not to whatever lies to the left.
+    val leaveSchedule = Modifier.onPreviewKeyEvent {
+        if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft) { onBackToList(); true } else false
     }
     val scheduleScroll = rememberScrollState()
     LaunchedEffect(channel?.id) { scheduleScroll.scrollTo(0) }
@@ -363,40 +361,28 @@ internal fun LiveStagePane(
                 .padding(start = 4.mpx, end = 4.mpx, top = 34.mpx)
                 .verticalScroll(scheduleScroll),
         ) {
-            archive.forEachIndexed { index, programme ->
-                val row = if (now == null && index == 0) Modifier.focusRequester(scheduleFocus) else Modifier
-                LiveScheduleItem(programme, accentTime = false, onClick = { onOpenProgramme(programme) },
-                    modifier = row.then(programmeFocus(programme)),
-                    mateLayout = true, status = app.yai.shells.vizo.R.string.vizo_archive)
-            }
             if (now != null) {
-                if (mateLayout) {
-                    LiveScheduleItem(now, accentTime = true, onClick = { onOpenProgramme(now) },
-                        modifier = Modifier.focusRequester(scheduleFocus).then(programmeFocus(now)),
-                        mateLayout = true, status = R.string.player_live)
-                } else {
-                    Text(now.title, style = stageText(42, 800, (-0.5).mpxSp), color = StageColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(now.title, style = stageText(42, 800, (-0.5).mpxSp), color = StageColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    detailsLine(now, nowNext.nowDetails),
+                    style = stageText(19, 400), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 8.mpx, bottom = 16.mpx),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.mpx)) {
+                    StageProgress(progressOf(now), Modifier.weight(1f))
+                    Text(timeLeftText(minutesLeft(now)), style = stageText(17, 400).copy(fontFeatureSettings = Tabular), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                // Owner 20.11: how far ahead this channel's guide is stored — «ещё на 5 дней (до пт, 27.11)».
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                tv.own.owntv.core.live.GuideAheadText.of(ctx, nowNext.guideUntilMs)?.let {
+                    Text(it, style = stageText(15, 500), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.mpx))
+                }
+                now.description?.takeIf { it.isNotBlank() }?.let {
                     Text(
-                        detailsLine(now, nowNext.nowDetails),
-                        style = stageText(19, 400), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 8.mpx, bottom = 16.mpx),
+                        it, style = stageText(19, 400).copy(lineHeight = (19 * 1.55f).mpxSp), color = stageTone(Color(0xFFCCD6D2), StageColors.Body),
+                        maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 14.mpx),
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.mpx)) {
-                        StageProgress(progressOf(now), Modifier.weight(1f))
-                        Text(timeLeftText(minutesLeft(now)), style = stageText(17, 400).copy(fontFeatureSettings = Tabular), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    // Owner 20.11: how far ahead this channel's guide is stored — «ещё на 5 дней (до пт, 27.11)».
-                    val ctx = androidx.compose.ui.platform.LocalContext.current
-                    tv.own.owntv.core.live.GuideAheadText.of(ctx, nowNext.guideUntilMs)?.let {
-                        Text(it, style = stageText(15, 500), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.mpx))
-                    }
-                    now.description?.takeIf { it.isNotBlank() }?.let {
-                        Text(
-                            it, style = stageText(19, 400).copy(lineHeight = (19 * 1.55f).mpxSp), color = stageTone(Color(0xFFCCD6D2), StageColors.Body),
-                            maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 14.mpx),
-                        )
-                    }
                 }
             }
             val next = nowNext?.next
@@ -408,21 +394,11 @@ internal fun LiveStagePane(
                         .offset(x = (-12).mpx)
                         .focusGroup(),
                 ) {
-                    // ◀ from next goes back to the channel it belongs to, not to whatever lies to the left.
-                    LiveScheduleItem(
-                        next, accentTime = true, onClick = { onOpenProgramme(next) },
-                        modifier = (if (!mateLayout || (now == null && archive.isEmpty())) {
-                            Modifier.focusRequester(scheduleFocus)
-                        } else Modifier).then(programmeFocus(next)),
-                        mateLayout = mateLayout,
-                    )
+                    LiveScheduleItem(next, accentTime = true, onClick = { onOpenProgramme(next) },
+                        modifier = Modifier.focusRequester(scheduleFocus).then(leaveSchedule))
                     // Up to ten more lines of the guide: the pane has room for what is coming after "next".
                     later.forEach { p ->
-                        LiveScheduleItem(
-                            p, accentTime = false, onClick = { onOpenProgramme(p) },
-                            modifier = programmeFocus(p),
-                            mateLayout = mateLayout,
-                        )
+                        LiveScheduleItem(p, accentTime = false, onClick = { onOpenProgramme(p) }, modifier = leaveSchedule)
                     }
                 }
             }
@@ -430,7 +406,7 @@ internal fun LiveStagePane(
     }
     if (mateLayout) {
         Row(modifier, horizontalArrangement = Arrangement.spacedBy(48.mpx)) {
-            Column(Modifier.weight(1f).fillMaxHeight()) {
+            Column(mateFade.weight(1f).fillMaxHeight()) {
                 val clock by androidx.compose.runtime.produceState(System.currentTimeMillis()) {
                     while (true) {
                         kotlinx.coroutines.delay(60_000L - value % 60_000L)
@@ -443,7 +419,9 @@ internal fun LiveStagePane(
                     Text(time(clock), style = stageText(26, 700), color = StageColors.Text)
                     Text(date(clock), style = stageText(25, 400), color = StageColors.Muted)
                 }
-                programmeList(Modifier.weight(1f))
+                mateSchedule(
+                    Modifier.weight(1f).fillMaxWidth().padding(top = 14.mpx).onFocusChanged { if (!it.hasFocus) inspectedProgramme = null },
+                ) { inspectedProgramme = it }
             }
             Column(
                 Modifier.weight(432f / 362f).fillMaxHeight().verticalScroll(rememberScrollState()),
@@ -472,38 +450,11 @@ private fun LiveScheduleItem(
     accentTime: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    mateLayout: Boolean = false,
-    status: Int? = null,
 ) {
     val formatTime = rememberSystemTimeFormatter()
     val a = stageAccent
     StageSurface(onClick = onClick, radius = 12.mpx, modifier = modifier) { focused ->
-        if (mateLayout) {
-            Column(
-                Modifier.fillMaxWidth().heightIn(min = 108.mpx).padding(horizontal = 12.mpx, vertical = 10.mpx),
-                verticalArrangement = Arrangement.spacedBy(3.mpx, Alignment.CenterVertically),
-            ) {
-                val live = status == R.string.player_live
-                if (live) {
-                    Text(stringResource(R.string.player_live), style = stageText(17, 700),
-                        color = if (focused) a.onAccent else StageColors.Muted)
-                }
-                Text(p.title, style = stageText(26, 700), color = if (focused) a.onAccent else StageColors.Text,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (live) {
-                    StageProgress(progressOf(p), Modifier.fillMaxWidth().padding(top = 8.mpx))
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.mpx)) {
-                        Text(formatTime(p.startMs), style = stageText(21, 500),
-                            color = if (focused) a.onAccent else StageColors.Muted)
-                        if (status != null) {
-                            Text(stringResource(status), style = stageText(17, 700),
-                                color = if (focused) a.onAccent else a.accent)
-                        }
-                    }
-                }
-            }
-        } else Text(
+        Text(
             buildAnnotatedString {
                 withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontFeatureSettings = Tabular, color = if (focused) a.onAccent else if (accentTime) a.accent else StageColors.Muted)) {
                     append(formatTime(p.startMs))

@@ -61,7 +61,7 @@ internal fun OverFog(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalStagePalette provides remember(palette, fog) { if (fog) palette.overFog() else palette }, content)
 }
 
-/** Mate's pane under the picture (п.249), fed from the channel's guide and the history. */
+/** Mate's pane under the picture (п.249), fed from the channel's guide; [quick] are the round buttons (п.357). */
 @Composable
 internal fun MateFooter(
     vm: LiveViewModel,
@@ -70,11 +70,10 @@ internal fun MateFooter(
     onAir: Boolean,
     favorite: Boolean,
     focus: FocusRequester,
-    onWatch: (ChannelEntity, List<ChannelEntity>?) -> Unit,
+    quick: List<app.yai.shells.mate.MateQuick>,
+    onWatch: () -> Unit,
     onMore: () -> Unit,
 ) {
-    val watched by vm.recentlyWatched.collectAsStateWithLifecycle()
-    val recent = remember(watched, channel.id) { watched.filter { it.id != channel.id }.take(8) }
     val time = rememberSystemTimeFormatter()
     MateNowPane(
         palette = tvVizoPalette(),
@@ -86,13 +85,11 @@ internal fun MateFooter(
             )
         },
         favorite = favorite,
-        recent = remember(recent) { recent.map { it.id to ProviderTags.parse(it.name).name } },
+        quick = quick,
         logo = { LivePlate(channel.displayLogoUrl, 104.mpx, 80.mpx, name = channel.name) },
-        recentLogo = { id, _ -> recent.firstOrNull { it.id == id }?.let { LivePlate(it.displayLogoUrl, 92.mpx, 54.mpx, name = it.name) } },
-        onWatch = { onWatch(channel, null) },
+        onWatch = onWatch,
         onFavorite = { vm.toggleFavorite(channel) },
         onMore = onMore,
-        onRecent = { id -> recent.firstOrNull { it.id == id }?.let { onWatch(it, watched) } },
         firstFocus = focus,
     )
 }

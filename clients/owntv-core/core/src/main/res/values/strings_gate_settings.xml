@@ -52,4 +52,11 @@
     <string name="log_saved_file">Saved: Downloads / %1$s</string>
     <string name="log_by_qr">By QR code</string>
     <string name="sync_stamp_guide_failed">Last guide update failed: %1$s</string>
+    <string name="companion_all_fields">All options</string>
+    <string name="companion_link_lead">Paste the link and it opens in the player on your TV.</string>
+    <string name="companion_playlist_link">Playlist link</string>
+    <string name="add_simple_m3u">Paste or type the playlist link you got from your provider. Quicker: «Enter from the phone» — scan the code, paste the link there, and it appears here. Then press «Save».</string>
+    <string name="add_simple_stalker">The portal address and the MAC from your provider. If you were not given a MAC, leave it empty: the app makes one. If there is a login and a password, open «All options».</string>
+    <string name="add_simple_xtream">The server address, login and password from your provider.</string>
+    <string name="add_simple_phone">Connect the phone to the same home network and point the camera at the code. Paste the link on the phone and it appears here.</string>
 </resources>

@@ -55,6 +55,7 @@ data class VizoProgramme(
  * full screen); a past one with an archive replays beside the list, and OK on it once more is full screen; ◀ hands the
  * cursor back to the picture through [onLeave]. Owner 25.12 (п.337–338): the whole programme can be paged through, the
  * days of the archive included — the list may get them later than the rest, so it keeps its place when it grows upwards.
+ * [bare]: the list alone — no background, name or button, for a place that has its own (Mate, owner 26.12, п.356).
  */
 @Composable
 fun VizoSchedule(
@@ -69,6 +70,11 @@ fun VizoSchedule(
     hint: String? = null,
     /** While the archive is on screen: OK on the programme on air goes back to it. */
     onLive: (() -> Unit)? = null,
+    bare: Boolean = false,
+    /** The programme under the cursor. */
+    onFocused: ((Long) -> Unit)? = null,
+    /** OK on a programme that is neither on air nor in the archive. */
+    onOpen: ((Long) -> Unit)? = null,
 ) {
     val listState = rememberLazyListState()
     val frames = LocalShellModes.current.frames
@@ -95,19 +101,19 @@ fun VizoSchedule(
     val entry = if (lastAt >= 0) lastAt else if (current >= 0) current else 0
     fun Modifier.entry(): Modifier = if (firstFocus != null) focusRequester(firstFocus) else this
     Column(
-        modifier.vizoBackdrop(palette)
+        (if (bare) modifier else modifier.vizoBackdrop(palette))
             .onFocusChanged { inside = it.hasFocus }
             .onPreviewKeyEvent {
                 if (onLeave != null && it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft) { onLeave(); true } else false
             }
             // The right and bottom edges are cut off by old televisions (owner's photo 24.12, п.269).
-            .padding(start = 10.dp, end = 30.dp, top = 22.dp),
+            .then(if (bare) Modifier else Modifier.padding(start = 10.dp, end = 30.dp, top = 22.dp)),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        VizoText(channel, palette.text, Modifier.padding(horizontal = 6.dp), size = 20, strong = true, font = palette.font, maxLines = 1)
+        if (!bare) VizoText(channel, palette.text, Modifier.padding(horizontal = 6.dp), size = 20, strong = true, font = palette.font, maxLines = 1)
         if (programmes.isEmpty()) {
             VizoText(stringResource(R.string.vizo_no_guide), palette.muted, Modifier.padding(horizontal = 6.dp), font = palette.font)
-            VizoButton(stringResource(R.string.vizo_fullscreen), palette, onFullScreen, Modifier.padding(horizontal = 6.dp).entry(),
+            if (!bare) VizoButton(stringResource(R.string.vizo_fullscreen), palette, onFullScreen, Modifier.padding(horizontal = 6.dp).entry(),
                 accent = true, icon = VizoIcon.FULLSCREEN, textSize = 14)
         } else LazyColumn(
             state = listState, modifier = Modifier.weight(1f),
@@ -127,9 +133,10 @@ fun VizoSchedule(
                             programme.replaying -> onFullScreen()
                             programme.canReplay -> onReplay(programme.id)
                             programme.onNow -> if (onLive != null) onLive() else onFullScreen()
+                            else -> onOpen?.invoke(programme.id)
                         }
                     },
-                    modifier = (if (at == entry) Modifier.entry() else Modifier).onFocusChanged { if (it.isFocused) last = programme.id },
+                    modifier = (if (at == entry) Modifier.entry() else Modifier).onFocusChanged { if (it.isFocused) { last = programme.id; onFocused?.invoke(programme.id) } },
                 )
             }
         }

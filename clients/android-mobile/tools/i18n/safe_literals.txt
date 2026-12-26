@@ -1502,6 +1502,7 @@
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/sports/SportsTeamScreen.kt	tabs
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/screens/sports/SportsViewModel.kt	$startMs|$title
 17	empty	app/src/main/java/tv/own/owntv/mobile/ui/setup/AddSourceForm.kt	\0
+1	json	app/src/main/java/tv/own/owntv/mobile/ui/setup/AddSourceForm.kt	all-options
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/setup/AddSourceForm.kt	days
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/setup/AddSourceForm.kt	dev1
 1	technical	app/src/main/java/tv/own/owntv/mobile/ui/setup/AddSourceForm.kt	dev2

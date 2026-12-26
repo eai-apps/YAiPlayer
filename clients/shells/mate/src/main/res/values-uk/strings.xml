@@ -3,11 +3,8 @@
     <string name="mate_downloads">Записи та завантаження</string>
     <string name="mate_movies">Фільми</string>
     <string name="mate_series">Серіали</string>
-    <string name="mate_player">Відтворення</string>
     <string name="mate_controls">Кнопки пульта</string>
     <string name="mate_parental">Батьківський контроль</string>
-    <string name="mate_library">Бібліотека</string>
-    <string name="mate_recording_settings">Перегляд і запис</string>
     <string name="mate_settings_title">Налаштування плеєра</string>
     <string name="mate_close">Закрити</string>
     <string name="mate_playback">Відтворення</string>
@@ -19,5 +16,4 @@
     <string name="mate_watch">Дивитися</string>
     <string name="mate_favorite_on">В обраному</string>
     <string name="mate_more">Ще</string>
-    <string name="mate_recent">Нещодавні канали</string>
 </resources>

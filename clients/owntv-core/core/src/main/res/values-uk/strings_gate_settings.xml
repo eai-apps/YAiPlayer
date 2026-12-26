@@ -52,4 +52,11 @@
     <string name="log_saved_file">Збережено: Завантаження / %1$s</string>
     <string name="log_by_qr">За QR-кодом</string>
     <string name="sync_stamp_guide_failed">Остання спроба не вдалася: %1$s</string>
+    <string name="companion_all_fields">Усі параметри</string>
+    <string name="companion_link_lead">Вставте посилання, і воно з’явиться у плеєрі на телевізорі.</string>
+    <string name="companion_playlist_link">Посилання на плейлист</string>
+    <string name="add_simple_m3u">Введіть посилання на плейлист, яке дав провайдер. Швидше з телефона: «Ввести з телефона», наведіть камеру на код, вставте посилання, і воно з’явиться тут. Потім натисніть «Зберегти».</string>
+    <string name="add_simple_stalker">Адреса порталу та MAC від провайдера. Якщо MAC не дали, залиште порожнім: застосунок створить його сам. Є логін і пароль — відкрийте «Усі параметри».</string>
+    <string name="add_simple_xtream">Адреса сервера, логін і пароль від провайдера.</string>
+    <string name="add_simple_phone">Підключіть телефон до тієї ж домашньої мережі та наведіть камеру на код. Вставте посилання на телефоні, і воно з’явиться тут.</string>
 </resources>

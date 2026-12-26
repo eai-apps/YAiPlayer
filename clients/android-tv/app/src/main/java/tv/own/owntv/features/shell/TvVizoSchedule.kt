@@ -36,6 +36,13 @@ internal fun TvVizoSchedule(
     /** ◀ in the list: the cursor goes back to the picture. */
     onLeave: (() -> Unit)? = null,
     hint: String? = null,
+    /**
+     * Mate (owner 26.12, п.356): the same programme beside the channel list. The channel changes with every step
+     * there, so the days are read only once the cursor rests; until then the guide the list already has is shown.
+     */
+    bare: Boolean = false,
+    onFocused: ((EpgProgrammeEntity) -> Unit)? = null,
+    onOpen: ((EpgProgrammeEntity) -> Unit)? = null,
 ) {
     val playing by live.nowNext.collectAsStateWithLifecycle()
     // Owner 25.12 (п.337): the near hours first, then everything there is — the archive's days and the days ahead. While
@@ -43,13 +50,24 @@ internal fun TvVizoSchedule(
     val loaded by produceState(Loaded(channel.id), channel.id, playing?.now?.startMs) {
         val now = System.currentTimeMillis()
         if (value.channelId != channel.id || value.programmes.isEmpty()) {
+            if (bare) kotlinx.coroutines.delay(REST_MS)
             value = Loaded(channel.id, live.pastProgrammes(channel, now - 2 * HOUR, now + 24 * HOUR))
         }
+        if (bare) kotlinx.coroutines.delay(REST_MS)
         val archive = if (channel.catchup) live.catchupProgrammes(channel) else emptyList()
         val around = live.pastProgrammes(channel, now - 24 * HOUR, now + 72 * HOUR)
-        value = Loaded(channel.id, (archive + around).distinctBy { it.startMs }.sortedBy { it.startMs }, archive.mapTo(HashSet()) { it.id })
+        value = Loaded(channel.id, (archive + around).distinctBy { it.startMs }.sortedBy { it.startMs }, archive.mapTo(HashSet()) { it.startMs })
     }
-    val schedule = loaded.takeIf { it.channelId == channel.id }?.programmes.orEmpty()
+    val stored = loaded.takeIf { it.channelId == channel.id }?.programmes.orEmpty()
+    // A portal's channel may have only what the portal says is on now and next.
+    val schedule = if (stored.isNotEmpty() || !bare) stored else remember(playing, channel.id) {
+        listOfNotNull(playing?.now, playing?.next).plus(playing?.upcoming.orEmpty()).distinctBy { it.startMs }.map {
+            EpgProgrammeEntity(
+                sourceId = channel.sourceId, epgChannelId = channel.epgChannelId.orEmpty(),
+                startMs = it.startMs, stopMs = it.stopMs, title = it.title, description = it.description,
+            )
+        }
+    }
     val archives = loaded.archives
     val fromArchive by live.catchupActive.collectAsStateWithLifecycle()
     val replayed by live.replayed.collectAsStateWithLifecycle()
@@ -64,7 +82,7 @@ internal fun TvVizoSchedule(
         schedule.map { p ->
             val start = Date(p.startMs)
             VizoProgramme(
-                id = p.id, title = p.title,
+                id = p.startMs, title = p.title,
                 time = context.getString(VizoR.string.vizo_time_range, timeFormat.format(start), timeFormat.format(Date(p.stopMs))),
                 onNow = false, canReplay = false, day = dayFormat.format(start), length = lengthText(context, p.stopMs - p.startMs),
             )
@@ -77,7 +95,7 @@ internal fun TvVizoSchedule(
             val p = schedule[i]
             row.copy(
                 onNow = p.startMs <= clock && p.stopMs > clock,
-                canReplay = p.id in archives && p.stopMs <= clock,
+                canReplay = p.startMs in archives && p.stopMs <= clock,
                 progress = (clock - p.startMs).toFloat() / (p.stopMs - p.startMs).coerceAtLeast(1L),
                 day = if (row.day == today) todayLabel else row.day,
                 replaying = p.startMs == replayStart,
@@ -87,7 +105,7 @@ internal fun TvVizoSchedule(
     VizoSchedule(
         channel.name, rows, tvVizoPalette(), onFullScreen,
         onReplay = { id ->
-            schedule.firstOrNull { it.id == id && it.id in archives }?.let {
+            schedule.firstOrNull { it.startMs == id && id in archives }?.let {
                 live.playCatchupProgramme(channel, it)
                 onReplayStarted?.invoke()
             }
@@ -97,10 +115,13 @@ internal fun TvVizoSchedule(
         onLeave = onLeave,
         hint = hint,
         onLive = if (fromArchive) live::goToLive else null,
+        bare = bare,
+        onFocused = onFocused?.let { seen -> { id -> schedule.firstOrNull { it.startMs == id }?.let(seen) } },
+        onOpen = onOpen?.let { open -> { id -> schedule.firstOrNull { it.startMs == id }?.let(open) } },
     )
 }
 
-/** What was read for one channel; [archives] are the ids that can be replayed. */
+/** What was read for one channel; [archives] are the starts of those that can be replayed. */
 private class Loaded(val channelId: Long, val programmes: List<EpgProgrammeEntity> = emptyList(), val archives: Set<Long> = emptySet())
 
 /** «1 ч 43 мин». */
@@ -195,3 +216,4 @@ internal fun TvVizoPlayer(
 internal const val VIZO_PICTURE_SHARE = 0.6f
 private const val CLOCK_STEP_MS = 30_000L
 private const val HOUR = 3_600_000L
+private const val REST_MS = 250L

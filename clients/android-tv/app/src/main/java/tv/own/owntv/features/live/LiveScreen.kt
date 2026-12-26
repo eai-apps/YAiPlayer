@@ -65,6 +65,9 @@ import androidx.paging.compose.itemContentType
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import androidx.tv.material3.Text
+import app.yai.shells.mate.MatePanels
+import app.yai.shells.mate.mateListShift
+import app.yai.shells.mate.mateStageShift
 import tv.own.owntv.R
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.Key
@@ -112,9 +115,8 @@ fun LiveScreen(
     lockedKey: LiveKey? = null,
     /** Guide view (Live TV tool row): opens the TV Guide until an in-place guide exists. */
     onOpenGuide: () -> Unit = {},
-    mateLayout: Boolean = false,
-    /** Mate: the theme's settings straight from the channels (owner 24.12, п.248). */
-    onOpenSettings: (() -> Unit)? = null,
+    /** Mate: its panels to the left of the channels (owner 26.12, п.356–364); null = another theme. */
+    mate: app.yai.shells.mate.MateShell? = null,
     /**
      * Vizo (owner 24.12, п.267): the categories ARE the theme's home, so ◀ and Back go there. This screen's own
      * category grid (small tiles, no header) is opened only to edit one: [editCategory], from holding OK on the home.
@@ -125,6 +127,7 @@ fun LiveScreen(
     /** Vizo (owner 25.12, п.314): the playlist, the guide or the portal anew — the same window as Classic's. */
     onResync: (() -> Unit)? = null,
 ) {
+    val mateLayout = mate != null
     val vm: LiveViewModel = koinViewModel()
     val lockVm: tv.own.owntv.features.categorylock.CategoryLockViewModel = koinViewModel()
     // Locking and unlocking are one pair: the pin belongs to this screen's lifetime, not to the view
@@ -500,7 +503,7 @@ fun LiveScreen(
     fun restoreToContextCategory() {
         val row = contextCategoryKey?.let { k -> railItems.indexOfFirst { it.key == k } }?.takeIf { it >= 0 }
         contextCategoryKey = null
-        if (row != null) railFocusRow = row else runCatching { railFocus.requestFocus() }
+        if (row != null && !mateLayout) railFocusRow = row else runCatching { railFocus.requestFocus() }
     }
     LaunchedEffect(contextCategory, categoryMoveState) {
         if (contextCategory != null) contextCategoryWasOpen = true
@@ -641,7 +644,7 @@ fun LiveScreen(
         runCatching { selFocus.requestFocus() }.getOrDefault(false) ||
             runCatching { contextFocus.requestFocus() }.getOrDefault(false) ||
             runCatching { firstItemFocus.requestFocus() }.getOrDefault(false)
-    val categoriesVisible = lockedKey == null && (separate || categoriesOpen)
+    val categoriesVisible = lockedKey == null && (separate || categoriesOpen || (mateLayout && shellModes.mateLevel > 0))
     val railCounts by (if (categoriesVisible) vm.railCounts else remember { kotlinx.coroutines.flow.MutableStateFlow(emptyMap<LiveKey, Int>()) })
         .collectAsStateWithLifecycle()
     val scheduleFocus = remember { FocusRequester() }
@@ -675,6 +678,19 @@ fun LiveScreen(
             }
         }
     }
+    // Mate: whichever way the panels closed (▶, a pick, «ТВ» in the menu), the cursor returns to the channels.
+    if (mateLayout) {
+        val backToList by androidx.compose.runtime.rememberUpdatedState<() -> Unit> { focusChannelList() }
+        LaunchedEffect(Unit) {
+            // A search typed into another theme's category sheet would hide categories here.
+            vm.setCategoryQuery("")
+            var was = shellModes.mateLevel
+            androidx.compose.runtime.snapshotFlow { shellModes.mateLevel }.collect { level ->
+                if (level == 0 && was > 0) { withFrameNanos { }; backToList() }
+                was = level
+            }
+        }
+    }
     val listPin = rememberListPinFocus(channels.itemCount, firstItemFocus, { revealRow(0) }) { focusChannelList() }
     // Back closes the sheet: one level out, to the current row (or the list's way in when a lock emptied it).
     LaunchedEffect(editCategory, railItems.isNotEmpty()) {
@@ -687,7 +703,7 @@ fun LiveScreen(
     BackHandler(enabled = categoriesOpen && onCategoriesHome != null) { onCategoriesHome?.invoke() }
     BackHandler(enabled = categoriesOpen && onCategoriesHome == null) { categoriesOpen = false; focusListAfterSheet(scope, ::focusCurrentRow, { channelPaneFocused }, ::focusChannelList) }
     // ◀ Categories, from a row, the search field or a locked category's Enter PIN: the sheet (Stage) or the column (Separate).
-    fun openCategories() { if (onCategoriesHome != null) onCategoriesHome() else if (separate) runCatching { railFocus.requestFocus() } else categoriesOpen = true }
+    fun openCategories() { if (mateLayout) shellModes.mateLevel = app.yai.shells.mate.MateLevel.CATEGORIES else if (onCategoriesHome != null) onCategoriesHome() else if (separate) runCatching { railFocus.requestFocus() } else categoriesOpen = true }
 
     val (categoryEntries, groupsHeading) = liveCategoryEntries(railItems, railCounts)
     val headerLabel = if (selectedItem?.key is LiveKey.Folder || selectedItem?.key is LiveKey.Custom) ProviderTags.parse(selectedLabel).name else selectedLabel
@@ -720,6 +736,7 @@ fun LiveScreen(
         val item = railItems.getOrNull(idx)
         item?.let { vm.select(it.key) }
         if (item?.sealed == true) lockVm.open(tv.own.owntv.core.model.MediaType.LIVE, item.key)
+        else if (mateLayout) shellModes.mateLevel = app.yai.shells.mate.MateLevel.CHANNELS
         else if (categoriesOpen) { categoriesOpen = false; focusChannelList() }
     }
     val onCategoryLongSelect: (Int) -> Unit = { idx ->
@@ -778,7 +795,9 @@ fun LiveScreen(
             stageW = when { mateLayout -> row - gapStage - listW; separate -> fx(766); else -> fx(912) }
         }
         val listX = if (separate) margin + colW + gapCat else margin
-        val quietFog = fogOn && !previewShown && !app.yai.shells.vizo.LocalShellModes.current.fogSoundPicked
+        val slide = if (mateLayout) app.yai.shells.mate.rememberMateSlide() else null
+        // Mate's fog has no sound either until one is picked (owner 26.12, п.358).
+        val quietFog = fogOn && (mateLayout || !previewShown) && !app.yai.shells.vizo.LocalShellModes.current.fogSoundPicked
         LaunchedEffect(quietFog) { vm.setFogQuiet(quietFog) }
         if (fogOn) LiveFog(fogSource, vm.previewEngine, show = effectivePreview, ownSurface = !previewShown)
         val listWidth = if (previewShown) listW else row - (listX - margin)
@@ -962,7 +981,7 @@ fun LiveScreen(
         } else
         // The list side, dimmed to 40% while the sheet is over it.
         Box(
-            Modifier
+            (if (slide != null) Modifier.mateListShift(slide, screenW) else Modifier)
                 .fillMaxSize()
                 .then(if (categoriesOpen) Modifier.graphicsLayer { alpha = 0.4f } else Modifier),
         ) {
@@ -1032,7 +1051,7 @@ fun LiveScreen(
                         icon = OwnTVIcon.GRID,
                         onClick = onOpenGuide,
                     )
-                    if (onOpenSettings != null) tv.own.owntv.ui.stage.StageTool(text = null, icon = OwnTVIcon.SETTINGS, onClick = onOpenSettings)
+                    if (mateLayout) tv.own.owntv.ui.stage.StageTool(text = null, icon = OwnTVIcon.SETTINGS, onClick = { shellModes.mateLevel = app.yai.shells.mate.MateLevel.SETTINGS })
                 }
                 Spacer(Modifier.height(20.mpx))
                 if (channels.itemCount == 0) {
@@ -1158,21 +1177,6 @@ fun LiveScreen(
         // black, and the show keeps playing while the categories are open.
         if (previewShown) {
             StagePaneScope(previewChannelState, previewTargetState, nowNextState) { pc, target, nn ->
-            val archive by androidx.compose.runtime.key(mateLayout, pc?.id) {
-                androidx.compose.runtime.produceState(
-                    emptyList<XtEpgEntry>(), pc?.catchup, nn?.now?.startMs,
-                ) {
-                    value = if (mateLayout && pc?.catchup == true) {
-                        val now = System.currentTimeMillis()
-                        vm.catchupProgrammes(pc).asSequence()
-                            .filter { it.stopMs <= now }
-                            .sortedByDescending { it.startMs }
-                            .take(3)
-                            .map { XtEpgEntry(it.title, it.description, it.startMs, it.stopMs) }
-                            .toList().asReversed()
-                    } else emptyList()
-                }
-            }
             androidx.compose.runtime.CompositionLocalProvider(app.yai.shells.vizo.LocalFogSource provides fogSource.takeIf { fogOn }) {
             LiveStagePane(
                 fog = fogOn,
@@ -1180,15 +1184,29 @@ fun LiveScreen(
                     if (pc != null) MateFooter(
                         vm = vm, channel = pc, programme = programme, onAir = programme != null && programme.startMs == nn?.now?.startMs,
                         favorite = pc.id in favoriteIds, focus = mateFooterFocus,
-                        onWatch = { channel, list ->
-                            vm.watchFullscreen(channel, list ?: channels.itemSnapshotList.items.filterNotNull())
+                        quick = mate?.quick.orEmpty(),
+                        onWatch = {
+                            vm.watchFullscreen(pc, channels.itemSnapshotList.items.filterNotNull())
                             if (!externalPlayerOn) onFullscreen()
                         },
                         onMore = { contextChannel = pc; contextChannelId = pc.id },
                     )
                 },
                 channel = pc,
-                archive = archive,
+                mateFade = if (slide != null) Modifier.graphicsLayer { alpha = app.yai.shells.mate.mateScheduleAlpha(slide) } else Modifier,
+                mateSchedule = { place, inspect ->
+                    if (pc != null) tv.own.owntv.features.shell.TvVizoSchedule(
+                        channel = pc, live = vm, firstFocus = scheduleFocus, bare = true, modifier = place,
+                        onFullScreen = {
+                            vm.watchFullscreen(pc, channels.itemSnapshotList.items.filterNotNull())
+                            if (!externalPlayerOn) onFullscreen()
+                        },
+                        onReplayStarted = { if (!externalPlayerOn) onFullscreen() },
+                        onLeave = { focusCurrentRow() },
+                        onFocused = { inspect(XtEpgEntry(it.title, it.description, it.startMs, it.stopMs)) },
+                        onOpen = { openProgramme = pc to XtEpgEntry(it.title, it.description, it.startMs, it.stopMs) },
+                    )
+                },
                 videoChannel = target,
                 channelName = remember(pc?.name) { pc?.let { ProviderTags.parse(it.name).name } },
                 nowNext = nn,
@@ -1199,7 +1217,7 @@ fun LiveScreen(
                 mateLayout = mateLayout,
                 onOpenProgramme = { p -> previewChannel?.let { openProgramme = it to p } },
                 onBackToList = { focusCurrentRow() },
-                modifier = Modifier
+                modifier = (if (slide != null) Modifier.mateStageShift(slide, screenW) else Modifier)
                     .padding(start = screenW - margin - stageW, top = if (mateLayout) 52.mpx else 120.mpx)
                     .width(stageW)
                     // Stops above the key hints (bottom right) so the text never runs under them.
@@ -1209,6 +1227,12 @@ fun LiveScreen(
             }
             }
         }
+
+        if (mate != null && slide != null) MatePanels(
+            slide = slide, screen = screenW, palette = tv.own.owntv.features.shell.tvVizoPalette(), shell = mate,
+            categories = mateCategories(categoryEntries, selectedIndex, onCategorySelect, onCategoryLongSelect),
+            active = !tv.own.owntv.features.shell.LocalBrowseHidden.current, categoriesFocus = railFocus,
+        )
 
         if (categoriesOpen && vizoTheme && !mateLayout) {
             Box(Modifier.fillMaxSize().vizoBackdrop(tv.own.owntv.features.shell.tvVizoPalette())) {
@@ -1550,6 +1574,9 @@ fun LiveScreen(
     ) { key, opened ->
         if (listPin.takeClose(opened)) Unit
         else if (opened && categoriesOpen) { categoriesOpen = false; focusChannelList(); listPin.openedFromCategories() }
+        else if (mateLayout) {
+            if (opened) shellModes.mateLevel = app.yai.shells.mate.MateLevel.CHANNELS else runCatching { railFocus.requestFocus() }
+        }
         else railFocusRow = railItems.indexOfFirst { it.key == key }.takeIf { it >= 0 }
     }
 }

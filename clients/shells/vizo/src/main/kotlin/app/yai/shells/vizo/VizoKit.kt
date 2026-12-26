@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 YAi. See LICENSE for the terms applicable to this copy. */
 package app.yai.shells.vizo
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -141,14 +142,14 @@ internal val GLOW = listOf(3f to 0.26f, 7f to 0.15f, 12f to 0.085f, 18f to 0.045
 
 /** Pressed or focused, with the small lift both share. */
 @Composable
-internal fun rememberLit(interaction: MutableInteractionSource): Boolean {
+fun rememberLit(interaction: MutableInteractionSource): Boolean {
     val focused by interaction.collectIsFocusedAsState()
     val pressed by interaction.collectIsPressedAsState()
     return focused || pressed
 }
 
 @Composable
-internal fun Modifier.vizoLift(lit: Boolean, to: Float = 1.03f): Modifier {
+fun Modifier.vizoLift(lit: Boolean, to: Float = 1.03f): Modifier {
     val scale by animateFloatAsState(if (lit) to else 1f, tween(140), label = "vizoLift")
     return graphicsLayer { scaleX = scale; scaleY = scale }
 }
@@ -222,6 +223,8 @@ fun VizoIconButton(
     Row(
         modifier
             .height(46.dp)
+            // It opens into its name and closes again, not in one jump (owner 26.12, п.357).
+            .then(if (expand) Modifier.animateContentSize(tween(200)) else Modifier)
             .then(if (named) Modifier else Modifier.width(46.dp))
             .vizoLift(lit, if (named) 1.03f else 1.07f)
             .vizoGlass(palette, 23.dp, lit = lit, selected = selected)
@@ -237,7 +240,7 @@ fun VizoIconButton(
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-internal fun Modifier.vizoClick(interaction: MutableInteractionSource, onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier =
+fun Modifier.vizoClick(interaction: MutableInteractionSource, onClick: () -> Unit, onLongClick: (() -> Unit)?): Modifier =
     if (onLongClick == null) clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick)
     else combinedClickable(interactionSource = interaction, indication = null, role = Role.Button, onLongClick = onLongClick, onClick = onClick)
 
@@ -309,7 +312,7 @@ fun VizoTile(
 }
 
 @Composable
-internal fun VizoIconChip(icon: VizoIcon, palette: VizoPalette, lit: Boolean, side: Dp = 34.dp) {
+fun VizoIconChip(icon: VizoIcon, palette: VizoPalette, lit: Boolean, side: Dp = 34.dp) {
     Box(
         Modifier.size(side).drawWithCache {
             val fill = Brush.linearGradient(
