@@ -24,6 +24,7 @@ import tv.own.owntv.core.database.entity.SourceEntity
 import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.core.sync.QuickActionsSync
+import tv.own.owntv.core.nav.MainSection
 import tv.own.owntv.features.shell.components.SettingsGroup
 import tv.own.owntv.features.shell.components.ShellSettingsPage
 

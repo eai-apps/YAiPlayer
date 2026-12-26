@@ -114,7 +114,7 @@ class MateShots {
                         }, chevron = false) }
                     }
                     Box(Modifier.mateStageShift(slide, 960.dp).padding(start = 613.dp, top = 26.dp).width(324.dp).aspectRatio(16f / 9f).background(Color(0xFF24433D)))
-                    MatePanels(slide, 960.dp, palette, shell(), categories, active = true)
+                    Box(Modifier.fillMaxSize()) { MatePanels(slide, 960.dp, palette, shell(), categories, active = true) }
                 } }
             }
         }
