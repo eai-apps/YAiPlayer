@@ -579,8 +579,10 @@ class EpgRepository(
         onProgress: (channels: Int, programmes: Int) -> Unit = { _, _ -> },
         /** 0..1 where the source can tell how far it is (a portal's own guide); never called for plain XMLTV. */
         onFraction: (Float) -> Unit = {},
+        /** The portal's guide itself is stored; what follows (archive days, tidying) is extra. */
+        onStored: suspend () -> Unit = {},
     ): Int = guideSyncLocks.getOrPut(storeId) { kotlinx.coroutines.sync.Mutex() }.withLock {
-        refreshUrlLocked(storeId, url, userAgent, programmeIds, onProgress, onFraction)
+        refreshUrlLocked(storeId, url, userAgent, programmeIds, onProgress, onFraction, onStored)
     }
 
     private suspend fun refreshUrlLocked(
@@ -590,12 +592,13 @@ class EpgRepository(
         programmeIds: Set<String>?,
         onProgress: (channels: Int, programmes: Int) -> Unit,
         onFraction: (Float) -> Unit = {},
+        onStored: suspend () -> Unit = {},
     ): Int = withContext(tv.own.owntv.core.util.BackgroundWork.dispatcher) {
         // A portal guide is not a download, so it cannot go through the XMLTV path below — but it is
         // stored, pruned, matched and read exactly like one, which is why it is addressed as a URL
         // and lives in the same EPG-source list with the same "sync now" button and error line.
         stalkerSourceIdOf(url)?.let { portalSourceId ->
-            return@withContext refreshFromPortal(storeId, portalSourceId, onProgress, onFraction)
+            return@withContext refreshFromPortal(storeId, portalSourceId, onProgress, onFraction, onStored)
         }
         val now = System.currentTimeMillis()
         val startedAt = SystemClock.elapsedRealtime()
@@ -861,6 +864,7 @@ class EpgRepository(
         portalSourceId: Long,
         onProgress: (channels: Int, programmes: Int) -> Unit,
         onFraction: (Float) -> Unit = {},
+        onStored: suspend () -> Unit = {},
     ): Int {
         val startedAt = SystemClock.elapsedRealtime()
         val source = sourceDao.getById(portalSourceId)
@@ -919,7 +923,9 @@ class EpgRepository(
                 onProgress(seenChannels, programmes)
                 onFraction(BULK_SHARE * (seenChannels.toFloat() / channelIds.size.coerceAtLeast(1)).coerceAtMost(1f))
             },
+            onAnswered = onStored,
         ) { batch -> store(batch) }
+        if (written > 0) onStored()
         // "Update hidden categories" off (owner 12.11): channels of a category hidden in every profile of this
         // portal are not asked for their day tables (the slow per-channel part); what they already have stays.
         val frozenLive = runCatching {

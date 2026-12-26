@@ -67,7 +67,11 @@ class CatalogSyncWorker(
         // (WorkManager restarts it later if the wait outlives the job's time limit).
         if (reason == tv.own.owntv.core.sync.AutoRefresh.REASON && watchSession.watching.value.isNotEmpty()) {
             Log.i(TAG, "auto refresh waiting for playback to stop sourceId=$sourceId")
-            watchSession.awaitIdle()
+            // A portal's list steps aside for a channel being opened (п.343), so it need not wait for the whole evening:
+            // with a preview always on, the morning refresh never began (owner 26.12, п.347).
+            if (source.type == tv.own.owntv.core.model.SourceType.STALKER) {
+                kotlinx.coroutines.withTimeoutOrNull(PORTAL_WAIT_MS) { watchSession.awaitIdle() }
+            } else watchSession.awaitIdle()
         }
 
         val effective = contentTypes.effectiveFor(source)
@@ -97,6 +101,8 @@ class CatalogSyncWorker(
         return when (result) {
             is SyncResult.Success -> {
                 val warningText = result.warnings.takeIf { it.isNotEmpty() }?.joinToString { it.phase }
+                // Said at the end, not at the press: the date stays the old one until the refresh is through (п.345).
+                tv.own.owntv.core.sync.SyncTrigger.mark(applicationContext, listOf(source.id), manual = reason.startsWith("manual"))
                 Log.i(TAG, "Sync succeeded for source ${source.id} (${source.name}) warnings=$warningText")
                 // Remainder of a staged initial sync: stamp lastSyncAt once priority+remainder together
                 // cover the enabled catalog (SyncManager alone won't — each pass is incomplete).
@@ -276,6 +282,7 @@ class CatalogSyncWorker(
         private const val PROGRESS_MIN_INTERVAL_MS = 750L
         private const val PROGRESS_ITEM_STEP = 1_000
         const val KEY_SOURCE_ID = "sourceId"
+        private const val PORTAL_WAIT_MS = 5 * 60_000L
         const val KEY_REASON = "reason"
         const val KEY_BASE_ITEM_COUNT = "baseItemCount"
         const val KEY_LIVE = "live"

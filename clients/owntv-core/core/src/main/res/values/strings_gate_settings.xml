@@ -51,4 +51,5 @@
     <string name="log_save_file">Save to a file</string>
     <string name="log_saved_file">Saved: Downloads / %1$s</string>
     <string name="log_by_qr">By QR code</string>
+    <string name="sync_stamp_guide_failed">Last guide update failed: %1$s</string>
 </resources>

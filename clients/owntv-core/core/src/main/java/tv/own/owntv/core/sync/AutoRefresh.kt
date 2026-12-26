@@ -1,5 +1,6 @@
 package tv.own.owntv.core.sync
 
+import tv.own.owntv.core.setup.displayText
 import android.os.SystemClock
 import android.util.Log
 import androidx.work.ExistingWorkPolicy
@@ -122,7 +123,6 @@ class AutoRefresh(
         val jobs = RefreshQueuePlanner.plan(playlists, feeds)
         if (jobs.isNotEmpty()) {
             Log.d(TAG, "checkAutoRefresh queue=${jobs.size}")
-            runCatching { markTrigger(jobs, manual = false) }
             startQueue(jobs)
         }
         if (includeStartup) {
@@ -158,9 +158,10 @@ class AutoRefresh(
     suspend fun stampsOf(source: tv.own.owntv.core.database.entity.SourceEntity): SyncStamps {
         val epgRepository = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.repository.EpgRepository>()
         val urls = epgRepository.guideUrls(source).map { it.trim().lowercase() }.toSet()
-        val guideAt = epgSourceStore.getAll().filter { it.url.trim().lowercase() in urls }.mapNotNull { it.lastSyncAt }.maxOrNull()
+        val own = epgSourceStore.getAll().filter { it.url.trim().lowercase() in urls }
+        val guideAt = own.mapNotNull { it.lastSyncAt }.maxOrNull()
         val context = org.koin.core.context.GlobalContext.get().get<android.content.Context>()
-        return SyncStamps(source.lastSyncAt, guideAt, SyncTrigger.manualOf(context, source.id))
+        return SyncStamps(source.lastSyncAt, guideAt, SyncTrigger.manualOf(context, source.id), own.firstNotNullOfOrNull { it.lastError?.takeIf(String::isNotBlank) })
     }
 
     /** "Refresh now" from that offer: each playlist/portal (its channels), then its own guide feeds. */
@@ -178,7 +179,6 @@ class AutoRefresh(
         val jobs = RefreshQueuePlanner.plan(playlists, feeds)
         Log.i(TAG, "stale offer accepted: sources=${sources.size} jobs=${jobs.size}")
         if (jobs.isNotEmpty()) {
-            runCatching { markTrigger(jobs, manual = true) }
             startQueue(jobs)
         }
     }
@@ -204,11 +204,6 @@ class AutoRefresh(
         val tracker = org.koin.core.context.GlobalContext.get().get<RefreshQueueTracker>()
         tv.own.owntv.core.sync.work.RefreshQueueScheduler.pause(context, tracker)
         pausedForBackground = true // the next check is not throttled
-    }
-
-    private fun markTrigger(jobs: List<RefreshJob>, manual: Boolean) {
-        val context = org.koin.core.context.GlobalContext.get().get<android.content.Context>()
-        SyncTrigger.mark(context, jobs.filterIsInstance<RefreshJob.Catalog>().map { it.id }, manual)
     }
 
     /**
@@ -303,7 +298,7 @@ class AutoRefresh(
 }
 
 /** [channelsAt]: the playlist/portal's list (and media library); [guideAt]: its TV guide. Epoch millis, null = never. */
-data class SyncStamps(val channelsAt: Long?, val guideAt: Long?, val manual: Boolean? = null) {
+data class SyncStamps(val channelsAt: Long?, val guideAt: Long?, val manual: Boolean? = null, val guideError: String? = null) {
     companion object {
         /** «29.11.26, 06:02» in the device's own format; [never] when there was no refresh. */
         fun format(ms: Long?, never: String): String =
@@ -311,7 +306,7 @@ data class SyncStamps(val channelsAt: Long?, val guideAt: Long?, val manual: Boo
             else java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(ms))
 
         /** The two small lines: channels (portal: channels and library) and the TV guide. */
-        fun lines(context: android.content.Context, stamps: SyncStamps, portal: Boolean): List<String> {
+        fun lines(context: android.content.Context, stamps: SyncStamps, portal: Boolean, withError: Boolean = false): List<String> {
             val never = context.getString(tv.own.owntv.core.R.string.sync_stamp_never)
             // Owner 30.11 (п.156): say who started it — «вручную» / «авто» — once known.
             val how = when (stamps.manual) {
@@ -322,6 +317,12 @@ data class SyncStamps(val channelsAt: Long?, val guideAt: Long?, val manual: Boo
             return listOf(
                 context.getString(if (portal) tv.own.owntv.core.R.string.sync_stamp_portal else tv.own.owntv.core.R.string.sync_stamp_channels, format(stamps.channelsAt, never)) + if (stamps.channelsAt != null) how else "",
                 context.getString(tv.own.owntv.core.R.string.sync_stamp_guide, format(stamps.guideAt, never)),
+            ) + listOfNotNull(
+                // Owner 26.12 (п.345): the window showed an old date and never said that the last try failed, or why.
+                stamps.guideError?.takeIf { withError }?.let {
+                    val why = with(tv.own.owntv.core.util.classifySyncFailure(it, online = true)) { displayText(context.resources) }
+                    context.getString(tv.own.owntv.core.R.string.sync_stamp_guide_failed, why)
+                },
             )
         }
     }

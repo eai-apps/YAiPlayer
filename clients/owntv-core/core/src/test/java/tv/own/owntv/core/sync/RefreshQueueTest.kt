@@ -21,17 +21,22 @@ class RefreshQueueTest {
         GuideFeedInfo(-9, "builtin://1", builtin = true, due = true, baseProgrammes = 0),
     )
 
-    @Test fun `startup runs the active portal, its guide, unclaimed feeds, then the built-in guide - one by one`() {
+    @Test fun `startup runs the active portal guide, the portal, unclaimed feeds, then the built-in guide - one by one`() {
         val jobs = RefreshQueuePlanner.plan(listOf(myPortal, otherPortal), feeds)
         assertEquals(
-            listOf(RefreshJob.Catalog(1, 6000), RefreshJob.Guide(-2, 0), RefreshJob.Guide(-1, 6500), RefreshJob.Guide(-9, 0)),
+            listOf(RefreshJob.Guide(-2, 0), RefreshJob.Catalog(1, 6000), RefreshJob.Guide(-1, 6500), RefreshJob.Guide(-9, 0)),
             jobs,
         )
     }
 
+    @Test fun `a portal never loaded brings its channels first`() {
+        val jobs = RefreshQueuePlanner.plan(listOf(myPortal.copy(baseItemCount = 0)), feeds.take(2))
+        assertEquals(listOf<Long>(1, -2, -1), jobs.map { it.id })
+    }
+
     @Test fun `other profiles wait for the background refresh, after the active one`() {
         val jobs = RefreshQueuePlanner.plan(listOf(myPortal, otherPortal), feeds, includeOtherProfiles = true)
-        assertEquals(listOf<Long>(1, -2, -1, 2, -3, -9), jobs.map { it.id })
+        assertEquals(listOf<Long>(-2, 1, -1, 2, -3, -9), jobs.map { it.id })
         assertTrue(jobs.last() is RefreshJob.Guide)
     }
 

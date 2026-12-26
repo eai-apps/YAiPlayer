@@ -5514,12 +5514,13 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	Portal returned no guide
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	Stalker source ${source.id} has no valid MAC
 1	log	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	StalkerEpg
+1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	a channel failed (${tv.own.owntv.core.util.GuideTrace.why(e)})
+1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	archive days
 1	log	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	guide download attempt $attempt failed (${e.message}) — retrying
 1	log	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	guide ok: period=$period covers ${spanH}h
 1	log	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	guide: only the short per-channel route worked, channels=${sink.channels} programmes=${sink.kept}
 1	log	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	guide: period=$period channels=${attemptSink.channels} programmes=${attemptSink.kept} covers ${spanH}h
-1	log	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	guide: period=$period failed (${e.javaClass.simpleName} $why)
-1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	guide: period=$period left for later, a channel is on
+1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	guide: period=$period failed (${tv.own.owntv.core.util.GuideTrace.why(e)})
 1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	guide: period=$period not asked, about $mb MB
 1	log	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	guide: period=$period returned nothing usable
 1	log	core/src/main/java/tv/own/owntv/core/stalker/StalkerEpgLoader.kt	per-channel guide abandoned after $failures failures: ${e.message}
@@ -5830,6 +5831,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/sync/QuickActionsSync.kt	quick sync failed sourceId=${source.id} action=$action
 1	technical	core/src/main/java/tv/own/owntv/core/sync/RefreshQueue.kt	c
 1	technical	core/src/main/java/tv/own/owntv/core/sync/RefreshQueue.kt	g
+1	json	core/src/main/java/tv/own/owntv/core/sync/RefreshQueue.kt	stalker://
 4	json	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	\0
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	$label backfill cat=${row.categoryRemoteId} page=$p
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	$label backfill cat=${row.categoryRemoteId} page=$p failed (${e.message})
@@ -6137,7 +6139,7 @@
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	live
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	liveActive
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	liveProcessed
-1	technical	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	manual
+2	json	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	manual
 1	protocol	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	manual_resync
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	movies
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	movies=${stage.moviesProcessed} series=${stage.seriesProcessed}
@@ -6181,8 +6183,10 @@
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	baseProgrammes
 1	technical	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	built-in feed ${source.id} not requested yet ($reason): skipped
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	channels
-1	log	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	guide: failed (${e.javaClass.simpleName})
+1	json	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	guide: failed (${tv.own.owntv.core.util.GuideTrace.why(e)})
+1	json	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	guide: in, date written
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	guide: started ($reason)
+1	json	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	guide: stopped before the end
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	guide: stored $programmes programmes
 1	technical	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	inQueue
 3	technical	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	manual_feed
@@ -6190,7 +6194,7 @@
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	reason
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	series rules not applied after EPG sync: ${it.message}
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	sourceId
-4	technical	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	stalker://
+5	json	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	stalker://
 1	technical	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	unknown
 1	technical	core/src/main/java/tv/own/owntv/core/sync/work/RefreshQueueWorker.kt	RefreshQueue
 1	technical	core/src/main/java/tv/own/owntv/core/sync/work/RefreshQueueWorker.kt	auto-refresh-queue
@@ -6595,8 +6599,11 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	token may have expired
 1	protocol	core/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	trust anchor
 1	protocol	core/src/main/java/tv/own/owntv/core/util/ErrorMessages.kt	unexpected end of stream
+1	json	core/src/main/java/tv/own/owntv/core/util/GuideTrace.kt	\0
 1	technical	core/src/main/java/tv/own/owntv/core/util/GuideTrace.kt	$key:
 1	log	core/src/main/java/tv/own/owntv/core/util/GuideTrace.kt	$key: $message
+1	json	core/src/main/java/tv/own/owntv/core/util/GuideTrace.kt	[^ ]+[.:/][^ ]+
+1	json	core/src/main/java/tv/own/owntv/core/util/GuideTrace.kt	…
 3	log	core/src/main/java/tv/own/owntv/core/util/MainThreadWatchdog.kt	\0
 1	log	core/src/main/java/tv/own/owntv/core/util/MainThreadWatchdog.kt	$stamp $line
 1	log	core/src/main/java/tv/own/owntv/core/util/MainThreadWatchdog.kt	${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}

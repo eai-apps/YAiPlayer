@@ -47,7 +47,6 @@ class QuickActionsSync(
                 android.widget.Toast.makeText(context, tv.own.owntv.core.R.string.sync_started, android.widget.Toast.LENGTH_SHORT).show()
             }
         }
-        runCatching { SyncTrigger.mark(org.koin.core.context.GlobalContext.get().get<android.content.Context>(), listOf(source.id), manual = true) }
         scope.launch {
             try {
                 refresh(source, action)
@@ -61,20 +60,30 @@ class QuickActionsSync(
 
     private suspend fun refresh(source: SourceEntity, action: QuickSyncAction) {
         val plan = selectiveSyncPlan(action, source)
+        // Owner 26.12 (п.345): a portal's guide needs nothing from the channel list, and behind the films it could wait
+        // for hours or never come. It starts at once, beside the channels.
+        val guideNow = plan.epg && source.type == SourceType.STALKER && source.lastSyncAt != null
+        if (plan.catalog?.hasAny == true) runCatching {
+            // An automatic refresh waiting for playback to stop would hold this one behind it.
+            val koin = org.koin.core.context.GlobalContext.get()
+            if (koin.get<RefreshQueueTracker>().currentWork == CatalogSyncScheduler.workName(source.id)) {
+                koin.get<AutoRefresh>().onChosenChanged(koin.get())
+            }
+        }
         dispatchSelectiveSync(plan, catalog = { contentTypes ->
             val counts = importFinalizer.contentCounts(source.id)
             val base = (if (contentTypes.live) counts.channels else 0) +
                 (if (contentTypes.movies) counts.movies else 0) + (if (contentTypes.series) counts.series else 0)
             catalogSyncScheduler.enqueueSync(source.id, reason = "manual_resync", contentTypes = contentTypes,
                 baseItemCount = base, policy = ExistingWorkPolicy.APPEND_OR_REPLACE, includeGuide = false,
-                afterEpgSourceIds = if (plan.epg) selectedGuideSources(source).map { it.id } else emptyList())
-        }, epg = { if (plan.catalog?.hasAny != true) refreshEpgOnly(source) })
+                afterEpgSourceIds = if (plan.epg && !guideNow) selectedGuideSources(source).map { it.id } else emptyList())
+        }, epg = { if (guideNow || plan.catalog?.hasAny != true) refreshEpgOnly(source) })
     }
 
     private suspend fun refreshEpgOnly(source: SourceEntity) {
         selectedGuideSources(source).forEach { src ->
             val base = epgDao.countForSources(listOf(src.id))
-            epgSyncScheduler.enqueueSync(src.id, if (src.builtin) "manual_builtin" else "manual_resync", base, ExistingWorkPolicy.KEEP)
+            epgSyncScheduler.enqueueManual(src.id, if (src.builtin) "manual_builtin" else "manual_resync", base)
         }
     }
 

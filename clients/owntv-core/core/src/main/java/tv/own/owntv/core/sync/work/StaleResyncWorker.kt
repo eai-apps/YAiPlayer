@@ -90,10 +90,6 @@ class StaleResyncWorker(
         }
         val jobs = tv.own.owntv.core.sync.RefreshQueuePlanner.plan(playlists, feeds, includeOtherProfiles = false)
         Log.i(TAG, "stale resync queue=${jobs.size}")
-        // Owner 6.12: the window said «(вручную)» after a background refresh — this one is the app's own.
-        runCatching {
-            tv.own.owntv.core.sync.SyncTrigger.mark(applicationContext, jobs.filterIsInstance<tv.own.owntv.core.sync.RefreshJob.Catalog>().map { it.id }, manual = false)
-        }
         RefreshQueueScheduler.start(applicationContext, jobs)
 
         return Result.success()

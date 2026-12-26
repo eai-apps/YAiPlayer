@@ -51,4 +51,5 @@
     <string name="log_save_file">Зберегти у файл</string>
     <string name="log_saved_file">Збережено: Завантаження / %1$s</string>
     <string name="log_by_qr">За QR-кодом</string>
+    <string name="sync_stamp_guide_failed">Остання спроба не вдалася: %1$s</string>
 </resources>

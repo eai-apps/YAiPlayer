@@ -51,4 +51,5 @@
     <string name="log_save_file">Als Datei speichern</string>
     <string name="log_saved_file">Gespeichert: Downloads / %1$s</string>
     <string name="log_by_qr">Per QR-Code</string>
+    <string name="sync_stamp_guide_failed">Letzter Versuch fehlgeschlagen: %1$s</string>
 </resources>

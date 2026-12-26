@@ -1935,8 +1935,9 @@ fun OwnTVShell(
       if (playerMode != PlayerMode.FULLSCREEN) {
           // Owner's photo 25.12 (п.311): in Vizo and Mate the line was cut by the television's edge and lay under the
           // notice. One column now, inside the part every television shows.
+          // Owner's photo 26.12 (п.349): in Classic it lay over the playlist's name and the days left; it goes under them.
           androidx.compose.foundation.layout.Column(
-              Modifier.align(Alignment.TopCenter).padding(top = if (classicMode) 0.dp else 14.dp),
+              Modifier.align(Alignment.TopCenter).padding(top = if (classicMode) 44.dp else 14.dp),
               horizontalAlignment = Alignment.CenterHorizontally,
           ) {
               tv.own.owntv.features.shell.components.SyncStatusPill()
