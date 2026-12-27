@@ -97,4 +97,6 @@
     <string name="vizo_all_fields">Alle Optionen</string>
     <string name="vizo_phone_code">Code: %1$s</string>
     <string name="vizo_new_code">Neuer Code</string>
+    <string name="theme_card_classic">Klassik</string>
+    <string name="shell_own_theme">Eigenes Design für dieses Profil: %1$s</string>
 </resources>

@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.delay
 
 enum class ShellMode(val title: Int) {
     CLASSIC(R.string.shell_classic),
@@ -42,7 +43,7 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
         }.toMap(),
     )
         private set
-    private var profileId = -1L
+    private var profileId by mutableLongStateOf(-1L)
     var selected by mutableStateOf(general)
         private set
 
@@ -84,6 +85,17 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     internal var appearanceFromSettings by mutableStateOf(false)
     internal var transition by mutableIntStateOf(0)
         private set
+    /** The theme picked last: the name on the short dimming that follows a change. */
+    internal var picked by mutableStateOf(ShellMode.CLASSIC)
+        private set
+
+    /** A card on «Кто смотрит?» (owner 27.12): the general theme; a profile with a theme of its own keeps it. */
+    fun pickFromGate(mode: ShellMode) {
+        if (mode !in available || mode == general) return
+        pickGeneral(mode)
+        picked = mode
+        transition++
+    }
 
     // Owner 23.12 (п.243): the switches of the Vizo / Mate look. Compose state, so every screen follows at once.
     /** «Рамки»: a thin edge around idle tiles and rows, or none. */
@@ -169,6 +181,12 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     /** Mate: the row each panel's cursor was on, until the person is back at the channels. */
     val mateRows = HashMap<Int, String>()
 
+    /** «Своя тема для этого профиля» in the theme chooser; null while no profile is entered. */
+    val ownThemeHere: Boolean? get() = if (profileId < 0) null else profileId in ownThemes
+    fun toggleOwnTheme() {
+        if (profileId >= 0) pickForProfile(profileId, if (profileId in ownThemes) null else selected)
+    }
+
     fun openSettings() { page = DialogPage.SETTINGS }
     fun openAppearance() { appearanceFromSettings = false; page = DialogPage.APPEARANCE }
     internal fun openAppearanceFromSettings() { appearanceFromSettings = true; page = DialogPage.APPEARANCE }
@@ -181,6 +199,7 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
         if (selected == mode) return
         // Inside a profile with a theme of its own the choice is that profile's.
         if (profileId in ownThemes || profileId == guestId) pickForProfile(profileId, mode) else pickGeneral(mode)
+        picked = mode
         transition++
     }
 }
@@ -220,14 +239,6 @@ fun ShellModeHost(
     /** The radio is in this build and an account is signed in on the device. */
     radio: Boolean = false,
     updateContent: (@Composable (onDismiss: () -> Unit) -> Unit)? = null,
-    /**
-     * Owner 14.12 (п.224): the app's own picker for the theme (title, options as value to label, the chosen value,
-     * pick, close), drawn like the rest of its settings menus. Without it the plain dialog below is used.
-     */
-    appearanceContent: (@Composable (
-        title: String, options: List<Pair<String, String>>, selected: String,
-        onSelect: (String) -> Unit, onDismiss: () -> Unit,
-    ) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val app = LocalContext.current.applicationContext
@@ -245,34 +256,32 @@ fun ShellModeHost(
     }
     modes.onPreviewSound = onPreviewSound
     val flash = remember { Animatable(0f) }
-    LaunchedEffect(modes.transition, animate) {
-        if (modes.transition > 0 && animate) {
+    // Owner 27.12: dimmed for about 0.4 s with the theme's name, then open. Not with less motion or in light mode.
+    var flashed by remember { mutableIntStateOf(0) }
+    LaunchedEffect(modes.transition) {
+        if (modes.transition > 0 && modes.animate) {
             flash.snapTo(1f)
-            flash.animateTo(0f, tween(230))
-        } else flash.snapTo(0f)
+            flashed = modes.transition
+            delay(150)
+            flash.animateTo(0f, tween(260))
+        } else flashed = modes.transition
     }
+    // Already dark in the frame that draws the new theme for the first time.
+    val veil = if (modes.animate && flashed != modes.transition) 1f else flash.value
     CompositionLocalProvider(LocalShellModes provides modes, LocalShellNeon provides (modes.selected != ShellMode.CLASSIC)) {
         Box(Modifier.fillMaxSize()) {
             content()
-            if (flash.value > 0f) Box(
-                Modifier.matchParentSize().graphicsLayer { alpha = flash.value }
-                    .background(palette.background.copy(alpha = 0.82f)),
+            if (veil > 0f) Box(
+                Modifier.matchParentSize().graphicsLayer { alpha = veil }
+                    .background(palette.background.copy(alpha = 0.92f)),
                 contentAlignment = Alignment.Center,
             ) {
-                VizoText(stringResource(modes.selected.title), palette.text, size = if (television) 28 else 22, strong = true, font = palette.font)
+                VizoText(stringResource(modes.picked.title), palette.text, size = if (television) 42 else 30, strong = true, font = palette.font, centered = true)
             }
         }
         val page = modes.page
         if (page == DialogPage.UPDATE) {
             updateContent?.invoke { modes.page = DialogPage.SETTINGS }
-        } else if (page == DialogPage.APPEARANCE && appearanceContent != null) {
-            val options = modes.available.map { it.name to stringResource(it.title) }
-            fun close() { modes.page = if (modes.appearanceFromSettings) DialogPage.SETTINGS else null }
-            appearanceContent(
-                stringResource(R.string.shell_appearance), options, modes.selected.name,
-                { picked -> ShellMode.entries.firstOrNull { it.name == picked }?.let(modes::select) },
-                ::close,
-            )
         } else if (page != null) {
             ShellModeDialog(modes, page, palette)
         }
@@ -285,33 +294,61 @@ private fun ShellModeDialog(modes: ShellModes, page: DialogPage, palette: VizoPa
     fun back() {
         modes.page = if (page == DialogPage.APPEARANCE && modes.appearanceFromSettings) DialogPage.SETTINGS else null
     }
-
-    Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            Modifier.padding(24.dp).widthIn(max = if (modes.television) 420.dp else 360.dp)
-                .fillMaxWidth().clip(RoundedCornerShape(24.dp)).vizoBackdrop(palette)
-                .verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp),
-        ) {
-            val title = if (page == DialogPage.SETTINGS) R.string.vizo_settings else R.string.shell_appearance
-            VizoText(stringResource(title), palette.text, size = 23, strong = true)
-            if (page == DialogPage.SETTINGS) {
-                VizoButton(stringResource(R.string.shell_appearance), palette, modes::openAppearanceFromSettings,
-                    Modifier.fillMaxWidth().focusRequester(first), accent = true)
-                VizoText(stringResource(modes.selected.title), palette.muted)
-                if (modes.canCheckUpdates) {
-                    VizoButton(stringResource(R.string.shell_check_updates), palette, modes::checkUpdates, Modifier.fillMaxWidth())
-                }
-            } else {
-                modes.available.forEach { mode ->
-                    val current = mode == modes.selected
-                    VizoButton(stringResource(mode.title), palette, { modes.select(mode) },
-                        if (current) Modifier.fillMaxWidth().focusRequester(first) else Modifier.fillMaxWidth(), accent = current)
-                }
+    val cards = page == DialogPage.APPEARANCE
+    ShellDialog(modes, palette, ::back, if (cards) 540 else if (modes.television) 420 else 360, cards) {
+        val title = if (cards) R.string.shell_appearance else R.string.vizo_settings
+        VizoText(stringResource(title), palette.text, size = 23, strong = true)
+        if (cards) {
+            ThemeCards(modes, palette, modes.selected, modes::select, first = first)
+            modes.ownThemeHere?.let { own ->
+                val state = stringResource(if (own) R.string.shell_on else R.string.shell_off)
+                VizoButton(stringResource(R.string.shell_own_theme, state), palette, modes::toggleOwnTheme, Modifier.fillMaxWidth(), accent = own)
             }
-            VizoButton(stringResource(R.string.vizo_back), palette, ::back, Modifier.fillMaxWidth())
+        } else {
+            VizoButton(stringResource(R.string.shell_appearance), palette, modes::openAppearanceFromSettings,
+                Modifier.fillMaxWidth().focusRequester(first), accent = true)
+            VizoText(stringResource(modes.selected.title), palette.muted)
+            if (modes.canCheckUpdates) {
+                VizoButton(stringResource(R.string.shell_check_updates), palette, modes::checkUpdates, Modifier.fillMaxWidth())
+            }
         }
+        VizoButton(stringResource(R.string.vizo_back), palette, ::back, Modifier.fillMaxWidth())
         LaunchedEffect(page, modes.television) {
+            if (modes.television) {
+                withFrameNanos { }
+                runCatching { first.requestFocus() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShellDialog(
+    modes: ShellModes, palette: VizoPalette, onDismiss: () -> Unit, width: Int, tight: Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // The cards need the width of a narrow phone, so their dialog stands closer to the edges.
+        val edge = if (tight && !modes.television) 10.dp else 24.dp
+        Column(
+            Modifier.padding(edge).widthIn(max = width.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).vizoBackdrop(palette)
+                .verticalScroll(rememberScrollState()).padding(if (tight && !modes.television) 12.dp else 20.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
+            content = content,
+        )
+    }
+}
+
+/** The theme chooser of «Настройки» on «Кто смотрит?»: the same cards, for the general theme. */
+@Composable
+fun GateThemeDialog(palette: VizoPalette, onDismiss: () -> Unit) {
+    val modes = LocalShellModes.current
+    val first = remember { FocusRequester() }
+    ShellDialog(modes, palette, onDismiss, 540, true) {
+        VizoText(stringResource(R.string.shell_appearance), palette.text, size = 23, strong = true)
+        ThemeCards(modes, palette, modes.general, { modes.pickFromGate(it); onDismiss() }, first = first)
+        VizoButton(stringResource(R.string.vizo_back), palette, onDismiss, Modifier.fillMaxWidth())
+        LaunchedEffect(Unit) {
             if (modes.television) {
                 withFrameNanos { }
                 runCatching { first.requestFocus() }

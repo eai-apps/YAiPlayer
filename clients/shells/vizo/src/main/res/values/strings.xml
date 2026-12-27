@@ -103,4 +103,8 @@
     <string name="vizo_all_fields">All options</string>
     <string name="vizo_phone_code">Code: %1$s</string>
     <string name="vizo_new_code">New code</string>
+    <string name="theme_card_classic">Classic</string>
+    <string name="shell_own_theme">Own theme for this profile: %1$s</string>
+    <string name="theme_card_vizo" translatable="false">VIZO</string>
+    <string name="theme_card_mate" translatable="false">Mate</string>
 </resources>

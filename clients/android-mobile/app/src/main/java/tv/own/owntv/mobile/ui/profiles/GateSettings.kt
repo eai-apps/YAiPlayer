@@ -141,10 +141,7 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
     val themes = ShellMode.entries.filter { it in modes.available }.map { SettingsChoice<ShellMode?>(it, stringResource(it.title)) }
     when (open) {
         null -> Unit
-        GateItem.THEME -> SettingsChoiceSheet(
-            title = stringResource(VizoR.string.shell_appearance), choices = themes, selected = modes.general,
-            onSelect = { it?.let(modes::pickGeneral) }, onDismiss = close,
-        )
+        GateItem.THEME -> app.yai.shells.vizo.GateThemeDialog(tv.own.owntv.mobile.ui.nav.mobileVizoPalette(), close)
         GateItem.PROFILE_THEMES -> SettingsChoiceSheet(
             title = stringResource(R.string.gate_theme_profiles), description = stringResource(R.string.gate_theme_profiles_hint),
             choices = profiles.map { SettingsChoice<ProfileEntity?>(it, it.name, stringResource(modes.themeOf(it.id, it.id == guestId).title)) }, selected = null,

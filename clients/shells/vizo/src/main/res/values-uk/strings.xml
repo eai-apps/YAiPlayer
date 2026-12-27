@@ -97,4 +97,6 @@
     <string name="vizo_all_fields">Усі параметри</string>
     <string name="vizo_phone_code">Код: %1$s</string>
     <string name="vizo_new_code">Новий код</string>
+    <string name="theme_card_classic">Класика</string>
+    <string name="shell_own_theme">Власна тема для цього профілю: %1$s</string>
 </resources>
