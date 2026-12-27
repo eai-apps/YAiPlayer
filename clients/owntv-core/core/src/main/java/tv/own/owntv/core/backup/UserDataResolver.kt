@@ -173,6 +173,17 @@ class UserDataResolver(
         return applied
     }
 
+    /**
+     * An agreed account favorite that is not in this device's list: false when the person removed it here, or when
+     * its channel is a favorite under another spelling of the same item; true when it simply is not here (yet).
+     */
+    suspend fun favoriteStillWanted(profileId: Long, e: JSONObject): Boolean {
+        if (tombstoneDao.deletedAt(profileId, "fav", canonicalIdentity(e))?.let { it >= e.optLong("at", 0) } == true) return false
+        val type = runCatching { MediaType.valueOf(e.getString("t")) }.getOrNull() ?: return false
+        val itemId = runCatching { locate(type, e) }.getOrNull() ?: return true
+        return !favoriteDao.exists(profileId, type, itemId)
+    }
+
     private suspend fun applyTombstone(e: JSONObject): Boolean {
         val kind = e.optString("kind")
         if (kind !in TOMBSTONE_KINDS) return false

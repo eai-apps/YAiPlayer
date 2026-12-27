@@ -385,7 +385,11 @@ class AccountService(
             applySharing(serverProfiles, records)
             runCatching { syncProfilePicks(t, serverProfiles, records) }.onFailure { Log.w(TAG, "profile picks: ${it.message}") }
             val (pushed, locked) = push(t, dk)
-            val favPushed = runCatching { syncFavorites(t, records) }.onFailure { Log.w(TAG, "favorites: ${it.message}") }.getOrDefault(0)
+            val favPushed = runCatching { syncFavorites(t, records) }.onFailure {
+                Log.w(TAG, "favorites: ${it.message}")
+                tv.own.owntv.core.PerfJournal.add("account_fav failed: ${it.javaClass.simpleName}")
+            }.getOrDefault(0)
+            journalSync()
             runCatching { syncWatched(t, records) }.onFailure { Log.w(TAG, "watched: ${it.message}") }
             runCatching { syncSettings(t, serverProfiles, records) }.onFailure { Log.w(TAG, "settings: ${it.message}") }
             Report(pulled, added, updated, removed, pushed + favPushed, locked).also { Log.i(TAG, "sync $it") }
@@ -393,6 +397,19 @@ class AccountService(
             if (e.status == 401 || e.code == "account_blocked") { removeLocalAccountData(); clearStores() }
             throw e
         }
+    }
+
+    private var lastSyncLine: String? = null
+
+    /** One line for the diagnostic report (п.381): which playlists are in the account and which only on this device. */
+    private suspend fun journalSync() {
+        val links = store.sourceLinks
+        val linked = links.values.mapTo(HashSet()) { it.localId }
+        val all = sourceDao.observeAll().first()
+        val line = "account_sync profiles=${store.profileLinks.size} inAccount=${all.count { it.id in linked }} " +
+            "onlyHere=${all.filter { it.id !in linked }.map { it.id }} ids=${all.map { it.id }} keys=${store.dataKey != null}"
+        if (line != lastSyncLine) tv.own.owntv.core.PerfJournal.add(line)
+        lastSyncLine = line
     }
 
     private suspend fun pullRecords(t: String): Map<String, JSONObject> {
