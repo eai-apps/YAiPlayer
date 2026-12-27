@@ -106,20 +106,17 @@
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	$sourceLid:$cat
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	$sourceLid:$it
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	${ids.size}:${ids.hashCode()}
-1	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	account_edit apply source=$sourceLid rev=$rev
+1	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	account_edit apply source=$sourceLid
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	account_playlist_edits
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	catOrder
 3	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	data
-1	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	deleted
-2	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	hidden
+3	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	hidden
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	hiddenCats
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	id
-1	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	labels
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	live
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	movie
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	order
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	orders
-4	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	rev
 3	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	$lid:
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	$lid:${src.id}
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	$profileId:$it
