@@ -2,7 +2,7 @@
 import { cabinet } from "./cabinet.js";
 // Secrets: BOT_TOKEN, WEBHOOK_SECRET.  Vars: CHANNEL, CHAT, ADMIN_ID.  KV binding: DB. Service binding API → yaiplayer-api (cabinet.js).
 // Everything in the menu is editable by the admin with buttons (no commands): see the "🛠 Админка" button.
-const VERSION = "0.4.1";
+const VERSION = "0.5.0";
 const SUPPORT_URL = "https://t.me/YAiPlayer?direct"; // the channel's own direct messages = tech support
 const REPO = "eai-apps/YAiPlayer";
 const DL = (f) => `https://github.com/${REPO}/releases/latest/download/${f}`;
@@ -115,7 +115,7 @@ async function countUsers(env) {
   return n;
 }
 const getState = async (env, uid) => JSON.parse((await env.DB.get(`st:${uid}`)) || "null");
-const setState = (env, uid, s) => (s ? env.DB.put(`st:${uid}`, JSON.stringify(s)) : env.DB.delete(`st:${uid}`));
+const setState = (env, uid, s, ttl) => (s ? env.DB.put(`st:${uid}`, JSON.stringify(s), ttl ? { expirationTtl: ttl } : undefined) : env.DB.delete(`st:${uid}`));
 
 // ---------- sending ----------
 async function send(env, chat_id, text, reply_markup) {
@@ -415,7 +415,7 @@ async function processBroadcast(env) {
 }
 
 // ---------- updates ----------
-const cab = (env) => cabinet(env, { send, show, ack, api, setState });
+const cab = (env) => cabinet(env, { send, show, ack, api, setState, getState });
 async function onMessage(env, m) {
   await track(env, m.from);
   const chat = m.chat.id;
