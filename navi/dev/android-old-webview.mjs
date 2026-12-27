@@ -36,8 +36,8 @@ async function until(check, what) {
     throw new Error(`${what}: ${last.text ?? ''}`);
 }
 
-// The screen of the owner's box.
-sh('wm size 1920x1080; wm density 240');
+// The density of the owner's box.
+sh('wm density 240');
 adb('install', '-r', apk);
 console.log(sh('dumpsys webviewupdate | grep -i "current webview" || true').trim());
 sh(`am start -n ${PKG}/.ui.MainActivity`);
@@ -48,11 +48,19 @@ await until(() => {
 shot('old-webview');
 console.log('OK   the instructions and the buttons are on the screen');
 
-// OK on the remote presses the focused button, which opens the system chooser.
+// The first key of a remote leaves touch mode (the emulator starts in it, a box does not); then OK
+// presses the focused button, which opens the system chooser.
+sh('input keyevent 19');
+await wait(1500);
+shot('focused');
 sh('input keyevent 23');
 await until(() => {
     const text = top();
     return { ok: text.includes('com.android.settings'), text };
-}, 'OK did not open the WebView settings');
+}, 'OK did not open the WebView settings').catch((error) => {
+    console.log(sh('logcat -d -v brief | grep -E "YAiPlayer|NaviShell|no screen for|START u0|ActivityNotFound|SecurityException|AndroidRuntime" | tail -30'));
+    shot('failed');
+    throw error;
+});
 shot('webview-settings');
 console.log(`OK   OK opens the system settings — ${top()}`);

@@ -829,6 +829,8 @@ public class MainActivity extends ComponentActivity {
         ((TextView) errorPanel.findViewById(R.id.error_info)).setText(diagnostics());
         errorPanel.findViewById(R.id.error_webview).setVisibility(oldWebView ? View.VISIBLE : View.GONE);
         errorPanel.findViewById(R.id.error_device).setVisibility(oldWebView ? View.VISIBLE : View.GONE);
+        // Retrying cannot help an old WebView: the app is opened again after switching it.
+        errorPanel.findViewById(R.id.error_retry).setVisibility(oldWebView ? View.GONE : View.VISIBLE);
         errorPanel.setVisibility(View.VISIBLE);
         updatePresentation();
         errorFocus().requestFocus();

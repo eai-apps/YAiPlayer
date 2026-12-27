@@ -229,6 +229,7 @@ jobs:
           api-level: 28
           arch: x86_64
           target: default
+          profile: tv_1080p
           disable-animations: true
           script: node navi/dev/android-old-webview.mjs emulator/navi-x86_64.apk e2e-old
 
