@@ -149,17 +149,26 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
         }
     }
 
+    // Owner 27.12: entering as the guest with another theme than VIZO first says that VIZO is the easy one.
+    val modes = app.yai.shells.vizo.LocalShellModes.current
+    var guestHint by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun asGuest(enter: () -> Unit) {
+        if (modes.guestTheme(guestId) == app.yai.shells.vizo.ShellMode.VIZO) enter() else guestHint = enter
+    }
+
     fun choose(p: ProfileEntity) {
         tv.own.owntv.core.settings.ResumeRequest.consume() // a plain pick is not «Продолжить»
         lastFocusedId = p.id
         if (p.id == guestId && !guestGroupOpen && localProfiles.isNotEmpty()) {
             guestGroupOpen = true
         } else if (p.id == guestId) {
-            if (p.pinHash != null) {
-                pinError = false
-                pinForEnter = p
-            } else {
-                vm.switchTo(p) { onEnter(p.id) }
+            asGuest {
+                if (p.pinHash != null) {
+                    pinError = false
+                    pinForEnter = p
+                } else {
+                    vm.switchTo(p) { onEnter(p.id) }
+                }
             }
         } else {
             menuProfile = p
@@ -204,7 +213,7 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                             )
                         }
                     } else {
-                        item { AddTile(onClick = { vm.enterGuest(guestName, onEnter) }, label = guestName, icon = OwnTVIcon.PERSON) }
+                        item { AddTile(onClick = { asGuest { vm.enterGuest(guestName, onEnter) } }, label = guestName, icon = OwnTVIcon.PERSON) }
                     }
                     items(localProfiles, key = { it.id }) { p ->
                         ProfileTile(
@@ -248,7 +257,7 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                 if (visibleProfiles.none { it.id == guestId }) {
                     item {
                         AddTile(
-                            onClick = { if (localProfiles.isNotEmpty()) guestGroupOpen = true else vm.enterGuest(guestName, onEnter) },
+                            onClick = { if (localProfiles.isNotEmpty()) guestGroupOpen = true else asGuest { vm.enterGuest(guestName, onEnter) } },
                             label = guestName,
                             icon = OwnTVIcon.PERSON,
                         )
@@ -278,10 +287,10 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
             }
             // Owner 27.12: the themes as cards under the profiles.
             Spacer(Modifier.height(14.dp))
-            val modes = app.yai.shells.vizo.LocalShellModes.current
             val themePalette = tv.own.owntv.features.shell.tvVizoPalette()
             Text(stringResource(app.yai.shells.vizo.R.string.shell_appearance), style = tv.own.owntv.ui.theme.stageText(26, 600), color = StageColors.Muted)
-            app.yai.shells.vizo.ThemeCards(modes, themePalette, modes.general, modes::pickFromGate, Modifier.focusGroup())
+            app.yai.shells.vizo.ThemeCards(modes, themePalette, modes.gateTheme(accountSession != null, guestId),
+                { modes.pickFromGate(it, guestId) }, Modifier.focusGroup())
         }
         GateVersionCorner(Modifier.align(Alignment.TopEnd).padding(top = 36.mpx, end = 48.mpx))
         GatePhoneQr(Modifier.align(Alignment.BottomStart).padding(start = 48.mpx, bottom = 36.mpx))
@@ -293,6 +302,12 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.mpx, bottom = 36.mpx).size(200.mpx),
             )
         }
+    }
+
+    guestHint?.let { enter ->
+        app.yai.shells.vizo.GuestThemeDialog(tv.own.owntv.features.shell.tvVizoPalette(), guestId,
+            onContinue = { guestHint = null; enter() },
+            onDismiss = { guestHint = null; returnFocusTrigger++ })
     }
 
     menuProfile?.let { p ->

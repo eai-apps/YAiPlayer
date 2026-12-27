@@ -99,4 +99,8 @@
     <string name="vizo_new_code">Neuer Code</string>
     <string name="theme_card_classic">Klassik</string>
     <string name="shell_own_theme">Eigenes Design für dieses Profil: %1$s</string>
+    <string name="guest_theme_title">Gastmodus</string>
+    <string name="guest_theme_body">Für eine einfache Einrichtung empfehlen wir VIZO. Aktuell gewählt: %1$s.</string>
+    <string name="guest_theme_vizo">VIZO einschalten und weiter</string>
+    <string name="guest_theme_keep">Mit %1$s weiter</string>
 </resources>

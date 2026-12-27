@@ -149,6 +149,13 @@ fun ProfileGate(
     LaunchedEffect(localProfiles.isEmpty()) { if (localProfiles.isEmpty()) guestGroupOpen = false }
     androidx.activity.compose.BackHandler(enabled = guestGroupOpen) { guestGroupOpen = false }
 
+    // Owner 27.12: entering as the guest with another theme than VIZO first says that VIZO is the easy one.
+    val modes = app.yai.shells.vizo.LocalShellModes.current
+    var guestHint by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun asGuest(action: () -> Unit) {
+        if (modes.guestTheme(guestId) == app.yai.shells.vizo.ShellMode.VIZO) action() else guestHint = action
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -222,7 +229,7 @@ fun ProfileGate(
                             )
                         } else if (tile == "guest") {
                             AddProfileTile(
-                                onClick = { if (!guestGroupOpen && localProfiles.isNotEmpty()) guestGroupOpen = true else vm.enterGuest(onEntered) },
+                                onClick = { if (!guestGroupOpen && localProfiles.isNotEmpty()) guestGroupOpen = true else asGuest { vm.enterGuest(onEntered) } },
                                 label = stringResource(R.string.profiles_guest_name),
                                 icon = MobileIcons.Person,
                             )
@@ -255,7 +262,7 @@ fun ProfileGate(
                                     if (profile.id == guestId && !guestGroupOpen && localProfiles.isNotEmpty()) {
                                         guestGroupOpen = true
                                     } else if (profile.id == guestId) {
-                                        if (profile.pinHash == null) enter(profile) else pinFor = profile
+                                        asGuest { if (profile.pinHash == null) enter(profile) else pinFor = profile }
                                     } else {
                                         menuFor = profile
                                     }
@@ -268,10 +275,15 @@ fun ProfileGate(
             }
         }
         // Owner 27.12: the themes as cards under the profiles.
-        val modes = app.yai.shells.vizo.LocalShellModes.current
         Text(stringResource(app.yai.shells.vizo.R.string.shell_appearance), style = stageText(15f, 700), color = palette.muted,
             modifier = Modifier.padding(top = 6.dp, bottom = 6.dp))
-        app.yai.shells.vizo.ThemeCards(modes, tv.own.owntv.mobile.ui.nav.mobileVizoPalette(), modes.general, modes::pickFromGate)
+        app.yai.shells.vizo.ThemeCards(modes, tv.own.owntv.mobile.ui.nav.mobileVizoPalette(), modes.gateTheme(accountSession != null, guestId),
+            { modes.pickFromGate(it, guestId) })
+    }
+
+    guestHint?.let { action ->
+        app.yai.shells.vizo.GuestThemeDialog(tv.own.owntv.mobile.ui.nav.mobileVizoPalette(), guestId,
+            onContinue = { guestHint = null; action() }, onDismiss = { guestHint = null })
     }
 
     menuFor?.let { p ->

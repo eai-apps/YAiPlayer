@@ -59,7 +59,29 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
 
     /** Owner 25.12 (п.303): the guest is always in Vizo, whatever the general theme — unless given a theme of its own. */
     private var guestId = -1L
-    fun themeOf(id: Long, guest: Boolean = id == guestId): ShellMode = ownThemes[id] ?: if (guest && id >= 0) ShellMode.VIZO else general
+    fun themeOf(id: Long, guest: Boolean = id == guestId): ShellMode = ownThemes[id] ?: if (guest && id >= 0) guestDefault else general
+
+    /** Owner 27.12: what the guest picked on «Кто смотрит?»; VIZO until then. */
+    private var guestPick by mutableStateOf(modeOf(preferences.getString(GUEST_THEME, null)))
+    val guestDefault: ShellMode get() = guestPick ?: ShellMode.VIZO
+    /** The theme the guest of profile [id] (-1 = not made yet) enters with. */
+    fun guestTheme(id: Long): ShellMode = ownThemes[id] ?: guestDefault
+    /** The card marked on «Кто смотрит?»: with an account the general theme, without one the guest's. */
+    fun gateTheme(signedIn: Boolean, guest: Long): ShellMode = if (signedIn) general else guestTheme(guest)
+
+    private fun setGuest(mode: ShellMode, id: Long) {
+        guestPick = mode
+        preferences.edit().putString(GUEST_THEME, mode.name).apply()
+        if (id >= 0 && id in ownThemes) pickForProfile(id, null)
+    }
+
+    /** «Включить VIZO» in the guest's hint: the guest alone, the general theme stays. */
+    fun useVizoForGuest(id: Long) {
+        if (guestTheme(id) == ShellMode.VIZO) return
+        setGuest(ShellMode.VIZO, id)
+        picked = ShellMode.VIZO
+        transition++
+    }
 
     fun pickGeneral(mode: ShellMode) {
         if (mode !in available) return
@@ -89,9 +111,10 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     internal var picked by mutableStateOf(ShellMode.CLASSIC)
         private set
 
-    /** A card on «Кто смотрит?» (owner 27.12): the general theme; a profile with a theme of its own keeps it. */
-    fun pickFromGate(mode: ShellMode) {
-        if (mode !in available || mode == general) return
+    /** A card on «Кто смотрит?» (owner 27.12): the general theme and the guest's; other own themes stay. */
+    fun pickFromGate(mode: ShellMode, guest: Long) {
+        if (mode !in available || (mode == general && mode == guestTheme(guest))) return
+        setGuest(mode, guest)
         pickGeneral(mode)
         picked = mode
         transition++
@@ -209,6 +232,7 @@ enum class FogMode(val title: Int) { OFF(R.string.shell_off), SILENT(R.string.sh
 
 private const val CLASSIC_FOG = "fog_classic"
 private const val OWN_THEME = "mode_profile_"
+private const val GUEST_THEME = "mode_guest"
 private const val CHANNEL_VIEW = "channel_view_2"
 internal val LIVE_VIEWS = listOf("tile", "list", "grid", "poster")
 
@@ -341,13 +365,38 @@ private fun ShellDialog(
 
 /** The theme chooser of «Настройки» on «Кто смотрит?»: the same cards, for the general theme. */
 @Composable
-fun GateThemeDialog(palette: VizoPalette, onDismiss: () -> Unit) {
+fun GateThemeDialog(palette: VizoPalette, signedIn: Boolean, guest: Long, onDismiss: () -> Unit) {
     val modes = LocalShellModes.current
     val first = remember { FocusRequester() }
     ShellDialog(modes, palette, onDismiss, 540, true) {
         VizoText(stringResource(R.string.shell_appearance), palette.text, size = 23, strong = true)
-        ThemeCards(modes, palette, modes.general, { modes.pickFromGate(it); onDismiss() }, first = first)
+        ThemeCards(modes, palette, modes.gateTheme(signedIn, guest), { modes.pickFromGate(it, guest); onDismiss() }, first = first)
         VizoButton(stringResource(R.string.vizo_back), palette, onDismiss, Modifier.fillMaxWidth())
+        LaunchedEffect(Unit) {
+            if (modes.television) {
+                withFrameNanos { }
+                runCatching { first.requestFocus() }
+            }
+        }
+    }
+}
+
+/**
+ * Owner 27.12: entering as the guest with another theme than VIZO — the advice to take VIZO, which is the
+ * easiest to set up. [onContinue] enters either way; Back stays on «Кто смотрит?».
+ */
+@Composable
+fun GuestThemeDialog(palette: VizoPalette, guest: Long, onContinue: () -> Unit, onDismiss: () -> Unit) {
+    val modes = LocalShellModes.current
+    val first = remember { FocusRequester() }
+    // Read once: the button that turns VIZO on must not change the words while the window closes.
+    val current = stringResource(remember { modes.guestTheme(guest) }.shortName)
+    ShellDialog(modes, palette, onDismiss, if (modes.television) 440 else 360, false) {
+        VizoText(stringResource(R.string.guest_theme_title), palette.text, size = 21, strong = true)
+        VizoText(stringResource(R.string.guest_theme_body, current), palette.muted, maxLines = 6)
+        VizoButton(stringResource(R.string.guest_theme_vizo), palette, { modes.useVizoForGuest(guest); onContinue() },
+            Modifier.fillMaxWidth().focusRequester(first), accent = true)
+        VizoButton(stringResource(R.string.guest_theme_keep, current), palette, onContinue, Modifier.fillMaxWidth())
         LaunchedEffect(Unit) {
             if (modes.television) {
                 withFrameNanos { }
