@@ -93,6 +93,7 @@ private fun ThemeCard(mode: ShellMode, palette: VizoPalette, selected: Boolean, 
                     }
                 }
                 drawRoundRect(palette.text.copy(alpha = 0.07f), cornerRadius = CornerRadius(radius))
+                if (selected) drawRoundRect(palette.accent.copy(alpha = 0.12f), cornerRadius = CornerRadius(radius))
                 drawContent()
                 val edge = if (selected) 2.dp.toPx() else 1.dp.toPx()
                 drawRoundRect(if (selected) palette.accent else palette.text.copy(alpha = 0.16f), Offset(edge / 2, edge / 2),
@@ -106,11 +107,10 @@ private fun ThemeCard(mode: ShellMode, palette: VizoPalette, selected: Boolean, 
             }
             .selectable(selected, interaction, null, role = Role.RadioButton, onClick = onClick)
             .padding(9.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Canvas(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(16.dp))) { themeSketch(mode, palette) }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (selected) Box(Modifier.size(8.dp).drawBehind { drawCircle(palette.accent) }.clip(CircleShape))
             VizoText(stringResource(mode.shortName), if (selected) palette.accent else palette.text, size = 14,
                 strong = selected, font = palette.font, maxLines = 1)
@@ -129,14 +129,14 @@ private fun DrawScope.themeSketch(mode: ShellMode, palette: VizoPalette) {
     drawRect(Color(0xFF05090A))
     when (mode) {
         ShellMode.CLASSIC -> {
-            rect(0f, 0f, 14f, 74f, palette.surface, 0f)
-            for (i in 0..4) rect(4f, 8f + i * 9f, 6f, 4f, if (i == 0) palette.accent else soft)
-            rect(22f, 8f, 58f, 8f, strong)
-            rect(22f, 20f, 76f, 3f, soft)
-            rect(22f, 26f, 62f, 3f, soft)
-            rect(22f, 33f, 24f, 8f, palette.accent, 4f)
-            listOf(palette.accent, Color(0xFF7C6CF2), Color(0xFFF59E0B), Color(0xFFE5637A)).forEachIndexed { i, c ->
-                rect(22f + i * 27f, 49f, 23f, 17f, c.copy(alpha = 0.8f), 3f)
+            rect(4f, 9f, 8f, 56f, palette.surface)
+            rect(6f, 22f, 4f, 5f, palette.accent, 1f)
+            rect(20f, 9f, 60f, 7f, strong)
+            rect(20f, 19f, 42f, 6f, soft)
+            rect(20f, 28f, 50f, 3f, soft)
+            rect(20f, 35f, 21f, 7f, palette.accent)
+            listOf(Color(0xFF3B6FD8), Color(0xFF2BB673), Color(0xFF8A4FE0), Color(0xFF2BB673)).forEachIndexed { i, c ->
+                rect(20f + i * 28f, 49f, 25f, 18f, c)
             }
         }
         ShellMode.VIZO -> {
@@ -147,10 +147,11 @@ private fun DrawScope.themeSketch(mode: ShellMode, palette: VizoPalette) {
         }
         ShellMode.MATE -> {
             for (i in 0..5) rect(5f, 8f + i * 10f, 34f, 7f, if (i == 1) Color.White else tile)
-            for (i in 0..3) rect(44f, 12f + i * 13f, 36f, 10f, if (i == 1) palette.accent.copy(alpha = 0.55f) else tile)
-            rect(85f, 8f, 42f, 30f, palette.accent.copy(alpha = 0.3f), 4f)
-            rect(85f, 44f, 36f, 4f, strong)
-            rect(85f, 52f, 28f, 3f, soft)
+            rect(44f, 6f, 26f, 4f, soft)
+            for (i in 0..3) rect(44f, 13f + i * 13f, 26f, 9f, if (i == 1) palette.accent.copy(alpha = 0.75f) else tile)
+            rect(76f, 6f, 51f, 30f, palette.accent.copy(alpha = 0.3f), 4f)
+            rect(76f, 41f, 43f, 4f, strong)
+            rect(76f, 49f, 48f, 3f, soft)
         }
     }
 }
