@@ -46,6 +46,7 @@ class AccountService(
     private val watched: AccountWatched? = null,
     val settingsSync: AccountSettingsSync? = null,
     private val historyDao: tv.own.owntv.core.database.dao.HistoryDao? = null,
+    private val playlistEdits: AccountPlaylistEdits? = null,
 ) {
     val session = store.session
     private val mutex = Mutex()
@@ -293,7 +294,7 @@ class AccountService(
         clearStores()
     }
 
-    private fun clearStores() { store.clear(); favorites.clear(); watched?.clear(); settingsSync?.clear() }
+    private fun clearStores() { store.clear(); favorites.clear(); watched?.clear(); settingsSync?.clear(); playlistEdits?.clear() }
 
     private suspend fun removeLocalAccountData() {
         for (link in store.sourceLinks.values) sourceDao.getById(link.localId)?.let { runCatching { sources.deleteSource(it) } }
@@ -390,12 +391,27 @@ class AccountService(
                 tv.own.owntv.core.PerfJournal.add("account_fav failed: ${it.javaClass.simpleName}")
             }.getOrDefault(0)
             journalSync()
+            runCatching { applyPlaylistEdits(records) }.onFailure { Log.w(TAG, "playlist edits: ${it.message}") }
             runCatching { syncWatched(t, records) }.onFailure { Log.w(TAG, "watched: ${it.message}") }
             runCatching { syncSettings(t, serverProfiles, records) }.onFailure { Log.w(TAG, "settings: ${it.message}") }
             Report(pulled, added, updated, removed, pushed + favPushed, locked).also { Log.i(TAG, "sync $it") }
         } catch (e: AccountApiException) {
             if (e.status == 401 || e.code == "account_blocked") { removeLocalAccountData(); clearStores() }
             throw e
+        }
+    }
+
+    /** Hidden and reordered in the cabinet (п.385, п.386), applied to the profile it was done for. */
+    private suspend fun applyPlaylistEdits(records: Map<String, JSONObject>) {
+        val edits = playlistEdits ?: return
+        val profileLinks = store.profileLinks
+        val sourceLinks = store.sourceLinks
+        for (r in records.values) {
+            if (r.optString("kind") != "playlist_edit") continue
+            val lid = profileLinks[r.optString("profileId")] ?: continue
+            val source = r.optJSONObject("data")?.optString("source")
+            val sourceLid = sourceLinks[source]?.localId ?: continue
+            edits.apply(r, lid, sourceLid)
         }
     }
 
