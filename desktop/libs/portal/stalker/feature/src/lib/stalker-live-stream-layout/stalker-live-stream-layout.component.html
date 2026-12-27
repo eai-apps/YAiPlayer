@@ -157,7 +157,7 @@
                 (showCategories)="livePanels.showCategories()"
                 (visibleChannelsChanged)="overviewVisibleChannels.set($event)"
                 (previewRefreshRequested)="scheduleEpgPreviewRefresh()"
-                (channelActivated)="playChannel($event, true)"
+                (channelActivated)="activateFromOverview($event)"
             />
         } @else {
             <app-portal-empty-state

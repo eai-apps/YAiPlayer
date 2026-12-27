@@ -2,6 +2,10 @@ package app.yaiplayer.navi;
 
 import android.app.UiModeManager;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
+import android.view.InputDevice;
 import android.content.res.Configuration;
 import android.content.pm.PackageManager;
 import android.content.SharedPreferences;
@@ -50,7 +54,24 @@ public class Prefs {
         PackageManager pm = context.getPackageManager();
         return LayoutPolicy.isTvDevice(ui != null && ui.getCurrentModeType() == Configuration.UI_MODE_TYPE_TELEVISION,
             pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK),
-            pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN));
+            pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN))
+            || LayoutPolicy.isTvBox(pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY), hasTouchPanel(),
+                hasBattery(context), context.getResources().getConfiguration().smallestScreenWidthDp);
+    }
+
+    /** The feature flag lies on some boxes: ask for an input device that really is a touch screen. */
+    private static boolean hasTouchPanel() {
+        for (int id : InputDevice.getDeviceIds()) {
+            InputDevice device = InputDevice.getDevice(id);
+            if (device != null && !device.isVirtual()
+                && (device.getSources() & InputDevice.SOURCE_TOUCHSCREEN) == InputDevice.SOURCE_TOUCHSCREEN) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasBattery(Context context) {
+        Intent battery = context.getApplicationContext().registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        return battery == null || battery.getBooleanExtra(BatteryManager.EXTRA_PRESENT, true);
     }
 
     /** Empty selects the bundled local library and clears the server address. */

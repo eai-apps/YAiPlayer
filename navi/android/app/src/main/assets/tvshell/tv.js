@@ -656,6 +656,22 @@
         return true;
     }
 
+    /** OK on a channel opens the programme panel under the picture: the remote stays on the channel. */
+    function stayOnRow(row) {
+        var started = performance.now(), keys = keyPresses;
+        (function watch() {
+            if (keyPresses > keys + 1 || performance.now() - started > 3000 || document.fullscreenElement) return;
+            var now = document.activeElement;
+            var taken = !now || now === document.body || !!(now.closest && now.closest('[class*="epg-timeline"]'));
+            if (taken) {
+                var playing = document.querySelector('.channel-list-item.active');
+                var target = playing ? rowMain(playing) : row;
+                if (target && target.isConnected && isVisible(target)) setFocus(target, { silent: true });
+            }
+            setTimeout(watch, 150);
+        })();
+    }
+
     /** OK on a live category: once its channels render, focus moves into the list. */
     function focusChannelsAfterCategory(catItem) {
         var first0 = document.querySelector('.channel-list-item');
@@ -1247,6 +1263,8 @@
                 return;
             }
             if (active.closest && active.closest('.app-rail')) leaveRail(active);
+            var chosenRow = active.closest && active.closest('.channel-list-item');
+            if (chosenRow && active === rowMain(chosenRow) && !document.fullscreenElement) stayOnRow(active);
             var catItem = active.closest && active.closest('.category-item');
             if (catItem && liveRoute(location.pathname)) {
                 focusChannelsAfterCategory(active);

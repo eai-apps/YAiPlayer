@@ -1189,6 +1189,16 @@ export class StalkerLiveStreamLayoutComponent
         );
     }
 
+    /**
+     * A channel picked in "All channels" takes the list away with it. A remote
+     * then has nothing to return to, so on TV the pick also opens the "all"
+     * category: the same channels stay beside the picture.
+     */
+    activateFromOverview(item: StalkerItvChannel): void {
+        if ('TvShell' in window) this.stalkerStore.setSelectedCategory('*');
+        void this.playChannel(item, true);
+    }
+
     async playChannel(
         item: StalkerItvChannel,
         startPlayback = !this.settingsStore.openStreamOnDoubleClick(),

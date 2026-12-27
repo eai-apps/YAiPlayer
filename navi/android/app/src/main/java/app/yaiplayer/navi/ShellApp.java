@@ -20,6 +20,7 @@ public class ShellApp extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        CrashTrace.install(this);
         ensureServer();
     }
 

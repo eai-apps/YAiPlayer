@@ -9,6 +9,10 @@ public class LayoutPolicyTest {
         check(LayoutPolicy.isTvDevice(true, false, true), true);
         check(LayoutPolicy.isTvDevice(false, true, false), true);
         check(LayoutPolicy.isTvDevice(false, true, true), false);
+        check(LayoutPolicy.isTvBox(false, false, true, 720), true);
+        check(LayoutPolicy.isTvBox(false, true, false, 720), true);
+        check(LayoutPolicy.isTvBox(false, true, true, 720), false);
+        check(LayoutPolicy.isTvBox(true, true, false, 720), false);
         check(LayoutPolicy.useTvLayout("TV", false, 640), false);
         check(LayoutPolicy.useTvLayout("TV", false, 641), true);
         check(LayoutPolicy.useTvLayout("TV", true, 320), true);
