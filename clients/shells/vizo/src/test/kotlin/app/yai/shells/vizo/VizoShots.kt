@@ -109,7 +109,7 @@ class VizoShots {
         compose.waitForIdle()
         compose.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage("${System.getProperty("shots.dir")}/themes-tv-4-settings.png")
         compose.onNode(hasText("Своя тема", substring = true)).performClick()
-        compose.onNode(hasText("VIZO")).performClick()
+        compose.onNode(hasText("VIZO") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog())).performClick()
         compose.runOnIdle {
             assertEquals(ShellMode.VIZO, modes.selected)
             assertEquals(ShellMode.CLASSIC, modes.general) // the profile's own theme leaves the general one alone
