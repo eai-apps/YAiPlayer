@@ -15,6 +15,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -208,6 +209,18 @@ public class MainActivity extends ComponentActivity {
         errorText = findViewById(R.id.error_text);
         Button retry = findViewById(R.id.error_retry);
         Button settings = findViewById(R.id.error_settings);
+        findViewById(R.id.error_webview).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openSystemSettings("android.settings.WEBVIEW_SETTINGS", Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
+            }
+        });
+        findViewById(R.id.error_device).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openSystemSettings(Settings.ACTION_DEVICE_INFO_SETTINGS, Settings.ACTION_SETTINGS);
+            }
+        });
         retry.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -504,7 +517,7 @@ public class MainActivity extends ComponentActivity {
         }
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
             || (!loadedConnection.isEmpty() && !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT))) {
-            showError(getString(loadedConnection.isEmpty() ? R.string.webview_bridge_unavailable : R.string.hosted_webview_upgrade));
+            showOldWebView();
             return;
         }
         activeOrigin = bundledUiOrigin != null ? bundledUiOrigin
@@ -774,6 +787,10 @@ public class MainActivity extends ComponentActivity {
     /** The page never reported itself ready (or cannot be parsed): the error panel with the diagnostics. */
     private void showLoadTimeout() {
         if (pageReady || errorPanel.getVisibility() == View.VISIBLE) return;
+        if (webViewMajor() > 0 && webViewMajor() < MIN_WEBVIEW) {
+            showOldWebView();
+            return;
+        }
         String message = getString(R.string.load_timeout);
         if (lastConsoleError != null) message += "\n" + lastConsoleError;
         showError(message);
@@ -782,10 +799,56 @@ public class MainActivity extends ComponentActivity {
     private void showError(String message) {
         setKeepScreenOn(false);
         splash.setVisibility(View.GONE);
-        errorText.setText(message + "\n\n" + diagnostics());
+        showPanel(getString(R.string.load_error_title), message, false);
+    }
+
+    /** The interface needs this Chromium version or a later one. */
+    private static final int MIN_WEBVIEW = 94;
+
+    /** 0 when the version cannot be read. */
+    private int webViewMajor() {
+        try {
+            android.content.pm.PackageInfo info = WebViewCompat.getCurrentWebViewPackage(this);
+            if (info == null || info.versionName == null) return 0;
+            return Integer.parseInt(info.versionName.split("\\.")[0].trim());
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    /** An old system browser is usually switched in the developer options: show how, not just that it failed. */
+    private void showOldWebView() {
+        setKeepScreenOn(false);
+        splash.setVisibility(View.GONE);
+        showPanel(getString(R.string.old_webview_title), getString(R.string.old_webview_steps), true);
+    }
+
+    private void showPanel(String title, String message, boolean oldWebView) {
+        ((TextView) errorPanel.findViewById(R.id.error_title)).setText(title);
+        errorText.setText(message);
+        ((TextView) errorPanel.findViewById(R.id.error_info)).setText(diagnostics());
+        errorPanel.findViewById(R.id.error_webview).setVisibility(oldWebView ? View.VISIBLE : View.GONE);
+        errorPanel.findViewById(R.id.error_device).setVisibility(oldWebView ? View.VISIBLE : View.GONE);
         errorPanel.setVisibility(View.VISIBLE);
         updatePresentation();
-        errorPanel.findViewById(R.id.error_retry).requestFocus();
+        errorFocus().requestFocus();
+    }
+
+    private View errorFocus() {
+        View webViewButton = errorPanel.findViewById(R.id.error_webview);
+        return webViewButton.getVisibility() == View.VISIBLE ? webViewButton : errorPanel.findViewById(R.id.error_retry);
+    }
+
+    private void openSystemSettings(String action, String fallback) {
+        for (String candidate : new String[] {action, fallback}) {
+            try {
+                startActivity(new Intent(candidate));
+                return;
+            } catch (RuntimeException e) {
+                Log.w(ShellApp.TAG, "no screen for " + candidate);
+            }
+        }
+        toast(getString(R.string.old_webview_manual));
     }
 
     /** Screen width in CSS px at scale 1 (Android dp): 960 on a 1080p Fire TV. */
@@ -836,7 +899,7 @@ public class MainActivity extends ComponentActivity {
         if (customView == null && errorPanel.getVisibility() == View.VISIBLE) {
             // The WebView underneath stays focusable: keys must land on the panel's buttons.
             View focus = getCurrentFocus();
-            if (focus == null || focus == webView) errorPanel.findViewById(R.id.error_retry).requestFocus();
+            if (focus == null || focus == webView) errorFocus().requestFocus();
             return super.dispatchKeyEvent(event);
         }
         switch (code) {

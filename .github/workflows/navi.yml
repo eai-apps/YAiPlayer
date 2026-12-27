@@ -195,8 +195,45 @@ jobs:
             e2e-out/*.txt
             e2e-out/*.json
 
+  # An old TV box: Android 9 with its own old WebView must get instructions, not a bare error.
+  old-webview:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Download the APK
+        uses: actions/download-artifact@v7
+        with:
+          name: navi-emulator-apk
+          path: emulator
+
+      - name: Set up Node
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: desktop/.nvmrc
+
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Run on Android 9
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 28
+          arch: x86_64
+          target: default
+          disable-animations: true
+          script: node navi/dev/android-old-webview.mjs emulator/navi-x86_64.apk e2e-old
+
   release:
-    needs: [build, device]
+    needs: [build, device, old-webview]
     # "[check]" in the commit message: build and test only, publish nothing.
     if: ${{ !contains(github.event.head_commit.message, '[check]') }}
     runs-on: ubuntu-latest

@@ -105,4 +105,9 @@
     <string name="log_title">Problembericht</string>
     <string name="log_hint">Scanne den Code mit einem Telefon im selben WLAN und sende den Text an den Entwickler.</string>
     <string name="log_no_network">Die Box ist nicht im Netz, der Bericht kann nicht übergeben werden.</string>
+    <string name="old_webview_title">Der Browser auf diesem Gerät ist veraltet</string>
+    <string name="old_webview_steps">Aktivieren Sie einen neueren, das dauert 2 Minuten:\n1. Einstellungen → Über das Gerät → 7-mal auf «Build-Nummer» drücken.\n2. Einstellungen → Entwickleroptionen (manchmal unter «Geräteeinstellungen») → «WebView-Implementierung».\n3. Neuere Version wählen und YAiPlayer Navi erneut öffnen.\nGibt es nur eine Version, startet Navi auf diesem Gerät nicht.</string>
+    <string name="old_webview_choose">WebView auswählen</string>
+    <string name="old_webview_device">Über das Gerät (Build-Nummer)</string>
+    <string name="old_webview_manual">Öffnen Sie die Geräteeinstellungen von Hand, wie oben beschrieben.</string>
 </resources>

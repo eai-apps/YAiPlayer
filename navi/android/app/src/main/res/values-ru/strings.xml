@@ -122,4 +122,9 @@
     <string name="log_title">Отчёт об ошибке</string>
     <string name="log_hint">Наведите камеру телефона в той же сети Wi-Fi и отправьте открывшийся текст разработчику.</string>
     <string name="log_no_network">Приставка не в сети, отчёт передать нельзя.</string>
+    <string name="old_webview_title">На этой приставке старый браузер</string>
+    <string name="old_webview_steps">Включите новый, это 2 минуты:\n1. «Настройки» → «Об устройстве» → 7 раз нажмите «Номер сборки».\n2. «Настройки» → «Для разработчиков» (иногда внутри «Настройки устройства») → «Сервис WebView» или «Реализация WebView».\n3. Выберите вариант новее и снова откройте YAiPlayer Navi.\nЕсли вариант только один, Navi на этом устройстве не запустится.</string>
+    <string name="old_webview_choose">Открыть выбор WebView</string>
+    <string name="old_webview_device">Об устройстве (Номер сборки)</string>
+    <string name="old_webview_manual">Откройте настройки устройства вручную, как написано выше.</string>
 </resources>

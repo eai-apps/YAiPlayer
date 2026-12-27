@@ -152,4 +152,9 @@
         <item>16:9</item>
         <item>4:3</item>
     </string-array>
+    <string name="old_webview_title">Le navigateur de cet appareil est trop ancien</string>
+    <string name="old_webview_steps">Activez-en un plus récent, cela prend 2 minutes :\n1. Paramètres → À propos → appuyez 7 fois sur « Numéro de build ».\n2. Paramètres → Options pour les développeurs (parfois dans « Préférences de l’appareil ») → « Implémentation WebView ».\n3. Choisissez la version la plus récente et rouvrez YAiPlayer Navi.\nS’il n’y a qu’une version, Navi ne démarrera pas sur cet appareil.</string>
+    <string name="old_webview_choose">Choisir WebView</string>
+    <string name="old_webview_device">À propos (Numéro de build)</string>
+    <string name="old_webview_manual">Ouvrez les paramètres de l’appareil à la main, comme indiqué ci-dessus.</string>
 </resources>
