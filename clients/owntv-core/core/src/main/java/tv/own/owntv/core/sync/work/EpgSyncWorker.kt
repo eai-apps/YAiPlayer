@@ -47,8 +47,31 @@ class EpgSyncWorker(
         val portal = tv.own.owntv.core.repository.EpgRepository.stalkerSourceIdOf(
             store.getAll().firstOrNull { it.id == inputData.getLong(KEY_SOURCE_ID, Long.MIN_VALUE) }?.url.orEmpty(),
         ) != null
-        return if (portal) tv.own.owntv.core.sync.SyncGate.portalGuide { doWorkGated() }
-        else tv.own.owntv.core.sync.SyncGate.heavy { doWorkGated() }
+        return if (portal) tv.own.owntv.core.sync.SyncGate.portalGuide { doWorkWhileOpen() }
+        else tv.own.owntv.core.sync.SyncGate.heavy { doWorkWhileOpen() }
+    }
+
+    // Owner 27.12 (п.377): only while the playlist that uses the guide is open and the app is on screen.
+    private suspend fun doWorkWhileOpen(): Result {
+        val sourceId = inputData.getLong(KEY_SOURCE_ID, Long.MIN_VALUE)
+        val reason = inputData.getString(KEY_REASON) ?: "unknown"
+        if (sourceId == Long.MIN_VALUE) return Result.failure()
+        val hold = tv.own.owntv.core.sync.GuideHold
+        val koin = org.koin.core.context.GlobalContext.get()
+        val settings = koin.get<tv.own.owntv.core.settings.SettingsRepository>()
+        suspend fun open(): Boolean = runCatching {
+            koin.get<tv.own.owntv.core.sync.AutoRefresh>().stillWanted(tv.own.owntv.core.sync.RefreshJob.Guide(sourceId, 0))
+        }.getOrDefault(true)
+
+        fun keepForLater(what: String): Result {
+            hold.remember(applicationContext, sourceId, reason)
+            tv.own.owntv.core.util.GuideTrace.add("guide: $what, waits until it is open again")
+            return Result.success()
+        }
+        if (!hold.mayStart(hold.isManual(reason), hold.foreground.value, hold.gate.value, open())) return keepForLater("not started")
+        hold.forget(applicationContext, sourceId)
+        return hold.runWhileOpen(settings.activeProfileId, settings.defaultSourceId, { open() }) { doWorkGated() }
+            ?: keepForLater("stopped")
     }
 
     private suspend fun doWorkGated(): Result {
