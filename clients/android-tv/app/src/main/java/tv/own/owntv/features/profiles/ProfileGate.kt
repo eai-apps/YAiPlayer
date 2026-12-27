@@ -42,6 +42,7 @@ import tv.own.owntv.core.database.entity.ProfileEntity
 import tv.own.owntv.ui.components.OwnTVAvatar
 import tv.own.owntv.ui.components.OwnTVIcon
 import tv.own.owntv.ui.stage.StageConfirm
+import tv.own.owntv.ui.stage.stageBackground
 import tv.own.owntv.ui.stage.StagePopup
 import tv.own.owntv.ui.stage.StagePopupOption
 import tv.own.owntv.ui.theme.StageColors
@@ -166,7 +167,10 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
     }
 
     Box(
-        modifier = modifier.fillMaxSize().background(tv.own.owntv.ui.theme.LocalStagePalette.current.page),
+        // Owner 27.12: not black, but the Classic theme's own page — the same wash and soft lights.
+        modifier = modifier.fillMaxSize()
+            .background(if (tv.own.owntv.ui.theme.LocalGlass.current.enabled) androidx.compose.ui.graphics.Color.Transparent else tv.own.owntv.ui.theme.LocalStagePalette.current.page)
+            .stageBackground(tv.own.owntv.ui.theme.stageAccent.accent),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
