@@ -74,7 +74,9 @@
 1	technical	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	$profileSid|$sourceRid
 1	technical	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	%02x
 1	technical	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	SHA-256
-4	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	at
+1	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	account_fav apply source=$sourceLid server=${incoming.size} added=${add.length()} removed=${removed.size}
+1	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	account_fav push source=$sourceLid here=${local.size} kept=${kept.size} agreed=${old?.items?.size ?: 0}
+5	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	at
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	baseRev
 3	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	data
 3	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	ep
@@ -82,6 +84,8 @@
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	fav_
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	favorite
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	fp
+1	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	here=${localItems(profileLid, sourceLid).size}
+2	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	i
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	id
 3	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	items
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	k
@@ -94,7 +98,7 @@
 3	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	season
 3	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	sname
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	source
-2	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	src
+3	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	src
 3	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	srid
 4	json	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	t
 1	technical	core/src/main/java/tv/own/owntv/core/account/AccountFavorites.kt	yai_account_fav_v1
@@ -123,6 +127,8 @@
 2	url	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	PUT
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	Telegram
 8	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	account
+1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	account_fav failed: ${it.javaClass.simpleName}
+1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	account_sync profiles=${store.profileLinks.size} inAccount=${all.count { it.id in linked }}
 3	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	applied
 1	technical	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	auto sync: ${it.message}
 5	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	baseRev
@@ -151,6 +157,7 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	main_profile
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	newPassword
 4	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	ok
+1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	onlyHere=${all.filter { it.id !in linked }.map { it.id }} ids=${all.map { it.id }} keys=${store.dataKey != null}
 4	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	pollToken
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	profile picks: ${it.message}
 11	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	profileId
@@ -569,13 +576,13 @@
 2	protocol	core/src/main/java/tv/own/owntv/core/backup/SettingsTransferServer.kt	text/plain
 5	protocol	core/src/main/java/tv/own/owntv/core/backup/SettingsTransferServer.kt	text/plain; charset=utf-8
 2	protocol	core/src/main/java/tv/own/owntv/core/backup/SettingsTransferServer.kt	token
-9	json	core/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	at
+10	json	core/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	at
 12	json	core/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	ctx
 3	json	core/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	dur
 3	json	core/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	edesc
 1	json	core/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	entries
 6	json	core/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	ep
-12	json	core/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	fav
+13	json	core/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	fav
 12	json	core/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	his
 16	json	core/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	kind
 13	json	core/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	member
@@ -593,7 +600,7 @@
 9	json	core/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	sort
 12	json	core/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	src
 5	json	core/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	srid
-16	json	core/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	t
+17	json	core/src/main/java/tv/own/owntv/core/backup/UserDataResolver.kt	t
 1	json	core/src/main/java/tv/own/owntv/core/backup/UserDataWriter.kt	fav
 4	json	core/src/main/java/tv/own/owntv/core/backup/UserDataWriter.kt	his
 1	json	core/src/main/java/tv/own/owntv/core/backup/UserDataWriter.kt	member
@@ -8297,7 +8304,7 @@
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Export Time : ${dateFmt.format(Date(timestamp))}
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Guide Trace
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	MAC : $REDACTED
-1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Name : ${s.name}
+1	json	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Name : ${s.name} (id ${s.id})
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	No active sources configured.
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	No guide trace recorded.
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	No playback errors recorded.

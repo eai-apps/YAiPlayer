@@ -91,7 +91,7 @@ object DiagnosticLogExporter {
         } else {
             sources.forEachIndexed { idx, s ->
                 appendLine("[Source #${idx + 1}]")
-                appendLine("  Name     : ${s.name}")
+                appendLine("  Name     : ${s.name} (id ${s.id})")
                 appendLine("  Type     : ${s.type}")
                 appendLine("  Address  : $REDACTED")
                 appendLine("  User     : $REDACTED")
