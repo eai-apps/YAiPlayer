@@ -190,7 +190,7 @@ class CatalogSyncWorker(
             }
         }.onFailure { Log.w(TAG, "guide after sync: could not read the new address", it) }
         ids.forEach { id ->
-            epgSyncScheduler.enqueueSync(id, "manual_resync", policy = androidx.work.ExistingWorkPolicy.KEEP)
+            epgSyncScheduler.enqueueSync(id, "catalog_follow", policy = androidx.work.ExistingWorkPolicy.KEEP)
         }
     }
 

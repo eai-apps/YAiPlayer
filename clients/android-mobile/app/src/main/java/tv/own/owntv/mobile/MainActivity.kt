@@ -310,6 +310,7 @@ open class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return
+        tv.own.owntv.core.sync.GuideHold.foreground.value = false
         // Off screen: the automatic refresh queue stops (it drained the battery); onStart picks it up again.
         autoRefresh.onAppBackground(applicationContext)
         // The relock first: it reads what is playing before anything below pauses or drops it.
@@ -363,6 +364,7 @@ open class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        tv.own.owntv.core.sync.GuideHold.foreground.value = true
         // Back in the foreground: interval refreshes only; core throttles a quick in-and-out.
         lifecycleScope.launch { autoRefresh.check(includeStartup = false) }
         // Not before the relock check is done: what it found sealed must not come back first.

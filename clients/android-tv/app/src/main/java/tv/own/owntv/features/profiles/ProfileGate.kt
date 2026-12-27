@@ -149,6 +149,12 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
         }
     }
 
+    // Owner 27.12 (п.377): no profile is open here, so no guide loads.
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        tv.own.owntv.core.sync.GuideHold.gate.value = true
+        onDispose { tv.own.owntv.core.sync.GuideHold.gate.value = false }
+    }
+
     // Owner 27.12: entering as the guest with another theme than VIZO first says that VIZO is the easy one.
     val modes = app.yai.shells.vizo.LocalShellModes.current
     var guestHint by remember { mutableStateOf<(() -> Unit)?>(null) }

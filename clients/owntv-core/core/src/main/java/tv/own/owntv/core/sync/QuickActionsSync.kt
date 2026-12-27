@@ -1,6 +1,7 @@
 // Copyright (C) 2026 YAiPlayer authors. Original code, written for YAiPlayer.
 package tv.own.owntv.core.sync
 
+import kotlinx.coroutines.flow.collectLatest
 import androidx.work.ExistingWorkPolicy
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -103,6 +104,24 @@ class QuickActionsSync(
     ) {
         if (guideOnEnterStarted) return
         guideOnEnterStarted = true
+        // Owner 27.12 (п.377): loads stopped on leaving start again once their playlist is open.
+        appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            kotlinx.coroutines.flow.combine(GuideHold.foreground, GuideHold.gate, activeProfileId, chosenPlaylist) { f, g, p, s ->
+                listOf<Any>(f, g, p, s)
+            }.distinctUntilChanged().collectLatest {
+                if (!GuideHold.foreground.value || GuideHold.gate.value) return@collectLatest
+                kotlinx.coroutines.delay(GUIDE_ON_ENTER_DELAY_MS)
+                runCatching {
+                    val koin = org.koin.core.context.GlobalContext.get()
+                    val context = koin.get<android.content.Context>()
+                    GuideHold.held(context).forEach { (id, reason) ->
+                        if (!koin.get<AutoRefresh>().stillWanted(RefreshJob.Guide(id, 0))) return@forEach
+                        GuideHold.forget(context, id)
+                        epgSyncScheduler.enqueueSync(id, reason, epgDao.countForSources(listOf(id)), ExistingWorkPolicy.KEEP)
+                    }
+                }.onFailure { android.util.Log.w(TAG, "held guides not resumed", it) }
+            }
+        }
         val asked = HashSet<Long>()
         var open: Pair<Long, Long>? = null
         var recheck = false

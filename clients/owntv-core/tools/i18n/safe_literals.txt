@@ -5758,6 +5758,13 @@
 1	json	core/src/main/java/tv/own/owntv/core/sync/ChannelGuideCheck.kt	channel_check
 1	log	core/src/main/java/tv/own/owntv/core/sync/ChannelGuideCheck.kt	guide check failed for ${channel.id}
 1	empty	core/src/main/java/tv/own/owntv/core/sync/EpgActivityTracker.kt	\0
+2	json	core/src/main/java/tv/own/owntv/core/sync/GuideHold.kt	$sourceId|
+1	json	core/src/main/java/tv/own/owntv/core/sync/GuideHold.kt	$sourceId|$reason
+1	json	core/src/main/java/tv/own/owntv/core/sync/GuideHold.kt	add
+1	json	core/src/main/java/tv/own/owntv/core/sync/GuideHold.kt	guide_hold
+1	json	core/src/main/java/tv/own/owntv/core/sync/GuideHold.kt	held
+1	json	core/src/main/java/tv/own/owntv/core/sync/GuideHold.kt	manual
+1	json	core/src/main/java/tv/own/owntv/core/sync/GuideHold.kt	update
 1	technical	core/src/main/java/tv/own/owntv/core/sync/HiddenCategorySync.kt	$sourceId:
 1	log	core/src/main/java/tv/own/owntv/core/sync/ImportFinalizer.kt	ImportFinalizer
 1	log	core/src/main/java/tv/own/owntv/core/sync/ImportFinalizer.kt	Metadata eviction: cache=$cache matches=$matches
@@ -5833,6 +5840,7 @@
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/PortalCeilingStore.kt	owntv_portal_ceiling
 1	log	core/src/main/java/tv/own/owntv/core/sync/QuickActionsSync.kt	QuickActionsSync
 1	log	core/src/main/java/tv/own/owntv/core/sync/QuickActionsSync.kt	guide on enter failed
+1	json	core/src/main/java/tv/own/owntv/core/sync/QuickActionsSync.kt	held guides not resumed
 1	technical	core/src/main/java/tv/own/owntv/core/sync/QuickActionsSync.kt	manual_builtin
 2	technical	core/src/main/java/tv/own/owntv/core/sync/QuickActionsSync.kt	manual_resync
 2	json	core/src/main/java/tv/own/owntv/core/sync/QuickActionsSync.kt	profile_enter
@@ -6138,6 +6146,7 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	afterEpgSourceIds
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	auto refresh waiting for playback to stop sourceId=$sourceId
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	baseItemCount
+1	json	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	catalog_follow
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	completesInitialSync
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	contentTypes=$contentTypes effective=$effective baseItemCount=$baseItemCount forcePrune=$forcePrune
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	forcePrune
@@ -6148,7 +6157,6 @@
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	liveActive
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	liveProcessed
 2	json	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	manual
-1	protocol	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	manual_resync
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	movies
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	movies=${stage.moviesProcessed} series=${stage.seriesProcessed}
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/CatalogSyncWorker.kt	moviesActive
@@ -6191,6 +6199,7 @@
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	baseProgrammes
 1	technical	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	built-in feed ${source.id} not requested yet ($reason): skipped
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	channels
+1	json	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	guide: $what, waits until it is open again
 1	json	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	guide: failed (${tv.own.owntv.core.util.GuideTrace.why(e)})
 1	json	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	guide: in, date written
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	guide: started ($reason)
@@ -6198,12 +6207,14 @@
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	guide: stored $programmes programmes
 1	technical	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	inQueue
 3	technical	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	manual_feed
+1	json	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	not started
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	programmes
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	reason
 1	log	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	series rules not applied after EPG sync: ${it.message}
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	sourceId
 5	json	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	stalker://
-1	technical	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	unknown
+1	json	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	stopped
+2	json	core/src/main/java/tv/own/owntv/core/sync/work/EpgSyncWorker.kt	unknown
 1	technical	core/src/main/java/tv/own/owntv/core/sync/work/RefreshQueueWorker.kt	RefreshQueue
 1	technical	core/src/main/java/tv/own/owntv/core/sync/work/RefreshQueueWorker.kt	auto-refresh-queue
 1	technical	core/src/main/java/tv/own/owntv/core/sync/work/RefreshQueueWorker.kt	bases

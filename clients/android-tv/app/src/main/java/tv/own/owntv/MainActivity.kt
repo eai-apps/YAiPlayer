@@ -147,6 +147,11 @@ open class MainActivity : ComponentActivity() {
         // engines free it.
         if (!isChangingConfigurations) { shellViewModel.relockCategories(); engines.onAppBackgrounded() }
         handOff.onActivityStopped()
+        // Owner 27.12 (п.377): off screen nothing loads by itself.
+        if (!isChangingConfigurations) {
+            tv.own.owntv.core.sync.GuideHold.foreground.value = false
+            org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.sync.AutoRefresh>().onAppBackground(applicationContext)
+        }
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
@@ -162,6 +167,7 @@ open class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        tv.own.owntv.core.sync.GuideHold.foreground.value = true
         // Paired with onStop: bring back what was freed while backgrounded (notably the TV screensaver, which
         // kicks in during a long pause) — a VOD restored paused at its position, and a live channel re-tuned
         // to the live edge — so Play resumes instead of sitting on a dead/empty stream. No-op on fresh launch.

@@ -193,6 +193,7 @@ class AutoRefresh(
         if (job is RefreshJob.Catalog) return active.any { it.id == job.id }
         val feed = epgSourceStore.getAll().firstOrNull { it.id == job.id } ?: return false
         if (feed.builtin) return active.isNotEmpty()
+        tv.own.owntv.core.repository.EpgRepository.stalkerSourceIdOf(feed.url)?.let { portal -> return active.any { it.id == portal } }
         val epgRepository = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.repository.EpgRepository>()
         val key = RefreshQueuePlanner.key(feed.url)
         fun uses(s: tv.own.owntv.core.database.entity.SourceEntity) = epgRepository.guideUrls(s).any { RefreshQueuePlanner.key(it) == key }
@@ -207,12 +208,10 @@ class AutoRefresh(
     }
 
     /**
-     * The app left the screen. On a phone ([tv.own.owntv.core.CoreBuildInfo.batteryPowered]) the automatic
-     * queue stops here — downloading guides with the screen off drained a phone to empty (owner, 11.11) —
-     * and [check] on the next return starts it again for what is still due. Manual refreshes are not touched.
+     * The app left the screen: the automatic queue stops here (owner 11.11 for the phone, 27.12 for the TV too,
+     * п.377), and [check] on the next return starts it again for what is still due.
      */
     fun onAppBackground(context: android.content.Context) {
-        if (!tv.own.owntv.core.CoreBuildInfo.batteryPowered) return
         val tracker = org.koin.core.context.GlobalContext.get().get<RefreshQueueTracker>()
         if (tv.own.owntv.core.sync.work.RefreshQueueScheduler.pause(context, tracker)) {
             pausedForBackground = true
