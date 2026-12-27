@@ -38,7 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
-private val ShellMode.shortName: Int get() = when (this) {
+internal val ShellMode.shortName: Int get() = when (this) {
     ShellMode.CLASSIC -> R.string.theme_card_classic
     ShellMode.VIZO -> R.string.theme_card_vizo
     ShellMode.MATE -> R.string.theme_card_mate

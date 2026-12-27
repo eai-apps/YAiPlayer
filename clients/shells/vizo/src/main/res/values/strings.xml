@@ -107,4 +107,8 @@
     <string name="shell_own_theme">Own theme for this profile: %1$s</string>
     <string name="theme_card_vizo" translatable="false">VIZO</string>
     <string name="theme_card_mate" translatable="false">Mate</string>
+    <string name="guest_theme_title">Guest mode</string>
+    <string name="guest_theme_body">VIZO is recommended for an easy setup. Selected now: %1$s.</string>
+    <string name="guest_theme_vizo">Turn on VIZO and continue</string>
+    <string name="guest_theme_keep">Continue with %1$s</string>
 </resources>

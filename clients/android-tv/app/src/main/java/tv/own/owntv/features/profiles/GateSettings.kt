@@ -55,6 +55,7 @@ private enum class GateItem { THEME, PROFILE_THEMES, PROFILE_THEME, FOG, LIGHT, 
 @Composable
 internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?, guestId: Long, onBack: () -> Unit) {
     val modes = LocalShellModes.current
+    val signedIn = tv.own.owntv.core.account.AccountConfig.ENABLED && accountSignedIn()
     val settings: SettingsRepository = koinInject()
     val shellVm: ShellViewModel = koinViewModel()
     val quick: tv.own.owntv.core.sync.QuickActionsSync = koinInject()
@@ -101,7 +102,7 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
     val groups = listOf(
         VizoSettingGroup(stringResource(CoreR.string.gate_group_look), listOfNotNull(
             // The accent: this is the line people come here for (п.294).
-            row(GateItem.THEME, VizoIcon.PALETTE, stringResource(VizoR.string.shell_appearance), stringResource(modes.general.title), stringResource(CoreR.string.gate_about_theme), selected = true),
+            row(GateItem.THEME, VizoIcon.PALETTE, stringResource(VizoR.string.shell_appearance), stringResource(modes.gateTheme(signedIn, guestId).title), stringResource(CoreR.string.gate_about_theme), selected = true),
             row(GateItem.PROFILE_THEMES, VizoIcon.USER, stringResource(CoreR.string.gate_theme_profiles),
                 profiles.count { it.id in modes.ownThemes }.takeIf { it > 0 }?.let { stringResource(CoreR.string.gate_theme_own_count, it) }, stringResource(CoreR.string.gate_about_profile_themes)),
             row(GateItem.FOG, VizoIcon.FOG, stringResource(CoreR.string.gate_fog), stringResource(modes.fogLabel), stringResource(CoreR.string.gate_about_fog)),
@@ -143,12 +144,12 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
     val themes = ShellMode.entries.filter { it in modes.available }.map { it to stringResource(it.title) }
     when (open) {
         null -> Unit
-        GateItem.THEME -> app.yai.shells.vizo.GateThemeDialog(tv.own.owntv.features.shell.tvVizoPalette(), close)
+        GateItem.THEME -> app.yai.shells.vizo.GateThemeDialog(tv.own.owntv.features.shell.tvVizoPalette(), signedIn, guestId, close)
         GateItem.PROFILE_THEMES -> ProfileList(stringResource(CoreR.string.gate_theme_profiles), stringResource(CoreR.string.gate_theme_profiles_hint), profiles, target, close,
             value = { stringResource(modes.themeOf(it.id, it.id == guestId).title) }) { target = it; open = GateItem.PROFILE_THEME }
         GateItem.PROFILE_THEME -> target?.let { p ->
             // The guest's default is VIZO, not the general theme (п.303).
-            val general = if (p.id == guestId) stringResource(CoreR.string.gate_theme_default, stringResource(ShellMode.VIZO.title))
+            val general = if (p.id == guestId) stringResource(CoreR.string.gate_theme_default, stringResource(modes.guestDefault.title))
                 else stringResource(CoreR.string.gate_theme_as_general, stringResource(modes.general.title))
             PickerDialog(
                 title = p.name, options = listOf("" to general) + themes.map { it.first.name to it.second }, selected = modes.ownThemes[p.id]?.name.orEmpty(),

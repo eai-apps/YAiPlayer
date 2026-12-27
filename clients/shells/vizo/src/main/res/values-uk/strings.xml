@@ -99,4 +99,8 @@
     <string name="vizo_new_code">Новий код</string>
     <string name="theme_card_classic">Класика</string>
     <string name="shell_own_theme">Власна тема для цього профілю: %1$s</string>
+    <string name="guest_theme_title">Режим «Гість»</string>
+    <string name="guest_theme_body">Для легкого налаштування радимо тему VIZO. Зараз вибрана: %1$s.</string>
+    <string name="guest_theme_vizo">Увімкнути VIZO і продовжити</string>
+    <string name="guest_theme_keep">Продовжити з темою %1$s</string>
 </resources>

@@ -87,24 +87,26 @@ class VizoShots {
 
     // Owner 27.12: the theme cards of «Кто смотрит?» — every theme there and back, by remote and by touch.
     @Composable private fun Cards() = Box(Modifier.fillMaxSize().background(SHOT_PALETTE.background), contentAlignment = androidx.compose.ui.Alignment.Center) {
-        ThemeCards(modes, SHOT_PALETTE, modes.general, modes::pickFromGate, first = cardFocus)
+        ThemeCards(modes, SHOT_PALETTE, modes.gateTheme(false, -1L), { modes.pickFromGate(it, -1L) }, first = cardFocus)
     }
     private val cardFocus = FocusRequester()
 
     @Test fun tvThemeCards() {
         show { Cards() }
         compose.runOnIdle { cardFocus.requestFocus() }
-        shot("themes-tv-1-classic")
+        // Nothing picked yet: the guest's VIZO is the card marked, whatever the general theme.
+        assertEquals(ShellMode.VIZO, modes.gateTheme(false, -1L))
+        shot("themes-tv-1-default")
         press(Key.DirectionRight)
-        shot("themes-tv-2-cursor-vizo")
+        shot("themes-tv-2-cursor-mate")
         press(Key.DirectionCenter)
-        assertEquals(ShellMode.VIZO, modes.general)
-        press(Key.DirectionRight, Key.DirectionCenter)
         assertEquals(ShellMode.MATE, modes.general)
+        assertEquals(ShellMode.MATE, modes.guestTheme(-1L))
         shot("themes-tv-3-mate")
         press(Key.DirectionLeft, Key.DirectionLeft)
         press(Key.DirectionCenter)
         assertEquals(ShellMode.CLASSIC, modes.general)
+        assertEquals(ShellMode.CLASSIC, modes.guestTheme(-1L))
         compose.runOnIdle { modes.enterProfile(7); modes.openAppearance() }
         compose.waitForIdle()
         compose.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage("${System.getProperty("shots.dir")}/themes-tv-4-settings.png")
@@ -114,6 +116,25 @@ class VizoShots {
             assertEquals(ShellMode.VIZO, modes.selected)
             assertEquals(ShellMode.CLASSIC, modes.general) // the profile's own theme leaves the general one alone
             modes.pickForProfile(7, null)
+        }
+    }
+
+    @Test fun tvGuestHint() {
+        var entered = 0
+        show {
+            androidx.compose.runtime.remember { modes.pickFromGate(ShellMode.MATE, -1L) }
+            GuestThemeDialog(SHOT_PALETTE, -1L, onContinue = { entered++ }, onDismiss = {})
+        }
+        compose.waitForIdle()
+        compose.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage("${System.getProperty("shots.dir")}/themes-tv-5-guest.png")
+        compose.onNode(hasText("Продолжить с темой", substring = true)).performClick()
+        compose.runOnIdle { assertEquals(ShellMode.MATE, modes.guestTheme(-1L)) }
+        compose.onNode(hasText("Включить VIZO и продолжить")).performClick()
+        compose.runOnIdle {
+            assertEquals(2, entered)
+            assertEquals(ShellMode.VIZO, modes.guestTheme(-1L))
+            assertEquals(ShellMode.VIZO, modes.themeOf(5, guest = true))
+            assertEquals(ShellMode.MATE, modes.general) // the advice is for the guest alone
         }
     }
 
