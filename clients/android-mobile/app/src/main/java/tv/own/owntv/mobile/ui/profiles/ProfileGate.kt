@@ -186,7 +186,7 @@ fun ProfileGate(
             style = stageText(12.5f, 500),
             color = palette.muted,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 4.dp, bottom = 82.dp),
+            modifier = Modifier.padding(top = 4.dp, bottom = 48.dp),
         )
         // The guest ("no registration, no profile") is a tile of its own until its profile exists.
         val guestMissing = visibleProfiles.none { it.id == guestId }
@@ -267,6 +267,11 @@ fun ProfileGate(
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
+        // Owner 27.12: the themes as cards under the profiles.
+        val modes = app.yai.shells.vizo.LocalShellModes.current
+        Text(stringResource(app.yai.shells.vizo.R.string.shell_appearance), style = stageText(15f, 700), color = palette.muted,
+            modifier = Modifier.padding(top = 6.dp, bottom = 6.dp))
+        app.yai.shells.vizo.ThemeCards(modes, tv.own.owntv.mobile.ui.nav.mobileVizoPalette(), modes.general, modes::pickFromGate)
     }
 
     menuFor?.let { p ->

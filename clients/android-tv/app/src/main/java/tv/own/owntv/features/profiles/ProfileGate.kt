@@ -42,6 +42,7 @@ import tv.own.owntv.core.database.entity.ProfileEntity
 import tv.own.owntv.ui.components.OwnTVAvatar
 import tv.own.owntv.ui.components.OwnTVIcon
 import tv.own.owntv.ui.stage.StageConfirm
+import tv.own.owntv.ui.stage.stageBackground
 import tv.own.owntv.ui.stage.StagePopup
 import tv.own.owntv.ui.stage.StagePopupOption
 import tv.own.owntv.ui.theme.StageColors
@@ -166,12 +167,15 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
     }
 
     Box(
-        modifier = modifier.fillMaxSize().background(tv.own.owntv.ui.theme.LocalStagePalette.current.page),
+        // Owner 27.12: not black, but the Classic theme's own page — the same wash and soft lights.
+        modifier = modifier.fillMaxSize()
+            .background(if (tv.own.owntv.ui.theme.LocalGlass.current.enabled) androidx.compose.ui.graphics.Color.Transparent else tv.own.owntv.ui.theme.LocalStagePalette.current.page)
+            .stageBackground(tv.own.owntv.ui.theme.stageAccent.accent),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             tv.own.owntv.ui.components.BrandLockup(markSize = 48)
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
             Text(
                 if (guestGroupOpen) guestName else stringResource(R.string.profiles_gate_title),
                 style = tv.own.owntv.ui.theme.stageText(54, 700), color = StageColors.Text,
@@ -182,7 +186,7 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                 stringResource(tv.own.owntv.core.R.string.profiles_gate_menu_hint),
                 style = tv.own.owntv.ui.theme.stageText(22, 500), color = StageColors.Muted,
             )
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(18.dp))
             if (guestGroupOpen) {
                 // Guest's own tile first, then the profiles made on this device; Back returns to «Кто смотрит?».
                 LazyRow(
@@ -272,6 +276,12 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                     }
                 }
             }
+            // Owner 27.12: the themes as cards under the profiles.
+            Spacer(Modifier.height(14.dp))
+            val modes = app.yai.shells.vizo.LocalShellModes.current
+            val themePalette = tv.own.owntv.features.shell.tvVizoPalette()
+            Text(stringResource(app.yai.shells.vizo.R.string.shell_appearance), style = tv.own.owntv.ui.theme.stageText(26, 600), color = StageColors.Muted)
+            app.yai.shells.vizo.ThemeCards(modes, themePalette, modes.general, modes::pickFromGate, Modifier.focusGroup())
         }
         GateVersionCorner(Modifier.align(Alignment.TopEnd).padding(top = 36.mpx, end = 48.mpx))
         GatePhoneQr(Modifier.align(Alignment.BottomStart).padding(start = 48.mpx, bottom = 36.mpx))
@@ -280,7 +290,7 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
             androidx.compose.foundation.Image(
                 painter = androidx.compose.ui.res.painterResource(tv.own.owntv.core.R.drawable.yai_beta_badge),
                 contentDescription = null,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 36.mpx).size(260.mpx),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.mpx, bottom = 36.mpx).size(200.mpx),
             )
         }
     }

@@ -85,6 +85,51 @@ class VizoShots {
         onAppearance = { opened += "appearance" }, onCategory = { opened += it }, onAction = { opened += it }, onAddSource = { opened += it },
     )
 
+    // Owner 27.12: the theme cards of «Кто смотрит?» — every theme there and back, by remote and by touch.
+    @Composable private fun Cards() = Box(Modifier.fillMaxSize().background(SHOT_PALETTE.background), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        ThemeCards(modes, SHOT_PALETTE, modes.general, modes::pickFromGate, first = cardFocus)
+    }
+    private val cardFocus = FocusRequester()
+
+    @Test fun tvThemeCards() {
+        show { Cards() }
+        compose.runOnIdle { cardFocus.requestFocus() }
+        shot("themes-tv-1-classic")
+        press(Key.DirectionRight)
+        shot("themes-tv-2-cursor-vizo")
+        press(Key.DirectionCenter)
+        assertEquals(ShellMode.VIZO, modes.general)
+        press(Key.DirectionRight, Key.DirectionCenter)
+        assertEquals(ShellMode.MATE, modes.general)
+        shot("themes-tv-3-mate")
+        press(Key.DirectionLeft, Key.DirectionLeft)
+        press(Key.DirectionCenter)
+        assertEquals(ShellMode.CLASSIC, modes.general)
+        compose.runOnIdle { modes.enterProfile(7); modes.openAppearance() }
+        compose.waitForIdle()
+        compose.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage("${System.getProperty("shots.dir")}/themes-tv-4-settings.png")
+        compose.onNode(hasText("Своя тема", substring = true)).performClick()
+        compose.onNode(hasText("VIZO") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isDialog())).performClick()
+        compose.runOnIdle {
+            assertEquals(ShellMode.VIZO, modes.selected)
+            assertEquals(ShellMode.CLASSIC, modes.general) // the profile's own theme leaves the general one alone
+            modes.pickForProfile(7, null)
+        }
+    }
+
+    @Test @Config(qualifiers = "ru-w320dp-h640dp-port-xhdpi") fun phoneThemeCards() {
+        show(television = false) { Cards() }
+        shot("themes-phone-1-classic")
+        compose.onNode(hasText("VIZO")).performClick()
+        assertEquals(ShellMode.VIZO, modes.general)
+        shot("themes-phone-2-vizo")
+        compose.onNode(hasText("Классика")).performClick()
+        assertEquals(ShellMode.CLASSIC, modes.general)
+        compose.runOnIdle { modes.openAppearance() }
+        compose.waitForIdle()
+        compose.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage("${System.getProperty("shots.dir")}/themes-phone-3-settings.png")
+    }
+
     @Test fun tvHome() {
         show { Home(true) }
         // The cursor starts on the first tile, not on a header button; OK opens that category.
