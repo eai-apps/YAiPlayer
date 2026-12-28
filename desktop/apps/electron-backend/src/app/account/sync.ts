@@ -131,6 +131,11 @@ export async function runSync(
         cursor = 0;
         state.favoriteProfileBySource = {};
     }
+    if (state.profilePicks === undefined) {
+        // Choices made before this version were skipped: read them all once.
+        if (state.sourceLinks.length > 0) cursor = 0;
+        state.profilePicks = {};
+    }
     let more = true;
     while (more) {
         const page = await api.getSync(token, cursor);
@@ -144,6 +149,18 @@ export async function runSync(
         `pull cursor ${state.cursor}->${cursor}: ${pulled.length} records ` +
             `(${countKinds(pulled)}), ${pulledProfiles.length} profiles`
     );
+
+    // The source of each sub-profile, chosen on the site or a device.
+    for (const record of pulled.filter((item) => (item.kind as string) === 'profile_sources')) {
+        if (record.deleted) {
+            delete state.profilePicks[record.profileId];
+            continue;
+        }
+        const chosen = (record.data as { sources?: unknown } | null)?.sources;
+        state.profilePicks[record.profileId] = Array.isArray(chosen)
+            ? chosen.filter((id): id is string => typeof id === 'string')
+            : [];
+    }
 
     const profileByServer = new Map(state.profileLinks.map((link) => [link.serverId, link]));
     const profileByLocal = new Map(state.profileLinks.map((link) => [link.localId, link]));

@@ -1740,7 +1740,13 @@ export interface YaiAccountResult {
     storage?: 'safe' | 'memory';
     ops?: unknown[];
     pendingCursor?: number;
-    profiles?: { id: string; name: string; isMain: boolean; shareSources?: boolean }[];
+    profiles?: {
+        id: string;
+        name: string;
+        isMain: boolean;
+        shareSources?: boolean;
+        sharedSources?: string[];
+    }[];
     activeProfileId?: string;
     sourceProfiles?: Record<string, string>;
     lastSync?: {

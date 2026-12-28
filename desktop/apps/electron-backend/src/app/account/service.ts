@@ -8,6 +8,7 @@ export interface AccountProfileView {
     name: string;
     isMain: boolean;
     shareSources: boolean;
+    sharedSources?: string[];
 }
 
 export interface AccountStatus {
@@ -78,6 +79,12 @@ export class AccountService {
                 name: link.name,
                 isMain: link.isMain,
                 shareSources: !link.isMain && !!link.shareSources,
+                sharedSources:
+                    !link.isMain && data.profilePicks?.[link.serverId]
+                        ? data.sourceLinks
+                              .filter((s) => data.profilePicks?.[link.serverId]?.includes(s.recordId))
+                              .map((s) => s.localId)
+                        : undefined,
             }));
         const sourceProfiles: Record<string, string> = {};
         for (const link of data.sourceLinks) {

@@ -113,6 +113,8 @@ export interface SessionData {
     sourceLinks: SourceLink[];
     favoriteStates: FavoriteState[];
     profileLinks: ProfileLink[];
+    /** Per sub-profile: the source records chosen for it (SYNC_API §16). Absent profile = no choice. */
+    profilePicks?: Record<string, string[]>;
     /** Account profile whose sources this computer shows. Main when unset. */
     activeProfileId?: string;
     /** Records handed to the app for creation, waiting for its local id (ack). */

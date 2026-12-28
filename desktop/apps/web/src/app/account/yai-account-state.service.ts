@@ -8,6 +8,8 @@ export interface YaiProfile {
     name: string;
     isMain: boolean;
     shareSources?: boolean;
+    /** The sources chosen for this sub-profile; replaces shareSources. */
+    sharedSources?: string[];
 }
 
 export type YaiAccountStatus = YaiAccountResult;
@@ -44,7 +46,10 @@ export class YaiAccountState {
                 ? {
                       activeProfileId: active.id,
                       sharedProfileId:
-                          !active.isMain && active.shareSources ? main?.id : undefined,
+                          !active.isMain && active.shareSources && !active.sharedSources
+                              ? main?.id
+                              : undefined,
+                      sharedSources: active.sharedSources,
                       sourceProfiles: status.sourceProfiles ?? {},
                   }
                 : null;
