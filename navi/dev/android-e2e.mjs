@@ -63,6 +63,10 @@ async function explain() {
         top: () => sh('dumpsys window | grep -E "mCurrentFocus|mFocusedApp"').trim(),
         requests: () => asks.slice(-16).join('\n'),
         page: () => Promise.race([page(`location.pathname + ' | ' + (document.querySelector('.native-stage')?.innerText.replace(/\\n/g, ' ') ?? 'no stage') + ' | focus ' + (document.activeElement?.innerText ?? '').slice(0, 60).replace(/\\n/g, ' ')`), wait(4000)]),
+        // The run's files cannot be fetched from every place the log is read: the page goes into the log.
+        text: () => Promise.race([page(`document.body.innerText.replace(/\\n+/g, ' | ').slice(0, 900)`), wait(4000)]),
+        controls: () => Promise.race([page(`[...document.querySelectorAll('button,a,[role=button]')].map((n) => (n.getBoundingClientRect().width > 0 ? '' : '(hidden) ') + (n.getAttribute('aria-label') || n.innerText.replace(/\\n+/g, ' ')).trim().slice(0, 50)).join(' ; ').slice(0, 1500)`), wait(4000)]),
+        picture: () => { shotToLog('why'); return 'SHOT why'; },
         died: () => sh(`logcat -d -v time | grep -E "Killing|has died|lowmemorykiller|Fatal signal|FATAL|Force stopping" | grep -E "${PKG}|webview" | tail -12`),
         mpv: () => sh('logcat -d -v brief | grep -iE "mpv|AndroidRuntime|libav" | grep -vE "ActivityTaskManager|WindowManager|CoreBackPreview|InputManager|Pixel formats|vf:v" | tail -45'),
         log: () => sh(`logcat -d -v brief --pid=$(pidof ${PKG}) | grep -vE "chromium|cr_|OpenGLRenderer|EGL_emulation|gralloc|MediaCodec|CCodec|Codec2|BufferPool|AudioTrack|PipelineWatcher|SurfaceUtils|ReflectedParam|C2Store|DMABUF|ColorUtils|TrafficStats" | tail -25`),
