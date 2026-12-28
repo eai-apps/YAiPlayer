@@ -47,6 +47,15 @@ export async function pollPairing(p: Pairing): Promise<string> {
   return "ok";
 }
 
+/** Which sources each sub-profile was given (SYNC_API §16). */
+export function readPicks(records: any[]): { [profileId: string]: string[] } {
+  var picks: { [profileId: string]: string[] } = {};
+  records.forEach(function (r: any) {
+    if (r && r.kind === "profile_sources" && !r.deleted) picks[r.profileId] = (r.data && r.data.sources) || [];
+  });
+  return picks;
+}
+
 export async function readRecords(records: any[], dataKey: string | null, old: Source[]): Promise<{ sources: Source[]; favs: Fav[] }> {
   var dk = dataKey ? unb64u(dataKey) : null;
   var sources: Source[] = [];
@@ -96,6 +105,7 @@ export async function sync(): Promise<void> {
   if (!S.profiles.some(function (p) { return p.id === S.profileId; })) S.profileId = S.profiles.length === 1 ? S.profiles[0].id : null;
   S.sources = got.sources;
   S.favs = S.favs.filter(function (f) { return !f.cloud; }).concat(got.favs);
+  S.picks = readPicks(records);
   save();
 }
 

@@ -29,6 +29,8 @@ export interface State {
   dataKey: string | null;
   profiles: Profile[];
   profileId: string | null;
+  /** Per sub-profile: the source records chosen for it. */
+  picks?: { [profileId: string]: string[] };
   sources: Source[];
   sourceId: string | null;
   favs: Fav[];
@@ -41,7 +43,7 @@ var KEY = "yai.msx2";
 
 export function defaults(): State {
   return {
-    token: null, login: null, dataKey: null, profiles: [], profileId: null, sources: [], sourceId: null, favs: [], recent: [],
+    token: null, login: null, dataKey: null, profiles: [], profileId: null, picks: {}, sources: [], sourceId: null, favs: [], recent: [],
     settings: { lang: "ru", player: "auto", external: "", buffer: 20, subSize: 100, tzShift: 0, liveFormat: "auto", aspect: "contain", effects: "auto", scale: 100, guideBack: 3, guideAhead: 7 },
     welcomed: false
   };
@@ -81,7 +83,12 @@ export function mySources(): Source[] {
   S.profiles.forEach(function (p) { if (p.id === S.profileId) me = p; if (p.isMain) main = p.id; });
   return S.sources.filter(function (s) {
     if (!s.cloud || !me) return true;
-    return s.profileId === (me as Profile).id || ((me as Profile).shareSources && s.profileId === main);
+    var mine = me as Profile;
+    var pick = !mine.isMain && S.picks ? S.picks[mine.id] : undefined;
+    if (s.profileId === mine.id) return true;
+    // A chosen source replaces the old «shows the main profile's playlists».
+    if (pick) return pick.indexOf(s.id) >= 0;
+    return mine.shareSources && s.profileId === main;
   });
 }
 
