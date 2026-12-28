@@ -34,6 +34,10 @@ export class AppWorkspaceShellActionsService implements WorkspaceShellActions {
                     // breakpoints inside the large preset.
                     ...dialogSize('lg'),
                     data: type ? { type } : {},
+                    // The Navi shell shows the source form first and the account below it.
+                    ...('TvShell' in window && {
+                        autoFocus: '.apd-method-grid button',
+                    }),
                     injector: Injector.create({
                         parent: this.injector,
                         providers: [

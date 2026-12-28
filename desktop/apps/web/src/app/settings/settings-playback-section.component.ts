@@ -19,7 +19,13 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
-import { getAndroidSettingsControls } from '@iptvnator/services';
+import {
+    SHELL_PLAYER_ENGINES,
+    getAndroidSettingsControls,
+    setShellPlayerEngine,
+    shellPlayerEngine,
+    type ShellPlayerEngine,
+} from '@iptvnator/services';
 import { PlayerPictureStore } from '@iptvnator/services/player-picture';
 import {
     StreamFormat,
@@ -58,6 +64,15 @@ import { merge } from 'rxjs';
 })
 export class SettingsPlaybackSectionComponent {
     protected readonly androidSettingsControls = getAndroidSettingsControls();
+    /** Players of the Android shell; empty elsewhere. */
+    protected readonly shellEngines =
+        'TvShell' in window ? SHELL_PLAYER_ENGINES : [];
+    protected readonly shellEngine = signal(shellPlayerEngine());
+
+    protected chooseShellEngine(engine: ShellPlayerEngine): void {
+        this.shellEngine.set(engine);
+        setShellPlayerEngine(engine);
+    }
     /** App-wide picture adjustments; changed in the player, reset here. */
     protected readonly picture = inject(PlayerPictureStore);
     protected readonly pictureChanged = computed(

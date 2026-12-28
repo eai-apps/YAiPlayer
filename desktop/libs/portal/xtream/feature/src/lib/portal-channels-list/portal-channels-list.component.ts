@@ -71,6 +71,7 @@ import {
     EpgSourceSettingsService,
     RuntimeCapabilitiesService,
     SettingsStore,
+    yaiEpgBridge,
 } from '@iptvnator/services';
 import {
     epgProgramProgressPercent,
@@ -974,15 +975,7 @@ export class PortalChannelsListComponent implements OnDestroy {
         if (!this.supportsEpgMapping) {
             return null;
         }
-        const bridge = (
-            window as unknown as {
-                electron?: {
-                    getEpgMapping?: (
-                        key: string
-                    ) => Promise<{ epgChannelId?: string } | null>;
-                };
-            }
-        ).electron;
+        const bridge = yaiEpgBridge();
         try {
             const mapping = await bridge?.getEpgMapping?.(channelKey);
             return mapping?.epgChannelId?.trim() || null;

@@ -1,0 +1,86 @@
+<nav class="radio__menu" [attr.aria-label]="'WORKSPACE.SHELL.RADIO' | translate">
+    <h2 class="radio__brand">YAiPlay Radio</h2>
+    <button type="button" class="radio__item" [class.is-active]="section() === 'top'" [attr.aria-current]="section() === 'top' ? 'page' : null" (click)="open('top')">
+        <mat-icon aria-hidden="true">trending_up</mat-icon>{{ 'NAVI.RADIO_TOP' | translate }}
+    </button>
+    <button type="button" class="radio__item" [class.is-active]="section() === 'favorites'" [attr.aria-current]="section() === 'favorites' ? 'page' : null" (click)="open('favorites')">
+        <mat-icon aria-hidden="true">favorite</mat-icon>{{ 'NAVI.RADIO_FAVORITES' | translate }}
+        <span class="radio__count">{{ radio.favorites().length }}</span>
+    </button>
+    @if (collections().length) {
+        <h3>{{ 'NAVI.RADIO_SETS' | translate }}</h3>
+        @for (set of collections(); track set.id) {
+            <button type="button" class="radio__item" [class.is-active]="section() === 'set:' + set.id" (click)="open('set:' + set.id)">{{ set.name }}</button>
+        }
+    }
+    <h3>{{ 'NAVI.RADIO_GENRES' | translate }}</h3>
+    @for (genre of genres; track genre[0]) {
+        <button type="button" class="radio__item" [class.is-active]="section() === 'tag:' + genre[1]" (click)="open('tag:' + genre[1])">{{ 'NAVI.RADIO_' + genre[0] | translate }}</button>
+    }
+    <h3>{{ 'NAVI.RADIO_COUNTRIES' | translate }}</h3>
+    @for (land of countries; track land.code) {
+        <button type="button" class="radio__item" [class.is-active]="section() === 'land:' + land.code" (click)="open('land:' + land.code)">{{ land.name }}</button>
+    }
+</nav>
+
+<section class="radio__main">
+    <form class="radio__search" (submit)="$event.preventDefault(); search(field)">
+        <mat-icon aria-hidden="true">search</mat-icon>
+        <input #field type="search" enterkeyhint="search" [placeholder]="'NAVI.RADIO_SEARCH' | translate" [attr.aria-label]="'NAVI.RADIO_SEARCH' | translate" />
+        <button type="submit" class="radio__go">{{ 'NAVI.RADIO_FIND' | translate }}</button>
+    </form>
+
+    <div class="radio__list">
+        @if (busy()) {
+            <p class="radio__note" role="status">{{ 'NAVI.RADIO_LOADING' | translate }}</p>
+        } @else if (broken()) {
+            <p class="radio__note" role="status">{{ 'NAVI.RADIO_BROKEN' | translate }}</p>
+            <button type="button" class="radio__go" (click)="retry()">{{ 'NAVI.RETRY' | translate }}</button>
+        } @else if (!stations().length) {
+            <p class="radio__note">{{ (section() === 'favorites' ? 'NAVI.RADIO_NO_FAVORITES' : 'NAVI.RADIO_NOTHING') | translate }}</p>
+        }
+        @for (station of stations(); track station.id) {
+            <button type="button" class="radio__station" [class.is-on]="radio.station()?.id === station.id" (click)="radio.play(station, stations())">
+                <span class="radio__picture" aria-hidden="true">
+                    @if (station.picture && !dead().has(station.id)) {
+                        <img [src]="station.picture" alt="" loading="lazy" decoding="async" (error)="pictureFailed(station)" />
+                    } @else {
+                        <mat-icon>radio</mat-icon>
+                    }
+                </span>
+                <span class="radio__text">
+                    <strong>{{ station.name }}</strong>
+                    <small>{{ station.details }}</small>
+                </span>
+                @if (radio.favoriteIds().has(station.id)) {
+                    <mat-icon class="radio__mark" aria-hidden="true">favorite</mat-icon>
+                }
+            </button>
+        }
+    </div>
+
+    @if (radio.station(); as now) {
+        <footer class="radio__bar">
+            <span class="radio__picture" aria-hidden="true">
+                @if (now.picture && !dead().has(now.id)) {
+                    <img [src]="now.picture" alt="" (error)="pictureFailed(now)" />
+                } @else {
+                    <mat-icon>radio</mat-icon>
+                }
+            </span>
+            <span class="radio__text" role="status">
+                <strong>{{ now.name }}</strong>
+                <small>{{ 'NAVI.RADIO_STATE_' + radio.state() | translate }}</small>
+            </span>
+            <button type="button" class="radio__round" [attr.aria-label]="'NAVI.RADIO_PREVIOUS' | translate" (click)="radio.step(-1)"><mat-icon>skip_previous</mat-icon></button>
+            <button type="button" class="radio__round radio__round--main" [attr.aria-label]="'NAVI.RADIO_PLAY' | translate" (click)="radio.toggle()">
+                <mat-icon>{{ radio.state() === 'playing' || radio.state() === 'loading' ? 'pause' : 'play_arrow' }}</mat-icon>
+            </button>
+            <button type="button" class="radio__round" [attr.aria-label]="'NAVI.RADIO_NEXT' | translate" (click)="radio.step(1)"><mat-icon>skip_next</mat-icon></button>
+            <button type="button" class="radio__round" [attr.aria-label]="'NAVI.RADIO_FAVORITE' | translate" [attr.aria-pressed]="radio.favoriteIds().has(now.id)" (click)="radio.toggleFavorite(now)">
+                <mat-icon>{{ radio.favoriteIds().has(now.id) ? 'favorite' : 'favorite_border' }}</mat-icon>
+            </button>
+            <button type="button" class="radio__round" [attr.aria-label]="'NAVI.CLOSE' | translate" (click)="radio.stop()"><mat-icon>close</mat-icon></button>
+        </footer>
+    }
+</section>

@@ -5,6 +5,11 @@
     --rail-link-color: var(--mat-sys-on-surface-variant);
 }
 
+// Shown by the Android shell's own stylesheet (Navi); the desktop rail has icons only.
+.rail-label {
+    display: none;
+}
+
 .rail-links {
     display: flex;
     flex-direction: column;

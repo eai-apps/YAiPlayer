@@ -28,7 +28,7 @@ import {
 } from '@iptvnator/shared/interfaces';
 import type { PlaybackFallbackRequest } from '@iptvnator/playback/util';
 import type { PlaybackDiagnosticCode } from '@iptvnator/playback/util';
-import { SettingsStore } from '@iptvnator/services';
+import { SettingsStore, provideShellStageClose } from '@iptvnator/services';
 import { AutoplayStreakService } from './autoplay-streak.service';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
 import type { PlayerMediaTitle, PlayerUpNextItem } from '../player-controls';
@@ -325,6 +325,10 @@ export class PortalInlinePlayerComponent {
     readonly episodePanelSeasonSelected = output<string>();
 
     constructor() {
+        provideShellStageClose(
+            () => this.hasPlayback(),
+            () => this.onClose()
+        );
         // Every episode start reports to the autoplay run (#2245); one the
         // viewer started, rather than autoplay, resets it.
         effect(() => {

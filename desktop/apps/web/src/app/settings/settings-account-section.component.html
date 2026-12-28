@@ -148,6 +148,23 @@
             </div>
         }
 
+        @if (canConfirmTv && !compact()) {
+            <div class="yai-glass">
+                <div class="yai-glass__title"><mat-icon>tv</mat-icon>{{ 'NAVI.TV_CODE_TITLE' | translate }}</div>
+                <p class="yai-acc__hint">{{ (tvConfirmed() ? 'NAVI.TV_CODE_DONE' : 'NAVI.TV_CODE_HINT') | translate }}</p>
+                <div class="yai-acc__add">
+                    <label class="yai-field">
+                        <mat-icon>pin</mat-icon>
+                        <input name="tvcode" [ngModel]="tvCode()" (ngModelChange)="tvCode.set($event)"
+                            placeholder="ABC-123" maxlength="12" autocomplete="off" autocapitalize="characters"
+                            (keydown.enter)="confirmTv()" />
+                    </label>
+                    <button mat-flat-button class="yai-btn yai-btn--main" type="button" (click)="confirmTv()"
+                        [disabled]="busy() || !tvCode().trim()">{{ 'NAVI.TV_CODE_CONFIRM' | translate }}</button>
+                </div>
+            </div>
+        }
+
         @if (!compact()) {
             <div class="yai-acc__row yai-acc__row--end">
                 @if (confirmLogout()) {

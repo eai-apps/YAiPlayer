@@ -130,6 +130,7 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
     TmdbEnrichmentService,
+    onShellChannelChange,
 } from '@iptvnator/services';
 import { PlaybackHistoryGate } from '@iptvnator/playback/data-access';
 import {
@@ -422,9 +423,15 @@ export class VideoPlayerComponent
     readonly selectedSidebarGroup = signal<string | null>(null);
     readonly canOpenGuide = computed(() => {
         const channel = this.activeChannel();
+        // The shell's list has no picture beside it: its guide opens at once.
+        if (!channel)
+            return (
+                this.supportsEpg &&
+                'TvShell' in window &&
+                this.guideChannels().length > 0
+            );
         return (
             this.supportsEpg &&
-            !!channel &&
             channel.radio !== 'true' &&
             !this.showMovieDetail()
         );
@@ -1125,6 +1132,9 @@ export class VideoPlayerComponent
                 this.unsubscribeRemoteChannelChange = unsubscribe;
             }
         }
+        this.unsubscribeRemoteChannelChange ??= onShellChannelChange(
+            (direction) => this.handleRemoteChannelChange(direction)
+        );
         if (remoteControl?.onRemoteControlCommand) {
             const unsubscribe = remoteControl.onRemoteControlCommand(
                 (command) => {

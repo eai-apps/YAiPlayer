@@ -8,6 +8,7 @@ import { DomSanitizer } from '@angular/platform-browser';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslatePipe } from '@ngx-translate/core';
+import { ShellRadioComponent } from './shell-radio.component';
 
 const RADIO_URL = 'https://yaiplay-radio.pages.dev/';
 
@@ -18,7 +19,7 @@ const RADIO_URL = 'https://yaiplay-radio.pages.dev/';
  */
 @Component({
     selector: 'app-radio-page',
-    imports: [MatButtonModule, MatIconModule, TranslatePipe],
+    imports: [MatButtonModule, MatIconModule, ShellRadioComponent, TranslatePipe],
     changeDetection: ChangeDetectionStrategy.OnPush,
     styles: `
         :host {
@@ -43,6 +44,10 @@ const RADIO_URL = 'https://yaiplay-radio.pages.dev/';
         }
     `,
     template: `
+        @if (inShell) {
+        <!-- A remote cannot enter another site's frame: the shell draws the radio itself. -->
+        <app-shell-radio />
+        } @else {
         <iframe
             title="YAiPlayer Radio"
             allow="autoplay; encrypted-media; fullscreen"
@@ -58,9 +63,11 @@ const RADIO_URL = 'https://yaiplay-radio.pages.dev/';
         >
             <mat-icon>open_in_new</mat-icon>
         </button>
+        }
     `,
 })
 export class RadioPageComponent {
+    protected readonly inShell = 'TvShell' in window;
     private readonly sanitizer = inject(DomSanitizer);
     readonly src = computed(() =>
         this.sanitizer.bypassSecurityTrustResourceUrl(RADIO_URL)

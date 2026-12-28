@@ -35,6 +35,36 @@
                     </div>
                 </div>
             }
+            @if (shellEngines.length) {
+                <div class="setting-item" data-setting-id="shell-player-engine">
+                    <div class="setting-item__meta">
+                        <h4 id="shell-engine-label">
+                            {{ 'NAVI.ENGINE_TITLE' | translate }}
+                        </h4>
+                        <p>{{ 'NAVI.ENGINE_HINT' | translate }}</p>
+                    </div>
+                    <div class="setting-item__control">
+                        <mat-form-field
+                            class="settings-select"
+                            appearance="outline"
+                            subscriptSizing="dynamic"
+                        >
+                            <mat-select
+                                aria-labelledby="shell-engine-label"
+                                data-test-id="select-shell-engine"
+                                [value]="shellEngine()"
+                                (selectionChange)="chooseShellEngine($event.value)"
+                            >
+                                @for (engine of shellEngines; track engine) {
+                                    <mat-option [value]="engine">{{
+                                        'NAVI.ENGINE_' + engine | translate
+                                    }}</mat-option>
+                                }
+                            </mat-select>
+                        </mat-form-field>
+                    </div>
+                </div>
+            }
             <div class="setting-item" data-setting-id="video-player">
                 <div class="setting-item__meta">
                     <h4 id="video-player-label">

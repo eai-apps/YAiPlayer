@@ -228,7 +228,9 @@ export class PlaylistContextFacade {
 
         // Outside a playlist (global favourites, sources, dashboard) the
         // chosen playlist still opens, in its live section.
-        if (routeContext.inWorkspace && !routeContext.provider) {
+        // The Android shell (a remote) always opens a chosen source on its television, not on the
+        // films that happened to be open in the source before.
+        if (routeContext.inWorkspace && (!routeContext.provider || 'TvShell' in window)) {
             const live =
                 provider === 'stalker'
                     ? 'itv'

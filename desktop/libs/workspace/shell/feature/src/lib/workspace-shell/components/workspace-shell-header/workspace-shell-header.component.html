@@ -17,6 +17,7 @@
             [class.header-back--yields]="backYieldsToDrawerToggle()"
             mat-icon-button
             data-test-id="workspace-header-back"
+            [attr.data-history]="back.phoneDrawerToggle === 'yield' ? '' : null"
             (click)="backRequested.emit()"
             (keydown.escape)="onBackEscape($event)"
             [matTooltip]="

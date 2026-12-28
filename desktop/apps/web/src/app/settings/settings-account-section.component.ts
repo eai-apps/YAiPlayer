@@ -61,6 +61,10 @@ export class SettingsAccountSectionComponent implements OnInit {
     readonly newProfileName = signal('');
     readonly confirmDelete = signal<string | null>(null);
     readonly confirmLogout = signal(false);
+    /** The phone app signs a television in by the code on its screen. */
+    readonly canConfirmTv = document.documentElement.classList.contains('navi-phone');
+    readonly tvCode = signal('');
+    readonly tvConfirmed = signal(false);
     readonly sources = this.store.selectSignal(selectEveryPlaylistMeta);
     readonly linkedSources = computed(() => {
         const map = this.status().sourceProfiles ?? {};
@@ -117,6 +121,16 @@ export class SettingsAccountSectionComponent implements OnInit {
     async pair(): Promise<void> {
         const next = await this.call({ cmd: 'pairStart' });
         if (next?.phase === 'pairing') this.startPoll();
+    }
+
+    async confirmTv(): Promise<void> {
+        const code = this.tvCode().trim().toUpperCase();
+        if (!code) return;
+        this.tvConfirmed.set(false);
+        const next = await this.call({ cmd: 'confirmPair', code } as YaiAccountCommand);
+        if (!next || next.error) return;
+        this.tvCode.set('');
+        this.tvConfirmed.set(true);
     }
 
     async cancelPair(): Promise<void> {

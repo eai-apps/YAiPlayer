@@ -58,6 +58,13 @@ export class SettingsAboutSectionComponent {
             ?.yaiErrorJournal?.({ action: 'open' })
             .catch(() => undefined);
     }
+    /** The Android shell keeps its own log and shows it as a QR code or hands it to another app. */
+    protected readonly inShell = 'TvShell' in window;
+    protected shareLog(): void {
+        (
+            window as unknown as { TvShell?: { postMessage(raw: string): void } }
+        ).TvShell?.postMessage(JSON.stringify(['shareLog']));
+    }
     readonly version = input<string | undefined>();
     readonly buildCommit = input<string | undefined>();
     readonly updateMessage = input<string | undefined>();

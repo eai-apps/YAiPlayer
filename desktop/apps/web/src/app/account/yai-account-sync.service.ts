@@ -7,6 +7,7 @@ import {
     PlaylistDeleteActionService,
     PlaylistsService,
     onYaiAccountTouch,
+    yaiAccountBridge,
 } from '@iptvnator/services';
 import type {
     Playlist,
@@ -79,7 +80,7 @@ export class YaiAccountSyncService {
     private readonly account = inject(YaiAccountState);
 
     start(): void {
-        if (this.started || typeof window.electron?.yaiAccount !== 'function') return;
+        if (this.started || !yaiAccountBridge()) return;
         this.started = true;
         // Only a real change of the source list syncs: portals rewrite their
         // session metadata all the time, which used to sync every few seconds.
@@ -115,7 +116,7 @@ export class YaiAccountSyncService {
 
     /** Settings → Account: «Загрузить всё заново» (nothing local is deleted). */
     async reloadAll(): Promise<void> {
-        const bridge = window.electron?.yaiAccount;
+        const bridge = yaiAccountBridge();
         if (typeof bridge !== 'function') return;
         await bridge({ cmd: 'resetSync' });
         await this.sync();
@@ -138,7 +139,7 @@ export class YaiAccountSyncService {
     }
 
     private async runOnce(): Promise<void> {
-        const bridge = window.electron?.yaiAccount;
+        const bridge = yaiAccountBridge();
         if (typeof bridge !== 'function') return;
         const status = await bridge({ cmd: 'status' });
         this.account.apply(status);

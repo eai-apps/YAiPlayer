@@ -49,6 +49,8 @@ import {
     RuntimeCapabilitiesService,
     SettingsStore,
     injectTranslationTick,
+    onShellChannelChange,
+    provideShellStageClose,
 } from '@iptvnator/services';
 import { PlaylistEpgToolsService } from '@iptvnator/playlist/shared/ui';
 import { XtreamXmltvFallbackService } from '@iptvnator/portal/xtream/data-access';
@@ -836,6 +838,13 @@ export class StalkerLiveStreamLayoutComponent
     favoritesReady = false;
 
     constructor() {
+        // A channel picked from the overview has no list beside it: closing returns to the overview.
+        provideShellStageClose(
+            () =>
+                !!this.stalkerStore.selectedItem() &&
+                !this.stalkerStore.selectedCategoryId(),
+            () => this.stalkerStore.setSelectedItem(null)
+        );
         effect(() => {
             const selectedId = this.selectedChannelId();
             this.dayEpg.revision();
@@ -1131,6 +1140,9 @@ export class StalkerLiveStreamLayoutComponent
                 this.unsubscribeRemoteChannelChange = unsubscribe;
             }
         }
+        this.unsubscribeRemoteChannelChange ??= onShellChannelChange(
+            (direction) => this.handleRemoteChannelChange(direction)
+        );
         if (remoteControl?.onRemoteControlCommand) {
             const unsubscribe = remoteControl.onRemoteControlCommand(
                 (command) => {
@@ -1175,6 +1187,16 @@ export class StalkerLiveStreamLayoutComponent
         return (
             this.selectedChannelId() === this.normalizeStalkerEntityId(item.id)
         );
+    }
+
+    /**
+     * A channel picked in "All channels" takes the list away with it. A remote
+     * then has nothing to return to, so on TV the pick also opens the "all"
+     * category: the same channels stay beside the picture.
+     */
+    activateFromOverview(item: StalkerItvChannel): void {
+        if ('TvShell' in window) this.stalkerStore.setSelectedCategory('*');
+        void this.playChannel(item, true);
     }
 
     async playChannel(

@@ -39,6 +39,7 @@
                     (click)="openRadio()"
                 >
                     <mat-icon aria-hidden="true">radio</mat-icon>
+                    <span class="rail-label" aria-hidden="true">{{ 'WORKSPACE.SHELL.RADIO' | translate }}</span>
                 </button>
             }
             @if (syncAvailable()) {
@@ -52,6 +53,7 @@
                     (click)="openSync()"
                 >
                     <mat-icon aria-hidden="true">sync</mat-icon>
+                    <span class="rail-label" aria-hidden="true">{{ 'WORKSPACE.SHELL.SYNC_MENU' | translate }}</span>
                 </button>
             }
         </div>
@@ -150,6 +152,7 @@
             [attr.aria-label]="'WORKSPACE.SHELL.OPEN_SETTINGS' | translate"
         >
             <mat-icon aria-hidden="true">settings</mat-icon>
+                    <span class="rail-label" aria-hidden="true">{{ 'WORKSPACE.SHELL.RAIL_SETTINGS' | translate }}</span>
         </a>
     </div>
 </aside>

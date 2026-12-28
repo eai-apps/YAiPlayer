@@ -222,7 +222,24 @@ export class PlaylistSwitcherPanelComponent {
         // Typing goes straight to the search. Not the focus trap's
         // auto-capture: on close it would move focus back to wherever it was
         // before ⌘P, and closing returns it to the trigger instead.
-        afterNextRender(() => this.searchInput().nativeElement.focus());
+        afterNextRender(() => {
+            // In the Android shell the field would raise the keyboard over the
+            // list: a remote starts on the open source, a finger just taps.
+            if ('TvShell' in window) this.focusCurrentRow();
+            else this.searchInput().nativeElement.focus();
+        });
+    }
+
+    private focusCurrentRow(): void {
+        const rows = this.rowElements() as readonly ElementRef<HTMLElement>[];
+        const at = this.options().findIndex(
+            (option) => option.playlist._id === this.currentId()
+        );
+        const row = (rows[at] ?? rows[0])?.nativeElement;
+        if (!row) return;
+        row.tabIndex = -1;
+        row.focus();
+        row.scrollIntoView({ block: 'nearest' });
     }
 
     setQuery(value: string): void {

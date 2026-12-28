@@ -23,6 +23,7 @@ import {
 import {
     EpgPreferencesService,
     RuntimeCapabilitiesService,
+    yaiEpgBridge,
 } from '@iptvnator/services';
 
 export const EPG_IMPORT_STATUS = ELECTRON_BRIDGE_EPG_PROGRESS_STATUSES;
@@ -418,6 +419,6 @@ export class EpgRuntimeBridgeService {
             return undefined;
         }
 
-        return window.electron;
+        return yaiEpgBridge();
     }
 }

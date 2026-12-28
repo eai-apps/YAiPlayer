@@ -1,3 +1,4 @@
+import { yaiEpgBridge } from './shell-epg-bridge';
 import {
     inject,
     Injectable,
@@ -110,7 +111,7 @@ export class EpgSourceSettingsService {
     ): Promise<void> {
         if (
             typeof window === 'undefined' ||
-            !window.electron?.reconcileEpgSources
+            !yaiEpgBridge()?.reconcileEpgSources
         )
             return;
         // Fence existing lookups before playlist migration or IPC can yield.
@@ -157,14 +158,21 @@ export class EpgSourceSettingsService {
                 }
             }
             const reconcile = async () => {
+                const bridge = yaiEpgBridge();
+                // The desktop process adds the playlists' own addresses from
+                // its database; the Android shell knows only what it is told.
+                const kept =
+                    bridge === window.electron
+                        ? normalized
+                        : [...this.activeUrls];
                 const result =
                     epgEnabled === undefined
-                        ? await window.electron.reconcileEpgSources(normalized)
-                        : await window.electron.reconcileEpgSources(
-                              normalized,
+                        ? await bridge?.reconcileEpgSources?.(kept)
+                        : await bridge?.reconcileEpgSources?.(
+                              kept,
                               epgEnabled
                           );
-                if (!result.success)
+                if (!result?.success)
                     throw new Error('EPG source reconciliation failed');
             };
             if (epgEnabled === undefined) await reconcile();

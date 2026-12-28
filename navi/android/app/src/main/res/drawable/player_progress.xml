@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background" android:gravity="center_vertical" android:height="6dp"><shape><solid android:color="#33FFFFFF" /><corners android:radius="3dp" /></shape></item>
+    <item android:id="@android:id/secondaryProgress" android:gravity="center_vertical" android:height="6dp"><clip><shape><solid android:color="#4D52DBC8" /><corners android:radius="3dp" /></shape></clip></item>
+    <item android:id="@android:id/progress" android:gravity="center_vertical" android:height="6dp"><clip><shape><gradient android:startColor="#FF35BDA9" android:endColor="#FF8FF3E4" /><corners android:radius="3dp" /></shape></clip></item>
+</layer-list>

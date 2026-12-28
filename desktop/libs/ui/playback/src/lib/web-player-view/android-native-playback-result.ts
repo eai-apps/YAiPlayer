@@ -1,4 +1,5 @@
 import type { PersonalScope } from '@iptvnator/shared/interfaces/profiles';
+import { requestShellChannelChange } from '@iptvnator/services';
 import type { PlayerTimeUpdate } from '../playback-history/player-time-update';
 
 export interface AndroidPlaybackOwner {
@@ -33,6 +34,8 @@ export interface AndroidPlaybackSession extends AndroidPlaybackOwner {
     readonly fromRecovery: boolean;
     readonly unavailable?: boolean;
     readonly failed?: boolean;
+    /** Engine this launch asked for; the shell's own choice when unset. */
+    readonly engine?: 'mpv' | 'exo';
 }
 
 export type AndroidPlaybackResult = {
@@ -43,6 +46,12 @@ export type AndroidPlaybackResult = {
     readonly started?: boolean;
     readonly ended?: boolean;
     readonly failed?: boolean;
+    /** The viewer pressed channel up or down in the full-screen player. */
+    readonly zap?: 'up' | 'down';
+    /** The viewer asked for the same stream in the other player. */
+    readonly switchEngine?: boolean;
+    /** The player that ran, when it was not the default one. */
+    readonly engine?: 'mpv';
 };
 
 export function readAndroidPlaybackResult(
@@ -131,7 +140,12 @@ export function createAndroidPlaybackResultListener(
     current: () => AndroidPlaybackSession | null,
     update: (session: AndroidPlaybackSession) => void,
     unavailable: () => void,
-    events: AndroidPlaybackEvents
+    events: AndroidPlaybackEvents,
+    /** True when the failure was taken over by a second engine. */
+    retryFailed: (
+        session: AndroidPlaybackSession,
+        data: AndroidPlaybackResult
+    ) => boolean = () => false
 ): (event: Event) => void {
     return (event) => {
         const session = current();
@@ -147,5 +161,10 @@ export function createAndroidPlaybackResultListener(
             ...events,
             isCurrent: () => current()?.id === session.id,
         });
+        if (data.zap === 'up' || data.zap === 'down') {
+            requestShellChannelChange(data.zap);
+        } else if (data.failed || data.switchEngine) {
+            retryFailed(session, data);
+        }
     };
 }

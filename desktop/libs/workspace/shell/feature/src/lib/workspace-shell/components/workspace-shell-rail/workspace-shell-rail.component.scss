@@ -20,6 +20,11 @@
     min-height: 0;
 }
 
+// Shown by the Android shell's own stylesheet (Navi); the desktop rail has icons only.
+.rail-label {
+    display: none;
+}
+
 .app-rail {
     display: flex;
     flex-direction: column;
