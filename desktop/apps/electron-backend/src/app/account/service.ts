@@ -33,6 +33,8 @@ export interface AckBody {
     cursor?: number;
     sourceLinks?: { recordId: string; localId: string }[];
     profileLinks?: { serverId: string; localId: string }[];
+    /** Source record → revision of the cabinet's settings now applied. */
+    settingsRevs?: Record<string, number>;
 }
 
 function errorCode(error: unknown): string {
@@ -499,6 +501,9 @@ export class AccountService {
             }
         }
         state.pendingSources = pending;
+        if (body.settingsRevs) {
+            state.settingsRevs = { ...(state.settingsRevs ?? {}), ...body.settingsRevs };
+        }
         for (const link of body.profileLinks ?? []) {
             const existing = state.profileLinks.find((item) => item.serverId === link.serverId);
             if (existing) existing.localId = link.localId;

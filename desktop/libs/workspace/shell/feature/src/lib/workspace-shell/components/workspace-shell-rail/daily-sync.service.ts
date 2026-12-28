@@ -2,7 +2,12 @@ import { Injectable, Injector, inject, signal } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { PlaylistEpgToolsService } from '@iptvnator/playlist/shared/ui';
-import { DEFAULT_DAILY_MODE } from '@iptvnator/services';
+import {
+    DEFAULT_DAILY_MODE,
+    sourceRefreshDue,
+    sourceRefreshSettings,
+    type SourceRefreshSettings,
+} from '@iptvnator/services';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { StalkerSyncService } from './stalker-sync.service';
 
@@ -69,10 +74,48 @@ export class DailySyncService {
     private checkStartup(): void {
         if (this.mode() !== 'startup') return;
         const playlist = this.getPlaylist();
-        if (playlist) this.run(playlist, 'all');
+        if (playlist && !this.chosenOnSite(playlist)) this.run(playlist, 'all');
+    }
+
+    private chosenOnSite(playlist: PlaylistMeta): SourceRefreshSettings | null {
+        return IN_SHELL ? sourceRefreshSettings(playlist._id) : null;
+    }
+
+    /** The cabinet's own schedule for this source, instead of the daily one. */
+    private checkChosen(playlist: PlaylistMeta, chosen: SourceRefreshSettings): void {
+        const loadedAt = Math.max(
+            Number(playlist.updateDate) || 0,
+            Date.parse(String(playlist.importDate ?? '')) || 0
+        );
+        // A part the cabinet left out follows the device's daily setting.
+        const mode = this.mode();
+        const daily = mode === 'startup' ? 'STARTUP' : mode === 'all' ? 'HOURS_24' : 'OFF';
+        const listMode = chosen.playlist ?? (mode === 'channels' ? 'HOURS_24' : daily);
+        const list = sourceRefreshDue(listMode, loadedAt, `list:${playlist._id}`);
+        const guideKey = `yai.sourceRefresh.epgAt:${playlist._id}`;
+        const guide = sourceRefreshDue(
+            chosen.epg ?? daily,
+            Number(read(guideKey)) || loadedAt,
+            `epg:${playlist._id}`
+        );
+        if (guide) write(guideKey, String(Date.now()));
+        if (playlist.macAddress) {
+            // A portal gives channels and guide in one visit.
+            if (list || guide) this.run(playlist, guide ? 'all' : 'channels');
+            return;
+        }
+        const tools = this.injector.get(PlaylistEpgToolsService);
+        if (list && tools.canRefreshPlaylist(playlist)) tools.refreshPlaylist(playlist);
+        if (guide && tools.epgUrlsOf(playlist).length > 0) void tools.refreshEpg(playlist);
     }
 
     private check(): void {
+        const playlistNow = this.getPlaylist();
+        const chosen = playlistNow && this.chosenOnSite(playlistNow);
+        if (playlistNow && chosen) {
+            this.checkChosen(playlistNow, chosen);
+            return;
+        }
         const mode = this.mode();
         if (mode === 'off' || mode === 'startup') return;
         const now = new Date();

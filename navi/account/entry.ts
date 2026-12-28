@@ -158,6 +158,7 @@ page['yaiShellAccount'] = async (command: Record<string, any>) => {
                 cursor: typeof command['cursor'] === 'number' ? command['cursor'] : undefined,
                 sourceLinks: command['sourceLinks'],
                 profileLinks: command['profileLinks'],
+                settingsRevs: command['settingsRevs'],
             });
         default:
             return { error: { code: 'bad_request' } };

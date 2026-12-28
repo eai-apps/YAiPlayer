@@ -130,6 +130,10 @@ export class AccountApi {
         return this.call<AccountKeyBundle>('GET', '/v1/keys', undefined, token);
     }
 
+    health() {
+        return this.call<{ version?: string }>('GET', '/v1/health', undefined);
+    }
+
     profiles(token: string) {
         return this.call<AccountProfile[]>('GET', '/v1/profiles', undefined, token);
     }

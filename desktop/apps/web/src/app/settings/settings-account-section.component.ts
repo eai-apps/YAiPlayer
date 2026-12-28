@@ -169,6 +169,7 @@ export class SettingsAccountSectionComponent implements OnInit {
     async chooseProfile(profileId: string): Promise<void> {
         if (profileId === this.account.activeProfileId()) return;
         await this.call({ cmd: 'setActiveProfile', profileId });
+        this.syncer.profileChanged();
     }
 
     async toggleShare(profileId: string, share: boolean): Promise<void> {

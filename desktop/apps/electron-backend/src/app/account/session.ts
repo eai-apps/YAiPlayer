@@ -115,6 +115,12 @@ export interface SessionData {
     profileLinks: ProfileLink[];
     /** Per sub-profile: the source records chosen for it (SYNC_API §16). Absent profile = no choice. */
     profilePicks?: Record<string, string[]>;
+    /** `source_status` / `source_settings` records by id (SYNC_API §17), Android shell only. */
+    reportRecords?: Record<string, { rev: number; data: Record<string, unknown> }>;
+    /** Per source record: what this device last reported, without the time. */
+    reportSent?: Record<string, string>;
+    /** Per source record: the revision of the cabinet's settings already applied here. */
+    settingsRevs?: Record<string, number>;
     /** Account profile whose sources this computer shows. Main when unset. */
     activeProfileId?: string;
     /** Records handed to the app for creation, waiting for its local id (ack). */

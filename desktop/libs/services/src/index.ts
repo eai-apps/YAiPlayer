@@ -27,6 +27,7 @@ export * from './lib/xtream-pending-restore.service';
 export * from './lib/yai-account-touch';
 export * from './lib/shell-channel-change';
 export * from './lib/shell-epg-bridge';
+export * from './lib/source-refresh-settings';
 export * from './lib/shell-player-engine';
 export * from './lib/shell-update';
 export * from './lib/stream-probe.service';

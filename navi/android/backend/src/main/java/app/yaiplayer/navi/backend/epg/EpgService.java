@@ -111,6 +111,11 @@ public final class EpgService {
             case "cancelEpgFetch": return cancel(text(args, 0), at(args, 1));
             case "progress": return progress(number(at(args, 0), 0));
             case "checkEpgFreshness": return freshness(EpgStore.clean(at(args, 0)), number(at(args, 1), 12));
+            case "updatedAt": {
+                long latest = 0;
+                for (String url : EpgStore.clean(at(args, 0))) latest = Math.max(latest, store.updatedAt(url));
+                return latest * 1000;
+            }
             case "getChannelPrograms": return programs(text(args, 0), map(at(args, 1)));
             case "getCurrentProgramsBatch": return current(EpgStore.clean(at(args, 0)), map(at(args, 1)));
             case "getEpgChannelMetadata": return metadata(EpgStore.clean(at(args, 0)), map(at(args, 1)));

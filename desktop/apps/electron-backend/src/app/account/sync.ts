@@ -14,6 +14,13 @@ import {
     sourceRecord,
 } from './records';
 import { FavoriteState, ProfileLink, SessionData, SourceLink } from './session';
+import {
+    SettingsOp,
+    SourceReport,
+    keepSourceRecords,
+    pushSourceReports,
+    settingsOps,
+} from './source-records';
 
 /** Diagnostic line without secrets: counts, ids and codes only. */
 export type SyncLog = (line: string) => void;
@@ -41,9 +48,13 @@ export interface SyncSnapshot {
     profiles: LocalProfile[];
     /** IPTVnator profiles can be created only when their client is ready. */
     profilesReady: boolean;
+    /** Given by the Android shell only: what it knows about its sources (SYNC_API §17). */
+    reports?: SourceReport[];
+    deviceName?: string;
 }
 
 export type ApplyOp =
+    | SettingsOp
     | {
           op: 'upsert-source';
           recordId: string;
@@ -136,6 +147,11 @@ export async function runSync(
         if (state.sourceLinks.length > 0) cursor = 0;
         state.profilePicks = {};
     }
+    if (snapshot.reports && state.reportRecords === undefined) {
+        // Settings chosen on the site before this version were skipped.
+        if (state.sourceLinks.length > 0) cursor = 0;
+        state.reportRecords = {};
+    }
     let more = true;
     while (more) {
         const page = await api.getSync(token, cursor);
@@ -149,6 +165,8 @@ export async function runSync(
         `pull cursor ${state.cursor}->${cursor}: ${pulled.length} records ` +
             `(${countKinds(pulled)}), ${pulledProfiles.length} profiles`
     );
+
+    if (snapshot.reports) keepSourceRecords(state, pulled);
 
     // The source of each sub-profile, chosen on the site or a device.
     for (const record of pulled.filter((item) => (item.kind as string) === 'profile_sources')) {
@@ -787,6 +805,23 @@ export async function runSync(
     });
 
     state.favoriteStates = [...favoriteById.values()];
+    if (snapshot.reports) {
+        ops.push(...settingsOps(state, state.sourceLinks));
+        try {
+            stats.pushed += await pushSourceReports(
+                state,
+                snapshot.reports,
+                state.sourceLinks,
+                api,
+                token,
+                mainServerId,
+                snapshot.deviceName ?? ''
+            );
+        } catch (error) {
+            // The reports go again next time; the sync itself has succeeded.
+            log(`source reports not sent: ${error instanceof Error ? error.name : 'error'}`);
+        }
+    }
     log(
         `done: ${ops.length} ops, pulled ${stats.pulledSources} sources / ` +
             `${stats.pulledFavorites} favorites, skipped ${stats.skippedSources}, pushed ${stats.pushed}`

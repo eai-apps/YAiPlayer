@@ -1,12 +1,14 @@
 import { Injectable, Injector, inject } from '@angular/core';
 import { Store } from '@ngrx/store';
 import { PlaylistActions } from '@iptvnator/m3u-state';
-import { selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
+import { selectAllPlaylistsMeta, visibleForAccount } from '@iptvnator/m3u-state';
 import {
     DatabaseService,
     PlaylistDeleteActionService,
     PlaylistsService,
     onYaiAccountTouch,
+    saveSourceRefreshSettings,
+    yaiEpgBridge,
     yaiAccountBridge,
 } from '@iptvnator/services';
 import type {
@@ -20,6 +22,7 @@ import { ProfilesRuntime } from '@iptvnator/workspace/runtime/data-access';
 import { firstValueFrom } from 'rxjs';
 import { YaiAccountState } from './yai-account-state.service';
 import { YaiSourceMaterializer, accountLog } from './yai-source-materializer';
+import { IN_NAVI, YaiSourceReports, type SourceStats } from './yai-source-reports';
 
 interface LocalSource {
     localId: string;
@@ -62,6 +65,9 @@ type ApplyOp = {
     serverId?: string;
     name?: string;
     isMain?: boolean;
+    playlistRefresh?: string;
+    epgRefresh?: string;
+    rev?: number;
 };
 
 const FIVE_SECONDS = 5_000;
@@ -78,6 +84,7 @@ export class YaiAccountSyncService {
     private running: Promise<void> | null = null;
     private readonly materializer = inject(YaiSourceMaterializer);
     private readonly account = inject(YaiAccountState);
+    private readonly reports = inject(YaiSourceReports);
 
     start(): void {
         if (this.started || !yaiAccountBridge()) return;
@@ -96,6 +103,8 @@ export class YaiAccountSyncService {
                         playlist.macAddress,
                         playlist.serverUrl,
                         playlist.username,
+                        // Navi reports a refreshed catalogue to the cabinet.
+                        IN_NAVI ? playlist.updateDate : '',
                     ].join('|')
                 )
                 .sort()
@@ -106,7 +115,17 @@ export class YaiAccountSyncService {
         });
         onYaiAccountTouch(() => this.schedule());
         this.interval = setInterval(() => void this.sync(), SIX_HOURS);
+        if (IN_NAVI) {
+            yaiEpgBridge()?.onEpgProgress?.((progress) => {
+                if (progress.status === 'complete') this.schedule();
+            });
+        }
         void this.sync();
+    }
+
+    /** Another profile was chosen: read its source now. */
+    profileChanged(): void {
+        if (IN_NAVI && this.started) this.schedule();
     }
 
     /** Settings → Account: «Синхронизировать сейчас». */
@@ -154,6 +173,7 @@ export class YaiAccountSyncService {
         const sourceLinks: { recordId: string; localId: string }[] = [];
         const profileLinks: { serverId: string; localId: string }[] = [];
         const created = new Map<string, string>();
+        const settingsRevs: Record<string, number> = {};
         let failed = 0;
         for (const op of result.ops as ApplyOp[]) {
             if (op.op === 'upsert-favorite' && !op.localSourceId && op.sourceRecordId) {
@@ -167,6 +187,13 @@ export class YaiAccountSyncService {
                     created.set(linked.source.recordId, linked.source.localId);
                 }
                 if (linked && linked.profile) profileLinks.push(linked.profile);
+                if (op.op === 'source-settings' && op.localId && op.recordId) {
+                    saveSourceRefreshSettings(op.localId, {
+                        playlist: op.playlistRefresh,
+                        epg: op.epgRefresh,
+                    });
+                    settingsRevs[op.recordId] = op.rev ?? 0;
+                }
             } catch (error) {
                 failed += 1;
                 accountLog(`apply ${op.op} failed: ${error instanceof Error ? error.name : 'error'}`);
@@ -180,16 +207,38 @@ export class YaiAccountSyncService {
             cursor: failed ? undefined : result.pendingCursor,
             sourceLinks,
             profileLinks,
+            ...(IN_NAVI ? { settingsRevs } : {}),
         });
         const after = await bridge({ cmd: 'status' });
         this.account.apply(after);
         const metas = await firstValueFrom(
             this.injector.get(PlaylistsService).getAllPlaylists()
         ).catch(() => [] as PlaylistMeta[]);
-        const linked = new Set(Object.keys(after.sourceProfiles ?? {}));
+        let linked = new Set(Object.keys(after.sourceProfiles ?? {}));
+        if (IN_NAVI) {
+            // Only the chosen profile's source is downloaded.
+            const visible = new Set(this.visible(metas as PlaylistMeta[]).map((meta) => meta._id));
+            linked = new Set([...linked].filter((id) => visible.has(id)));
+        }
+        // New sources get their cabinet settings and report on the next run.
+        if (created.size && IN_NAVI) this.schedule();
         if (await this.materializer.repair(metas, linked)) {
             this.store.dispatch(PlaylistActions.loadPlaylists());
         }
+    }
+
+    private visible(metas: PlaylistMeta[]): PlaylistMeta[] {
+        const status = this.account.status();
+        const active = status?.profiles?.find((profile) => profile.id === status.activeProfileId);
+        const main = status?.profiles?.find((profile) => profile.isMain);
+        if (!status || !active || (status.profiles?.length ?? 0) < 2) return metas;
+        return visibleForAccount(metas, {
+            activeProfileId: active.id,
+            sharedProfileId:
+                !active.isMain && active.shareSources && !active.sharedSources ? main?.id : undefined,
+            sharedSources: active.sharedSources,
+            sourceProfiles: status.sourceProfiles ?? {},
+        });
     }
 
     private async snapshot() {
@@ -198,6 +247,7 @@ export class YaiAccountSyncService {
         const metas = await firstValueFrom(playlists.getAllPlaylists());
         const sources: LocalSource[] = [];
         const favorites: unknown[] = [];
+        const reports: SourceStats[] = [];
         for (const meta of metas) {
             const source = classify(meta);
             if (!source) continue;
@@ -208,6 +258,13 @@ export class YaiAccountSyncService {
             favorites.push(
                 ...(await this.favoritesOf(source, full, database))
             );
+            if (IN_NAVI) {
+                try {
+                    reports.push(await this.reports.collect(full));
+                } catch {
+                    accountLog(`report of ${source.localId} skipped`);
+                }
+            }
         }
         let profilesReady = false;
         let profiles: { localId: string; name: string; isMain: boolean }[] = [
@@ -233,7 +290,13 @@ export class YaiAccountSyncService {
         } catch {
             profilesReady = false;
         }
-        return { sources, favorites, profiles, profilesReady };
+        return {
+            sources,
+            favorites,
+            profiles,
+            profilesReady,
+            ...(IN_NAVI ? { reports, deviceName: deviceName() } : {}),
+        };
     }
 
     private async favoritesOf(
@@ -327,7 +390,8 @@ export class YaiAccountSyncService {
             if (!existing) {
                 // Stored without opening it: a sync must not switch the screen.
                 const stored = await this.materializer.create(
-                    playlistFromSource(op.source, localId)
+                    playlistFromSource(op.source, localId),
+                    !IN_NAVI
                 );
                 if (!stored) return false;
             } else {
@@ -514,6 +578,12 @@ export class YaiAccountSyncService {
             })
         );
     }
+}
+
+/** «KM6», «Chromecast»: the model from the WebView's user agent. */
+function deviceName(): string {
+    const model = /Android [^;)]*;\s*([^;)]+?)(?: Build|[;)])/.exec(navigator.userAgent)?.[1];
+    return model && model !== 'K' ? model.trim() : 'Android';
 }
 
 function classify(meta: PlaylistMeta): LocalSource | null {

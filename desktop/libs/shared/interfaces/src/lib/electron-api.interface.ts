@@ -1729,6 +1729,7 @@ export interface YaiAccountCommand {
     cursor?: number;
     sourceLinks?: { recordId: string; localId: string }[];
     profileLinks?: { serverId: string; localId: string }[];
+    settingsRevs?: Record<string, number>;
 }
 
 export interface YaiAccountResult {

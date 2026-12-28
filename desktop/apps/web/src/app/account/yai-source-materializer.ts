@@ -48,9 +48,11 @@ export class YaiSourceMaterializer {
     private readonly repaired = new Set<string>();
 
     /** Persists a new source. True when it was stored (the account may link it). */
-    async create(shell: Playlist): Promise<boolean> {
+    async create(shell: Playlist, load = true): Promise<boolean> {
         let playlist = shell;
-        if (shell.url && !shell.serverUrl && !shell.portalUrl) {
+        if (!load) {
+            // Navi: stored as is; repair() reads it once its profile is chosen.
+        } else if (shell.url && !shell.serverUrl && !shell.portalUrl) {
             playlist = await this.withChannels(shell);
         } else if (shell.portalUrl && shell.macAddress) {
             playlist = { ...shell, ...(await this.probePortal(shell)) };
