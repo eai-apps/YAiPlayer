@@ -11,6 +11,8 @@ export interface AccountProfileFilter {
     activeProfileId: string;
     /** The main profile, when the active one also sees its sources. */
     sharedProfileId?: string;
+    /** Local ids of other profiles' sources chosen for the active one. */
+    sharedSources?: string[];
     /** Local source id → owning account profile. Sources not listed are shown everywhere. */
     sourceProfiles: Record<string, string>;
 }
@@ -32,6 +34,7 @@ export function visibleForAccount(
         return (
             !owner ||
             owner === filter.activeProfileId ||
+            !!filter.sharedSources?.includes(playlist._id) ||
             (!!filter.sharedProfileId && owner === filter.sharedProfileId)
         );
     });
