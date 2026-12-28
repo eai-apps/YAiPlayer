@@ -141,7 +141,7 @@
 20	url	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	POST
 2	url	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	PUT
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	Telegram
-8	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	account
+7	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	account
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	account_fav failed: ${it.javaClass.simpleName}
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	account_sync profiles=${store.profileLinks.size} inAccount=${all.count { it.id in linked }}
 3	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	applied
@@ -2308,6 +2308,7 @@
 1	sql	core/src/main/java/tv/own/owntv/core/di/DatabaseModule.kt	PRAGMA cache_size=-8000
 1	sql	core/src/main/java/tv/own/owntv/core/di/DatabaseModule.kt	PRAGMA journal_mode
 1	sql	core/src/main/java/tv/own/owntv/core/di/DatabaseModule.kt	PRAGMA journal_mode=WAL
+1	json	core/src/main/java/tv/own/owntv/core/di/DatabaseModule.kt	PRAGMA journal_size_limit=67108864
 1	sql	core/src/main/java/tv/own/owntv/core/di/DatabaseModule.kt	PRAGMA synchronous=NORMAL
 1	sql	core/src/main/java/tv/own/owntv/core/di/DatabaseModule.kt	SELECT sqlite_version()
 1	log	core/src/main/java/tv/own/owntv/core/di/DatabaseModule.kt	clean
@@ -3879,13 +3880,13 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG programme prune sourceId=$sourceId stale=${staleIds.size} overflowed=${tracker.overflowed} ms=${SystemClock.elapsedRealtime() - startedAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG prune sourceId=$storeId ms=${SystemClock.elapsedRealtime() - pruneStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG sync incomplete — keeping partial (written=$writtenCount accepted=$processedCount inserted=$inserted updated=$updated skipped=$skipped)
-38	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EpgRepository
+39	json	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EpgRepository
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Guide channels match no playlist channel
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Guide has no programmes in the guide window
 1	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	INSERT OR IGNORE INTO `epg_keep_history` VALUES (?)
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	INSERT OR REPLACE INTO `epg_programmes` (`id`,`sourceId`,`epgChannelId`,`startMs`,`stopMs`,`title`,`description`,
 2	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	PRAGMA $name
-1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	PRAGMA wal_checkpoint(TRUNCATE)
+2	json	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	PRAGMA wal_checkpoint(TRUNCATE)
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Portal guide source $portalSourceId no longer exists
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Pragma
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT ${len("d")} FROM (SELECT DISTINCT description AS d FROM epg_programmes WHERE description IS NOT NULL)
@@ -3905,6 +3906,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to read catch-up channels — keeping all history this run
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to read channel EPG ids — using unfiltered guide sync
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to read custom EPG matches — using unfiltered guide sync
+1	json	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to truncate the database log
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	VACUUM
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	[
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	]

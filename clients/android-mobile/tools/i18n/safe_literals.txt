@@ -77,6 +77,10 @@
 2	preference-key	app/src/main/java/tv/own/owntv/extras/atvremote/SystemRemoteViewModel.kt	touchpad
 2	log	app/src/main/java/tv/own/owntv/extras/atvremote/SystemRemoteViewModel.kt	|
 1	empty	app/src/main/java/tv/own/owntv/extras/categories/CategoriesVisibilitySheet.kt	\0
+1	json	app/src/main/java/tv/own/owntv/extras/favoriteshub/FavoritesHubMobileScreen.kt	$key-${item.channel.id}-$index
+1	json	app/src/main/java/tv/own/owntv/extras/favoriteshub/FavoritesHubMobileScreen.kt	$key-title
+1	json	app/src/main/java/tv/own/owntv/extras/favoriteshub/FavoritesHubMobileScreen.kt	all
+1	json	app/src/main/java/tv/own/owntv/extras/favoriteshub/FavoritesHubMobileScreen.kt	cat$index
 2	json	app/src/main/java/tv/own/owntv/extras/portal/PortalResyncSheet.kt	\0
 1	json	app/src/main/java/tv/own/owntv/extras/portal/PortalResyncSheet.kt	:
 1	json	app/src/main/java/tv/own/owntv/extras/portal/PortalResyncSheet.kt	· $hourText
