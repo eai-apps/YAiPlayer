@@ -7303,7 +7303,6 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	.
 2	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	.m3u8
 2	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	.mpd
-1	url	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	/$it
 1	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	16:10
 1	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	16:9
 1	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	21:9
@@ -7384,6 +7383,7 @@
 1	log	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder failure before first frame — rebuild ${tune.decoderRebuilds} in ${delayMs}ms
 1	log	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder failure cause: ${decoderCause(error)}
 1	log	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder init failed for ${it.mimeType}: ${it.codecInfo?.name ?: "no decoder on this device"}
+1	json	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder=${tune.lastVideoDecoder} fps=${displayFpsOrNull() ?: "?"} path=/$logPath
 1	log	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	device
 1	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	discontinuitySeq=${manifest.mediaPlaylist.discontinuitySequence}
 1	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	distinct segments on this load
