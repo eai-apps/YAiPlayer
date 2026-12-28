@@ -7,19 +7,19 @@
   "news": [],
   "releases": [],
   "askIndex": 0,
-  "featIndex": 31,
+  "featIndex": 32,
   "featRecent": [
-    "sleep",
     "search",
     "groups",
     "lite",
     "free",
     "globe",
     "webcams",
-    "record"
+    "record",
+    "moods"
   ],
-  "featStyle": 7,
-  "featCta": 31,
+  "featStyle": 8,
+  "featCta": 32,
   "cams": [
     "1793876473",
     "1793909005"
