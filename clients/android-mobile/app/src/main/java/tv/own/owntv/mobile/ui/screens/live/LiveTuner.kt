@@ -350,6 +350,12 @@ class LiveTuner(
     /** The channel on screen, with the user's own name for it. */
     val channel: StateFlow<ChannelEntity?> = _channel
 
+    /** Owner 28.12 (п.420): the channel watched last, kept after a stop; the list takes it once on return. */
+    var returnToId: Long? = null
+        private set
+
+    fun takeReturnTo(): Long? = returnToId.also { returnToId = null }
+
     /** The channel watched before the one on screen; null hides the player's "previous channel". */
     val previousChannel: StateFlow<ChannelEntity?> = combine(live.previousChannel, ctx) { p, c ->
         p?.takeIf { it.sourceId in c.sourceIds }
@@ -654,6 +660,7 @@ class LiveTuner(
                 return@launch
             }
             previewChannel = channel
+            returnToId = channel.id
             _previewing.value = true
             _channel.value = custom.value.itemNames[CustomizeKeys.channel(channel)]?.let { channel.copy(name = it) } ?: channel
             live.preview(channel, muted = !settings.livePreviewAudio.first())
@@ -744,6 +751,7 @@ class LiveTuner(
         // A renamed channel keeps its new name on this screen too — the row the user tapped had it.
         val named = custom.value.itemNames[CustomizeKeys.channel(channel)]?.let { channel.copy(name = it) } ?: channel
         _channel.value = named
+        returnToId = channel.id
         _previewing.value = false
         previewChannel = null
         _nowNext.value = null
