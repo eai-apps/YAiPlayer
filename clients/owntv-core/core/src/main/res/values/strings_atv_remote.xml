@@ -143,4 +143,5 @@
     <string name="atv_screen_installed">Installed. Start YAiPlayer on the TV box.</string>
     <string name="atv_screen_install_failed">Could not install: %1$s</string>
     <string name="atv_screen_install_beta">Install the beta on the TV</string>
+    <string name="atv_volume_fixed">The box reports no volume of its own. If the buttons do nothing, on a Chromecast open Settings → Remotes and accessories → Set up remote buttons → Volume control and choose Chromecast volume or Auto (CEC).</string>
 </resources>

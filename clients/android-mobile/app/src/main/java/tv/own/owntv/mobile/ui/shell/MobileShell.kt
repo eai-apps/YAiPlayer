@@ -486,6 +486,43 @@ fun MobileShell(
             )
         }
     }
+    // Owner 28.12 (п.418): the sub-profiles offered in the header — the account's own when inside one.
+    var sourceSheet by remember { mutableStateOf(false) }
+    var sourcePin by remember { mutableStateOf<tv.own.owntv.core.database.entity.ProfileEntity?>(null) }
+    val accountService: tv.own.owntv.core.account.AccountService? =
+        if (tv.own.owntv.core.account.AccountConfig.ENABLED) koinInject() else null
+    val accountSession = accountService?.session?.collectAsStateWithLifecycle()?.value
+    val guestId by profilesViewModel.guestProfileId.collectAsStateWithLifecycle()
+    val hiddenIds by profilesViewModel.hiddenProfileIds.collectAsStateWithLifecycle()
+    val switchProfiles = remember(loadedProfiles, accountSession, guestId, hiddenIds, activeId) {
+        val account = accountService?.accountProfileIds().orEmpty()
+        loadedProfiles.orEmpty().filter { p ->
+            p.id == activeId || (p.id != guestId && p.id !in hiddenIds && (activeId !in account || p.id in account))
+        }
+    }
+    fun switchSource(profile: tv.own.owntv.core.database.entity.ProfileEntity) {
+        // Nothing of the old source plays on under the new one.
+        menuTuner.stop(); menuVodTuner.stop()
+        profilesViewModel.switchTo(profile) { gateSession.unlock(profile.id) }
+    }
+    if (sourceSheet) {
+        ProfileSwitchSheet(
+            profiles = switchProfiles,
+            activeId = activeId ?: -1L,
+            onPick = { sourceSheet = false; if (it.pinHash != null) sourcePin = it else switchSource(it) },
+            onAll = { sourceSheet = false; choosingProfile = true },
+            onDismiss = { sourceSheet = false },
+        )
+    }
+    sourcePin?.let { locked ->
+        tv.own.owntv.mobile.ui.profiles.ProfilePinSheet(
+            profileName = locked.name,
+            onSubmit = { pin ->
+                profilesViewModel.verifyPin(locked, pin).also { if (it) { sourcePin = null; switchSource(locked) } }
+            },
+            onDismiss = { sourcePin = null },
+        )
+    }
     // Owner 25.12 (п.314): Vizo's refresh button — the playlist, the guide or the portal anew.
     if (resyncOpen) {
         val quickActions: tv.own.owntv.core.sync.QuickActionsSync = koinInject()
@@ -664,6 +701,11 @@ fun MobileShell(
                     ShellCluster(
                         playlist = clusterPlaylist,
                         profile = activeProfile,
+                        onSync = if (playlists.isNotEmpty() && !(onHome && vizoMode)) ({ resyncOpen = true }) else null,
+                        sourceMark = activeProfile?.takeIf { !isGuest && switchProfiles.size > 1 }?.let { current ->
+                            tv.own.owntv.core.ui.stage.PlaylistMark.of(current.name, switchProfiles.indexOfFirst { it.id == current.id }.coerceAtLeast(0))
+                        },
+                        onSource = { sourceSheet = true },
                         // The TV Guide has Search among its own tools, so the cluster leaves it out; a
                         // title page has none either.
                         showSearch = headerRoute != SEARCH_ROUTE_PATTERN && headerRoute != MobileDestination.GUIDE.route &&
@@ -694,14 +736,10 @@ fun MobileShell(
                             // It appears only when there is a receiver to send to; which way round it is
                             // drawn follows the app's own theme, not the phone's night mode.
                             CastRouteButton(light = onSurfaceLight)
-                            if (radioShown) {
-                                StagePill(onClick = { radioOpen = true }, icon = MobileIcons.MusicNote, contentDescription = tv.own.owntv.extras.radio.RadioFeature.label())
-                            }
                             // Owner 28.12 (п.399): the theme one tap away, as on the television.
                             if (onHome) {
                                 StagePill(onClick = shellModes::openAppearance, icon = MobileIcons.Palette, contentDescription = stringResource(ShellR.string.shell_appearance))
                             }
-                            StagePill(onClick = { navController.navigate(MoreLeaf.REMOTE.route) { launchSingleTop = true } }, icon = MobileIcons.Tv, contentDescription = stringResource(tv.own.owntv.core.R.string.remote_title))
                         },
                     )
                 }
