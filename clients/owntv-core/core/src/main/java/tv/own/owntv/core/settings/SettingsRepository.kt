@@ -501,7 +501,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         val CATCHUP_OFFSET_MIN = intPreferencesKey("catchup_offset_minutes")
         val EPG_OFFSET_MIN = intPreferencesKey("epg_offset_minutes")
         val GUIDE_DAYS_TO_KEEP = intPreferencesKey("guide_days_to_keep")
-        val GUIDE_PAST_DAYS = intPreferencesKey("guide_past_days")
+        val GUIDE_PAST_DAYS = intPreferencesKey("guide_past_days_2")
         val GUIDE_PAST_ASKED = booleanPreferencesKey("guide_past_asked")
         val SERVER_GUIDE_ENABLED = booleanPreferencesKey("server_guide_enabled")
         val ANIMATION_LEVEL = stringPreferencesKey("animation_level")

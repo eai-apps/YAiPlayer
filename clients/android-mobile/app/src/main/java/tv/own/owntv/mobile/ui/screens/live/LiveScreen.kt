@@ -242,7 +242,14 @@ fun LiveScreen(
     }
 
     // Changing category scrolls back to the top: the position of the old list means nothing in the new one.
-    LaunchedEffect(selected) { listState.scrollToItem(0); gridState.scrollToItem(0) }
+    // Owner 28.12 (п.420): coming back from the player composes this page again — the place stays.
+    var scrolledFor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(selected.toString()) }
+    LaunchedEffect(selected) {
+        if (scrolledFor != selected.toString()) {
+            scrolledFor = selected.toString()
+            listState.scrollToItem(0); gridState.scrollToItem(0)
+        }
+    }
 
     // "Start on: Last channel · Live TV": its category, the channel in the preview, its row scrolled to
     // once loaded. With Live preview off it is only shown, not played — opening Live TV is not watching.

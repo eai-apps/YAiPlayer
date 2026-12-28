@@ -1425,7 +1425,7 @@ class LivePreviewEngine(
             if (videoSize.width > 0 && videoSize.height > 0) {
                 LiveDiagnosticsLog.event(
                     "video ${videoSize.width}x${videoSize.height} par=${videoSize.pixelWidthHeightRatio} " +
-                        "decoder=${tune.lastVideoDecoder} fps=${displayFpsOrNull() ?: "?"} url=${currentUrl?.substringBefore('?')?.takeLast(48)}",
+                        "decoder=${tune.lastVideoDecoder} fps=${displayFpsOrNull() ?: "?"} path=${currentUrl?.substringBefore('?')?.substringAfter("://")?.substringAfter('/')?.let { "/$it" }}",
                 )
             }
             if (videoSize.height > 0) {

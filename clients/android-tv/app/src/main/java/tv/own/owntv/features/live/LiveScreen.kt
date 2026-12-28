@@ -271,8 +271,11 @@ fun LiveScreen(
     val effectiveListState =
         if (rememberLive) perCategoryStates.getOrPut(selectedKey) { androidx.compose.foundation.lazy.LazyListState() }
         else listState
+    // Owner 28.12 (п.420): only a new category starts at the top, not a page composed again.
+    var scrolledFor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(selectedKey.toString()) }
     LaunchedEffect(selectedKey, rememberLive) {
-        if (!rememberLive) runCatching { listState.scrollToItem(0) }
+        if (!rememberLive && scrolledFor != selectedKey.toString()) runCatching { listState.scrollToItem(0) }
+        scrolledFor = selectedKey.toString()
     }
     LaunchedEffect(effectiveListState, channels, gridView) {
       androidx.compose.runtime.snapshotFlow {
