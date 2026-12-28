@@ -431,7 +431,8 @@ fun MobileShell(
     var updateSheetOpen by remember { mutableStateOf(false) }
     // Radio (RadioFeature.AVAILABLE is false only in a Play-store build, -Powntv.playStore=true).
     var radioOpen by remember { mutableStateOf(false) }
-    val radioShown = app.yai.shells.vizo.LocalShellModes.current.radioShown
+    val shellModes = app.yai.shells.vizo.LocalShellModes.current
+    val radioShown = shellModes.radioShown
     var resyncOpen by remember { mutableStateOf(false) }
     val vizoPlaylists by shellViewModel.playlists.collectAsStateWithLifecycle()
     val vizoPlaylistId by shellViewModel.activePlaylistId.collectAsStateWithLifecycle()
@@ -696,6 +697,10 @@ fun MobileShell(
                             if (radioShown) {
                                 StagePill(onClick = { radioOpen = true }, icon = MobileIcons.MusicNote, contentDescription = tv.own.owntv.extras.radio.RadioFeature.label())
                             }
+                            // Owner 28.12 (п.399): the theme one tap away, as on the television.
+                            if (onHome) {
+                                StagePill(onClick = shellModes::openAppearance, icon = MobileIcons.Palette, contentDescription = stringResource(ShellR.string.shell_appearance))
+                            }
                             StagePill(onClick = { navController.navigate(MoreLeaf.REMOTE.route) { launchSingleTop = true } }, icon = MobileIcons.Tv, contentDescription = stringResource(tv.own.owntv.core.R.string.remote_title))
                         },
                     )
@@ -769,6 +774,7 @@ fun MobileShell(
                             onResync = { resyncOpen = true },
                             portalLibrary = vizoPlaylists.filter { it.id == vizoPlaylistId }.ifEmpty { vizoPlaylists }
                                 .any { it.type == tv.own.owntv.core.model.SourceType.STALKER },
+                            hasSources = vizoPlaylists.isNotEmpty(),
                         )
                     }
                     // Low over the page, under the mini player: a sync running while the user browses is

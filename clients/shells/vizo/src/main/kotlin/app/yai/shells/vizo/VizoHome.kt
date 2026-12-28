@@ -130,7 +130,7 @@ fun VizoHome(
             .padding(top = if (television) 22.dp else 10.dp),
         verticalArrangement = Arrangement.spacedBy(if (television) 10.dp else 8.dp),
     ) {
-        Header(page, palette, television, VizoAction.SYNC in available, onAction, ::goBack) { page = it }
+        Header(page, palette, television, VizoAction.SYNC in available, onAction, ::goBack, onAppearance) { page = it }
         when {
             page != VizoPage.HOME -> {
                 val rows = when (page) {
@@ -227,6 +227,7 @@ private fun Header(
     sync: Boolean,
     onAction: (VizoAction) -> Unit,
     onBack: () -> Unit,
+    onAppearance: () -> Unit,
     onPage: (VizoPage) -> Unit,
 ) {
     Row(
@@ -248,6 +249,8 @@ private fun Header(
             VizoIconButton(VizoIcon.GUIDE, stringResource(R.string.vizo_guide), palette, { onAction(VizoAction.GUIDE) }, expand = television)
             // Owner 25.12 (п.314): everything anew — the playlist, the guide, the portal — as in Classic.
             if (sync && television) VizoIconButton(VizoIcon.SYNC, stringResource(R.string.vizo_sync), palette, { onAction(VizoAction.SYNC) }, expand = true)
+            // Owner 28.12 (п.399): a phone changes the theme from the home screen.
+            if (!television) VizoIconButton(VizoIcon.PALETTE, stringResource(R.string.shell_appearance), palette, onAppearance)
             VizoIconButton(VizoIcon.MENU, stringResource(R.string.vizo_menu), palette, { onPage(VizoPage.MENU) }, expand = television)
             VizoIconButton(VizoIcon.SETTINGS, stringResource(R.string.vizo_settings), palette, { onPage(VizoPage.SETTINGS) }, expand = television)
         }

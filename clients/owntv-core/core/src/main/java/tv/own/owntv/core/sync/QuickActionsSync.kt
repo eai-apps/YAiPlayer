@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.collectLatest
 import androidx.work.ExistingWorkPolicy
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -136,11 +137,11 @@ class QuickActionsSync(
                         recheck = true
                     }
                     open = now
-                    if (id < 0) kotlinx.coroutines.flow.flowOf(emptyList())
-                    else sourcesFor(id).map { it.chosenOnly(chosen) }
+                    if (id < 0) kotlinx.coroutines.flow.flowOf(emptyList<SourceEntity>() to emptyList<SourceEntity>())
+                    else sourcesFor(id).map { it to it.chosenOnly(chosen) }
                 }
                 .debounce(GUIDE_ON_ENTER_DELAY_MS)
-                .collect { sources ->
+                .collect { (all, sources) ->
                     if (recheck && sources.isNotEmpty()) {
                         recheck = false
                         runCatching { org.koin.core.context.GlobalContext.get().get<AutoRefresh>().check(includeStartup = false) }
@@ -151,6 +152,18 @@ class QuickActionsSync(
                         // Only account ones: a playlist added by hand is already loading through its own flow.
                         val account = org.koin.core.context.GlobalContext.getOrNull()
                             ?.getOrNull<tv.own.owntv.core.account.AccountService>()
+                        // Owner 28.12 (п.396): only what is opened loads. With several new playlists and nothing chosen,
+                        // the profile opens on the first; a list left for another one stops loading.
+                        val pending = all.filter { it.lastSyncAt == null && account?.isAccountSource(it.id) == true }
+                        if (pending.size > 1) {
+                            val settings = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.settings.SettingsRepository>()
+                            val choice = settings.chosenSourceId.first()
+                            if (choice == null || (choice > 0 && all.none { it.id == choice })) {
+                                settings.setDefaultSource(all.first().id)
+                                return@runCatching
+                            }
+                        }
+                        pending.filter { p -> sources.none { it.id == p.id } }.forEach { catalogSyncScheduler.cancelSync(it.id) }
                         sources.filter { it.lastSyncAt == null && account?.isAccountSource(it.id) == true }.forEach { source ->
                             if (asked.add(-source.id - 1)) {
                                 catalogSyncScheduler.enqueueSync(source.id, reason = "profile_enter", policy = ExistingWorkPolicy.KEEP)

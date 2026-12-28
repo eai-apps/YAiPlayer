@@ -495,11 +495,8 @@ class AccountService(
                 runCatching { settings?.setGuideLogos(newId, true) }
                 val saved = e.copy(id = newId)
                 links[id] = AccountStore.SourceLink(newId, rev, SourceRecords.fingerprint(saved), sid)
-                // Owner 17.11: signing in on a new box loaded channels AND guides for every profile of the
-                // account at once (Play + stalker 1/2/3) — minutes of load for one profile in use. Only the
-                // profile that is open now loads; the others load the first time they are entered
-                // (QuickActionsSync.startGuideOnEnter picks up never-synced sources).
-                if (lid == activeProfileNow()) runCatching { catalog.enqueueSync(newId, reason = "account") }
+                // Owner 17.11 / 28.12 (п.396): nothing is loaded from here. QuickActionsSync.startGuideOnEnter takes the
+                // never-loaded playlists of the open profile — and of those only the chosen one.
                 added++
             } else if (link.rev != rev) {
                 // Moved to another profile in the bot (owner 24.12, п.272).
@@ -511,7 +508,7 @@ class AccountService(
                 if (SourceRecords.fingerprint(e) != SourceRecords.fingerprint(local)) {
                     sourceDao.update(e)
                     val addressChanged = e.url != local.url || e.username != local.username || e.password != local.password || e.mac != local.mac
-                    if (addressChanged && lid == activeProfileNow()) runCatching { catalog.enqueueSync(e.id, reason = "account") }
+                    if (addressChanged && lid == activeProfileNow() && chosenNow(e.id)) runCatching { catalog.enqueueSync(e.id, reason = "account") }
                     updated++
                 }
                 links[id] = AccountStore.SourceLink(local.id, rev, SourceRecords.fingerprint(e), sid)
@@ -520,6 +517,10 @@ class AccountService(
         store.sourceLinks = links
         return Triple(added, updated, removed)
     }
+
+    /** [id] is what the open profile shows: the chosen playlist, or all of them. */
+    private suspend fun chosenNow(id: Long): Boolean =
+        runCatching { settings?.defaultSourceId?.first() }.getOrNull().let { it == null || it <= 0 || it == id }
 
     private suspend fun activeProfileNow(): Long? = runCatching { settings?.activeProfileIdNow() }.getOrNull()
 

@@ -49,10 +49,11 @@ internal fun MobileVizoHome(
     onRadio: () -> Unit,
     portalLibrary: Boolean = false,
     onResync: () -> Unit = {},
+    /** The profile has a playlist. The list's own provider names are empty with a single one (п.398). */
+    hasSources: Boolean,
 ) {
     val groups by live.categories.collectAsStateWithLifecycle()
     val counts by live.categoryCounts.collectAsStateWithLifecycle()
-    val providers by live.providerNames.collectAsStateWithLifecycle()
     val home: HomeViewModel = koinViewModel()
     val resume by home.resume.collectAsStateWithLifecycle()
     val resumeGate = rememberResumeGate()
@@ -79,7 +80,7 @@ internal fun MobileVizoHome(
         palette = mobileVizoPalette(),
         television = false,
         categories = categories,
-        hasSources = providers.isNotEmpty(),
+        hasSources = hasSources,
         canContinue = resume != null,
         available = available,
         portalLibrary = portalLibrary,

@@ -115,6 +115,10 @@ private fun ThemeCard(mode: ShellMode, palette: VizoPalette, selected: Boolean, 
             VizoText(stringResource(mode.shortName), if (selected) palette.accent else palette.text, size = 14,
                 strong = selected, font = palette.font, maxLines = 1)
         }
+        // Owner 28.12 (п.400): on a phone VIZO is the recommended one.
+        if (!television && mode == ShellMode.VIZO) {
+            VizoText(stringResource(R.string.theme_recommended), palette.accent, Modifier.padding(start = 4.dp), size = 11, font = palette.font, maxLines = 1)
+        }
     }
 }
 

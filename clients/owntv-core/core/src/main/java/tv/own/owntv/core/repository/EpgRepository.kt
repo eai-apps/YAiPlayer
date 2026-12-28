@@ -127,6 +127,16 @@ class EpgRepository(
         }
     }
 
+    private fun watching(): Boolean = runCatching {
+        org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.live.WatchSession>().watching.value.isNotEmpty()
+    }.getOrDefault(true)
+
+    private suspend fun truncateWal() = withContext(Dispatchers.IO) {
+        runCatching {
+            db.useWriterConnection { connection -> connection.usePrepared("PRAGMA wal_checkpoint(TRUNCATE)") { it.step() } }
+        }.onFailure { Log.w("EpgRepository", "Unable to truncate the database log", it) }
+    }
+
     suspend fun ensureEpgIndexes() = withContext(Dispatchers.IO) {
         try {
             val startedAt = SystemClock.elapsedRealtime()
@@ -823,6 +833,9 @@ class EpgRepository(
         // are left for EpgDedupe, which hides them on read as it always has.
         pruneMs = SystemClock.elapsedRealtime() - parsedAt
         ensureEpgIndexes() // new/refreshed EPG → make sure the Guide read-index exists (no-op if already there)
+        // Owner 28.12 (п.397): a playlist's guide gives its space back too, as a portal's does — but never by
+        // rewriting the file while something is being watched.
+        if (watching()) truncateWal() else compactIfBloated()
         val analyzeStartedAt = SystemClock.elapsedRealtime()
         tv.own.owntv.core.util.UserActivity.awaitQuiet()
         runCatching { bulkInsertHelper.analyzeTables("epg_programmes", "epg_channels") }
