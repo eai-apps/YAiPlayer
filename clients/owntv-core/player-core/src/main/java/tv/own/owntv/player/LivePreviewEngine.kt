@@ -1423,9 +1423,11 @@ class LivePreviewEngine(
             // Owner 25.11 (stray line at the bottom of a preview on one channel): the journal now says what
             // the stream really is — coded size, pixel ratio, decoder, frame rate — each time it changes.
             if (videoSize.width > 0 && videoSize.height > 0) {
+                // The host is left out, and the account token in the path is masked by the report.
+                val logPath = currentUrl?.substringBefore('?')?.substringAfter("://")?.substringAfter('/')
                 LiveDiagnosticsLog.event(
                     "video ${videoSize.width}x${videoSize.height} par=${videoSize.pixelWidthHeightRatio} " +
-                        "decoder=${tune.lastVideoDecoder} fps=${displayFpsOrNull() ?: "?"} url=${currentUrl?.substringBefore('?')?.takeLast(48)}",
+                        "decoder=${tune.lastVideoDecoder} fps=${displayFpsOrNull() ?: "?"} path=/$logPath",
                 )
             }
             if (videoSize.height > 0) {

@@ -242,7 +242,14 @@ fun LiveScreen(
     }
 
     // Changing category scrolls back to the top: the position of the old list means nothing in the new one.
-    LaunchedEffect(selected) { listState.scrollToItem(0); gridState.scrollToItem(0) }
+    // Owner 28.12 (п.420): coming back from the player composes this page again — the place stays.
+    var scrolledFor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(selected.toString()) }
+    LaunchedEffect(selected) {
+        if (scrolledFor != selected.toString()) {
+            scrolledFor = selected.toString()
+            listState.scrollToItem(0); gridState.scrollToItem(0)
+        }
+    }
 
     // "Start on: Last channel · Live TV": its category, the channel in the preview, its row scrolled to
     // once loaded. With Live preview off it is only shown, not played — opening Live TV is not watching.
@@ -252,6 +259,18 @@ fun LiveScreen(
         withTimeoutOrNull(STARTUP_ROW_WAIT_MS) {
             snapshotFlow { channels.itemSnapshotList.items.indexOfFirst { it.id == channel.id } }.first { it >= 0 }
         }?.let { if (gridView) gridState.scrollToItem(it) else listState.scrollToItem(it) }
+    }
+
+    // Owner 28.12 (п.420): back from the player, the list stands on the channel watched last (zapped to as well).
+    LaunchedEffect(Unit) {
+        val id = tuner.takeReturnTo() ?: return@LaunchedEffect
+        withTimeoutOrNull(STARTUP_ROW_WAIT_MS) {
+            snapshotFlow {
+                val visible = if (gridView) gridState.layoutInfo.visibleItemsInfo.map { it.index } else listState.layoutInfo.visibleItemsInfo.map { it.index }
+                val index = channels.itemSnapshotList.indexOfFirst { it?.id == id }
+                if (visible.isEmpty() || index < 0) null else index to (index in visible)
+            }.first { it != null }
+        }?.let { (index, shown) -> if (!shown) { if (gridView) gridState.scrollToItem(index) else listState.scrollToItem(index) } }
     }
 
     // The guide grid of Guide view reads through the TV Guide's own view model (its rows, its order).
