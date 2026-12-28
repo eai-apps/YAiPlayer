@@ -231,9 +231,11 @@ async function toList() {
         key(4);
         await wait(3000);
     }
-    if (await page(`document.body.innerText.includes('${names[2]}')`)) return;
+    // The dashboard names recently watched channels too: only the list counts.
+    const listed = `[...document.querySelectorAll('.channel-list-item')].some((row) => row.innerText.includes('${names[2]}'))`;
+    if (await page(listed)) return;
     await press('list.m3u');
-    await until(() => page(`document.body.innerText.includes('${names[2]}')`), 'list');
+    await until(() => page(listed), 'list');
 }
 /** Taps what the screen of Android itself shows (not the page). */
 async function tap(pattern, what, ms = 40_000, wake = () => {}) {
