@@ -436,6 +436,7 @@ val dataModule = module {
             settingsSync = tv.own.owntv.core.account.AccountSettingsSync(androidContext(), get()),
             historyDao = get(),
             playlistEdits = tv.own.owntv.core.account.AccountPlaylistEdits(androidContext(), get(), get()),
+            reports = tv.own.owntv.core.account.AccountSourceReports(androidContext(), get(), get()),
         )
     }
     single { EpgSyncScheduler(androidContext()) }

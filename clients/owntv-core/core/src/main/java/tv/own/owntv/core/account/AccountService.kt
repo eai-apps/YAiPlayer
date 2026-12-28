@@ -47,6 +47,7 @@ class AccountService(
     val settingsSync: AccountSettingsSync? = null,
     private val historyDao: tv.own.owntv.core.database.dao.HistoryDao? = null,
     private val playlistEdits: AccountPlaylistEdits? = null,
+    private val reports: AccountSourceReports? = null,
 ) {
     val session = store.session
     private val mutex = Mutex()
@@ -394,6 +395,7 @@ class AccountService(
             runCatching { applyPlaylistEdits(records) }.onFailure { Log.w(TAG, "playlist edits: ${it.message}") }
             runCatching { syncWatched(t, records) }.onFailure { Log.w(TAG, "watched: ${it.message}") }
             runCatching { syncSettings(t, serverProfiles, records) }.onFailure { Log.w(TAG, "settings: ${it.message}") }
+            runCatching { syncSourceReports(t, records) }.onFailure { Log.w(TAG, "source reports: ${it.message}") }
             Report(pulled, added, updated, removed, pushed + favPushed, locked).also { Log.i(TAG, "sync $it") }
         } catch (e: AccountApiException) {
             if (e.status == 401 || e.code == "account_blocked") { removeLocalAccountData(); clearStores() }
@@ -708,6 +710,20 @@ class AccountService(
             }
         }
         if (changes.length() > 0) api.obj("POST", "/v1/sync", JSONObject().put("changes", changes), t)
+    }
+
+    /** Each source's refresh settings from the site, and what this device knows about it (п.407, п.408). */
+    private suspend fun syncSourceReports(t: String, records: Map<String, JSONObject>) {
+        val r = reports ?: return
+        if (!serverAtLeast(5)) return
+        val links = store.sourceLinks
+        r.applySettings(records, links.mapValues { it.value.localId })
+        val pending = r.changes(records, links)
+        if (pending.isEmpty()) return
+        val changes = JSONArray().apply { pending.forEach { put(it.first) } }
+        val applied = api.obj("POST", "/v1/sync", JSONObject().put("changes", changes), t).optJSONArray("applied") ?: return
+        val ids = (0 until applied.length()).mapTo(HashSet()) { applied.getJSONObject(it).optString("id") }
+        pending.forEach { (change, done) -> if (change.getString("id") in ids) done() }
     }
 
     /** Settings, when switched on (see [AccountSettingsSync]). */

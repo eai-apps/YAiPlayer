@@ -49,8 +49,7 @@ class AccountSettingsSync(context: Context, private val settings: SettingsReposi
             "auto_play_next", "resume_mode", "seek_step_sec", "live_rewind_step_sec", "live_left_right_rewinds", "default_zoom",
             "pref_audio_lang", "pref_sub_lang", "sub_font", "sub_color", "sub_position", "sub_bg_opacity", "sub_search_langs",
             "sort_live", "sort_guide", "sort_movies", "sort_series", "guide_show_empty", "guide_days_to_keep", "guide_past_days",
-            "catchup_timezone", "catchup_offset_minutes", "epg_offset_minutes", "playlist_auto_refresh", "epg_auto_refresh",
-            "reminder_mode", "reminder_lead_min", "episode_view_mode",
+            "catchup_timezone", "catchup_offset_minutes", "epg_offset_minutes", "reminder_mode", "reminder_lead_min", "episode_view_mode",
             "remember_last_live", "remember_last_movies", "remember_last_series", "remember_cat_live", "remember_cat_movies", "remember_cat_series",
             "weather_enabled", "weather_location", "weather_fahrenheit", "metadata_enabled", "metadata_language",
         )
