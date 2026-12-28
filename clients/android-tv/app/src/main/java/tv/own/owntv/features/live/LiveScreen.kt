@@ -984,7 +984,7 @@ fun LiveScreen(
                                 )
                             }
                         },
-                        view = page,
+                        view = page ?: app.yai.shells.vizo.VizoChannelView.TILE,
                         palette = glass,
                         television = true,
                         state = gridState,
