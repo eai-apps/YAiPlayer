@@ -9,7 +9,6 @@ import {
     ChangeDetectionStrategy,
 } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
-import { Actions, ofType } from '@ngrx/effects';
 import { Store } from '@ngrx/store';
 import { TranslateService } from '@ngx-translate/core';
 import {
@@ -20,13 +19,13 @@ import { EpgProgressPanelComponent } from '@iptvnator/ui/epg/progress-panel';
 // File-level entry: the @iptvnator/ui/components barrel would put the whole
 // library (channel lists, EPG, forms, date-fns) on the initial path.
 import { WindowControlsComponent } from '@iptvnator/ui/components/window-controls';
-import { PlaylistActions, selectAllPlaylistsMeta } from '@iptvnator/m3u-state';
-import { take } from 'rxjs';
+import { PlaylistActions } from '@iptvnator/m3u-state';
 import {
     ParentalLockService,
     RuntimeCapabilitiesService,
     SettingsStore,
     EpgSourceSettingsService,
+    registerSourceRefresher,
 } from '@iptvnator/services';
 import {
     Language,
@@ -35,6 +34,7 @@ import {
     Theme,
     normalizeAppLanguage,
 } from '@iptvnator/shared/interfaces';
+import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { getInitialLanguage } from './app-language-preference';
 import { AppDateLocaleService } from './app-date-locales';
 import { SettingsService } from '@iptvnator/workspace/runtime/data-access';
@@ -46,9 +46,7 @@ import { AppStartupStatusComponent } from './app-startup-status.component';
 import { syncDocumentLanguage } from './services/document-language';
 import { SourceSyncStatusComponent } from './source-sync-status.component';
 import { YaiAccountSyncService } from './account/yai-account-sync.service';
-import { createLogger } from '@iptvnator/shared/logging';
 
-const logger = createLogger('App');
 
 @Component({
     selector: 'app-root',
@@ -83,7 +81,6 @@ export class AppComponent implements OnInit {
     get usesCustomWindowControls() {
         return this.runtime.usesCustomWindowControls;
     }
-    private actions$ = inject(Actions);
     private readonly dateLocales = inject(AppDateLocaleService);
     private router = inject(Router);
     private store = inject(Store);
@@ -162,7 +159,7 @@ export class AppComponent implements OnInit {
     }
 
     ngOnInit() {
-        this.triggerAutoUpdatePlaylists();
+        this.registerSourceRefresh();
         this.store.dispatch(PlaylistActions.loadPlaylists());
         this.translate.setDefaultLang(this.DEFAULT_LANG);
 
@@ -238,32 +235,16 @@ export class AppComponent implements OnInit {
     }
 
     /**
-     * Triggers auto-update for playlists that have autoRefresh enabled
+     * The workspace refreshes the open source only (auto-update on start or the
+     * interval chosen on the site); other sources are never loaded behind it.
      */
-    private triggerAutoUpdatePlaylists(): void {
-        this.actions$
-            .pipe(
-                ofType(PlaylistActions.loadPlaylistsSuccess),
-                take(1) // Only trigger once on app startup
-            )
-            .subscribe(() => {
-                const playlists = this.store.selectSignal(
-                    selectAllPlaylistsMeta
-                )();
-                if (
-                    !playlists.some((playlist) => playlist.autoRefresh === true)
-                )
-                    return;
-                void import('./services/startup-playlist-refresh')
-                    .then(({ refreshStartupPlaylists }) =>
-                        refreshStartupPlaylists(this.injector, playlists)
-                    )
-                    .catch((error: unknown) =>
-                        logger.error(
-                            'Could not refresh sources on startup.',
-                            error
-                        )
-                    );
-            });
+    private registerSourceRefresh(): void {
+        registerSourceRefresher(async (playlist: PlaylistMeta) => {
+            const { refreshStartupPlaylists } =
+                await import('./services/startup-playlist-refresh');
+            await refreshStartupPlaylists(this.injector, [
+                { ...playlist, autoRefresh: true },
+            ]);
+        });
     }
 }

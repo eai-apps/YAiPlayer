@@ -1,3 +1,4 @@
+import { ReportInput, ReportPorts, reportSource } from './source-reports';
 import { AccountKeyBundle, exportPrivatePkcs8, exportPublicRaw, importPrivatePkcs8, newAccountKeys, newDeviceKeyPair, newRecoveryCode, unlockWithPassword, unlockWithRecovery, unwrapOnDevice, wrapByPassword, wrapForDevice } from './crypto';
 import { AccountApi, AccountApiError } from './client';
 import { SyncLog, SyncSnapshot, runSync } from './sync';
@@ -26,6 +27,11 @@ export interface AccountStatus {
     activeProfileId?: string;
     /** Local source id → owning profile id. */
     sourceProfiles?: Record<string, string>;
+    /** Local source id → refresh settings chosen on the site (§17). */
+    sourceSettings?: Record<
+        string,
+        { rev: number; playlistRefresh?: unknown; epgRefresh?: unknown }
+    >;
     lastSync?: SyncReport;
 }
 
@@ -86,6 +92,16 @@ export class AccountService {
                               .map((s) => s.localId)
                         : undefined,
             }));
+        const sourceSettings: NonNullable<AccountStatus['sourceSettings']> = {};
+        for (const link of data.sourceLinks) {
+            const site = data.sourceReports?.[link.recordId]?.settings;
+            if (!site) continue;
+            sourceSettings[link.localId] = {
+                rev: site.rev,
+                playlistRefresh: site.data['playlistRefresh'],
+                epgRefresh: site.data['epgRefresh'],
+            };
+        }
         const sourceProfiles: Record<string, string> = {};
         for (const link of data.sourceLinks) {
             const owner = link.profileId ?? main?.serverId;
@@ -99,6 +115,7 @@ export class AccountService {
             profiles,
             activeProfileId: data.activeProfileId ?? main?.serverId,
             sourceProfiles,
+            sourceSettings,
             lastSync: data.lastSync,
         };
     }
@@ -131,6 +148,8 @@ export class AccountService {
                 ],
                 cursor: 0,
                 sourceLinks: [],
+                profilePicks: undefined,
+                sourceReports: undefined,
                 favoriteStates: [],
                 activeProfileId: undefined,
                 pendingSources: {},
@@ -162,6 +181,8 @@ export class AccountService {
                 keys: result.keys,
                 cursor: 0,
                 sourceLinks: [],
+                profilePicks: undefined,
+                sourceReports: undefined,
                 favoriteStates: [],
                 activeProfileId: undefined,
                 pendingSources: {},
@@ -197,6 +218,8 @@ export class AccountService {
                 keys: { ...result.keys, ...wrapped },
                 cursor: 0,
                 sourceLinks: [],
+                profilePicks: undefined,
+                sourceReports: undefined,
                 favoriteStates: [],
                 activeProfileId: undefined,
                 pendingSources: {},
@@ -218,6 +241,25 @@ export class AccountService {
             return this.status();
         } catch (error) {
             return { ...(await this.status()), error: { code: errorCode(error) } };
+        }
+    }
+
+    /** Sends `source_status` for one linked source, if something changed. */
+    async report(input: ReportInput, ports: ReportPorts) {
+        await this.store.load();
+        const token = await this.store.token();
+        if (!token) return { result: 'unlinked' as const };
+        const state = this.store.snapshot();
+        try {
+            const result = await reportSource(state, input, this.api, token, ports, this.now());
+            if (result === 'sent' || result === 'conflict') {
+                await this.store.update({ sourceReports: state.sourceReports });
+                this.log(`source report ${result}`);
+            }
+            return { result };
+        } catch (error) {
+            this.log(`source report failed: ${errorCode(error)}`);
+            return { error: { code: errorCode(error) } };
         }
     }
 
@@ -281,6 +323,8 @@ export class AccountService {
                 mainProfileId: polled.profileId ?? undefined,
                 cursor: 0,
                 sourceLinks: [],
+                profilePicks: undefined,
+                sourceReports: undefined,
                 favoriteStates: [],
                 activeProfileId: undefined,
                 pendingSources: {},

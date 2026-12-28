@@ -28,6 +28,7 @@ import {
 } from '@iptvnator/playlist/shared/ui';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { DailySyncService } from './daily-sync.service';
+import { SourceScheduleService } from './source-schedule.service';
 import {
     WorkspaceSyncDialogComponent,
     type WorkspaceSyncDialogData,
@@ -119,6 +120,13 @@ export class WorkspaceShellRailComponent {
                     .start(() => this.activePlaylist());
             } catch {
                 /* the daily check is optional */
+            }
+            try {
+                this.injector
+                    .get(SourceScheduleService)
+                    .start(() => this.activePlaylist());
+            } catch {
+                /* so is the per-source schedule */
             }
         });
     }

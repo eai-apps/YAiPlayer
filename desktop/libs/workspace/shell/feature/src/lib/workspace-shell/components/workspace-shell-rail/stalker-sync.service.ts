@@ -16,6 +16,10 @@ export type StalkerSyncTarget = 'portal' | 'live' | 'library';
 export const portalGuideDateKey = (playlistId: string): string =>
     `yai-portal-guide-date:${playlistId}`;
 
+/** Channels that had a guide at that time. */
+export const portalGuideChannelsKey = (playlistId: string): string =>
+    `yai-portal-guide-channels:${playlistId}`;
+
 /**
  * YAiPlayer desktop: «Обновить Stalker-портал» and the portal's own guide,
  * with a visible start and result.
@@ -103,6 +107,10 @@ export class StalkerSyncService {
             localStorage.setItem(
                 portalGuideDateKey(playlist._id),
                 String(Date.now())
+            );
+            localStorage.setItem(
+                portalGuideChannelsKey(playlist._id),
+                String(channels)
             );
         }
     }

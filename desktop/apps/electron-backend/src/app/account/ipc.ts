@@ -96,6 +96,15 @@ export function registerYaiAccount(ipc: Pick<IpcMain, 'handle'> = ipcMain): void
             case 'log':
                 accountLog(`app: ${String(command.line ?? '').slice(0, 300)}`);
                 return { ok: true };
+            case 'report': {
+                // Loaded on use: it reaches the database, which tests do not have.
+                const { databaseReportPorts } =
+                    require('./source-catalogue') as typeof import('./source-catalogue');
+                return account.report(
+                    command.stats as never,
+                    databaseReportPorts(app.getPath('userData'))
+                );
+            }
             case 'ack':
                 return account.ack({
                     cursor: typeof command.cursor === 'number' ? command.cursor : undefined,

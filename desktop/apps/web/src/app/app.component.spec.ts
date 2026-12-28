@@ -26,6 +26,7 @@ import { MockProvider } from 'ng-mocks';
 import { of, Subject } from 'rxjs';
 import {
     DataService,
+    runSourceRefresher,
     EpgSourceSettingsService,
     ParentalLockService,
     PlaylistsService,
@@ -267,7 +268,7 @@ describe('AppComponent', () => {
         { sqlite: true, startup: false },
         { sqlite: false, startup: false },
     ])(
-        'only starts opted-in live Xtream sources on a compatible bridge ($sqlite, $startup)',
+        'refreshes only the source it is asked for, never the whole list ($sqlite, $startup)',
         async ({ sqlite, startup }) => {
             Object.assign(runtimeCapabilities, {
                 supportsXtreamSqliteDataSource: sqlite,
@@ -287,43 +288,26 @@ describe('AppComponent', () => {
                 username: 'synthetic-user',
                 password: 'synthetic-password',
             };
-            const playlists: PlaylistMeta[] = [
-                m3u,
-                xtream,
-                { ...xtream, _id: 'offline', autoRefresh: false },
-                { ...xtream, _id: 'movies', xtreamContentTypes: ['movie'] },
-                {
-                    ...xtream,
-                    _id: 'stalker',
-                    portalUrl: 'https://portal.example',
-                },
-                { ...xtream, _id: 'missing-login', password: undefined },
-            ];
-            store.overrideSelector(selectAllPlaylistsMeta, playlists);
+            store.overrideSelector(selectAllPlaylistsMeta, [m3u, xtream]);
             const send = jest.spyOn(
                 TestBed.inject(DataService),
                 'sendIpcEvent'
             );
 
-            const m3uStarted = new Promise<void>((resolve) => {
-                send.mockImplementationOnce(() => resolve());
-            });
-            const started = new Promise<void>((resolve) => {
-                refreshLive.mockImplementationOnce(async () => {
-                    resolve();
-                    return false;
-                });
-            });
             component.ngOnInit();
-            actions.next(PlaylistActions.loadPlaylistsSuccess({ playlists }));
-            actions.next(PlaylistActions.loadPlaylistsSuccess({ playlists }));
-            await m3uStarted;
-            if (startup) await started;
+            actions.next(
+                PlaylistActions.loadPlaylistsSuccess({
+                    playlists: [m3u, xtream],
+                })
+            );
+            expect(send).not.toHaveBeenCalled();
+            expect(refreshLive).not.toHaveBeenCalled();
 
+            await runSourceRefresher(m3u);
             expect(send).toHaveBeenCalledTimes(1);
             expect(send).toHaveBeenCalledWith(AUTO_UPDATE_PLAYLISTS, [m3u]);
+            await runSourceRefresher(xtream);
             expect(refreshLive).toHaveBeenCalledTimes(Number(startup));
-            if (startup) expect(refreshLive).toHaveBeenCalledWith(xtream);
         }
     );
 

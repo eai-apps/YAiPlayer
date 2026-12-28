@@ -2,6 +2,7 @@ import { Injectable, Injector, inject, signal } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { TranslateService } from '@ngx-translate/core';
 import { PlaylistEpgToolsService } from '@iptvnator/playlist/shared/ui';
+import { clearSiteSchedules, readSourceSchedule } from '@iptvnator/services';
 import type { PlaylistMeta } from '@iptvnator/shared/interfaces';
 import { StalkerSyncService } from './stalker-sync.service';
 
@@ -49,6 +50,7 @@ export class DailySyncService {
     setMode(mode: DailySyncMode): void {
         this.mode.set(mode);
         write(MODE_KEY, mode);
+        clearSiteSchedules();
     }
 
     /** Starts the daily check once; the rail hands over the open playlist. */
@@ -92,16 +94,22 @@ export class DailySyncService {
     }
 
     private run(playlist: PlaylistMeta, scope: 'all' | 'channels'): void {
+        // What the site set for this source is left to its own schedule.
+        const own = readSourceSchedule(playlist._id);
+        const guide = scope === 'all' && !own.epg;
         // A Stalker portal has no playlist file: it is read from the portal.
         if (playlist.macAddress) {
+            if (own.playlist) return;
             void this.injector
                 .get(StalkerSyncService)
-                .sync(playlist, scope === 'all' ? 'portal' : 'live');
+                .sync(playlist, guide ? 'portal' : 'live');
             return;
         }
         const tools = this.injector.get(PlaylistEpgToolsService);
-        if (tools.canRefreshPlaylist(playlist)) tools.refreshPlaylist(playlist);
-        if (scope === 'all' && tools.epgUrlsOf(playlist).length > 0) {
+        if (!own.playlist && tools.canRefreshPlaylist(playlist)) {
+            tools.refreshPlaylist(playlist);
+        }
+        if (guide && tools.epgUrlsOf(playlist).length > 0) {
             void tools.refreshEpg(playlist);
         }
     }

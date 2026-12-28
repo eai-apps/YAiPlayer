@@ -26,6 +26,10 @@ export function markEpgFetched(url: string, now = Date.now()): void {
     }
 }
 
+export function wasEpgFetched(url: string): boolean {
+    return !!read(PREFIX + url);
+}
+
 /** May this guide address be downloaded without the user asking? */
 export function mayAutoFetchEpg(url: string): boolean {
     return isGuideRefreshAutomatic() || !read(PREFIX + url);

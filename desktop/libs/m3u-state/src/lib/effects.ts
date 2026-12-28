@@ -39,6 +39,7 @@ import {
     PlaylistsService,
     SettingsStore,
     RuntimeCapabilitiesService,
+    readSourceSchedule,
 } from '@iptvnator/services';
 import {
     getXtreamContentRoute,
@@ -76,6 +77,7 @@ import {
     isEpgFetchFresh,
     markEpgFetched,
     mayAutoFetchEpg,
+    wasEpgFetched,
 } from './epg-fetch-freshness';
 import { resolveActiveEpgProgramAction } from './resolve-active-epg-program.util';
 import { persistPlaylistUpdate } from './playlist-update.effect-handler';
@@ -707,8 +709,13 @@ export class PlaylistEffects {
 
         // Opening or refreshing a playlist downloads the guide on its own
         // only when the daily update includes it; editing sources always does.
+        // A source with its own guide interval (set on the site) is refreshed
+        // by that schedule; opening it only fetches a guide it never had.
+        const ownSchedule = !!readSourceSchedule(playlist._id).epg;
         const urls = options.automatic
-            ? plan.urls.filter((url) => mayAutoFetchEpg(url))
+            ? plan.urls.filter((url) =>
+                  ownSchedule ? !wasEpgFetched(url) : mayAutoFetchEpg(url)
+              )
             : plan.urls;
         if (urls.length === 0) return;
         urls.forEach((url) => markEpgFetched(url));
@@ -782,7 +789,11 @@ export class PlaylistEffects {
         // The guide is downloaded once a day, not on every start or every
         // switch between playlists; a manual refresh still fetches at once.
         const due = Array.from(epgUrls).filter(
-            (url) => !isEpgFetchFresh(url) && mayAutoFetchEpg(url)
+            (url) =>
+                !isEpgFetchFresh(url) &&
+                (activeId && readSourceSchedule(activeId).epg
+                    ? !wasEpgFetched(url)
+                    : mayAutoFetchEpg(url))
         );
         if (due.length > 0) {
             due.forEach((url) => markEpgFetched(url));

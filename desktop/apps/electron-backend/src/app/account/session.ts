@@ -96,6 +96,14 @@ export interface ProfileLink {
     shareSources?: boolean;
 }
 
+/** Per source record: the site's settings and what was last reported. */
+export interface SourceReportState {
+    settings?: { rev: number; data: Record<string, unknown> };
+    status?: { rev: number; data: Record<string, unknown> };
+    /** What this computer sent last, without the time. */
+    sent?: string;
+}
+
 export interface SessionData {
     tokenEnc?: string;
     dataKeyEnc?: string;
@@ -115,6 +123,8 @@ export interface SessionData {
     profileLinks: ProfileLink[];
     /** Per sub-profile: the source records chosen for it (SYNC_API §16). Absent profile = no choice. */
     profilePicks?: Record<string, string[]>;
+    /** Source status and settings records (SYNC_API §17) by source record id. */
+    sourceReports?: Record<string, SourceReportState>;
     /** Account profile whose sources this computer shows. Main when unset. */
     activeProfileId?: string;
     /** Records handed to the app for creation, waiting for its local id (ack). */

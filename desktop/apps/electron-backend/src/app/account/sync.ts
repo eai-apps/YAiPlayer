@@ -136,6 +136,11 @@ export async function runSync(
         if (state.sourceLinks.length > 0) cursor = 0;
         state.profilePicks = {};
     }
+    if (state.sourceReports === undefined) {
+        // Source settings written before this version were skipped.
+        if (state.sourceLinks.length > 0) cursor = 0;
+        state.sourceReports = {};
+    }
     let more = true;
     while (more) {
         const page = await api.getSync(token, cursor);
@@ -160,6 +165,21 @@ export async function runSync(
         state.profilePicks[record.profileId] = Array.isArray(chosen)
             ? chosen.filter((id): id is string => typeof id === 'string')
             : [];
+    }
+
+    // Per-source settings from the site and the last reports (§17).
+    for (const record of pulled) {
+        const slot =
+            record.kind === 'source_settings'
+                ? 'settings'
+                : record.kind === 'source_status'
+                  ? 'status'
+                  : undefined;
+        if (!slot) continue;
+        const rid = String(record.data?.['source'] ?? record.id.slice(3));
+        const entry = (state.sourceReports[rid] ??= {});
+        if (record.deleted) delete entry[slot];
+        else entry[slot] = { rev: record.rev, data: record.data ?? {} };
     }
 
     const profileByServer = new Map(state.profileLinks.map((link) => [link.serverId, link]));

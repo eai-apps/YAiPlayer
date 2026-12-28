@@ -1714,7 +1714,10 @@ export interface YaiAccountCommand {
         | 'deleteProfile'
         | 'moveSource'
         | 'resetSync'
-        | 'log';
+        | 'log'
+        | 'report';
+    /** What the open source holds, for `report`. */
+    stats?: unknown;
     profileId?: string;
     share?: boolean;
     localId?: string;
@@ -1749,6 +1752,12 @@ export interface YaiAccountResult {
     }[];
     activeProfileId?: string;
     sourceProfiles?: Record<string, string>;
+    sourceSettings?: Record<
+        string,
+        { rev: number; playlistRefresh?: unknown; epgRefresh?: unknown }
+    >;
+    /** Answer to `report`: whether the source status was sent. */
+    result?: string;
     lastSync?: {
         at: number;
         ok: boolean;

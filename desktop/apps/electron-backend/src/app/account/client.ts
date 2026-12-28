@@ -85,6 +85,10 @@ export class AccountApi {
         private readonly header = clientHeader()
     ) {}
 
+    health() {
+        return this.call<{ ok: boolean; version?: string }>('GET', '/v1/health', undefined);
+    }
+
     register(body: {
         login: string;
         password: string;
