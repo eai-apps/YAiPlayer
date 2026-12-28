@@ -1,4 +1,4 @@
-import { S, save, Source, mySources, curSource } from "../app/state";
+import { S, save, Source, mySources, curSource, subProfile } from "../app/state";
 import { L } from "../app/i18n";
 import { h, f, FEl, Kid, clear } from "../ui/dom";
 import { icon } from "../ui/icons";
@@ -18,7 +18,8 @@ export function sourcesScreen(): FEl {
     return f("line glass" + (cur && cur.id === s.id ? " sel" : ""), "sr-" + i, function () { manage(s); }, icon(s.locked ? "lock" : s.type === "file" ? "file" : "list"),
       h("line-b", h("line-t", s.name), h("dim", typeName(s) + (s.cloud ? " · " + L("из аккаунта", "from the account", "aus dem Konto") : "") + (c ? " · " + c.channels.length + " " + L("каналов", "channels", "Kanäle") : ""))), icon("next", "dim"));
   });
-  return shell("settings", L("Плейлисты", "Playlists", "Playlists"), h("sy narrow", f("btn pri", "sr-add", function () { go("add"); }, icon("plus"), L("Добавить плейлист", "Add a playlist", "Playlist hinzufügen")), h("gap"), rows));
+  return shell("settings", L("Плейлисты", "Playlists", "Playlists"), h("sy narrow", subProfile() && rows.length ? h("dim", L("В подпрофиле один источник. Сменить его можно на сайте в кабинете.", "A sub-profile holds one source. Change it in the account on the site.", "Ein Unterprofil hat eine Quelle. Ändern Sie sie im Konto auf der Website."))
+    : f("btn pri", "sr-add", function () { go("add"); }, icon("plus"), L("Добавить плейлист", "Add a playlist", "Playlist hinzufügen")), h("gap"), rows));
 }
 
 function manage(s: Source): void {
@@ -112,6 +113,8 @@ export function addScreen(args: any): FEl {
   }
   function store(s: Source, c: Catalog): void {
     if (edit) { forget(s.id); forgetGuide(s.id); }
+    var home = edit ? edit.profileId : S.token ? S.profileId : null;
+    if (home) s.profileId = home;
     put(s.id, c);
     S.sources = S.sources.filter(function (x) { return x.id !== s.id; }).concat([s]);
     S.sourceId = s.id;

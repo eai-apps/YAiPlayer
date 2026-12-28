@@ -2,6 +2,7 @@ import { LocalSource } from "../account/records";
 import { Lang } from "./i18n";
 
 export interface Source extends LocalSource { cloud?: boolean; profileId?: string; locked?: boolean }
+export interface SourceSettings { playlist?: string; epg?: string }
 export interface Profile { id: string; name: string; isMain: boolean; shareSources: boolean }
 /** One favourite, same fields as the Android client keeps in the account. */
 export interface Fav { src: string; t: string; rid: string; name: string; cloud?: boolean; pid?: string }
@@ -31,6 +32,8 @@ export interface State {
   profileId: string | null;
   /** Per sub-profile: the source records chosen for it. */
   picks?: { [profileId: string]: string[] };
+  /** Per account source: how often the site wants it renewed. */
+  srcSet?: { [sourceId: string]: SourceSettings };
   sources: Source[];
   sourceId: string | null;
   favs: Fav[];
@@ -43,7 +46,7 @@ var KEY = "yai.msx2";
 
 export function defaults(): State {
   return {
-    token: null, login: null, dataKey: null, profiles: [], profileId: null, picks: {}, sources: [], sourceId: null, favs: [], recent: [],
+    token: null, login: null, dataKey: null, profiles: [], profileId: null, picks: {}, srcSet: {}, sources: [], sourceId: null, favs: [], recent: [],
     settings: { lang: "ru", player: "auto", external: "", buffer: 20, subSize: 100, tzShift: 0, liveFormat: "auto", aspect: "contain", effects: "auto", scale: 100, guideBack: 3, guideAhead: 7 },
     welcomed: false
   };
@@ -82,14 +85,22 @@ export function mySources(): Source[] {
   var main = "";
   S.profiles.forEach(function (p) { if (p.id === S.profileId) me = p; if (p.isMain) main = p.id; });
   return S.sources.filter(function (s) {
-    if (!s.cloud || !me) return true;
+    if (!me) return true;
     var mine = me as Profile;
+    // Added on this TV: it belongs to the profile it was added in (older ones and strangers to the main one).
+    if (!s.cloud) return (S.profiles.some(function (p) { return p.id === s.profileId; }) ? s.profileId : main) === mine.id;
     var pick = !mine.isMain && S.picks ? S.picks[mine.id] : undefined;
     if (s.profileId === mine.id) return true;
     // A chosen source replaces the old «shows the main profile's playlists».
     if (pick) return pick.indexOf(s.id) >= 0;
     return mine.shareSources && s.profileId === main;
   });
+}
+
+/** The chosen profile when it is a sub-profile: it stands for one source (owner, 28.12). */
+export function subProfile(): Profile | null {
+  for (var i = 0; i < S.profiles.length; i++) if (S.profiles[i].id === S.profileId) return S.profiles[i].isMain ? null : S.profiles[i];
+  return null;
 }
 
 export function curSource(): Source | null {

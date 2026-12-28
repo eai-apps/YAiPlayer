@@ -12,7 +12,7 @@ async function login(p: Page) {
   await p.goto(T);
   await id(p, "in-user").click(); await p.keyboard.type("demo");
   await id(p, "in-pass").click(); await p.keyboard.type("demo-pass"); await p.keyboard.press("Enter");
-  await expect(p.locator(".person")).toHaveCount(2);
+  await expect(p.locator(".person")).toHaveCount(3);
 }
 async function playing(p: Page) { await expect.poll(() => p.evaluate(() => { const v = document.querySelector("video"); return v ? v.currentTime : 0; }), { timeout: 30000 }).toBeGreaterThan(0.5); }
 
@@ -75,11 +75,28 @@ test("sign in: playlists, favourites, portal and streams come through the relay"
   await id(page, "v-0").click(); await id(page, "t-play").click(); await playing(page);
 });
 
+test("a sub-profile left empty stays empty, and the TV reports what it loaded", async ({ page, request }) => {
+  await login(page);
+  await id(page, "pf-2").click();
+  await expect(page.locator(".page")).toContainText("Подпрофиль пустой");
+  await expect(page.locator(".pill")).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".page")).toContainText("Подпрофиль пустой");
+  await id(page, "nav-settings").click(); await id(page, "s-src").click();
+  await expect(id(page, "sr-add")).toBeVisible();
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("yai.msx2")!); s.profileId = "main"; localStorage.setItem("yai.msx2", JSON.stringify(s)); });
+  await page.goto(T);
+  await expect(page.locator(".hero")).toContainText("Икс 1");
+  const sent = async () => (await (await request.get("/__sent")).json()) as any[];
+  await expect.poll(async () => (await sent()).some((c) => c.id === "st_src-x" && c.data.channels === 1), { timeout: 40000 }).toBe(true);
+  expect((await sent()).every((c) => c.kind === "source_status" && c.profileId === "main")).toBe(true);
+});
+
 test("sign in with a phone code", async ({ page, request }) => {
   await page.goto(T);
   await expect(page.locator(".code")).toHaveText("ABC-DEF");
   await request.get("/__confirm");
-  await expect(page.locator(".person")).toHaveCount(2, { timeout: 15000 });
+  await expect(page.locator(".person")).toHaveCount(3, { timeout: 15000 });
   await id(page, "pf-1").click();
   await expect(page.locator(".pill")).toBeVisible();
   await id(page, "src").click();

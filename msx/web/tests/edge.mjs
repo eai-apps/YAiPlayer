@@ -35,10 +35,12 @@ const records = [
   { id: "src-x", kind: "source", profileId: "main", rev: 1, data: { type: "xtream", name: "Икстрим", url: "http://iptv.test" }, secret: await sec({ username: "u", password: "p" }) },
   { id: "src-s", kind: "source", profileId: "main", rev: 2, data: { type: "stalker", name: "Портал", url: "http://portal.test/c/" }, secret: await sec({ mac: "00:1A:79:00:00:01" }) },
   { id: "src-m", kind: "source", profileId: "kid", rev: 3, data: { type: "m3u", name: "Список" }, secret: await sec({ url: "http://iptv.test/list.m3u" }) },
+  { id: "ps_none", kind: "profile_sources", profileId: "none", rev: 5, data: { sources: [] } },
   { id: "fav_1", kind: "favorite", profileId: "main", rev: 4, data: { source: "src-x", items: [{ t: "LIVE", rid: "11", name: "Икс 1" }] } }
 ];
 const TOKEN = "t".repeat(40);
 let wrap = null, polls = 0;
+const sent = [];
 async function forDevice(devicePub) {
   const eph = await wc.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
   const pub = await wc.subtle.importKey("raw", Buffer.from(devicePub, "base64url"), { name: "ECDH", namedCurve: "P-256" }, false, []);
@@ -58,8 +60,9 @@ const env = {
     if (p === "pair/poll") return ++polls < 2 || !globalThis.confirmPair ? J({ status: "waiting" }) : J({ status: "ok", token: TOKEN, account: acc, keys: { wrappedForDevice: wrap } });
     if (H.get("Authorization") !== "Bearer " + TOKEN) return J({ error: { code: "unauthorized" } }, 401);
     if (p === "account") return J(acc);
-    if (p === "profiles") return J([{ id: "main", name: "Главный", isMain: true }, { id: "kid", name: "Дети", isMain: false, shareSources: true }]);
-    if (p === "sync") return J({ records, cursor: 4, more: false });
+    if (p === "profiles") return J([{ id: "main", name: "Главный", isMain: true }, { id: "kid", name: "Дети", isMain: false, shareSources: true }, { id: "none", name: "Пустой", isMain: false, shareSources: true }]);
+    if (p === "sync" && init.method === "POST") { sent.push(...body.changes); return J({ applied: body.changes.map((c, i) => ({ id: c.id, rev: 100 + i })), conflicts: [] }); }
+    if (p === "sync") return J({ records, cursor: 5, more: false });
     return J({});
   } }
 };
@@ -68,6 +71,7 @@ const mime = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
 http.createServer(async (q, r) => {
   const u = new URL(q.url, "http://127.0.0.1:4173");
   if (u.pathname === "/__confirm") { globalThis.confirmPair = true; r.end("ok"); return; }
+  if (u.pathname === "/__sent") { r.end(JSON.stringify(sent)); return; }
   if (u.pathname.startsWith("/api/")) {
     const chunks = []; for await (const c of q) chunks.push(c);
     const ac = new AbortController(); r.on("close", () => ac.abort());

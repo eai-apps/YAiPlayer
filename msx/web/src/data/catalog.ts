@@ -1,4 +1,6 @@
-import { Source } from "../app/state";
+import { S, Source } from "../app/state";
+import { stale, busyNow } from "./refresh";
+import { poke } from "../account/reports";
 import { isDemo } from "../app/config";
 import { parseM3u } from "./m3u";
 import { xtreamApi, xtreamLiveUrl, xtreamVodUrl, xtreamSeriesUrl } from "./xtream";
@@ -93,14 +95,13 @@ async function fetchLive(s: Source): Promise<Catalog> {
 /** Channels of a source: memory, then the saved copy, then the network. */
 export async function live(s: Source, fresh?: boolean): Promise<Catalog> {
   var k = "live:" + s.id;
-  if (!fresh && mem[k]) return mem[k];
+  if (!fresh && mem[k]) { renew(s, mem[k]); return mem[k]; }
   if (isDemo() && s.id === "demo") return mem[k] = demoCatalog();
   if (!fresh) {
     var saved = await dbGet(k);
     if (saved && saved.channels) {
       mem[k] = saved;
-      // older than a day: shown at once, renewed quietly for the next screen
-      if (Date.now() - saved.at > 86400000 && s.type !== "file") setTimeout(function () { fetchLive(s).then(function (c) { put(s.id, c); }, function () { /* the saved list stays */ }); }, 12000);
+      renew(s, saved);
       return saved;
     }
   }
@@ -108,7 +109,20 @@ export async function live(s: Source, fresh?: boolean): Promise<Catalog> {
   put(s.id, c);
   return c;
 }
-export function put(id: string, c: Catalog): void { mem["live:" + id] = c; dbSet("live:" + id, c); }
+export function put(id: string, c: Catalog): void { mem["live:" + id] = c; dbSet("live:" + id, c); poke(); }
+
+var renewed: { [id: string]: number } = {};
+/** Shown at once, renewed quietly for the next screen: after a day, or as the site's setting says. */
+function renew(s: Source, have: Catalog): void {
+  var set = S.srcSet && S.srcSet[s.id];
+  if (s.type === "file" || (isDemo() && s.id === "demo") || Date.now() - (renewed[s.id] || 0) < 1800000 || !stale(set && set.playlist, have.at, 86400000)) return;
+  renewed[s.id] = Date.now();
+  var go = function (): void {
+    if (busyNow()) { setTimeout(go, 60000); return; }
+    fetchLive(s).then(function (c) { put(s.id, c); }, function () { /* the saved list stays */ });
+  };
+  setTimeout(go, 12000);
+}
 export function cached(id: string): Catalog | null { return mem["live:" + id] || null; }
 
 export async function vod(s: Source, series: boolean, fresh?: boolean): Promise<VodList> {

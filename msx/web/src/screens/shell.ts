@@ -1,11 +1,13 @@
-import { S, curSource, mySources, save, Source } from "../app/state";
+import { S, curSource, mySources, save, Source, subProfile } from "../app/state";
 import { L } from "../app/i18n";
 import { h, f, FEl, clear, hm, Kid } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { focusFirst, current } from "../ui/nav";
-import { menu, closeAll } from "../ui/layers";
+import { menu, closeAll, toast } from "../ui/layers";
 import { netText } from "../data/net";
 import { back as sessionBack } from "./account";
+import { sync } from "../account/account";
+import { errorText } from "../account/api";
 
 export interface Route { name: string; args?: any; focus?: string; keep?: any }
 export type Screen = (args: any, r: Route) => FEl;
@@ -85,6 +87,11 @@ export function problem(e: any, again: () => void): FEl {
     f("btn" + (login ? "" : " pri"), "pb-again", again, icon("refresh"), L("Повторить", "Try again", "Erneut")));
 }
 export function noSource(): FEl {
+  var sub = subProfile();
+  if (sub) return empty("list", L("Подпрофиль пустой", "This sub-profile is empty", "Dieses Unterprofil ist leer"),
+    L("Выберите для «" + sub.name + "» источник на сайте в кабинете, затем нажмите «Обновить».", "Choose a source for “" + sub.name + "” in the account on the site, then press Refresh.", "Wählen Sie im Konto auf der Website eine Quelle für „" + sub.name + "“ und drücken Sie Aktualisieren."),
+    f("btn pri", "ns-sync", function () { sync().then(function () { repaint(); }, function (e) { toast(errorText(e)); }); }, icon("refresh"), L("Обновить", "Refresh", "Aktualisieren")),
+    f("btn", "ns-add", function () { go("add"); }, icon("plus"), L("Добавить на этом телевизоре", "Add on this TV", "Auf diesem Fernseher hinzufügen")));
   return empty("list", L("Добавьте плейлист", "Add a playlist", "Playlist hinzufügen"),
     L("Войдите в аккаунт YAiPlayer, и плейлисты с телефона появятся здесь сами. Или добавьте ссылку вручную.", "Sign in to YAiPlayer and the playlists from your phone appear here. Or add a link by hand.", "Melden Sie sich an, dann erscheinen Ihre Playlists hier. Oder fügen Sie einen Link hinzu."),
     S.token ? null : f("btn pri", "ns-login", function () { go("link"); }, icon("user"), L("Войти в аккаунт", "Sign in", "Anmelden")),

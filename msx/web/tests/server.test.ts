@@ -11,6 +11,12 @@ import { intent } from "../src/player/external";
 import { Cutter, lines, norm } from "../src/data/guide-cut";
 import { archDays, complete, pinEpisode } from "../src/data/portal";
 import { fromM3u } from "../src/data/catalog";
+// @ts-expect-error plain JS module
+import { onlyReports } from "../functions/api/v1/[[path]].js";
+import { readSettings, readPicks } from "../src/account/account";
+import { report } from "../src/account/reports";
+import { stale } from "../src/data/refresh";
+import { S, mySources, defaults } from "../src/app/state";
 
 describe("relay", () => {
   it("refuses private and own addresses", () => {
@@ -91,5 +97,47 @@ describe("sources", () => {
     for (let i = 0; i < xml.length; i += 37) c.push(xml.slice(i, i + 37)); // pieces cut anywhere
     expect(Object.keys(c.map)).toEqual(["~первый"]);
     expect(lines(c.out[c.map["~первый"]]).length).toBeGreaterThan(0);
+  });
+});
+
+describe("account", () => {
+  it("lets a TV write only its report about a playlist", () => {
+    const ok = { id: "st_a", profileId: "p", kind: "source_status", data: { source: "a" } };
+    const say = (c: object) => onlyReports(JSON.stringify({ changes: [c] }));
+    expect(say(ok)).toBe(true);
+    for (const bad of [{ ...ok, kind: "source" }, { ...ok, id: "a" }, { ...ok, deleted: true }, { ...ok, secret: "x" }]) expect(say(bad)).toBe(false);
+    expect(onlyReports("{")).toBe(false);
+    expect(onlyReports('{"changes":[]}')).toBe(false);
+  });
+  it("shows a sub-profile its own source only, and nothing when left empty", () => {
+    const was = { ...S };
+    Object.assign(S, defaults(), {
+      profiles: [{ id: "m", name: "sly", isMain: true, shareSources: false }, { id: "k", name: "kino", isMain: false, shareSources: true }],
+      sources: [{ id: "a", type: "m3u", name: "a", url: "", cloud: true, profileId: "m" }, { id: "tv", type: "m3u", name: "tv", url: "" }],
+      picks: readPicks([{ kind: "profile_sources", profileId: "k", data: { sources: [] } }]), profileId: "k"
+    });
+    expect(mySources()).toEqual([]);
+    S.picks = { k: ["a"] }; expect(mySources().map((s) => s.id)).toEqual(["a"]);
+    S.profileId = "m"; expect(mySources().map((s) => s.id)).toEqual(["a", "tv"]);
+    Object.assign(S, was);
+  });
+  it("takes the refresh settings it knows", () => {
+    expect(readSettings([{ kind: "source_settings", data: { source: "a", playlistRefresh: "HOURS_6", epgRefresh: "SOMETIMES" } }])).toEqual({ a: { playlist: "HOURS_6" } });
+    const h = 3600000, now = Date.now();
+    expect(stale(undefined, now - 25 * h, 24 * h, now)).toBe(true);
+    expect(stale("OFF", 0, h, now)).toBe(false);
+    expect(stale("HOURS_6", now - 7 * h, 24 * h, now)).toBe(true);
+    expect(stale("MANUAL:3", now - 48 * h, h, now)).toBe(false);
+    expect(stale("STARTUP", now - 100 * h, h, now)).toBe(true);
+  });
+  it("reports only what is newer and keeps what it does not know", () => {
+    const cat = { at: 2000, channels: [{ name: "Раз", epg: "one" }, { name: "Два" }] };
+    const old = { source: "a", playlistAt: 1000, epgAt: 5000, movies: 7, newMovies: ["Кино"], newAt: 900, withEpg: 3 };
+    const r = report("a", "LG TV", 9000, cat, { at: 1500, map: { one: "1" } }, old, ["Раз"])!;
+    expect(r.data).toMatchObject({ playlistAt: 2000, channels: 2, epgAt: 5000, withEpg: 3, movies: 7, newChannels: ["Два"], newMovies: [], newAt: 9000 });
+    expect(report("a", "LG TV", 9000, cat, null, { playlistAt: 2000 }, null)).toBeNull();
+    const first = report("a", "LG TV", 9000, cat, { at: 1500, map: { one: "1" } }, null, null)!;
+    expect(first.data).toMatchObject({ withEpg: 1, noEpg: 1 });
+    expect(first.data.newChannels).toBeUndefined();
   });
 });

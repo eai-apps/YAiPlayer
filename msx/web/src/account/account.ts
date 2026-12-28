@@ -1,8 +1,10 @@
-import { S, save, Source, Fav, Profile } from "../app/state";
+import { S, save, Source, Fav, Profile, SourceSettings } from "../app/state";
 import { apiCall, AccountApiError } from "./api";
 import { b64u, unb64u, decryptSecret, newDeviceKeys, unlockWithPassword, unwrapOnDevice } from "./crypto";
 import { fromRecord } from "./records";
 import { dropTicket } from "../data/net";
+import { PLAYLIST_VALUE, EPG_VALUE } from "../data/refresh";
+import { heardRecords, forgetRecords } from "./reports";
 import { L } from "../app/i18n";
 
 var DEVICE = { name: "Smart TV (MSX)", kind: "tv" };
@@ -42,7 +44,7 @@ export async function pollPairing(p: Pairing): Promise<string> {
     try { dk = b64u(await unwrapOnDevice(p.priv, r.keys.wrappedForDevice)); } catch (e) { dk = null; }
   }
   signedIn(r, dk);
-  if (r.profileId) S.profileId = r.profileId;
+  if (r.profileId) S.profileId = r.profileId; // sync() drops it if there is no such profile
   await sync();
   return "ok";
 }
@@ -54,6 +56,19 @@ export function readPicks(records: any[]): { [profileId: string]: string[] } {
     if (r && r.kind === "profile_sources" && !r.deleted) picks[r.profileId] = (r.data && r.data.sources) || [];
   });
   return picks;
+}
+
+/** How each playlist is to be renewed, as chosen on the site (SYNC_API §17). Unknown values are left alone. */
+export function readSettings(records: any[]): { [sourceId: string]: SourceSettings } {
+  var out: { [sourceId: string]: SourceSettings } = {};
+  records.forEach(function (r: any) {
+    if (!r || r.kind !== "source_settings" || r.deleted || !r.data || !r.data.source) return;
+    var one: SourceSettings = {};
+    if (PLAYLIST_VALUE.test(r.data.playlistRefresh || "")) one.playlist = r.data.playlistRefresh;
+    if (EPG_VALUE.test(r.data.epgRefresh || "")) one.epg = r.data.epgRefresh;
+    out[r.data.source] = one;
+  });
+  return out;
 }
 
 export async function readRecords(records: any[], dataKey: string | null, old: Source[]): Promise<{ sources: Source[]; favs: Fav[] }> {
@@ -84,8 +99,8 @@ export async function readRecords(records: any[], dataKey: string | null, old: S
 }
 
 /**
- * Reads the account: profiles, playlists, favourites. Nothing is written back yet — what is added on the TV
- * stays on the TV, so a mistake here can never damage the account.
+ * Reads the account: profiles, playlists, favourites. What is added on the TV stays on the TV, so a mistake here
+ * can never damage the account; the only thing written back is the report about a playlist (reports.ts).
  */
 export async function sync(): Promise<void> {
   if (!S.token) return;
@@ -106,12 +121,15 @@ export async function sync(): Promise<void> {
   S.sources = got.sources;
   S.favs = S.favs.filter(function (f) { return !f.cloud; }).concat(got.favs);
   S.picks = readPicks(records);
+  S.srcSet = readSettings(records);
   save();
+  heardRecords(records);
 }
 
 export async function logout(): Promise<void> {
   var t = S.token;
   dropTicket();
+  forgetRecords();
   if (t) { try { await apiCall("POST", "/v1/auth/logout", {}, t); } catch (e) { /* the session simply expires */ } }
 }
 

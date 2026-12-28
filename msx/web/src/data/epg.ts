@@ -7,6 +7,8 @@ import * as portal from "./portal";
 import { Prog, lines, norm, plain } from "./guide-cut";
 import { Meta, Order, readMeta, readChannels, runOrder, dropGuide, holdWork } from "./guide-store";
 
+import { stale, setBusy } from "./refresh";
+import { poke } from "../account/reports";
 export type { Prog };
 export { norm };
 var DAY = 86400000;
@@ -146,7 +148,10 @@ export async function loadGuide(s: Source, cat: Catalog, fresh?: boolean): Promi
   if (!url || busy[s.id]) return;
   if (metas[s.id] === undefined) { metas[s.id] = await readMeta(s.id); if (metas[s.id]) await refill(s); }
   var m = metas[s.id], back = backMax(cat), now = Date.now();
-  var ok = m && m.url === url && now - m.at < 12 * 3600000 && m.from <= now - (back - 1) * DAY && m.to >= now + (S.settings.guideAhead - 1) * DAY;
+  var set = S.srcSet && S.srcSet[s.id] && S.srcSet[s.id].epg, ahead = S.settings.guideAhead;
+  // With the site's own interval only age counts; the stored window must still be as wide as asked.
+  var ok = !!m && m.url === url && (set ? !stale(set, m.at, 0) && m.at - m.from >= (back - 1) * DAY && m.to - m.at >= (ahead - 1) * DAY
+    : now - m.at < 12 * 3600000 && m.from <= now - (back - 1) * DAY && m.to >= now + (ahead - 1) * DAY);
   if (!fresh && (ok || (asked["g" + s.id] && now - asked["g" + s.id] < 30 * 60000))) return;
   asked["g" + s.id] = now;
   busy[s.id] = true;
@@ -158,6 +163,7 @@ export async function loadGuide(s: Source, cat: Catalog, fresh?: boolean): Promi
     var o: Order = { src: s.id, urls: await addresses(url), key: url, ids: ids, names: names, from: now - back * DAY, to: now + S.settings.guideAhead * DAY };
     var got = await work(o);
     metas[s.id] = got;
+    poke();
     if (s.type === "m3u" || s.type === "file") delete data[s.id];
   } catch (e) { if (!m) asked["g" + s.id] = cut ? 0 : now - 28 * 60000; else if (cut) asked["g" + s.id] = 0; }
   cut = false;
@@ -172,6 +178,7 @@ var still = false, cut = false;
 export function hold(on: boolean): void {
   if (on === still) return;
   still = on;
+  setBusy(on);
   if (on) for (var k in busy) if (busy[k]) cut = true;
   holdWork(on);
   if (worker) worker.postMessage({ hold: on });
