@@ -81,6 +81,8 @@ fun VizoHome(
     onCategoryMenu: ((String) -> Unit)? = null,
     /** Owner 25.12 (п.304): a Stalker portal's films and series get tiles of their own among the categories. */
     portalLibrary: Boolean = false,
+    /** Owner 28.12 (п.412), a phone: when the playlist and the guide were refreshed; with the button to do it now. */
+    updated: String? = null,
 ) {
     val modes = LocalShellModes.current
     val channels = categories
@@ -93,7 +95,9 @@ fun VizoHome(
     @Suppress("NAME_SHADOWING")
     val categories = if (channels.isEmpty() || sections.isEmpty()) channels else {
         val own = channels.takeWhile { it.kind != VizoCategoryKind.GROUP && it.kind != VizoCategoryKind.LOCKED }
-        own + sections + channels.drop(own.size)
+        // Owner 28.12 (п.409): on a phone the radio is the first row of all.
+        val radio = if (television) emptyList() else sections.filter { it.kind == VizoCategoryKind.RADIO }
+        radio + own + (sections - radio.toSet()) + channels.drop(own.size)
     }
     var page by rememberSaveable { mutableStateOf(VizoPage.HOME) }
     var sourcesParent by rememberSaveable { mutableStateOf(VizoPage.HOME) }
@@ -188,6 +192,12 @@ fun VizoHome(
             else -> {
                 val current = categories.indexOfFirst { it.id == modes.lastCategory }.coerceAtLeast(0)
                 val asList = modes.categoryList
+                if (!television && VizoAction.SYNC in available) Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    VizoButton(stringResource(R.string.vizo_sync), palette, { onAction(VizoAction.SYNC) }, Modifier.fillMaxWidth(), icon = VizoIcon.SYNC, textSize = 14)
+                    if (updated != null) VizoText(updated, palette.muted, size = 12, maxLines = 3)
+                }
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(if (asList) 1 else if (television) 4 else 2),
                     state = grid,

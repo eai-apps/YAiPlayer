@@ -124,8 +124,8 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
     /** «Рамки»: a thin edge around idle tiles and rows, or none. */
     var frames by mutableStateOf(preferences.getBoolean("frames", true))
         private set
-    /** Vizo's categories as a list instead of tiles. */
-    var categoryList by mutableStateOf(preferences.getBoolean("category_list", !television))
+    /** Vizo's categories as a list instead of tiles. Owner 28.12 (п.411): tiles until switched; a new key, so once for all. */
+    var categoryList by mutableStateOf(preferences.getBoolean(CATEGORY_LIST, false))
         private set
     /**
      * How Live TV shows channels: `tile`, `list`, `grid` or `poster` (the app's LiveViewMode keys). Owner 24.12 (п.264):
@@ -186,7 +186,7 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
         internal set
     fun toggleRadio() { radioInThemes = !radioInThemes; preferences.edit().putBoolean("radio_in_themes", radioInThemes).apply() }
     fun toggleFrames() { frames = !frames; preferences.edit().putBoolean("frames", frames).apply() }
-    fun toggleCategoryList() { categoryList = !categoryList; preferences.edit().putBoolean("category_list", categoryList).apply() }
+    fun toggleCategoryList() { categoryList = !categoryList; preferences.edit().putBoolean(CATEGORY_LIST, categoryList).apply() }
     fun pickLiveView(key: String) { liveView = key; preferences.edit().putString(CHANNEL_VIEW, key).apply() }
     fun nextLiveView() = pickLiveView(LIVE_VIEWS[(LIVE_VIEWS.indexOf(liveView) + 1) % LIVE_VIEWS.size])
 
@@ -234,6 +234,7 @@ private const val CLASSIC_FOG = "fog_classic"
 private const val OWN_THEME = "mode_profile_"
 private const val GUEST_THEME = "mode_guest"
 private const val CHANNEL_VIEW = "channel_view_2"
+private const val CATEGORY_LIST = "category_list_2"
 internal val LIVE_VIEWS = listOf("tile", "list", "grid", "poster")
 
 /** The name of a [ShellModes.liveView] value. */

@@ -183,6 +183,10 @@ class AutoRefresh(
         }
     }
 
+    /** The playlist chosen in the profile in use (п.412: its stamps on the Vizo home). */
+    suspend fun chosenNow(): List<tv.own.owntv.core.database.entity.SourceEntity> =
+        profileDao.resolveExistingProfileId(settings.activeProfileId.first())?.let { chosenOf(it) }.orEmpty()
+
     private suspend fun chosenOf(profileId: Long) =
         sourceRepository.observeSources(profileId).first().chosenOnly(settings.defaultSourceId.first())
 

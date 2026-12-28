@@ -204,8 +204,11 @@ fun LiveScreen(
     // go on sounding behind them (after full screen the channel would otherwise continue as a preview).
     // With the fog on there is something to look at behind them, so the channel plays on (п.250).
     val fogOn = app.yai.shells.vizo.LocalShellModes.current.fog
+    // Owner 28.12 (п.413): Vizo's favourites stand under their categories on a page of their own, whatever the view.
+    val favGrouped = !mateLayout && app.yai.shells.vizo.LocalShellModes.current.selected == app.yai.shells.vizo.ShellMode.VIZO &&
+        selectedKey == LiveKey.Favorites && searchQuery.isBlank() && !archiveOnly
     val noPreviewPane = !fogOn && !mateLayout && app.yai.shells.vizo.LocalShellModes.current.let {
-        it.selected == app.yai.shells.vizo.ShellMode.VIZO && LiveViewMode.of(it.liveView) != LiveViewMode.LIST
+        it.selected == app.yai.shells.vizo.ShellMode.VIZO && (LiveViewMode.of(it.liveView) != LiveViewMode.LIST || favGrouped)
     }
     val effectivePreview = previewEnabled && (livePreviewSetting || fogOn) && !noPreviewPane
     LaunchedEffect(noPreviewPane, previewEnabled) { if (noPreviewPane && previewEnabled) vm.silencePreview() }
@@ -247,7 +250,7 @@ fun LiveScreen(
     var viewMenu by remember { mutableStateOf(false) }
     var sortMenu by remember { mutableStateOf(false) }
     var vizoSearch by remember { mutableStateOf(false) }
-    val gridView = vizoTheme && !mateLayout && viewMode != LiveViewMode.LIST
+    val gridView = vizoTheme && !mateLayout && (viewMode != LiveViewMode.LIST || favGrouped)
     // Right from the rail on an empty list: the list's search box, so a search with no results can be cleared.
     val listSearchFocus = remember { FocusRequester() }
 
@@ -634,7 +637,9 @@ fun LiveScreen(
     var sheetHadFocus by remember { mutableStateOf(false) }
     // The current channel's row. After a long-press that row carries contextFocus instead of selFocus
     // (gridFocusTarget prefers it), so both are tried before falling back to the first row.
-    fun focusCurrentRow(): Boolean = if (gridView) {
+    fun focusCurrentRow(): Boolean = if (favGrouped) {
+        runCatching { firstItemFocus.requestFocus() }.getOrDefault(false)
+    } else if (gridView) {
         // The Vizo page's tiles keep one requester each, by place: swapping them under the cursor made it stumble.
         val target = if (rememberLive) perCategoryChannelIds[selectedKey] ?: previewChannel?.id else previewChannel?.id
         val at = channels.itemSnapshotList.indexOfFirst { it != null && it.id == target }
@@ -891,7 +896,7 @@ fun LiveScreen(
             }
 
         val page = viewMode.page
-        if (gridView && page != null) {
+        if (gridView && (page != null || favGrouped)) {
             // Owner 24.12 (п.276–279): in Vizo a category opens as a page of the theme's own home.
             val glass = tv.own.owntv.features.shell.tvVizoPalette()
             Column(
@@ -932,7 +937,32 @@ fun LiveScreen(
                         )
                     }) else null,
                 )
-                if (channels.itemCount == 0) {
+                if (favGrouped && channels.itemCount > 0) {
+                    VizoFavoriteSections(favoriteIds) { sections, byId ->
+                        app.yai.shells.vizo.VizoGroupedChannels(
+                            sections = sections,
+                            view = page ?: app.yai.shells.vizo.VizoChannelView.TILE,
+                            single = false,
+                            palette = glass,
+                            television = true,
+                            onClick = { id ->
+                                byId[id]?.let { channel ->
+                                    vm.onChannelFocused(channel)
+                                    if (rememberLive) perCategoryChannelIds[selectedKey] = id
+                                    // CH+/CH- go through the favourites in the order they are shown.
+                                    vm.watchFullscreen(channel, sections.flatMap { s -> s.channels.mapNotNull { byId[it.first] } })
+                                    if (!externalPlayerOn) onFullscreen()
+                                }
+                            },
+                            onLongClick = { id -> byId[id]?.let { contextChannel = it; contextChannelId = it.id } },
+                            logo = { id, w, h -> byId[id]?.let { LivePlate(it.displayLogoUrl, w, h, radius = 10.dp, name = it.name) } },
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                            first = firstItemFocus,
+                            target = perCategoryChannelIds[selectedKey] ?: previewChannel?.id,
+                            onLeft = { if (lockedKey == null) openCategories() },
+                        )
+                    }
+                } else if (channels.itemCount == 0) {
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                         // Nothing is said while the list is still being read.
                         if (shut || channels.loadState.refresh !is androidx.paging.LoadState.Loading) tv.own.owntv.features.categorylock.CategoryEmptyState(
@@ -1979,3 +2009,28 @@ private fun StagePaneScope(
 /** The channel at [index], or null when the list has just become shorter. */
 private fun androidx.paging.compose.LazyPagingItems<ChannelEntity>.peekAt(index: Int): ChannelEntity? =
     if (index in 0 until itemCount) peek(index) else null
+
+/** The favourites sorted into their categories, by the same rules as the favourites page. */
+@Composable
+private fun VizoFavoriteSections(
+    favorites: Set<Long>,
+    content: @Composable (List<app.yai.shells.vizo.VizoChannelSection>, Map<Long, ChannelEntity>) -> Unit,
+) {
+    val hub: tv.own.owntv.extras.favoriteshub.FavoritesHubViewModel = koinViewModel()
+    val state by hub.state.collectAsStateWithLifecycle()
+    val none = stringResource(app.yai.shells.vizo.R.string.vizo_no_category)
+    LaunchedEffect(favorites) { hub.refresh(none) }
+    val byId = state.allFavorites.associate { it.channel.id to it.channel }
+    val sections = state.categoryRows.map { row ->
+        app.yai.shells.vizo.VizoChannelSection(
+            ProviderTags.parse(row.categoryName.ifBlank { none }).name,
+            row.channels.map { item ->
+                item.channel.id to app.yai.shells.vizo.VizoChannel(
+                    ProviderTags.parse(item.channel.name).name, item.programme?.title,
+                    item.programme?.let { item.progress }, item.channel.id in favorites,
+                )
+            }.distinctBy { it.first },
+        )
+    }
+    content(sections, byId)
+}

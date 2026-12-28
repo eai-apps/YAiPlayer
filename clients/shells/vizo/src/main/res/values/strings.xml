@@ -112,4 +112,5 @@
     <string name="guest_theme_vizo">Turn on VIZO and continue</string>
     <string name="guest_theme_keep">Continue with %1$s</string>
     <string name="theme_recommended">Recommended</string>
+    <string name="vizo_no_category">No category</string>
 </resources>

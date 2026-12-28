@@ -22,9 +22,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -298,3 +302,84 @@ private fun LogoLight(palette: VizoPalette, lit: Boolean, logo: @Composable () -
     },
     contentAlignment = Alignment.Center,
 ) { logo() }
+
+/** One category of the favourites with its channels. */
+class VizoChannelSection(val title: String, val channels: List<Pair<Long, VizoChannel>>)
+
+/**
+ * Owner 28.12 (п.410, п.413): the favourites of the Vizo home, each channel under the heading of its own category.
+ * The list is short, so an ordinary grid: headings across the whole width, the tiles of [view] under them.
+ */
+@Composable
+fun VizoGroupedChannels(
+    sections: List<VizoChannelSection>,
+    view: VizoChannelView,
+    /** A phone's «Список»: one channel in a row. */
+    single: Boolean,
+    palette: VizoPalette,
+    television: Boolean,
+    onClick: (Long) -> Unit,
+    onLongClick: (Long) -> Unit,
+    logo: @Composable (id: Long, width: Dp, height: Dp) -> Unit,
+    modifier: Modifier = Modifier,
+    /** Gets the cursor: the channel [target], else the first one. */
+    first: FocusRequester? = null,
+    target: Long? = null,
+    /** ◀ from the first column. */
+    onLeft: () -> Unit = {},
+) {
+    val frames = LocalShellModes.current.frames
+    val columns = if (single) 1 else if (television) view.tvColumns else view.phoneColumns
+    val cell = if (television) view.tvHeight else view.phoneHeight
+    val ids = remember(sections) { sections.flatMap { s -> s.channels.map { it.first } } }
+    val at = target?.takeIf { it in ids } ?: ids.firstOrNull()
+    val state = rememberLazyGridState()
+    LaunchedEffect(television, ids.isNotEmpty()) {
+        if (!television || first == null || at == null) return@LaunchedEffect
+        // Its place among the items: the headings count as well.
+        var index = 0
+        for (section in sections) {
+            index++
+            val inside = section.channels.indexOfFirst { it.first == at }
+            if (inside >= 0) { index += inside; break }
+            index += section.channels.size
+        }
+        state.scrollToItem((index - 1).coerceAtLeast(0))
+        repeat(6) {
+            withFrameNanos { }
+            if (runCatching { first.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+        }
+    }
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(columns),
+        state = state,
+        modifier = modifier.then(if (television) Modifier.focusGroup() else Modifier),
+        contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 8.dp, bottom = 28.dp),
+        horizontalArrangement = Arrangement.spacedBy(GRID_GAP),
+        verticalArrangement = Arrangement.spacedBy(GRID_GAP),
+    ) {
+        sections.forEachIndexed { s, section ->
+            item(key = "title$s", span = { GridItemSpan(maxLineSpan) }, contentType = "title") {
+                Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    VizoText(section.title, palette.text, Modifier.weight(1f, fill = false), size = if (television) 19 else 17, strong = true, font = palette.font, maxLines = 1)
+                    VizoText(section.channels.size.toString(), palette.accent, size = if (television) 17 else 15, strong = true, font = palette.font, maxLines = 1)
+                }
+            }
+            itemsIndexed(section.channels, key = { _, c -> "c${c.first}" }, contentType = { _, _ -> view }) { i, (id, channel) ->
+                val keys = if (!television) Modifier else Modifier.onPreviewKeyEvent { e ->
+                    if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when {
+                        e.key == Key.Menu -> { onLongClick(id); true }
+                        e.key == Key.DirectionLeft && i % columns == 0 -> { onLeft(); true }
+                        else -> false
+                    }
+                }
+                VizoChannelTile(
+                    channel, view, palette, television, cell, frames, false, { onClick(id) }, { onLongClick(id) },
+                    Modifier.fillMaxWidth().height(cell)
+                        .then(if (first != null && id == at) Modifier.focusRequester(first) else Modifier).then(keys),
+                ) { w, h -> logo(id, w, h) }
+            }
+        }
+    }
+}

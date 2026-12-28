@@ -75,6 +75,19 @@ internal fun MobileVizoHome(
         }
         VizoCategory(group.key.serialize(), title, counts[group.key], kind)
     }
+    val refresh: tv.own.owntv.core.sync.AutoRefresh = koinInject()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // Read again every few seconds while the page is open: a refresh ends without telling it.
+    val updated by androidx.compose.runtime.produceState<String?>(null, hasSources) {
+        while (true) {
+            value = runCatching {
+                refresh.chosenNow().flatMap { source ->
+                    tv.own.owntv.core.sync.SyncStamps.lines(context, refresh.stampsOf(source), source.type == tv.own.owntv.core.model.SourceType.STALKER)
+                }.joinToString("\n").ifBlank { null }
+            }.getOrNull()
+            kotlinx.coroutines.delay(5_000)
+        }
+    }
     fun open(route: String) = nav.navigate(route) { launchSingleTop = true }
     VizoHome(
         palette = mobileVizoPalette(),
@@ -84,6 +97,7 @@ internal fun MobileVizoHome(
         canContinue = resume != null,
         available = available,
         portalLibrary = portalLibrary,
+        updated = updated,
         onAppearance = onAppearance,
         onCategory = { id ->
             groups.firstOrNull { !it.sealed && it.key.serialize() == id }?.let {

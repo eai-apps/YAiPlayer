@@ -105,4 +105,5 @@
     <string name="guest_theme_vizo">Включить VIZO и продолжить</string>
     <string name="guest_theme_keep">Продолжить с темой %1$s</string>
     <string name="theme_recommended">Рекомендуем</string>
+    <string name="vizo_no_category">Без категории</string>
 </resources>

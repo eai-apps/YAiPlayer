@@ -104,4 +104,5 @@
     <string name="guest_theme_vizo">VIZO einschalten und weiter</string>
     <string name="guest_theme_keep">Mit %1$s weiter</string>
     <string name="theme_recommended">Empfohlen</string>
+    <string name="vizo_no_category">Ohne Kategorie</string>
 </resources>
