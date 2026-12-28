@@ -222,7 +222,7 @@
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountSettingsSync.kt	episode_view_mode
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountSettingsSync.kt	focus_highlight_color
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountSettingsSync.kt	guide_days_to_keep
-1	json	core/src/main/java/tv/own/owntv/core/account/AccountSettingsSync.kt	guide_past_days
+1	json	core/src/main/java/tv/own/owntv/core/account/AccountSettingsSync.kt	guide_past_days_2
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountSettingsSync.kt	guide_show_empty
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountSettingsSync.kt	id
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountSettingsSync.kt	kind
@@ -4208,7 +4208,7 @@
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	guide_density_pct
 1	technical	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	guide_logo_sources
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	guide_past_asked
-1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	guide_past_days
+1	json	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	guide_past_days_2
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	guide_preview
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	guide_show_empty
 1	preference-key	core/src/main/java/tv/own/owntv/core/settings/SettingsRepository.kt	guide_view
@@ -7303,6 +7303,7 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	.
 2	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	.m3u8
 2	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	.mpd
+1	url	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	/$it
 1	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	16:10
 1	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	16:9
 1	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	21:9
@@ -7310,7 +7311,7 @@
 1	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	5.1
 1	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	7.1
 1	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	: $it
-1	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	://
+2	json	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	://
 1	log	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	;
 1	log	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	<-
 2	log	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	?
@@ -7383,7 +7384,6 @@
 1	log	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder failure before first frame — rebuild ${tune.decoderRebuilds} in ${delayMs}ms
 1	log	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder failure cause: ${decoderCause(error)}
 1	log	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder init failed for ${it.mimeType}: ${it.codecInfo?.name ?: "no decoder on this device"}
-1	log	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	decoder=${tune.lastVideoDecoder} fps=${displayFpsOrNull() ?: "?"} url=${currentUrl?.substringBefore('?')?.takeLast(48)}
 1	log	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	device
 1	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	discontinuitySeq=${manifest.mediaPlaylist.discontinuitySequence}
 1	technical	player-core/src/main/java/tv/own/owntv/player/LivePreviewEngine.kt	distinct segments on this load
@@ -8341,6 +8341,7 @@
 1	regex	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	(?i)(https?://)(?:[^/\\s@]*@)?[^/\\s:?#]+(?::\\d+)?
 1	regex	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	(?i)(password|pass|passwd|pwd|token|signature|secret|key|api_key)=([^&\\s,;"'<>]+)
 1	regex	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	(?i)(username|user|login)=([^&\\s,;"'<>]+)
+1	json	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	(?i)/(stream|iptv)/[A-Za-z0-9_-]{6,}/
 1	regex	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	(?i)\\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\\b
 1	regex	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	(?i)\\b(authorization|cookie|set-cookie)\\s*[:=]\\s*[^\\r\\n]+
 1	regex	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	(https?://)([^:/\\s]+):([^@/\\s]+)@
@@ -8352,6 +8353,7 @@
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	--- Performance ---
 8	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	----------------------------------------------------------------------
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	.txt
+1	url	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	/$1/***/
 2	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	======================================================================
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Active Sources (${sources.size})
 1	log	player-core/src/main/java/tv/own/owntv/player/diagnostic/DiagnosticLogExporter.kt	Address : $REDACTED
