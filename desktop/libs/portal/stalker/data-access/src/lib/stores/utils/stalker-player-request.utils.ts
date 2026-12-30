@@ -1,5 +1,9 @@
 import { DataService } from '@iptvnator/services';
 import {
+    parseStalkerMediaEpisodeRef,
+    resolveStalkerMediaEpisode,
+} from '../../stalker-media-episode';
+import {
     isStalkerStreamCredentialSafe,
     PlaylistMeta,
     StalkerPortalActions,
@@ -69,7 +73,9 @@ export async function fetchStalkerPlaybackLink(
     options: StalkerPlaybackLinkOptions
 ): Promise<string> {
     const { streamUrl } = await resolveStalkerPlaybackLink(deps, options);
-    return options.series !== undefined
+    // A referenced episode is already pinned by its own code.
+    return options.series !== undefined &&
+        !parseStalkerMediaEpisodeRef(options.cmd)
         ? pinStalkerEpisodeInUrl(streamUrl, options.series)
         : streamUrl;
 }
@@ -78,6 +84,21 @@ export async function resolveStalkerPlaybackLink(
     deps: StalkerPlayerRequestDeps,
     options: StalkerPlaybackLinkOptions
 ): Promise<{ streamUrl: string; requiresFreshStreamUrl: boolean }> {
+    const episode = parseStalkerMediaEpisodeRef(options.cmd);
+    if (episode) {
+        return resolveStalkerMediaEpisode(
+            episode,
+            (cmd) =>
+                resolveStalkerPlaybackLink(deps, {
+                    ...options,
+                    cmd,
+                    series: episode.code,
+                    forcedContentType: 'vod',
+                }),
+            pinStalkerEpisodeInUrl
+        );
+    }
+
     // An episode is selected server-side by the `series` parameter, so a
     // series request has no static answer even when the parent row is
     // unflagged — the static `cmd` addresses the series, not the episode.
@@ -376,7 +397,10 @@ export async function resolveStalkerVodLinkWithFallbacks(
     for (const attempt of attempts) {
         try {
             const result = await resolveStalkerPlaybackLink(deps, attempt);
-            if (options.series !== undefined) {
+            if (
+                options.series !== undefined &&
+                !parseStalkerMediaEpisodeRef(attempt.cmd)
+            ) {
                 return {
                     ...result,
                     streamUrl: pinStalkerEpisodeInUrl(

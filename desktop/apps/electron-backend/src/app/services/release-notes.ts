@@ -3,13 +3,12 @@
  * with package.json and desktop/release-notes.md (the update feeds).
  * A line starting with «- macOS» or «- Windows» is shown only there.
  */
-export const RELEASE_NOTES_VERSION = '0.2.31';
+export const RELEASE_NOTES_VERSION = '0.2.32';
 
 export const RELEASE_NOTES = `Добавлено
-- Настройки обновления плейлиста и телепрограммы, заданные на сайте для источника, теперь применяются в приложении.
-- В кабинете на сайте видно по открытому источнику: когда обновлялся, сколько каналов, фильмов и сериалов, что нового.
+- Сериалы Stalker-портала, записанные одной карточкой в фильмах, открываются по сезонам с обычными номерами серий.
 Исправлено
-- При запуске обновляется только открытый источник, остальные в фоне не загружаются.
+- Серии таких сериалов на Stalker-портале снова запускаются.
 `;
 
 export function releaseNotesFor(

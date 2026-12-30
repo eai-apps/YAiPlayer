@@ -1,4 +1,5 @@
 import { ProfileStateUnavailableError } from '@iptvnator/services/profiles';
+import { parseStalkerMediaEpisodeRef } from '../../stalker-media-episode';
 import { captureHistoryOwner } from '@iptvnator/services/history-events';
 import { sourceConnection } from '@iptvnator/services/source-sync/connection';
 import { stalkerSessionFingerprint } from '@iptvnator/shared/interfaces/stalker-session';
@@ -233,7 +234,14 @@ export function withStalkerPlayer() {
                             originalCmd
                         );
 
-                    recordRecent(streamUrl, item, cmd, thumbnail, title);
+                    // History keeps the row's own command, not the episode reference.
+                    recordRecent(
+                        streamUrl,
+                        item,
+                        cmd && (parseStalkerMediaEpisodeRef(cmd)?.cmd ?? cmd),
+                        thumbnail,
+                        title
+                    );
 
                     const isEpisode =
                         episodeNum !== undefined || episodeId !== undefined;
