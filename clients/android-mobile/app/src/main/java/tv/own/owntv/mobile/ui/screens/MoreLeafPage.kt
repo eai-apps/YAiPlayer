@@ -18,13 +18,14 @@ import tv.own.owntv.mobile.ui.screens.settings.SettingsLocalSyncPage
 fun MoreLeafPage(
     leaf: MoreLeaf,
     onOpenChannel: (channelId: Long, openCatchup: Boolean) -> Unit,
+    onOpenFavorite: (Long, List<tv.own.owntv.core.database.entity.ChannelEntity>) -> Unit,
     onOpenItem: (LibraryTab, Long) -> Unit,
     onOpenPlayer: () -> Unit,
     onOpenLanguage: () -> Unit,
     onBack: (() -> Unit)? = null,
 ) {
     when (leaf) {
-        MoreLeaf.FAVORITES -> FavoritesScreen(onOpenChannel, onOpenItem)
+        MoreLeaf.FAVORITES -> FavoritesScreen(onOpenFavorite, onOpenItem)
         MoreLeaf.HISTORY -> WatchHistoryScreen(onOpenChannel, onOpenItem, onOpenPlayer)
         MoreLeaf.BACKUP -> SettingsBackupPage()
         MoreLeaf.LOCAL_SYNC -> SettingsLocalSyncPage()

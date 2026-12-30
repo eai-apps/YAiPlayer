@@ -95,6 +95,10 @@ fun MobileNavHost(
     val tuner: LiveTuner = koinInject()
     // A channel opened from Home, Favourites or History plays full screen, as on the television.
     val playChannel = { channelId: Long -> tuner.tune(channelId); navController.navigate(PLAYER_ROUTE) }
+    val playFavorite = { channelId: Long, shown: List<tv.own.owntv.core.database.entity.ChannelEntity> ->
+        tuner.tune(channelId, shown = shown)
+        navController.navigate(PLAYER_ROUTE)
+    }
     val previewOn by koinInject<SettingsRepository>().livePreviewEnabled.collectAsStateWithLifecycle(true)
     // A goal alert, reminder or live score card was tapped: open that match (MainActivity reads the extra).
     val sportsPlayback: SportsPlayback = koinInject()
@@ -164,6 +168,7 @@ fun MobileNavHost(
                         HomeScreen(
                             scrollToTop = scrollToTop,
                             onOpenChannel = playChannel,
+                            onOpenFavorite = playFavorite,
                             onOpenMovie = { id ->
                                 navController.navigate(detailRoute(destination.route, LibraryTab.MOVIES, id))
                             },
@@ -196,12 +201,12 @@ fun MobileNavHost(
                     )
                     MobileDestination.FAVORITES -> tv.own.owntv.extras.favoriteshub.FavoritesHubMobileScreen(
                         scrollToTop = scrollToTop,
-                        onPlayChannel = { ch ->
-                            tuner.tune(ch.id)
+                        onPlayChannel = { ch, favourites ->
+                            tuner.tune(ch.id, shown = favourites)
                             navController.navigate(PLAYER_ROUTE)
                         },
                         onPlayCatchup = { ch, _ ->
-                            tuner.tune(ch.id)
+                            tuner.tune(ch.id, favourites = true)
                             navController.navigate(PLAYER_ROUTE)
                         },
                         onOpenLive = { navController.navigateToTab(MobileDestination.LIVE) },
@@ -350,6 +355,7 @@ fun MobileNavHost(
                             // A channel or a title opened from Favourites lands on the screen it has
                             // under its own tab — the same convention the Guide uses for its channels.
                             onOpenChannel = { channelId, _ -> playChannel(channelId) },
+                            onOpenFavorite = playFavorite,
                             onOpenItem = { tab, id ->
                                 navController.navigate(detailRoute(tab.parent.route, tab, id))
                             },

@@ -1419,6 +1419,7 @@ fun OwnTVShell(
                             },
                             // The same paths Home uses, so the engine ladder, resume and Continue all apply.
                             onPlayChannel = { id -> scope.launch { if (liveVm.ensurePlayingByIdAsync(id)) openFullscreen(MainSection.LIVE_TV) } },
+                            onPlayFavorite = { id, favourites -> scope.launch { if (liveVm.ensurePlayingByIdAsync(id, favourites, tv.own.owntv.core.live.LiveKey.Favorites)) openFullscreen(MainSection.LIVE_TV) } },
                             onPlayMovie = { id, pos -> scope.launch { if (movieVm.playByIdAsync(id, pos) && !movieVm.externalPlayerOn.value) openFullscreen(MainSection.MOVIES) } },
                             onPlayEpisode = { seriesId, epId, pos -> scope.launch { if (seriesVm.playFromHomeAsync(seriesId, epId, pos) && !seriesVm.externalPlayerOn.value) openFullscreen(MainSection.SERIES) } },
                             onOpenSeries = { id -> seriesVm.openSeriesById(id); restoreFocus = true; onSelectSection(MainSection.SERIES) },
@@ -1753,9 +1754,9 @@ fun OwnTVShell(
                         )
 
                         selectedSection == MainSection.FAVORITES -> tv.own.owntv.extras.favoriteshub.FavoritesHubTvScreen(
-                            onPlayChannel = { ch ->
+                            onPlayChannel = { ch, favourites ->
                                 scope.launch {
-                                    if (liveVm.ensurePlayingByIdAsync(ch.id)) {
+                                    if (liveVm.ensurePlayingByIdAsync(ch.id, favourites, tv.own.owntv.core.live.LiveKey.Favorites)) {
                                         // Owner 26.11: going to Live TV afterwards opened the list at its first
                                         // channel. Put Live TV on this channel's category with the cursor on it.
                                         if (liveVm.isVisibleToActiveProfile(ch)) {

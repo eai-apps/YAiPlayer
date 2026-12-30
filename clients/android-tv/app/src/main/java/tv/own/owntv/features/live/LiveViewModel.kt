@@ -1448,6 +1448,10 @@ class LiveViewModel(
             key = key,
             categoryId = (key as? LiveKey.Folder)?.id,
         )
+        // Owner 30.12 (п.423): the paged list may hold only part of the favourites; CH+/- go through all of them.
+        if (key == LiveKey.Favorites) {
+            zapList.armForKey(key, null, { channelsInRail(key).takeIf { it.size > list.size } ?: list }, {})
+        }
         ensurePlaying(channel)
     }
 
@@ -1784,13 +1788,13 @@ class LiveViewModel(
     /** Open a channel from a caller-owned rail (for example Home favorites), preserving that rail as the
      *  playback browse/zap context instead of replacing it with provider-category metadata. A channel in
      *  a locked category, or one that is gone, does not open: false. */
-    suspend fun ensurePlayingByIdAsync(channelId: Long, zapChannels: List<ChannelEntity> = emptyList()): Boolean {
+    suspend fun ensurePlayingByIdAsync(channelId: Long, zapChannels: List<ChannelEntity> = emptyList(), zapKey: LiveKey? = null): Boolean {
         val channel = channelDao.getById(channelId)?.takeUnless { customize.sealsCategory(settings.activeProfileId.first(), it.categoryId) } ?: return false
         if (zapChannels.isEmpty()) {
             // A single Home "continue watching" tile has no browse rail of its own.
             zapList.armFor(channel)
         } else {
-            zapList.armFromBrowse(zapChannels, title = null, key = null, categoryId = null)
+            zapList.armFromBrowse(zapChannels, title = null, key = zapKey, categoryId = null)
         }
         ensurePlaying(channel)
         return true

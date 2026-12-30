@@ -286,7 +286,7 @@ internal fun FavouritesPage(
     vm: MoreCountsViewModel,
     /** Hands More what OK / ▶ on the sheet does: focus the first card, or the filter when there is none. */
     setEntry: (() -> Boolean) -> Unit,
-    onPlayChannel: (Long) -> Unit,
+    onPlayChannel: (Long, List<tv.own.owntv.core.database.entity.ChannelEntity>) -> Unit,
     onPlayMovie: (Long) -> Unit,
     onOpenSeries: (Long) -> Unit,
 ) {
@@ -342,7 +342,7 @@ internal fun FavouritesPage(
                     val f = focusOf(MediaType.LIVE, ch.id)
                     OnNowCard(
                         channel = ch, programme = lists.onNow[ch.id]?.now, now = lists.now,
-                        onClick = { onPlayChannel(ch.id) },
+                        onClick = { onPlayChannel(ch.id, lists.live) },
                         onLongClick = { returnTo = f; menu = Triple(MediaType.LIVE, ch.id, ch.name) },
                         width = 420.mpx, oneLine = true,
                         modifier = Modifier.focusRequester(f),

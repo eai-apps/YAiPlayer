@@ -398,7 +398,7 @@ fun LiveScreen(
                 LiveGuideGrid(
                     guide = guideVm,
                     category = selected,
-                    onTune = { channel -> tuner.tune(channel.id) },
+                    onTune = { channel -> tuner.tune(channel.id, favourites = selected == LiveKey.Favorites) },
                     onOpenPlayer = openFullscreen,
                 )
             } else if (gridView && channels.itemCount == 0 && channels.loadState.refresh is androidx.paging.LoadState.Loading) {
@@ -417,8 +417,9 @@ fun LiveScreen(
                             byId[id]?.let { channel ->
                                 when {
                                     multiviewPending -> { tuner.selectWithoutPlaying(channel); onOpenPlayer() }
-                                    channel.id == playing?.id -> openFullscreen()
-                                    else -> { tuner.tune(channel.id); openFullscreen() }
+                                    channel.id == playing?.id -> { tuner.rescope(shown = sections.flatMap { s -> s.channels.mapNotNull { byId[it.first] } }); openFullscreen() }
+                                    // Previous/next go through the favourites in the order they are shown.
+                                    else -> { tuner.tune(channel.id, shown = sections.flatMap { s -> s.channels.mapNotNull { byId[it.first] } }); openFullscreen() }
                                 }
                             }
                         },
@@ -455,9 +456,9 @@ fun LiveScreen(
                         channels.peekAt(index)?.let { channel ->
                             when {
                                 multiviewPending -> { tuner.selectWithoutPlaying(channel); onOpenPlayer() }
-                                channel.id == playing?.id -> openFullscreen()
+                                channel.id == playing?.id -> { tuner.rescope(favourites = selected == LiveKey.Favorites); openFullscreen() }
                                 // Owner 24.12 (п.265): a tile in Vizo opens the channel at once, no preview first.
-                                else -> { tuner.tune(channel.id); openFullscreen() }
+                                else -> { tuner.tune(channel.id, favourites = selected == LiveKey.Favorites); openFullscreen() }
                             }
                         }
                     },
@@ -505,9 +506,9 @@ fun LiveScreen(
                                             onOpenPlayer()
                                         }
                                         // The second tap on the playing channel is full screen.
-                                        channel.id == playing?.id -> openFullscreen()
-                                        !previewOn -> { tuner.tune(channel.id); openFullscreen() }
-                                        else -> tuner.preview(channel.id)
+                                        channel.id == playing?.id -> { tuner.rescope(favourites = selected == LiveKey.Favorites); openFullscreen() }
+                                        !previewOn -> { tuner.tune(channel.id, favourites = selected == LiveKey.Favorites); openFullscreen() }
+                                        else -> tuner.preview(channel.id, favourites = selected == LiveKey.Favorites)
                                     }
                                 },
                                 onLongClick = { menuFor = channel },

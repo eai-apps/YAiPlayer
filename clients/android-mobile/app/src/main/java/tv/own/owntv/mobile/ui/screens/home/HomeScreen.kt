@@ -113,6 +113,7 @@ import tv.own.owntv.mobile.ui.stage.stageText
 fun HomeScreen(
     scrollToTop: SharedFlow<String>,
     onOpenChannel: (Long) -> Unit,
+    onOpenFavorite: (Long, List<tv.own.owntv.core.database.entity.ChannelEntity>) -> Unit,
     onOpenMovie: (Long) -> Unit,
     onOpenSeries: (Long) -> Unit,
     onPlayerOpened: () -> Unit,
@@ -400,7 +401,7 @@ fun HomeScreen(
                         guide = state.favoriteGuide,
                         mode = vm.modeOf(row, state),
                         onToggleMode = { vm.toggleLiveMode(row) },
-                        onOpenChannel = onOpenChannel,
+                        onOpenChannel = { id -> onOpenFavorite(id, favoriteChannels) },
                         onMenu = { menuFor = it },
                     )
                     HomeRow.FAVORITE_MOVIES -> PosterRow(

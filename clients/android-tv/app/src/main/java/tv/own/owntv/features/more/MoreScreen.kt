@@ -100,6 +100,7 @@ fun MoreScreen(
     onPickAvatar: () -> Unit,
     onOpenSettings: (group: Int?, search: Boolean) -> Unit,
     onPlayChannel: (Long) -> Unit,
+    onPlayFavorite: (Long, List<tv.own.owntv.core.database.entity.ChannelEntity>) -> Unit,
     onPlayMovie: (Long, Long) -> Unit,
     onPlayEpisode: (seriesId: Long, episodeId: Long, positionMs: Long) -> Unit,
     onOpenSeries: (Long) -> Unit,
@@ -360,7 +361,7 @@ fun MoreScreen(
                 )
                 MoreItem.FAVORITES -> FavouritesPage(
                     vm = vm, setEntry = setEntry,
-                    onPlayChannel = onPlayChannel, onPlayMovie = { onPlayMovie(it, 0L) }, onOpenSeries = onOpenSeries,
+                    onPlayChannel = onPlayFavorite, onPlayMovie = { onPlayMovie(it, 0L) }, onOpenSeries = onOpenSeries,
                 )
                 MoreItem.HISTORY -> HistoryPage(
                     vm = vm, setEntry = setEntry,

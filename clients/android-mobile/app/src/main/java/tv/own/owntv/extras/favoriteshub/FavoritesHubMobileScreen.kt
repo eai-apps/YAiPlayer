@@ -57,7 +57,8 @@ import tv.own.owntv.mobile.ui.stage.stageAccent
 @Composable
 fun FavoritesHubMobileScreen(
     scrollToTop: SharedFlow<String>,
-    onPlayChannel: (ChannelEntity) -> Unit,
+    /** The channel and the favourites to step through, in the order shown (п.423). */
+    onPlayChannel: (ChannelEntity, List<ChannelEntity>) -> Unit,
     onPlayCatchup: ((ChannelEntity, EpgProgrammeEntity) -> Unit)? = null,
     onOpenLive: () -> Unit,
     modifier: Modifier = Modifier,
@@ -97,11 +98,13 @@ fun FavoritesHubMobileScreen(
         // Owner 28.12 (п.401): downward, as on the television, not sideways. By category; the «all» section only
         // when there are no categories — with every card full width it would list each channel twice.
         val sections = state.categoryRows.map { it.categoryName to it.channels }
+        val shown = (if (sections.isEmpty()) state.allFavorites else sections.flatMap { it.second }).map { it.channel }.distinctBy { it.id }
+        val play: (ChannelEntity) -> Unit = { onPlayChannel(it, shown) }
         if (sections.isEmpty()) {
-            favoritesSection("all", null, state.allFavorites, onPlayChannel)
+            favoritesSection("all", null, state.allFavorites, play)
         } else {
             sections.forEachIndexed { index, (name, channels) ->
-                favoritesSection("cat$index", name, channels, onPlayChannel)
+                favoritesSection("cat$index", name, channels, play)
             }
         }
     }

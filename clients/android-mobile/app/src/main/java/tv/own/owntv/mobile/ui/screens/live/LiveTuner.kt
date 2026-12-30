@@ -28,6 +28,7 @@ import tv.own.owntv.core.database.dao.HistoryDao
 import tv.own.owntv.core.database.dao.ProfileDao
 import tv.own.owntv.core.database.dao.SourceDao
 import tv.own.owntv.core.database.entity.ChannelEntity
+import tv.own.owntv.core.database.entity.ContentOrderEntity
 import tv.own.owntv.core.database.entity.EpgProgrammeEntity
 import tv.own.owntv.core.database.entity.FavoriteEntity
 import tv.own.owntv.core.database.entity.WatchHistoryEntity
@@ -601,11 +602,31 @@ class LiveTuner(
     }
 
     /** Open [channelId]: read the row, start it, and fill the guide and the channel list around it. */
-    fun tune(channelId: Long) {
+    /** Owner 30.12 (п.423): a channel opened from Favourites steps through favourites only. */
+    private var favouritesScope = false
+    private var favouritesShown: List<ChannelEntity>? = null
+
+    private fun scopeZap(favourites: Boolean, shown: List<ChannelEntity>?) {
+        favouritesScope = favourites || shown != null
+        favouritesShown = shown
+    }
+
+    /** The playing channel opened again from another list: previous/next follow that list (п.423). */
+    fun rescope(favourites: Boolean = false, shown: List<ChannelEntity>? = null) {
+        scopeZap(favourites, shown)
+        live.launch { _channel.value?.let { loadSiblings(it) } }
+    }
+
+    fun tune(channelId: Long, favourites: Boolean = false, shown: List<ChannelEntity>? = null) {
+        val scopeChanged = favouritesScope != (favourites || shown != null) || favouritesShown != shown
+        scopeZap(favourites, shown)
         // `hasStream`, not mpv's own: on live-on-ExoPlayer mpv always answers "nothing here", so
         // re-opening the channel you are already watching tore the stream down and rebuilt it —
         // a reconnection and a second of black for a screen you had just come back to.
-        if (loadedId == channelId && hasStream) return
+        if (loadedId == channelId && hasStream) {
+            if (scopeChanged) live.launch { _channel.value?.let { loadSiblings(it) } }
+            return
+        }
         loadedId = channelId
         // One tune in flight: a newer pick, or a catch-up, cancels this one wherever it has got to.
         live.launch {
@@ -642,9 +663,10 @@ class LiveTuner(
     private var previewChannel: ChannelEntity? = null
 
     /** Play [channelId] in Live TV's preview pane (see [previewing]). */
-    fun preview(channelId: Long) {
+    fun preview(channelId: Long, favourites: Boolean = false, shown: List<ChannelEntity>? = null) {
+        scopeZap(favourites, shown)
         // Casting: the television plays what is picked, as before — a silent preview belongs to the phone.
-        if (cast.deviceName.value != null) return tune(channelId)
+        if (cast.deviceName.value != null) return tune(channelId, favourites, shown)
         if (loadedId == channelId) return
         // A channel opened full screen and brought back to the pane is a real tune; a tap on another
         // row leaves it, as on the television.
@@ -941,8 +963,16 @@ class LiveTuner(
     private suspend fun loadSiblings(channel: ChannelEntity) {
         val c = ctx.value
         if (c.profileId < 0) return
+        val favourites = if (!favouritesScope) {
+            null
+        } else {
+            val shown = favouritesShown ?: withContext(Dispatchers.IO) {
+                channelDao.snapshotFavoritesManual(c.profileId, ContentOrderEntity.FAV_CONTEXT, c.liveSourceIds.ifEmpty { listOf(-1L) }, SIBLING_LIMIT)
+            }
+            shown.takeIf { list -> list.any { it.id == channel.id } }
+        }
         val category = channel.categoryId?.let { withContext(Dispatchers.IO) { categoryDao.getById(it) } }
-        val list = withContext(Dispatchers.IO) {
+        val list = favourites ?: withContext(Dispatchers.IO) {
             if (category != null) {
                 channelDao.snapshotByCategoryManual(
                     categoryId = category.id,
