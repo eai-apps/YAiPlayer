@@ -95,7 +95,11 @@ class SeriesRepository(
             tv.own.owntv.core.content.SeasonRecordTitle.isSeasonRecord(series.name) &&
             runCatching { seriesDao.episodesBySeriesOnce(series.id).map { it.seasonNumber }.distinct().size <= 1 && siblingRecords(series).isNotEmpty() }
                 .getOrDefault(false)
-        if (!oldSiblingRule && !missingSiblings && !shouldRefreshEpisodes(cachedCount, syncedAt, System.currentTimeMillis())) return@withContext EpisodeLoad.Ready
+        // Episodes cached as 1001001, 1002001… (operator 30.12, one record for all seasons) are read again.
+        val codedEpisodes = source.type == SourceType.STALKER && cachedCount > 0 &&
+            runCatching { seriesDao.episodesBySeriesOnce(series.id).any { StalkerClient.splitEpisodeCode(it.episodeNumber) != null } }
+                .getOrDefault(false)
+        if (!oldSiblingRule && !missingSiblings && !codedEpisodes && !shouldRefreshEpisodes(cachedCount, syncedAt, System.currentTimeMillis())) return@withContext EpisodeLoad.Ready
 
         val remoteId = series.remoteId
         if (remoteId.isNullOrBlank()) return@withContext stored
@@ -327,6 +331,8 @@ class SeriesRepository(
         // A portal with no series section files its shows in the film catalogue, and lists their
         // seasons there too; the series listing is asked first, as it always was.
         var filmListingFailure: Exception? = null
+        // Rows that came from the film catalogue: their id is a video id, so `/media/<id>.mpg` names them.
+        var fromFilms = false
         val seasons = try {
             seasonsFrom("series")
         } catch (c: kotlinx.coroutines.CancellationException) {
@@ -335,6 +341,7 @@ class SeriesRepository(
             android.util.Log.i(TAG, "stalker seasons via type=series failed remoteId=$remoteId (${e.message})")
             emptyList()
         }.ifEmpty {
+            fromFilms = true
             try {
                 seasonsFrom("vod")
             } catch (c: kotlinx.coroutines.CancellationException) {
@@ -358,17 +365,22 @@ class SeriesRepository(
         seasons.forEachIndexed { index, season ->
             val cmd = season.cmd ?: return@forEachIndexed
             val seasonNo = seasonNumbers[index]
+            // The show's own catalogue row with a file address for a cmd: the episode link is asked for by
+            // the show's id, not by that address. One such row may hold every season, as episode codes.
+            val ownRow = fromFilms && season.id == remoteId && "://" in cmd
             season.episodes.forEach { epNo ->
+                val split = StalkerClient.splitEpisodeCode(epNo)
                 episodes.add(
                     EpisodeEntity(
                         seriesId = series.id,
                         seasonId = null,
-                        seasonNumber = seasonNo,
-                        episodeNumber = epNo,
+                        seasonNumber = split?.first ?: seasonNo,
+                        episodeNumber = split?.second ?: epNo,
                         // The guide has no provider title for these Stalker rows. Keep the persisted
                         // value locale-neutral; Compose renders the episode number when it is blank.
                         name = "",
-                        streamUrl = cmd, // season cmd — resolved per-episode at play time
+                        // season cmd or episode ref — resolved per-episode at play time
+                        streamUrl = if (ownRow || split != null) StalkerClient.mediaEpisodeRef(remoteId, epNo, cmd) else cmd,
                         containerExt = null,
                         remoteId = "${season.id}:$epNo",
                     )
@@ -485,7 +497,7 @@ class SeriesRepository(
         private const val SIBLING_RECHECK_MS = 10L * 60 * 1000
 
         /** Seasons cached before this moment (2026-11-12 13:30 UTC) were folded by the older sibling rule. */
-        const val SIBLING_RULE_EPOCH_MS = 1794517200000L
+        const val SIBLING_RULE_EPOCH_MS = 1798665000000L
 
         /** Longest wait for the opened record, and then for all other season records together. */
         const val OWN_FETCH_BUDGET_MS = 60_000L
