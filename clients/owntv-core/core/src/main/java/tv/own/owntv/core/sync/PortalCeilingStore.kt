@@ -45,7 +45,7 @@ internal class PortalCeilingStore(private val context: Context) {
         if (!filmsSplit(sourceId)) context.portalCeilingStore.edit { it[filmsSplitKey(sourceId)] = 1 }
     }
 
-    private fun filmsSplitKey(sourceId: Long) = intPreferencesKey("films_split_$sourceId")
+    private fun filmsSplitKey(sourceId: Long) = intPreferencesKey("films_split2_$sourceId")
     private fun ceilingKey(sourceId: Long) = intPreferencesKey("ceiling_$sourceId")
     private fun cleanRunsKey(sourceId: Long) = intPreferencesKey("clean_runs_$sourceId")
 }

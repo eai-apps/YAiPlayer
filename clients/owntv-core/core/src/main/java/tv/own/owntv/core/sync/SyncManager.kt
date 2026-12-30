@@ -173,6 +173,10 @@ class SyncManager(
             }
             val runStats = stats.build(result)
             lastSyncStats[source.id] = runStats
+            if (source.type == SourceType.STALKER) {
+                val failure = (result as? SyncResult.Failed)?.message?.replace(Regex("https?://\\S+"), "<url>")?.take(120)
+                tv.own.owntv.core.util.GuideTrace.add("catalog sync end: ${result !is SyncResult.Cancelled} $failure")
+            }
             Log.i(TAG, "sync end sourceId=${source.id} totalElapsedMs=${SystemClock.elapsedRealtime() - syncStartedAt}")
             logStats(runStats)
             val syncMs = SystemClock.elapsedRealtime() - syncStartedAt

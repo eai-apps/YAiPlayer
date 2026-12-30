@@ -5929,6 +5929,7 @@
 2	preference-key	core/src/main/java/tv/own/owntv/core/sync/NewChannels.kt	new_channels
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/PortalCeilingStore.kt	ceiling_$sourceId
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/PortalCeilingStore.kt	clean_runs_$sourceId
+1	preference-key	core/src/main/java/tv/own/owntv/core/sync/PortalCeilingStore.kt	films_split2_$sourceId
 1	json	core/src/main/java/tv/own/owntv/core/sync/PortalCeilingStore.kt	films_split_$sourceId
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/PortalCeilingStore.kt	owntv_portal_ceiling
 1	log	core/src/main/java/tv/own/owntv/core/sync/QuickActionsSync.kt	QuickActionsSync
@@ -6012,6 +6013,7 @@
 1	url	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	http://
 1	url	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	https://
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	itemsPerPage=$per estPages=$estPages
+1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	live FAILED ${e.javaClass.simpleName}: ${e.message?.take(120)}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	logos: bulk has none, reading $pages pages
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	logos: read ${logoById.size} from pages
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	logos: the portal sends none, in either list
@@ -6025,6 +6027,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	portal ceiling sourceId=${s.id} learned=${learned.ceiling} cleanRuns=${learned.cleanRuns} max=${budget.max}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	portal limit sourceId=${s.id} throttledAt=${budget.throttledAt} reachedMax=${budget.reachedMax} final=${budget.currentLimit}
 7	room-schema	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	series
+1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	series section refused: ${e.message?.take(80)}
 3	room-schema	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	series_fts
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	streamUrl=${StalkerClient.withoutPlayToken(c.streamUrl).hashCode()} epgChannelId=${c.epgChannelId.hashCode()}
 1	technical	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	tv_guide_url
@@ -6034,6 +6037,7 @@
 2	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	${it.key}=${it.value}
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	${it.key}=${it.value}ms
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	%.1f
+1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	<url>
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Cancelled
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Counts: ${stats.processedCounts.entries.joinToString { "${it.key}=${it.value}" }}
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Failed: ${stats.result.message}
@@ -6043,6 +6047,7 @@
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Success
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Success with ${stats.result.warnings.size} warning(s)
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	SyncManager
+1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	catalog sync end: ${result !is SyncResult.Cancelled} $failure
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	catalog-sync
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	markSynced sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - markStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	pre-phase done sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - prePhaseStartedAt}

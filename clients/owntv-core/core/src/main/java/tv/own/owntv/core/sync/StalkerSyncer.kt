@@ -73,7 +73,18 @@ internal class StalkerSyncer(
         // the burst that earns a 403, and live is the phase everybody syncs.
         vodTrace("sync start live=${contentTypes.live} movies=${contentTypes.movies} series=${contentTypes.series} fresh=${s.lastSyncAt == null}")
         withLearnedCeiling(s) { budget ->
-            if (contentTypes.live) syncLive(s, progress, stats, creds, budget)
+            // Channels that fail must not cost the films and shows their update: the failure is raised afterwards.
+            var liveFailure: Exception? = null
+            if (contentTypes.live) {
+                try {
+                    syncLive(s, progress, stats, creds, budget)
+                } catch (c: CancellationException) {
+                    throw c
+                } catch (e: Exception) {
+                    liveFailure = e
+                    vodTrace("live FAILED ${e.javaClass.simpleName}: ${e.message?.take(120)}")
+                }
+            }
             val section = if (contentTypes.series || contentTypes.movies) showsInFilmCatalogue(s, creds) else null
             val showsInFilms = section == true
             coroutineScope {
@@ -113,6 +124,7 @@ internal class StalkerSyncer(
                     }
                 }
             }
+            liveFailure?.let { throw it }
         }
     }
 
@@ -567,7 +579,13 @@ internal class StalkerSyncer(
         syncSeries(
             s, progress, stats, creds, budget,
             fetchCategories = { session ->
-                val section = client.getSeriesCategories(session.apiBase, creds.mac, session.token, creds.userAgent)
+                // A portal without a series section refuses the question; the shows found among films are still stored.
+                val section = try {
+                    client.getSeriesCategories(session.apiBase, creds.mac, session.token, creds.userAgent)
+                } catch (e: StalkerClient.StalkerAuthException) {
+                    vodTrace("series section refused: ${e.message?.take(80)}")
+                    emptyList()
+                }
                 val titles = if (found.isEmpty()) emptyMap() else
                     client.getVodCategories(session.apiBase, creds.mac, session.token, creds.userAgent).associate { it.id to it.title }
                 section + found.keys.mapNotNull { id -> titles[id]?.let { StalkerClient.Genre(MOVED_SHOWS + id, it) } } +
