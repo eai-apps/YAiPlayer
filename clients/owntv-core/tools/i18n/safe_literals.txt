@@ -5930,7 +5930,6 @@
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/PortalCeilingStore.kt	ceiling_$sourceId
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/PortalCeilingStore.kt	clean_runs_$sourceId
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/PortalCeilingStore.kt	films_split2_$sourceId
-1	json	core/src/main/java/tv/own/owntv/core/sync/PortalCeilingStore.kt	films_split_$sourceId
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/PortalCeilingStore.kt	owntv_portal_ceiling
 1	log	core/src/main/java/tv/own/owntv/core/sync/QuickActionsSync.kt	QuickActionsSync
 1	log	core/src/main/java/tv/own/owntv/core/sync/QuickActionsSync.kt	guide on enter failed
@@ -6049,6 +6048,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	SyncManager
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	catalog sync end: ${result !is SyncResult.Cancelled} $failure
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	catalog-sync
+1	regex	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	https?://\\S+
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	markSynced sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - markStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	pre-phase done sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - prePhaseStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	requestedContentTypes=$contentTypes effective=$effective target=$target forcePrune=$forcePrune
