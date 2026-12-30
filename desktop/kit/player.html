@@ -1,0 +1,1099 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>YAiPlayer</title>
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon32.png">
+<link rel="icon" type="image/png" sizes="128x128" href="icons/icon128.png">
+<link rel="stylesheet" href="css/player.css">
+<link rel="stylesheet" href="css/topbar.css">
+<link rel="stylesheet" href="css/layout.css">
+<link rel="stylesheet" href="css/topics.css">
+<link rel="stylesheet" href="css/details.css">
+<link rel="stylesheet" href="css/list.css">
+<link rel="stylesheet" href="css/playback.css">
+<link rel="stylesheet" href="css/dialogs.css">
+<link rel="stylesheet" href="css/guide.css">
+<link rel="stylesheet" href="css/narrow.css">
+<link rel="stylesheet" href="css/pickers.css">
+<link rel="stylesheet" href="css/recordings.css">
+<link rel="stylesheet" href="css/last.css">
+<link rel="stylesheet" href="desk/kit.css">
+<script src="desk/shim.js"></script>
+</head>
+<body>
+
+<!-- The first Tab stop: past the header, the sidebar and the topic chips
+     to the list itself. A button rather than a link to #list, because the
+     page's address is its route (#/live/...) and a fragment would change it. -->
+<button type="button" class="skip-link" id="skip-list" data-i18n="skip.list">Skip to the list</button>
+<!-- The page's heading for a screen reader's list of headings; the logo
+     beside it says the same to the eye. -->
+<h1 class="sr-only">YAiPlayer</h1>
+
+<header class="topbar">
+  <!-- Back to the start, as a site's logo is: the channels, the first
+       country chosen, the top of its list. What is playing goes on. -->
+  <button type="button" class="brand" id="btn-home" data-i18n-label="brand.home" data-i18n-title="brand.home.title"><span class="brand-mark"></span>YAiPlayer</button>
+
+  <!-- A tab strip that keeps the whole promise: one stop in the tab order,
+       the arrows between the tabs, and a panel each of them names. The
+       chosen one carries tabindex 0 and the rest -1, see activateTab. -->
+  <!-- Each tab has its mark before its name; the name is in a span of its
+       own, since applyStatic rewrites a data-i18n node's whole text. -->
+  <nav class="tabs" id="tabs" role="tablist" data-i18n-label="tabs.aria">
+    <button type="button" role="tab" id="tab-live" aria-selected="true" aria-controls="listcol" data-tab="live" class="active"><svg class="tab-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="5" width="15" height="10.5" rx="1.8"/><path d="M7 2.5 10 5l3-2.5M6.5 18h7"/></svg><span data-i18n="tab.live">Channels</span></button>
+    <button type="button" role="tab" id="tab-movie" aria-selected="false" aria-controls="listcol" tabindex="-1" data-tab="movie"><svg class="tab-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="1.8"/><path d="M7 3v14M13 3v14M3 7h4M3 13h4M13 7h4M13 13h4M3 10h14"/></svg><span data-i18n="tab.movie">Movies</span></button>
+    <button type="button" role="tab" id="tab-series" aria-selected="false" aria-controls="listcol" tabindex="-1" data-tab="series"><svg class="tab-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="6" width="13" height="10.5" rx="1.8"/><path d="M5.5 3.5h11a1.5 1.5 0 0 1 1.5 1.5v8.5"/><path d="m8 9 4 2.25L8 13.5z"/></svg><span data-i18n="tab.series">Series</span></button>
+    <button type="button" role="tab" id="tab-fav" aria-selected="false" aria-controls="listcol" tabindex="-1" data-tab="fav"><svg class="tab-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2.8 2.2 4.5 5 .7-3.6 3.5.9 4.9L10 14.1l-4.5 2.3.9-4.9L2.8 8l5-.7z"/></svg><span data-i18n="tab.fav">Favourites</span></button>
+    <button type="button" role="tab" id="tab-recent" aria-selected="false" aria-controls="listcol" tabindex="-1" data-tab="recent"><svg class="tab-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2"/><path d="M10 6v4.2l2.8 1.8"/></svg><span data-i18n="tab.recent">History</span></button>
+  </nav>
+
+  <div class="search">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.5 13.5 18 18"/></svg>
+    <input id="search" type="search" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-controls="list">
+    <button type="button" id="search-clear" class="search-clear" hidden>×</button>
+  </div>
+
+  <div class="topbar-end">
+    <!-- The programme guide: a view of the channels, so its button is
+         here while the channels are on show (showGuideButton in js/app.js).
+         It stood on a row of its own over the channel list, which made
+         that list's head unlike the films' and the series' and took a row
+         from it. -->
+    <button type="button" id="btn-guide" class="ghost icon-button labelled guide-button" data-i18n-title="btn.guide.title" aria-controls="epg" aria-expanded="false" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2"/><path d="M2.5 8h15M7 8v8.5M11 8v4M7 12h10.5"/></svg><span class="button-label" data-i18n="btn.guide">Programme guide</span></button>
+    <!-- The Cast mark, wherever a picture can be sent to a television
+         (renderCastState): the player's menu has the item, and this is it
+         in sight, whatever the window shows. It stood on the player's bar,
+         which an upright phone shows only while something plays: before
+         that there was no way to a device, and a session found after a new
+         start had no mark and no stop. It stays out of the top bar's menu
+         (js/topmenu.js) for the same reason. -->
+    <button type="button" id="btn-cast-top" class="ghost icon-button" data-i18n-title="cast.title" data-i18n-label="cast.title" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 6.5V5a1.5 1.5 0 0 1 1.5-1.5h12A1.5 1.5 0 0 1 17.5 5v10a1.5 1.5 0 0 1-1.5 1.5h-4.5M2.5 13.5a3 3 0 0 1 3 3M2.5 10a6.5 6.5 0 0 1 6.5 6.5"/><circle cx="3" cy="16.4" r=".9" fill="currentColor" stroke="none"/></svg></button>
+    <!-- Help opens here rather than in a new tab. It used to send the viewer
+         to an 83 kB page written for whoever builds the thing, at the moment
+         they were least sure of themselves. The theme and the lists'
+         refresh, once marks here, are in Settings: they are wanted seldom,
+         and the bar is short on a tablet held upright. -->
+    <button type="button" id="btn-help" class="ghost icon-button" data-i18n-label="btn.help" data-i18n-title="btn.help.title"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2"/><path d="M7.9 7.8a2.2 2.2 0 1 1 3 2.1c-.6.3-.9.8-.9 1.4v.4"/><circle cx="10" cy="14.4" r=".9" fill="currentColor" stroke="none"/></svg></button>
+    <!-- The whole player full screen, without the browser's address bar
+         and tabs: on a tablet they take a quarter of the height. The mark
+         is what a press does. -->
+    <button type="button" id="btn-screen" class="ghost icon-button screen-button" data-i18n-label="screen.enter" data-i18n-title="screen.enter"><svg class="screen-enter" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5"/></svg><svg class="screen-leave" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 3v4.5H3M17 7.5h-4.5V3M12.5 17v-4.5H17M3 12.5h4.5V17"/></svg></button>
+    <button type="button" id="btn-settings" class="ghost icon-button labelled"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span class="button-label" data-i18n="btn.settings">Settings</span></button>
+    <!-- Where Help, full screen and Settings go when the bar does not fit on
+         one row: a tablet held upright, a half-screen window. Shown only
+         then (js/topmenu.js measures); its items are made from the buttons. -->
+    <button type="button" id="btn-topmenu" class="ghost icon-button topmenu-button" data-i18n-label="player.more" data-i18n-title="player.more" aria-haspopup="menu" aria-expanded="false" aria-controls="topmenu-pop"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14"/></svg></button>
+  </div>
+  <div class="pop more-pop topmenu-pop" id="topmenu-pop" role="menu" data-i18n-label="player.more" hidden></div>
+</header>
+
+<main id="main">
+  <nav class="compact-nav" data-i18n-label="layout.views">
+    <button type="button" id="compact-browse" aria-controls="listcol" aria-pressed="true" data-i18n="layout.browse">Browse</button>
+    <button type="button" id="compact-player" aria-controls="player-stage" aria-pressed="false" data-i18n="layout.player">Player</button>
+  </nav>
+  <div class="guide-header">
+    <button type="button" id="epg-close" class="guide-back" aria-controls="epg">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 4-6 6 6 6M2 10h16"/></svg>
+      <span data-i18n="guide.close">Back to channels</span>
+    </button>
+    <h2 data-i18n="btn.guide">Programme guide</h2>
+  </div>
+  <aside class="groups" id="groups-col">
+    <div class="groups-filter" id="groups-filter">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.5 13.5 18 18"/></svg>
+      <input id="category-filter" type="search" data-i18n-placeholder="groups.filter.placeholder" data-i18n-label="groups.filter.placeholder" autocomplete="off" spellcheck="false">
+    </div>
+    <!-- A listbox, like the list beside it: the container holds the tab stop,
+         the arrows move a cursor inside it, and aria-activedescendant names
+         the row the cursor is on. See markGroups in js/app.js. -->
+    <!-- Favourites only: the starred groups, and those holding a starred topic. -->
+    <div class="groups-empty" id="groups-empty" role="status" hidden></div>
+    <div class="groups-list" id="groups" role="listbox" tabindex="0" data-i18n-label="groups.aria"></div>
+    <!-- The way to the countries the viewer watches on the channels, and to
+         the categories on the films and the series. -->
+    <button type="button" id="btn-countries" class="groups-foot" hidden>
+      <svg class="foot-countries" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2"/><path d="M2.8 10h14.4M10 2.8c2 2 3 4.4 3 7.2s-1 5.2-3 7.2c-2-2-3-4.4-3-7.2s1-5.2 3-7.2z"/></svg>
+      <svg class="foot-categories" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M5.5 10h9M8 15h4"/></svg>
+      <span id="btn-countries-text" data-i18n="categories.button">Filter categories</span>
+    </button>
+    <!-- The history emptied, under its kinds: all of it under All, the kind
+         chosen alone under a kind. It was a word at the list's foot, where
+         it left the order's menu no room. -->
+    <button type="button" id="btn-clear-history" class="groups-foot" hidden>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M8 6V4h4v2M5.5 6l.7 10.5h7.6L14.5 6M8.5 9v4.5M11.5 9v4.5"/></svg>
+      <span id="btn-clear-history-text" data-i18n="history.clear">Clear history</span>
+    </button>
+  </aside>
+
+  <section class="listcol" id="listcol" role="tabpanel" aria-labelledby="tab-live">
+    <!-- Where the list stands, for a screen reader's headings: the tab and
+         the group, written by renderListInfo in js/topicbar.js. -->
+    <h2 class="sr-only" id="list-heading"></h2>
+    <!-- The sidebar's job in a window too narrow to carry a sidebar. Below
+         760px three columns leave the list about 210px, which is a column of
+         truncated names; the countries move in here and the list gets the
+         width back. Filled by renderCategories, shown by CSS alone. -->
+    <div class="group-picker" id="group-picker">
+      <label class="group-picker-choice">
+        <span class="sr-only" data-i18n="groups.aria">Countries and topics</span>
+        <select id="group-select"></select>
+      </label>
+      <!-- The sidebar's star for the group chosen above: a menu's options
+           cannot carry a button of their own. -->
+      <button type="button" class="group-picker-star" id="group-picker-star" hidden></button>
+    </div>
+    <div class="crumbs" id="crumbs" hidden></div>
+    <!-- The channels' "Filter channels": the country's topics, moved in by
+         js/listfilters.js, and "Show only favourites" at its foot. -->
+    <details class="media-filters channel-filters" id="channel-filters" hidden>
+      <summary class="section-toggle">
+        <svg class="section-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14l-5.5 6.2v4.8l-3 1.5v-6.3z"/></svg>
+        <span class="section-label" id="channel-filters-label" data-i18n="filters.channels">Filter channels</span>
+        <span class="section-count" id="channel-filters-count" aria-live="polite"></span>
+        <svg class="section-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg>
+      </summary>
+      <div class="channel-filters-body" id="channel-filters-body"></div>
+      <div class="media-filter-footer">
+        <label class="toggle media-filter-favs"><input type="checkbox" id="channel-favs"><span data-i18n="filters.favs">Show only favourites</span></label>
+      </div>
+    </details>
+    <!-- The topic in force, in sight with the fold closed and removed with a
+         click, as the films' filters are (#active-media-filters). -->
+    <div class="active-filters" id="active-channel-filters" data-i18n-label="filters.active" role="group" hidden></div>
+    <!-- One Tab stop for all the chips, the arrows between them, as the
+         tab strip above does: eight chips used to be eight stops on the way
+         to the list. See wireSubcatsKeys in js/topicbar.js. -->
+    <div class="subcats" id="subcats" role="toolbar" data-i18n-label="subcats.aria" hidden></div>
+    <!-- The topic bar's lower edge is its handle: role and the value
+         attributes make it a splitter for a keyboard and a screen reader
+         too, see wireSubcatsResize. -->
+    <div class="subcats-grip" id="subcats-grip" role="separator" aria-orientation="horizontal"
+         tabindex="0" data-i18n-title="subcats.resize.title" hidden></div>
+    <div class="detail" id="detail" hidden></div>
+    <details class="media-filters" id="media-filters" hidden></details>
+    <div class="active-filters" id="active-media-filters" data-i18n-label="filters.active" role="group" hidden></div>
+    <!-- Loading a list happens where the list is. It used to be a modal
+         dialog over the whole app, which meant that typing three letters into
+         the search box — a search needs the type's whole list — stopped the
+         player's own controls until it was over or cancelled. Here the fetch
+         has a place of its own, and everything else stays live. -->
+    <div class="list-progress" id="list-progress" hidden>
+      <div class="lp-head">
+        <span class="lp-spinner" aria-hidden="true"></span>
+        <span class="lp-title" id="lp-title"></span>
+        <button type="button" id="lp-cancel" class="ghost" data-i18n="progress.cancel">Cancel</button>
+      </div>
+      <div class="lp-status">
+        <span class="lp-text" id="lp-text" role="status"></span>
+        <span class="lp-percent" id="lp-percent" aria-hidden="true" hidden></span>
+      </div>
+      <div class="bar" role="progressbar" aria-labelledby="lp-title" aria-describedby="lp-text" aria-valuemin="0" aria-valuemax="100"><div class="bar-fill" id="lp-fill"></div></div>
+    </div>
+    <!-- The frame draws the list's focus ring over the rows; see .list-frame. -->
+    <div class="list-frame">
+      <div class="list" id="list" tabindex="0" role="listbox" data-i18n-label="list.aria"></div>
+    </div>
+    <div class="listinfo" id="listinfo"></div>
+  </section>
+
+  <section class="stage" id="player-stage" aria-labelledby="player-heading">
+    <!-- Outside the stage's header, which is hidden while nothing plays:
+         the heading must be there to jump to on the welcome page too. -->
+    <h2 class="sr-only" id="player-heading" data-i18n="layout.player">Player</h2>
+    <!-- What is playing, over the picture rather than under it: the title
+         heads the column, and the picture does not start at its very top. -->
+    <header class="stagehead">
+      <!-- A channel's logo before its name, as the list and the guide show
+           it (renderNowLogo); nothing for a film, an episode or a recording. -->
+      <span class="now-logo" id="now-logo" hidden></span>
+      <div class="now">
+        <div class="now-title" id="now-title"></div>
+        <div class="now-sub" id="now-sub" data-i18n="player.disconnected">Not connected</div>
+      </div>
+      <!-- The second picture's channel, over its half of the box as the
+           first one's is over its own (renderHead in js/secondui.js). -->
+      <div class="stagehead-second" id="now2" hidden>
+        <span class="now-logo" id="now2-logo" hidden></span>
+        <div class="now">
+          <div class="now-title" id="now2-title"></div>
+          <div class="now-sub" id="now2-sub"></div>
+        </div>
+      </div>
+    </header>
+    <div class="videowrap" id="videowrap">
+      <!-- The subtitles are drawn into the layer by js/subdisplay.js; the
+           video's own full-screen button would take the bare video and
+           leave the layer behind, so the wrapper goes to full screen
+           instead, from the button over the picture. -->
+      <video id="video" controls playsinline preload="none"></video>
+      <!-- In the app for the iPhone and the iPad only (css/last.css): the
+           picture to the whole screen and back, the app's own way
+           (js/playercontrols.js). It lies over the full-screen mark of
+           WebKit's controls and comes and goes with them. -->
+      <button type="button" id="btn-full" class="second-btn full-btn ios-only" data-i18n-label="screen.enter" data-i18n-title="screen.enter">
+        <svg class="screen-enter" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5"/></svg><svg class="screen-leave" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 3v4.5H3M17 7.5h-4.5V3M12.5 17v-4.5H17M3 12.5h4.5V17"/></svg>
+      </button>
+      <div class="subdisplay" id="subdisplay" aria-hidden="true"></div>
+      <!-- What is on, shown over the full-screen picture for a moment when a
+           remote control changes the channel (js/remote.js). -->
+      <div class="zap" id="zap" aria-hidden="true" hidden></div>
+      <div class="scrub" id="scrub" aria-hidden="true" hidden><span class="scrub-time" id="scrub-time"></span><span class="scrub-bar"><span class="scrub-fill" id="scrub-fill"></span><span class="scrub-now" id="scrub-now"></span></span><span class="scrub-length" id="scrub-length"></span></div>
+      <div class="overlay" id="overlay">
+        <div class="overlay-inner">
+          <!-- The title, and beside it, past ten seconds, how long the wait
+               has lasted. -->
+          <!-- The title and the sentence under it are said together when
+               either changes: "Connection failed" is the news, and it used
+               to go unheard. The time waited ticks every second and is
+               kept out of it. -->
+          <div class="overlay-said" id="overlay-said" aria-live="polite" aria-atomic="true">
+            <div class="overlay-head">
+              <div class="overlay-title" id="overlay-title" data-i18n="player.idle">Nothing playing</div>
+              <div class="overlay-elapsed" id="overlay-elapsed" aria-hidden="true" hidden></div>
+            </div>
+            <div class="overlay-text" id="overlay-text" data-i18n="player.idle.text">Pick a channel from the list.</div>
+          </div>
+          <!-- How a start or a stall is coming along. The bar is the share
+               of the bytes the picture waits for, when they are known, or
+               else the download's speed against the film's bit rate; under
+               it the bytes, and the speed against what the film needs. Not
+               a live region: it changes twice a second. -->
+          <div class="overlay-load" id="overlay-load" hidden>
+            <div class="overlay-bar" id="overlay-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" hidden><div class="overlay-bar-fill" id="overlay-bar-fill"></div></div>
+            <div class="overlay-figures" id="overlay-figures"></div>
+            <div class="overlay-slow" id="overlay-slow" hidden><span class="overlay-speed" id="overlay-speed"></span><span class="overlay-need" id="overlay-need"></span></div>
+          </div>
+          <div class="overlay-actions" id="overlay-actions" hidden></div>
+          <!-- What an empty player can offer instead of black: the films and
+               episodes left halfway, and the channels watched last. -->
+          <div class="idle-home" id="idle-home" hidden></div>
+        </div>
+      </div>
+      <div class="statbadge" id="statbadge" hidden></div>
+      <!-- The second picture (js/secondui.js): another live channel in
+           the right half of the box, inside it so that full screen takes
+           both. Muted until its speaker is pressed, or until the browser's
+           own controls unmute it: it has those as the first picture
+           does, for the volume, a pause and picture in picture. -->
+      <div class="second" id="second" hidden>
+        <video id="video2" controls playsinline muted preload="none"></video>
+        <div class="second-note" id="second-note" aria-live="polite" hidden><span></span><button type="button" id="second-retry" class="ghost" data-i18n="player.retry" hidden>Try again</button></div>
+        <div class="second-bar">
+          <span class="second-name" id="second-name"></span>
+          <button type="button" id="second-sound" class="second-btn" aria-pressed="false" data-i18n-label="second.sound" data-i18n-title="second.sound">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5h3l4-3.5v12l-4-3.5H3z"/><path class="waves" d="M13 7.5a3.5 3.5 0 0 1 0 5M15 5a7 7 0 0 1 0 10"/><path class="off" d="m13.5 8 4 4m0-4-4 4"/></svg>
+          </button>
+          <!-- The two pictures change sides, with their halves of the
+               title bar and the details; neither stream is touched. -->
+          <button type="button" id="second-swap" class="second-btn" data-i18n-label="second.swap" data-i18n-title="second.swap">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7h13m-3.5-3.5L16.5 7 13 10.5M16.5 13h-13m3.5-3.5L3.5 13 7 16.5"/></svg>
+          </button>
+          <!-- Both pictures full screen, side by side: the box they share
+               is what goes there, as f and a double click take it. -->
+          <button type="button" id="second-full" class="second-btn" data-i18n-label="screen.enter" data-i18n-title="screen.enter">
+            <svg class="screen-enter" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7.5V3h4.5M12.5 3H17v4.5M17 12.5V17h-4.5M7.5 17H3v-4.5"/></svg><svg class="screen-leave" viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 3v4.5H3M17 7.5h-4.5V3M12.5 17v-4.5H17M3 12.5h4.5V17"/></svg>
+          </button>
+          <button type="button" id="second-close" class="second-btn" data-i18n-label="second.close" data-i18n-title="second.close">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="infostrip" id="infostrip" hidden></div>
+
+    <div class="nowbar">
+      <!-- Above the row rather than inside it: the row is full, and the
+           popover must not take part in its layout. -->
+      <div class="pop sublook-pop" id="sublook-pop" role="dialog" data-i18n-label="player.subs.look" hidden>
+        <label class="field"><span data-i18n="setup.subs.style">Style</span>
+          <select id="p-substyle">
+            <option value="shadow" data-i18n="subs.style.shadow">Shadow</option>
+            <option value="outline" data-i18n="subs.style.outline">Outline</option>
+            <option value="yellow" data-i18n="subs.style.yellow">Yellow</option>
+            <option value="box" data-i18n="subs.style.box">Box</option>
+            <option value="contrast" data-i18n="subs.style.contrast">High contrast</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="range-label"><span data-i18n="setup.subs.size">Size</span><output id="p-subsize-value" for="p-subsize">100 %</output></span>
+          <input id="p-subsize" type="range" min="50" max="250" step="5" value="100" data-i18n-label="setup.subs.size">
+        </label>
+        <!-- How high the lowest line stands, a share of the picture above its
+             bottom edge; the bounds are MIN_LIFT and MAX_LIFT in js/subdisplay.js. -->
+        <label class="field">
+          <span class="range-label"><span data-i18n="setup.subs.lift">Height</span><output id="p-sublift-value" for="p-sublift">6 %</output></span>
+          <input id="p-sublift" type="range" min="0" max="30" step="1" value="6" data-i18n-label="setup.subs.lift">
+        </label>
+      </div>
+      <!-- The handful of actions a viewer wants now and then rather than
+           during every programme. They open upward from the row: below it
+           lies the bottom of the window, and a menu that dropped downward
+           would be a menu half off the screen. -->
+      <div class="pop more-pop" id="more-pop" role="menu" data-i18n-label="player.more" hidden>
+        <!-- From the same point it stopped at: a stream stuck without an
+             error, or sound and picture apart. Here rather than on the row,
+             which a stream that plays does not need it on; after a failure
+             the overlay offers Try again instead. -->
+        <button type="button" role="menuitem" id="btn-reload" class="popitem">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M15.6 7.2A6 6 0 1 0 16 12"/><path d="M16 3.5v4h-4"/></svg>
+          <span data-i18n="player.reload.title">Reload the stream</span>
+        </button>
+        <button type="button" role="menuitem" id="btn-pip" class="popitem">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2"/><rect x="10" y="9.5" width="6" height="5" rx="1"/></svg>
+          <span data-i18n="player.pip.title">Picture in picture</span>
+        </button>
+        <!-- Another channel beside this one, where the account has a
+             connection for it or there is another account; the same item
+             closes it (renderSecondItem in js/secondui.js). -->
+        <button type="button" role="menuitem" id="btn-second" class="popitem" hidden>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="5" width="7.2" height="10" rx="1.5"/><rect x="10.8" y="5" width="7.2" height="10" rx="1.5"/></svg>
+          <span data-i18n="second.open">Side by side</span>
+        </button>
+        <button type="button" role="menuitem" id="btn-copy" class="popitem">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="7" width="10.5" height="10.5" rx="2"/><path d="M13 4.5A2 2 0 0 0 11 2.5H4.5a2 2 0 0 0-2 2V11a2 2 0 0 0 2 2"/></svg>
+          <span data-i18n="player.copy.title">Copy the stream address</span>
+        </button>
+        <button type="button" role="menuitem" id="btn-recordings-menu" class="popitem">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2"/><circle cx="10" cy="10" r="3" fill="currentColor"/></svg>
+          <span data-i18n="rec.title">Recordings</span>
+        </button>
+        <button type="button" role="menuitem" id="btn-ext" class="popitem">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6M17 3l-8 8M8 4H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4"/></svg>
+          <span data-i18n="ext.title">Open in an external player</span>
+        </button>
+        <!-- The title's IMDb page and trailer, when the provider names them
+             (an IMDb search otherwise): in the menu rather than as buttons
+             under the details, where they crowded the facts while the film
+             was already playing (renderMenuLinks in js/infostrip.js). -->
+        <a role="menuitem" id="more-imdb" class="popitem" target="_blank" rel="noopener noreferrer" hidden>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6M17 3l-8 8M8 4H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4"/></svg>
+          <span></span>
+        </a>
+        <a role="menuitem" id="more-tmdb" class="popitem" target="_blank" rel="noopener noreferrer" hidden>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6M17 3l-8 8M8 4H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4"/></svg>
+          <span></span>
+        </a>
+        <a role="menuitem" id="more-trailer" class="popitem" target="_blank" rel="noopener noreferrer" hidden>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2.5"/><path d="m8.5 7.5 4 2.5-4 2.5z"/></svg>
+          <span></span>
+        </a>
+      </div>
+      <div class="now-actions">
+        <button type="button" id="btn-live" class="ghost" data-i18n="guide.returnlive" hidden>Back to live</button>
+        <!-- The selectors carry a mark before their value, as the account
+             switch does: "Auto" and "No subtitles" alone did not say what
+             they choose. A film frame for the stream's format (Auto, TS,
+             HLS), a speaker for the audio track, a caption box for the
+             subtitles. The label hides with its
+             selector (css: .select-mark:has(> select[hidden])). The format's
+             name, "Playback mode: Automatic", where the bar has room for it. -->
+        <label class="select-mark" id="mode-pick"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="1.5"/><path d="M6 3.5v13M14 3.5v13M2.5 7.5H6M2.5 12.5H6M14 7.5h3.5M14 12.5h3.5"/></svg><span class="select-label" id="mode-label" data-i18n="player.mode.title" aria-hidden="true">Playback mode</span><select id="mode" data-i18n-title="player.mode.title">
+          <option value="auto" data-i18n="player.mode.auto">Automatic</option>
+          <option value="ts">TS</option>
+          <option value="hls">HLS</option>
+        </select></label>
+        <label class="select-mark trackpick-mark"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 7V4h3M14 4h3v3M17 13v3h-3M6 16H3v-3"/><path d="M7 8h6v4H7z"/></svg><select id="quality" class="trackpick" data-i18n-title="setup.recquality" hidden></select></label>
+        <label class="select-mark trackpick-mark"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8h3l4-3.5v11L6 12H3z"/><path d="M13 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10"/></svg><select id="audio" class="trackpick" data-i18n-title="player.audio.title" hidden></select></label>
+        <label class="select-mark trackpick-mark"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2"/><path d="M5.5 10.5h4M11.5 10.5h3M5.5 13h2.5M10 13h4.5"/></svg><select id="subs" class="trackpick" data-i18n-title="player.subs.title" hidden></select></label>
+        <!-- The look of the subtitles is judged against the picture being
+             watched, not against a preview in a dialog, so the same two
+             controls open here as well. The button appears on the same
+             condition as the selector beside it. -->
+        <button type="button" id="btn-sublook" class="ghost" data-i18n-title="player.subs.look" data-i18n-label="player.subs.look" aria-expanded="false" aria-controls="sublook-pop" hidden>Aa</button>
+        <!-- A live channel recorded from now on: to the end of the programme
+             on now when the guide knows it, else until stopped. -->
+        <button type="button" id="btn-record" class="ghost record-button" aria-pressed="false" hidden><span class="rec-dot" aria-hidden="true"></span><span class="button-label" id="btn-record-label" data-i18n="rec.start">Record</span></button>
+        <!-- A recording under way on another channel, or while a film
+             plays, shows as a beating dot on ☰, where the recordings are:
+             the top bar's own Recordings button blinked for the one being
+             made beside it (js/recordingsui.js renderRecordingState). -->
+        <button type="button" id="btn-more" class="ghost icon" data-i18n-title="player.more" data-i18n-label="player.more" aria-haspopup="menu" aria-expanded="false" aria-controls="more-pop">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.5h14M3 10h14M3 14.5h14"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="epgview" id="epg-preview" hidden>
+    <div class="epgv-head">
+      <!-- The source is set only when a channel is chosen, see
+           renderGuidePreview. Until then, and whenever there is no logo or
+           it fails to load, blank hides the reserved space. -->
+      <span class="epgv-logo" id="epgv-logo" aria-hidden="true"></span>
+      <div class="epgv-chan">
+        <div class="epgv-name" id="epgv-name">—</div>
+        <div class="epgv-meta" id="epgv-meta"></div>
+      </div>
+      <div class="epgv-actions" id="epgv-actions"></div>
+      <!-- On a phone the panel is a sheet over the guide, opened by a tap
+           on a programme; this closes it, as a swipe down does. -->
+      <button type="button" id="epgv-close" class="ghost icon epgv-close" data-i18n-title="modal.close" data-i18n-label="modal.close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+    </div>
+    <div class="epgv-slot" id="epgv-slot"></div>
+    <div class="epgv-desc" id="epgv-desc"></div>
+    <ol class="epgv-next" id="epgv-next" data-i18n-label="guide.upnext" aria-label="Coming up" hidden></ol>
+  </section>
+
+  <section class="epg" id="epg" hidden>
+    <div class="epg-bar">
+      <select id="epg-group" class="epg-select" data-i18n-title="guide.group.title"></select>
+      <!-- On a phone the programme search waits behind this, the bar
+           keeping two rows (js/guideui.js); elsewhere it is not shown. -->
+      <button type="button" id="epg-search" class="ghost icon epg-search-toggle" aria-expanded="false" aria-controls="programme-form" data-i18n-title="programmes.search" data-i18n-label="programmes.search"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.5 13.5 18 18"/></svg></button>
+      <!-- The archive's older days in one menu, and beside it the strip of
+           days, which scrolls sideways: inside the strip the menu shrank
+           to its chevron in a phone's width and scrolled away with it. -->
+      <div class="epg-daybar"><span id="epg-older"></span><div class="epg-days" id="epg-days"></div></div>
+      <div class="spacer"></div>
+      <div class="epg-nav">
+        <button type="button" id="epg-prev" class="ghost" data-i18n-title="guide.prev.title">‹</button>
+        <button type="button" id="epg-next" class="ghost" data-i18n-title="guide.next.title">›</button>
+      </div>
+      <div class="epg-nav">
+        <button type="button" id="epg-out" class="ghost" data-i18n-title="guide.out.title">−</button>
+        <button type="button" id="epg-in" class="ghost" data-i18n-title="guide.in.title">+</button>
+      </div>
+      <span class="epg-clock" id="epg-clock"></span>
+    </div>
+    <form id="programme-form" class="programme-form">
+      <span class="search-field"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.5 13.5 18 18"/></svg>
+        <input id="programme-query" type="search" data-i18n-placeholder="programmes.placeholder" data-i18n-label="programmes.placeholder" autocomplete="off">
+      </span>
+      <!-- The favourite channels alone, whatever group they are in: beside
+           the search, where there is room for its words. Where the search
+           waits behind its mark (a phone, a low window) it is moved into
+           the bar as a star alone (js/guideui.js placeGuideFavorites). -->
+      <button type="button" id="epg-favs" class="ghost epg-favs" aria-pressed="false" data-i18n-title="guide.favs.title"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2.8 2.2 4.5 5 .7-3.6 3.5.9 4.9L10 14.1l-4.5 2.3.9-4.9L2.8 8l5-.7z"/></svg><span data-i18n="filters.favs">Show only favourites</span></button>
+    </form>
+    <section id="programme-panel" class="programme-panel" hidden data-i18n-label="programmes.results">
+      <!-- As the list's loading strip (#list-progress): while it searches, the
+           spinner, what is searched for and Stop, then the channels read and
+           a bar; once done, one line of how many it found. -->
+      <div class="programme-summary">
+        <div class="lp-head">
+          <span class="lp-spinner" id="programme-spinner" aria-hidden="true" hidden></span>
+          <span class="lp-title" id="programme-status" role="status"></span>
+          <button type="button" id="programme-cancel" class="ghost" data-i18n="programmes.cancel" hidden>Stop search</button>
+          <button type="button" id="programme-continue" class="ghost" hidden></button>
+          <button type="button" id="programme-clear" class="ghost" data-i18n="programmes.clear">Back to guide</button>
+        </div>
+        <div class="lp-status" id="programme-progress" hidden>
+          <span class="lp-text" id="programme-channels"></span>
+          <span class="lp-percent" id="programme-percent" aria-hidden="true"></span>
+        </div>
+        <div class="bar" id="programme-bar" role="progressbar" aria-labelledby="programme-status" aria-describedby="programme-channels" aria-valuemin="0" aria-valuemax="100" hidden><div class="bar-fill" id="programme-fill"></div></div>
+      </div>
+      <div id="programme-results" class="programme-results"></div>
+      <!-- A search that has read every channel and found nothing says so
+           as the list's empty pages do, larger, where the results would be:
+           the status line above alone read as a search still at work. -->
+      <div id="programme-empty" class="programme-empty" hidden></div>
+      <!-- Which programmes the search is of, at the results' foot as a
+           list's order is at its own: when (now and to come, to begin
+           with) and on which channels. They stood beside the field as two
+           selectors and a button; the field has the row now and searches
+           as it is typed into. -->
+      <div class="programme-foot">
+        <select id="programme-scope" data-i18n-label="programmes.scope">
+          <option value="group" data-i18n="programmes.group">This category's channels</option>
+          <option value="all" data-i18n="programmes.all">All channels</option>
+        </select>
+        <select id="programme-period" data-i18n-label="programmes.period">
+          <option value="upcoming" data-i18n="programmes.upcoming">Now and upcoming</option>
+          <option value="past" data-i18n="programmes.past">Past programmes</option>
+          <option value="all" data-i18n="programmes.anytime">Past and upcoming</option>
+        </select>
+      </div>
+    </section>
+    <!-- The cursor's whereabouts in one sentence, for a screen reader. The
+         preview panel says the same thing in full, but as a live region it
+         would read a whole description on every arrow press. -->
+    <p id="epg-announce" class="sr-only" role="status" aria-live="polite"></p>
+    <!-- In place of the grid when the guide shows the favourite channels
+         and none is starred yet (js/guideui.js, setGridChannels). -->
+    <div id="epg-hint" class="epg-hint" role="status" hidden></div>
+    <div class="epg-body" id="epg-body">
+      <div class="epg-corner" id="epg-corner"></div>
+      <div class="epg-times"><div class="epg-times-inner" id="epg-times-inner"></div></div>
+      <div class="epg-chans"><div class="epg-chans-inner" id="epg-chans-inner"></div></div>
+      <!-- role="application" rather than "grid": the channel names and the
+           programmes live in two containers side by side, so there are no rows
+           holding both and nothing for a grid's row and cell roles to describe.
+           What the surface really is, is a widget with a keyboard model of its
+           own — arrows, PgUp/PgDn, Home, Enter, + and − — and application is
+           what tells a screen reader to let those keys through instead of
+           reading the page with them. What moving the cursor lands on is
+           announced by #epg-announce below. -->
+      <div class="epg-scroll" id="epg-scroll" tabindex="-1" role="application"
+           data-i18n-label="guide.aria" aria-describedby="epg-announce"><div class="epg-canvas" id="epg-canvas"></div></div>
+    </div>
+  </section>
+</main>
+
+<!-- The countries the viewer watches, and what they have hidden: the two
+     dialogs of js/channelchoices.js. Pinning and hiding a channel are in
+     the menu on its row (js/rowmenu.js). -->
+<dialog id="countries" aria-labelledby="countries-title">
+  <div class="choice-content">
+    <div class="modal-head">
+      <h2 id="countries-title" data-i18n="categories.title">Filter categories</h2>
+      <button type="button" data-modal-close></button>
+    </div>
+    <p class="editor-help" data-i18n="categories.help">The rest are left out of the sidebar, the lists and the search; favourites and history stay as they are. You can change this at any time.</p>
+    <!-- Which of three filters: everything, the favourite ones, or those
+         ticked below; the list answers only the third. -->
+    <div class="choice-modes" role="radiogroup" aria-labelledby="countries-mode-label">
+      <span class="choice-modes-label" id="countries-mode-label" data-i18n="countries.mode">Show</span>
+      <label class="choice-mode"><input type="radio" name="countries-mode" value="all"><span id="countries-mode-all">All countries</span></label>
+      <label class="choice-mode"><input type="radio" name="countries-mode" value="favorites"><span id="countries-mode-favorites">Favourite countries only</span></label>
+      <label class="choice-mode"><input type="radio" name="countries-mode" value="chosen"><span id="countries-mode-chosen">Countries I choose</span></label>
+    </div>
+    <div class="choice-filter">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="M13.5 13.5 18 18"/></svg>
+      <input id="countries-filter" type="search" data-i18n-placeholder="categories.filter" data-i18n-label="categories.filter" autocomplete="off" spellcheck="false">
+    </div>
+    <!-- Every row the filter leaves, ticked or cleared at once: after the
+         filter has narrowed the list to a region, or to undo a long choice. -->
+    <label class="choice-row choice-all" id="countries-all-row">
+      <input type="checkbox" id="countries-toggle">
+      <span class="choice-name" id="countries-toggle-label" data-i18n="countries.toggle">Select all</span>
+    </label>
+    <div id="countries-list" class="choice-list" role="group" aria-labelledby="countries-title"></div>
+    <div class="choice-empty" id="countries-empty" role="status" hidden></div>
+    <div class="choice-actions modal-actions">
+      <!-- The status and, unseen in the same cell, every text it can
+           take: the row is as tall as the longest of them, so that
+           choosing a mode does not make the dialog jump. -->
+      <span class="choice-status"><span id="countries-status" role="status"></span><span id="countries-status-room" aria-hidden="true"></span></span>
+      <button type="button" id="countries-cancel" class="ghost" data-i18n="progress.cancel">Cancel</button>
+      <button type="button" id="countries-save" class="primary" data-i18n="setup.save">Save</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="hidden" aria-labelledby="hidden-title">
+  <div class="choice-content">
+    <div class="modal-head">
+      <h2 id="hidden-title" data-i18n="hidden.title">Hidden</h2>
+      <button type="button" data-modal-close></button>
+    </div>
+    <p class="editor-help" id="hidden-empty" data-i18n="hidden.none" hidden>Nothing is hidden.</p>
+    <div id="hidden-list" class="choice-list" role="list" aria-labelledby="hidden-title"></div>
+    <div class="choice-actions modal-actions">
+      <span></span>
+      <button type="button" id="hidden-all" class="ghost" data-i18n="hidden.all">Show all again</button>
+      <button type="button" id="hidden-close" class="primary" data-i18n="hidden.done">Done</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="recordings" aria-labelledby="recordings-title">
+  <div class="choice-content">
+    <div class="modal-head">
+      <h2 id="recordings-title" data-i18n="rec.title">Recordings</h2>
+      <button type="button" data-modal-close></button>
+    </div>
+    <div class="recordings-empty" id="recordings-empty" hidden></div>
+    <div id="recordings-list" class="choice-list recordings-list" role="list" aria-labelledby="recordings-title"></div>
+    <div class="choice-actions modal-actions">
+      <span id="recordings-note"></span>
+      <button type="button" id="recordings-close" class="primary" data-i18n="hidden.done">Done</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="rec-consent" aria-labelledby="rec-consent-title" aria-describedby="rec-consent-text">
+  <div class="choice-content">
+    <div class="modal-head">
+      <h2 id="rec-consent-title" data-i18n="rec.consent.title">Record only what you have the right to</h2>
+      <button type="button" data-modal-close></button>
+    </div>
+    <div id="rec-consent-text" class="editor-help rec-consent-text">
+      <p data-i18n="rec.consent.text">A recording is a copy you keep. Record only programmes you have the right to watch, such as those of your own subscription, and for your own use.</p>
+      <p data-i18n="rec.consent.text2">Copying from a service that is not lawful is not allowed even for yourself, and sharing recordings with others is not allowed.</p>
+    </div>
+    <div class="choice-actions modal-actions">
+      <span></span>
+      <button type="button" id="rec-consent-cancel" class="ghost" data-i18n="progress.cancel">Cancel</button>
+      <button type="button" id="rec-consent-ok" class="primary" data-i18n="rec.consent.ok">I understand, turn it on</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="setup" aria-labelledby="setup-title">
+  <form class="setup" novalidate>
+    <div class="setup-head modal-head">
+      <h2 id="setup-title" data-i18n="setup.title">Settings</h2>
+      <button type="button" id="f-close" data-modal-close data-i18n-label="modal.close"></button>
+    </div>
+
+    <div class="tabs setup-tabs" id="setup-tabs" role="tablist" data-i18n-label="setup.sections">
+      <button type="button" role="tab" id="tab-connection" class="active" aria-selected="true" aria-controls="panel-connection" data-panel="connection"><svg class="tab-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2"/><path d="M2.8 10h14.4M10 2.8c2.4 2.6 2.4 11.8 0 14.4M10 2.8c-2.4 2.6-2.4 11.8 0 14.4"/></svg><span data-i18n="setup.tab.connection">Connection</span></button>
+      <button type="button" role="tab" id="tab-general" tabindex="-1" aria-selected="false" aria-controls="panel-general" data-panel="general"><svg class="tab-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10z"/><circle cx="10" cy="10" r="2.4"/></svg><span data-i18n="setup.tab.general">Viewing</span></button>
+      <button type="button" role="tab" id="tab-playback" tabindex="-1" aria-selected="false" aria-controls="panel-playback" data-panel="playback"><svg class="tab-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2"/><path d="m8.3 6.9 4.9 3.1-4.9 3.1z"/></svg><span data-i18n="setup.tab.playback">Playback</span></button>
+      <button type="button" role="tab" id="tab-subs" tabindex="-1" aria-selected="false" aria-controls="panel-subs" data-panel="subs"><svg class="tab-icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="4.5" width="15" height="11" rx="1.8"/><path d="M5.5 12.5h4M11.5 12.5h3M5.5 9.5h2M9.5 9.5h5"/></svg><span data-i18n="setup.tab.subs">Subtitles</span></button>
+      <button type="button" role="tab" id="tab-account" tabindex="-1" aria-selected="false" aria-controls="panel-account" data-panel="account"><svg class="tab-icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.2"/><path d="M3.8 17c.6-3.2 3.1-5 6.2-5s5.6 1.8 6.2 5"/></svg><span data-i18n="setup.tab.account">Account & data</span></button>
+    </div>
+
+    <section class="setup-panel" id="panel-general" role="tabpanel" aria-labelledby="tab-general" hidden>
+      <!-- Four groups with a heading each, so that the choices read as what
+           they change. The lists' orders are not here: each list has them at
+           its foot (js/listorder.js), and five fields repeating them made
+           the section the heaviest in Settings. -->
+      <section class="setup-group" aria-labelledby="group-look">
+        <h3 id="group-look" data-i18n="setup.group.look">Language and appearance</h3>
+        <!-- Short choices side by side: each is a word or two wide, and one
+             above the other they would leave the section a column of stubs. -->
+        <div class="field-pair">
+          <label class="field"><span data-i18n="setup.language">Language</span>
+            <select id="f-lang"></select>
+          </label>
+          <!-- The header's sun and moon is the quick switch; the system's mode
+               can only be chosen here. -->
+          <label class="field"><span data-i18n="setup.theme">Appearance</span>
+            <select id="f-theme">
+              <!-- Named when Settings opens (openSetup), with the theme it comes to now. -->
+              <option value="system"></option>
+              <option value="dark" data-i18n="setup.theme.dark">Dark</option>
+              <option value="light" data-i18n="setup.theme.light">Light</option>
+            </select>
+          </label>
+          <!-- Filled in by renderClockOptions(): each choice shows an evening
+               time written its way. -->
+          <label class="field"><span data-i18n="setup.clock">Clock</span>
+            <select id="f-clock"></select>
+          </label>
+        </div>
+      </section>
+      <section class="setup-group" aria-labelledby="group-channels">
+        <h3 id="group-channels" data-i18n="tab.live">Channels</h3>
+        <div class="group-head">
+          <button type="button" id="f-countries" class="ghost" data-i18n="categories.button">Filter categories</button>
+          <button type="button" class="hint-btn" aria-expanded="false" aria-controls="countries-hint" data-i18n-label="btn.help">?</button>
+        </div>
+        <p class="field-hint" id="countries-hint" data-i18n="categories.help" hidden>The rest are left out of the sidebar, the lists and the search; favourites and history stay as they are. You can change this at any time.</p>
+        <div class="toggle-line">
+          <label class="toggle"><input type="checkbox" id="f-international" checked aria-describedby="international-hint"><span data-i18n="setup.international">Show international channels in each country’s list</span></label>
+          <button type="button" class="hint-btn" aria-expanded="false" aria-controls="international-hint" data-i18n-label="btn.help">?</button>
+        </div>
+        <p class="field-hint" id="international-hint" data-i18n="setup.international.hint" hidden>Channels found in four or more countries’ lists, such as CNN, Discovery and Stingray. Each country’s main channels always stay.</p>
+        <label class="toggle"><input type="checkbox" id="f-hideadult"><span data-i18n="setup.hideadult">Hide adult content (18+)</span></label>
+      </section>
+      <section class="setup-group" aria-labelledby="group-home" aria-describedby="home-hint">
+        <div class="group-head">
+          <h3 id="group-home" data-i18n="setup.group.home">Start page</h3>
+          <button type="button" class="hint-btn" aria-expanded="false" aria-controls="home-hint" data-i18n-label="btn.help">?</button>
+        </div>
+        <p class="field-hint" id="home-hint" data-i18n="setup.home.hint" hidden>The sections of the player’s own page, shown when nothing is playing.</p>
+        <div class="toggles">
+          <label class="toggle"><input type="checkbox" id="f-home-picks" checked><span data-i18n="setup.home.picks">Show “On your channels now and soon”</span></label>
+          <label class="toggle"><input type="checkbox" id="f-home-continue" checked><span data-i18n="setup.home.continue">Show “Continue watching”</span></label>
+          <label class="toggle"><input type="checkbox" id="f-home-recent" checked><span data-i18n="setup.home.recent">Show “History”</span></label>
+        </div>
+      </section>
+      <section class="setup-group" aria-labelledby="group-guide">
+        <h3 id="group-guide" data-i18n="btn.guide">Programme guide</h3>
+        <div class="toggles">
+          <label class="toggle"><input type="checkbox" id="f-epg" checked><span data-i18n="setup.epg">Fetch programme data automatically</span></label>
+          <label class="toggle"><input type="checkbox" id="f-notify" aria-describedby="notify-hint"><span data-i18n="setup.notify">Show reminders as notifications when the player is not in view</span></label>
+        </div>
+        <p class="field-hint notify-refused" id="notify-hint" role="status" data-i18n="setup.notify.denied" hidden>Notifications are turned off for YAiPlayer in the device’s settings.</p>
+      </section>
+    </section>
+
+    <!-- What happens while something plays, apart from the subtitles' look,
+         which has its own section for its preview. Split from Viewing, which
+         had grown to thirteen settings and scrolled in a window of 800 px. -->
+    <section class="setup-panel" id="panel-playback" role="tabpanel" aria-labelledby="tab-playback" hidden>
+      <section class="setup-group" aria-labelledby="group-watching">
+        <h3 id="group-watching" data-i18n="setup.group.watching">Movies and series</h3>
+        <div class="toggles">
+          <label class="toggle"><input type="checkbox" id="f-resume" checked><span data-i18n="setup.resume">Remember where movies and episodes were left</span></label>
+          <label class="toggle"><input type="checkbox" id="f-autonext" checked><span data-i18n="setup.autonext">Play the next episode when one ends</span></label>
+          <label class="toggle"><input type="checkbox" id="f-tech"><span data-i18n="setup.tech">Show technical details of movies and episodes</span></label>
+          <label class="toggle"><input type="checkbox" id="f-shownew"><span data-i18n="setup.shownew">Mark titles added in the last two weeks as new</span></label>
+        </div>
+      </section>
+      <section class="setup-group" aria-labelledby="group-record">
+        <h3 id="group-record" data-i18n="rec.title">Recordings</h3>
+        <div class="toggle-line">
+          <label class="toggle"><input type="checkbox" id="f-record" aria-describedby="record-hint"><span data-i18n="setup.record">Enable recording</span></label>
+          <button type="button" class="hint-btn" aria-expanded="false" aria-controls="record-hint" data-i18n-label="btn.help">?</button>
+        </div>
+        <p class="field-hint" id="record-hint" data-i18n="setup.record.hint" hidden>A Record button in the player and in the guide. Recordings stay in the player until you save them as files.</p>
+        <!-- Shown where recordings can be kept; the formats the browser can
+             encode (js/compress.js) are added when Settings opens (openSetup). -->
+        <div id="record-format" hidden>
+          <label class="field"><span data-i18n="setup.recformat">Recording format</span>
+            <select id="f-recformat" aria-describedby="recformat-hint">
+              <option value="source" data-i18n="setup.recformat.source">As broadcast (largest file)</option>
+              <option value="mp4" data-i18n="setup.recformat.mp4">MP4 without re-encoding</option>
+            </select>
+          </label>
+          <label class="field" id="recquality-field"><span data-i18n="setup.recquality">Picture quality</span>
+            <select id="f-recquality">
+              <option value="high" data-i18n="setup.recquality.high">High</option>
+              <option value="medium" data-i18n="setup.recquality.medium">Medium</option>
+              <option value="low" data-i18n="setup.recquality.low">Low (smallest file)</option>
+            </select>
+          </label>
+          <p class="field-hint" id="recformat-hint" data-i18n="setup.recformat.hint">A compressed recording takes about half the space or less, and its picture loses a little. Compressing takes processing power; on a slow device it goes on after the programme has ended. The compressing runs a little behind the programme, so the recording is ready a moment after it ends. Subtitles sent as pictures are not kept. A picture that cannot be compressed here is kept as broadcast.</p>
+          <p class="field-hint" id="recformat-mp4" data-i18n="setup.recformat.mp4.hint" hidden>The picture and the sound go into an MP4 file as they were broadcast. Nothing is encoded again, so nothing is lost and it takes hardly any processing power, and an MP4 opens in more devices and programs than a TS file. Subtitles sent as pictures are not kept. A channel an MP4 cannot hold is kept as broadcast.</p>
+          <p class="field-hint" id="recformat-hdr" data-i18n="setup.recformat.hdr" hidden>In this app an HDR picture is compressed to ordinary colours (SDR). Recorded as broadcast it keeps its HDR.</p>
+          <div role="group" aria-labelledby="recname-label">
+            <span class="field-label" id="recname-label" data-i18n="setup.recname">Add to the name of the saved file</span>
+            <div class="toggles">
+              <label class="toggle"><input type="checkbox" id="f-recname-codecs"><span data-i18n="setup.recname.codecs">Codecs</span></label>
+              <label class="toggle"><input type="checkbox" id="f-recname-size"><span data-i18n="setup.recname.size">Resolution</span></label>
+              <label class="toggle"><input type="checkbox" id="f-recname-fps"><span data-i18n="setup.recname.fps">Frame rate</span></label>
+            </div>
+            <p class="field-hint recname-example" id="recname-example" role="status"><span data-i18n="setup.recname.example">Example</span> <b id="recname-file"></b></p>
+          </div>
+        </div>
+      </section>
+      <section class="setup-group" aria-labelledby="group-trouble">
+        <h3 id="group-trouble" data-i18n="setup.group.trouble">Troubleshooting</h3>
+        <div class="toggle-line">
+          <label class="toggle"><input type="checkbox" id="f-stats" aria-describedby="stats-hint"><span data-i18n="setup.stats">Show stream statistics over the picture</span></label>
+          <button type="button" class="hint-btn" aria-expanded="false" aria-controls="stats-hint" data-i18n-label="btn.help">?</button>
+        </div>
+        <p class="field-hint" id="stats-hint" data-i18n="setup.stats.hint" hidden>Resolution, bit rate and the engine playing the stream, in the corner of the picture. For working out why a stream stutters.</p>
+        <div id="stats-details" hidden>
+          <label class="toggle"><input type="checkbox" id="f-statsdetails"><span data-i18n="setup.statsdetails">Show codecs, frame rate, dropped frames and buffer too</span></label>
+        </div>
+      </section>
+    </section>
+
+    <!-- The look of the subtitles, judged by eye: the preview is drawn by
+         the same rules as the picture's own layer, see .sublook in
+         player.css. While something is playing the same two controls sit
+         under the player's own Aa button, over the real picture. -->
+    <section class="setup-panel" id="panel-subs" role="tabpanel" aria-labelledby="tab-subs" hidden>
+      <!-- A heading as the other sections have; the preview below takes the
+           rest of the height, so it is no group of its own. -->
+      <div class="group-head">
+        <h3 data-i18n="setup.theme">Appearance</h3>
+        <button type="button" class="hint-btn" aria-expanded="false" aria-controls="subs-hint" data-i18n-label="btn.help">?</button>
+        <!-- In the heading's own row: a line under it took its height from
+             the preview, which was drawn again narrower as the hint opened. -->
+        <p class="field-hint" id="subs-hint" data-i18n="setup.subs.intro" hidden>The preview scales to fit. Playback uses your selected text size.</p>
+      </div>
+      <div class="sublook">
+        <div class="sublook-fields">
+          <label class="field"><span data-i18n="setup.subs.style">Style</span>
+            <select id="f-substyle">
+              <option value="shadow" data-i18n="subs.style.shadow">Shadow</option>
+              <option value="outline" data-i18n="subs.style.outline">Outline</option>
+              <option value="yellow" data-i18n="subs.style.yellow">Yellow</option>
+              <option value="box" data-i18n="subs.style.box">Box</option>
+              <option value="contrast" data-i18n="subs.style.contrast">High contrast</option>
+            </select>
+          </label>
+          <!-- The size as a share of the picture's height, 100 % the size the
+               picture asks for; the bounds are MIN_SCALE and MAX_SCALE in
+               js/subdisplay.js. -->
+          <label class="field">
+            <span class="range-label"><span data-i18n="setup.subs.size">Size</span><output id="f-subsize-value" for="f-subsize">100 %</output></span>
+            <input id="f-subsize" type="range" min="50" max="250" step="5" value="100" data-i18n-label="setup.subs.size">
+          </label>
+          <!-- How high the lowest line stands, a share of the picture above its
+               bottom edge; the bounds are MIN_LIFT and MAX_LIFT in js/subdisplay.js. -->
+          <label class="field">
+            <span class="range-label"><span data-i18n="setup.subs.lift">Height</span><output id="f-sublift-value" for="f-sublift">6 %</output></span>
+            <input id="f-sublift" type="range" min="0" max="30" step="1" value="6" data-i18n-label="setup.subs.lift">
+          </label>
+        </div>
+        <h3 data-i18n="setup.subs.preview" aria-hidden="true">Live preview</h3>
+        <div class="sublook-preview" aria-hidden="true">
+          <div class="subdisplay"><div class="cue" data-i18n="setup.subs.sample">We should head north
+before the storm closes the road.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Two ways of saying the same thing: separate fields, or one address
+         the credentials are parsed from. The choice steers only the form —
+         behind it lie the same server and the same credentials either way. -->
+    <section class="setup-panel" id="panel-connection" role="tabpanel" aria-labelledby="tab-connection">
+      <!-- Every account added, the one in use marked. A row picks the
+           account the fields below show; "Add account" puts a new one in
+           the list. Use and Remove act at once, like the buttons under
+           Account & data. -->
+      <div class="accounts" id="accounts" hidden>
+        <div class="accounts-head">
+          <span class="group-head"><span data-i18n="accounts.title">Accounts</span><button type="button" class="hint-btn" id="accounts-help" aria-expanded="false" aria-controls="connection-help" data-i18n-label="btn.help">?</button></span>
+          <button type="button" id="f-add-account" class="ghost" data-i18n="accounts.add">Add account</button>
+        </div>
+        <ul class="account-list" id="account-list"></ul>
+      </div>
+      <!-- The link rides on the end of the explanation rather than taking a
+           row of its own: the dialog is modal, so the top bar's Help cannot
+           be reached while it is open, and the security note below must stay
+           above the fold on a first run. Once there are accounts it waits
+           behind the ? beside their heading (renderAccountList). -->
+      <p class="setup-intro" id="connection-help">
+        <span id="connection-intro" data-i18n="setup.connection.intro">Your provider’s address and credentials.</span>
+        <a class="setup-help" href="https://yaiplayer.pages.dev/#/guide" target="_blank" rel="noopener noreferrer" data-i18n-title="btn.help.title">
+          <span data-i18n="setup.help">Where to find these details</span>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6M17 3l-8 8M8 4H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4"/></svg>
+        </a>
+      </p>
+      <div class="field">
+        <span id="setup-source-label" data-i18n="setup.source">Connection</span>
+        <div class="radios" role="radiogroup" aria-labelledby="setup-source-label">
+          <label class="radio">
+            <input type="radio" name="source" value="xtream" checked>
+            <span data-i18n="setup.source.xtream">Server and credentials (Xtream Codes)</span>
+          </label>
+          <label class="radio">
+            <input type="radio" name="source" value="m3u">
+            <span data-i18n="setup.source.m3u">Playlist address (M3U)</span>
+          </label>
+          <label class="radio">
+            <input type="radio" name="source" value="stalker">
+            <span data-i18n="setup.source.stalker">Stalker portal (MAC address)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- The account's name first: it is what the list of accounts above
+           shows, and the fields that connect follow it. -->
+      <label class="field"><span data-i18n="setup.name">Name</span>
+        <input id="f-name" type="text" autocomplete="off" spellcheck="false" data-i18n-placeholder="setup.name.placeholder" placeholder="e.g. Provider name">
+      </label>
+
+      <!-- What is typed into these fields is an address, a user name or a
+           code, as the provider wrote it: an iPhone's keyboard began each
+           with a capital and corrected it to a word ("demo" became "Demo",
+           and the sign-in failed), which spellcheck alone does not stop. -->
+      <div class="grid" id="src-xtream">
+        <label class="field w-scheme"><span data-i18n="setup.scheme">Protocol</span>
+          <select id="f-scheme" aria-describedby="connection-security"><option value="http">http</option><option value="https">https</option></select>
+        </label>
+        <label class="field w-host req"><span data-i18n="setup.host">Server</span>
+          <input id="f-host" type="text" inputmode="url" aria-required="true" placeholder="example.tv" autocomplete="off" spellcheck="false" autocapitalize="none" autocorrect="off">
+        </label>
+        <label class="field w-port"><span data-i18n="setup.port">Port</span>
+          <input id="f-port" type="text" placeholder="8080" autocomplete="off" inputmode="numeric">
+        </label>
+        <label class="field req"><span data-i18n="setup.username">Username</span>
+          <input id="f-username" type="text" aria-required="true" autocomplete="off" spellcheck="false" autocapitalize="none" autocorrect="off">
+        </label>
+        <!-- A provider's password is long and random and typed by hand once.
+             Without a way to look at it, a typo is found only by the
+             connection failing, which names the wrong culprit. -->
+        <!-- The field is named by its word alone: named by the label around
+             it, it took in the eye button's name as well ("Password Show the
+             password"). -->
+        <label class="field req"><span id="f-password-label" data-i18n="setup.password">Password</span>
+          <span class="field-reveal">
+            <input id="f-password" type="password" autocomplete="off" aria-required="true" aria-labelledby="f-password-label">
+            <button type="button" id="f-password-show" aria-pressed="false" data-i18n-label="setup.password.show" data-i18n-title="setup.password.show">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.8 10S4.6 5 10 5s8.2 5 8.2 5-2.8 5-8.2 5-8.2-5-8.2-5Z"/><circle cx="10" cy="10" r="2.3"/></svg>
+            </button>
+          </span>
+        </label>
+      </div>
+
+      <!-- A div with a label inside rather than a label around it all: the
+           ? beside the name would otherwise be the control it labels. -->
+      <div class="field req" id="src-m3u" hidden>
+        <div class="group-head">
+          <label for="f-paste"><span data-i18n="setup.m3u.label">Subscription or playlist address</span></label>
+          <button type="button" class="hint-btn" aria-expanded="false" aria-controls="playlist-hint" data-i18n-label="btn.help">?</button>
+        </div>
+        <input id="f-paste" type="text" aria-required="true" placeholder="http://example.tv:8080/…?username=…&amp;password=…" autocomplete="off" spellcheck="false" aria-describedby="playlist-hint playlist-status" inputmode="url" autocapitalize="none" autocorrect="off">
+        <span id="playlist-hint" class="field-hint" data-i18n="setup.m3u.hint" hidden>Paste the address your provider gave you. If it has a username and password in it, they fill in the connection fields; any other M3U playlist address is used as it is.</span>
+        <!-- Only ever the reason an address was not accepted: one that is
+             accepted opens the fields it filled, which says the same thing
+             by showing it. -->
+        <span id="playlist-status" class="playlist-status" role="status" hidden></span>
+        <!-- Or the playlist as a file: read into this browser when the
+             account is saved (importPlaylistFile in js/m3usource.js). -->
+        <div class="playlist-file">
+          <button type="button" id="f-file-pick" class="ghost" data-i18n="setup.m3u.file">Choose a file…</button>
+          <span id="f-file-name" class="playlist-file-name" hidden></span>
+          <input id="f-file" type="file" accept=".m3u,.m3u8,.gz,audio/x-mpegurl,audio/mpegurl,application/x-mpegurl,application/vnd.apple.mpegurl,text/plain" hidden>
+        </div>
+      </div>
+      <!-- A Stalker portal knows the viewer by the MAC address the provider
+           registered for them; there is no user name or password. -->
+      <div class="grid" id="src-stalker" hidden>
+        <label class="field w-wide req"><span data-i18n="setup.stalker.url">Portal address</span>
+          <input id="f-portal" type="text" aria-required="true" placeholder="http://example.tv:8080/c/" autocomplete="off" spellcheck="false" aria-describedby="portal-hint" inputmode="url" autocapitalize="none" autocorrect="off">
+          <span id="portal-hint" class="field-hint" data-i18n="setup.stalker.url.hint">The address your provider gave for a MAG box, often ending in /c/.</span>
+        </label>
+        <label class="field w-wide req"><span data-i18n="setup.stalker.mac">MAC address</span>
+          <input id="f-mac" type="text" aria-required="true" placeholder="00:1A:79:00:00:00" autocomplete="off" spellcheck="false" aria-describedby="mac-hint" autocapitalize="characters" autocorrect="off">
+          <span id="mac-hint" class="field-hint" data-i18n="setup.stalker.mac.hint">The MAC address registered to your own subscription. Someone else’s, or one from a shared list, may not be used.</span>
+        </label>
+      </div>
+
+      <!-- A playlist that is not an Xtream subscription may name its own
+           programme guide (url-tvg); this is for one that does not. -->
+      <label class="field" id="src-epg" hidden><span data-i18n="setup.epgurl">Programme guide address (XMLTV)</span>
+        <input id="f-epgurl" type="text" placeholder="http://example.tv/guide.xml.gz" autocomplete="off" spellcheck="false" aria-describedby="epgurl-hint" inputmode="url" autocapitalize="none" autocorrect="off">
+        <span id="epgurl-hint" class="field-hint" data-i18n="setup.epgurl.hint">Leave it empty when the playlist names its own guide.</span>
+      </label>
+
+      <!-- For a provider that gives its films apart from its channels. -->
+      <label class="field" id="src-movies" hidden><span data-i18n="setup.moviesurl">Movie list address</span>
+        <input id="f-moviesurl" type="text" placeholder="http://example.tv/movies.json" autocomplete="off" spellcheck="false" aria-describedby="moviesurl-hint" inputmode="url" autocapitalize="none" autocorrect="off">
+        <span id="moviesurl-hint" class="field-hint" data-i18n="setup.moviesurl.hint">Only when your provider gives its movies at an address of their own, as an M3U playlist or a JSON list.</span>
+      </label>
+
+      <!-- For a provider whose server turns browsers away. -->
+      <details class="setup-more" id="src-advanced">
+        <summary class="section-toggle">
+          <span class="section-label" data-i18n="setup.advanced">Advanced settings</span>
+          <svg class="section-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg>
+        </summary>
+        <label class="field"><span data-i18n="setup.useragent">User-Agent</span>
+          <input id="f-useragent" type="text" autocomplete="off" spellcheck="false" aria-describedby="useragent-hint" autocapitalize="none" autocorrect="off">
+          <span id="useragent-hint" class="field-hint" data-i18n="setup.useragent.hint">Only when your provider asks for a certain User-Agent. It is sent with everything asked of your provider; otherwise leave it empty. With one set, streams cannot be sent to a Chromecast.</span>
+        </label>
+      </details>
+
+      <p id="connection-security" class="connection-security" data-i18n="setup.security">Use HTTPS when your provider supports it. With HTTP, your username, password and viewing requests travel without encryption and can be read or changed by others on the network.</p>
+    </section>
+
+    <section class="setup-panel" id="panel-account" role="tabpanel" aria-labelledby="tab-account" hidden>
+      <!-- Three groups under headings, as in the other sections. -->
+      <section class="setup-group" aria-labelledby="group-subscription">
+        <h3 id="group-subscription" data-i18n="setup.group.subscription">Subscription</h3>
+        <div id="account-box" class="account-box" hidden></div>
+        <p id="account-none" class="setup-note" data-i18n="setup.account.none" hidden>Not connected yet. The account’s details appear here once the connection is made.</p>
+      </section>
+      <!-- Sync acts at once, like the buttons below: it is a choice about
+           this browser rather than a preference to save with the rest. -->
+      <section class="setup-group" id="sync-box" aria-labelledby="sync-title">
+        <div class="group-head">
+          <h3 id="sync-title" data-i18n="sync.title">Sync between computers</h3>
+          <button type="button" class="hint-btn" aria-expanded="false" aria-controls="sync-hint" data-i18n-label="btn.help">?</button>
+        </div>
+        <p class="field-hint" id="sync-hint" data-i18n="sync.hint" hidden>Carried by your browser’s own sync to the computers signed in to the same browser account. Nothing goes to YAiPlayer.</p>
+        <div class="toggles">
+          <label class="toggle"><input type="checkbox" id="f-sync" aria-describedby="sync-hint"><span data-i18n="sync.enable">Sync accounts, favourites, history and settings</span></label>
+          <label class="toggle"><input type="checkbox" id="f-sync-passwords"><span data-i18n="sync.passwords">Include passwords</span></label>
+        </div>
+        <p class="sync-status" id="sync-status" role="status"></p>
+      </section>
+      <!-- The button names the action, the line beside it says what the
+           action takes with it. Neither repeats the other. -->
+      <section class="setup-group" aria-labelledby="group-data">
+        <h3 id="group-data" data-i18n="setup.maintenance">Manage stored data</h3>
+        <div class="danger-rows">
+          <!-- The lists fetched again from the server. They refresh themselves
+               when they are stale, so it is wanted seldom: it was a mark on
+               the top bar, then the first thing under the accounts, and is
+               now a row of the data's own, above the two that take data away. -->
+          <div class="danger-row" id="setup-refresh" hidden>
+            <span data-i18n="btn.refresh.title">Fetch the lists again from the server</span>
+            <button type="button" id="btn-refresh" class="ghost" data-i18n="btn.refresh">Refresh lists</button>
+          </div>
+          <div class="danger-row">
+            <span data-i18n="setup.clear.desc">Categories, lists, covers and programme data are fetched again. Favourites and history stay.</span>
+            <button type="button" id="f-clear" class="ghost danger" data-i18n="setup.clear">Clear cache</button>
+          </div>
+          <div class="danger-row">
+            <span data-i18n="setup.reset.desc">Credentials, settings, favourites, history and the cache all go. This cannot be undone.</span>
+            <button type="button" id="f-reset" class="ghost danger" data-i18n="setup.reset">Reset everything</button>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- On the first run the browser's permission prompt follows Connect;
+         said beforehand, it is expected rather than alarming. -->
+    <p id="setup-grant-note" class="field-hint grant-note" data-i18n="setup.grant.note" hidden>Next, your browser asks to let YAiPlayer reach this server. Choose Allow: it is needed for the lists and the streams, and covers this server only.</p>
+    <p id="setup-error" class="setup-error" role="alert" hidden></p>
+    <div id="setup-discard" class="setup-discard" hidden>
+      <p data-i18n="setup.discard.question">Discard unsaved changes?</p>
+      <button type="button" id="f-keep" class="ghost" data-i18n="setup.keep">Keep editing</button>
+      <button type="button" id="f-discard" class="ghost danger" data-i18n="setup.discard">Discard changes</button>
+    </div>
+    <div class="setup-actions modal-actions">
+      <!-- The warning mark rides ahead of the words so pending changes are
+           seen at a glance; the .pending class on the note brings it out. -->
+      <p class="setup-note" id="setup-note" role="status"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10.87 3.6a1 1 0 0 0-1.74 0L2.3 15.9a1 1 0 0 0 .87 1.5h13.66a1 1 0 0 0 .87-1.5z"/><path d="M10 8.2v3.6"/><circle cx="10" cy="14.6" r=".95" fill="currentColor" stroke="none"/></svg><span id="setup-note-text"></span></p>
+      <button type="button" id="f-done" class="ghost" data-i18n="progress.cancel">Cancel</button>
+      <button type="submit" id="f-save" class="primary" data-i18n="setup.save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="help" aria-labelledby="help-title">
+  <div class="help-content">
+    <div class="modal-head">
+      <h2 id="help-title" data-i18n="help.title">Help</h2>
+      <button type="button" id="help-close" data-modal-close data-i18n-label="modal.close"></button>
+    </div>
+    <!-- In the app for the iPhone and the iPad only (css/last.css): what a
+         finger does. The keys there are for a keyboard joined to an iPad
+         and wait, all of them, behind the fold below (js/help.js). -->
+    <ul class="help-touch ios-only">
+      <li data-i18n="help.touch.full"></li>
+      <li data-i18n="help.touch.menu"></li>
+      <li data-i18n="help.touch.guide"></li>
+    </ul>
+    <h3 id="help-shortcuts" data-i18n="help.shortcuts">Keyboard shortcuts</h3>
+    <dl class="help-keys" id="help-keys"></dl>
+    <details class="help-more">
+      <summary class="section-toggle">
+        <span class="section-label" id="help-more-label" data-i18n="help.more">More shortcuts</span>
+        <svg class="section-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg>
+      </summary>
+      <dl class="help-keys" id="help-keys-more"></dl>
+      <p class="help-note" data-i18n="help.guide.keys"></p>
+    </details>
+    <p class="help-note" data-i18n="help.back"></p>
+    <!-- The version at the foot of the help, where an "about" is looked
+         for: which version is running, not which one the browser has
+         fetched (an update waits while a player tab is open), with the
+         update's button when one is waiting. -->
+    <div class="help-foot">
+      <a class="setup-help" href="https://yaiplayer.pages.dev/#/guide" target="_blank" rel="noopener noreferrer">
+        <span data-i18n="help.full">The full user guide</span>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6M17 3l-8 8M8 4H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4"/></svg>
+      </a>
+      <!-- Not in the app for the iPhone and the iPad (css/last.css), whose
+           links lead to its own pages (js/app.js). -->
+      <!-- In the app for the iPhone and the iPad only (css/last.css): the
+           App Store wants the privacy policy inside the app, and the
+           licences of what the app carries must reach its user. A browser
+           has both on the extension's store page. -->
+      <a class="setup-help ios-only" href="https://yaiplayer.pages.dev/#/privacy" target="_blank" rel="noopener noreferrer">
+        <span data-i18n="help.privacy">Privacy policy</span>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6M17 3l-8 8M8 4H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4"/></svg>
+      </a>
+      <a class="setup-help ios-only" href="https://yaiplayer.pages.dev/#/terms" target="_blank" rel="noopener noreferrer">
+        <span data-i18n="help.licences">Licences</span>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6M17 3l-8 8M8 4H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-4"/></svg>
+      </a>
+      <p id="app-version" class="setup-note app-version"></p>
+    </div>
+  </div>
+</dialog>
+
+<!-- The message strip. All three icons live here; the toast's kind class
+     shows the one that belongs to the message. What it says is announced
+     from #toast-live, which is never hidden: a live region that appears
+     with its text already in it is often not read at all. -->
+<div id="toast-live" class="sr-only" role="status" aria-live="polite"></div>
+<div class="toast info" id="toast" hidden>
+  <svg data-kind="info" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2"/><circle cx="10" cy="6.6" r=".95" fill="currentColor" stroke="none"/><path d="M10 9.7v4.3"/></svg>
+  <svg data-kind="warn" viewBox="0 0 20 20" aria-hidden="true"><path d="M10.87 3.6a1 1 0 0 0-1.74 0L2.3 15.9a1 1 0 0 0 .87 1.5h13.66a1 1 0 0 0 .87-1.5z"/><path d="M10 8.2v3.6"/><circle cx="10" cy="14.6" r=".95" fill="currentColor" stroke="none"/></svg>
+  <svg data-kind="error" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2"/><path d="m7.6 7.6 4.8 4.8M12.4 7.6l-4.8 4.8"/></svg>
+  <span id="toast-text"></span>
+</div>
+
+<script src="vendor/mpegts.js"></script>
+<script src="vendor/hls.js"></script>
+<script type="module" src="desk/start.js"></script>
+</body>
+</html>

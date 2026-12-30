@@ -1,0 +1,13 @@
+# The SHA-256 of every third-party file in vendor/ and the upstream version it is.
+# Checked by node dev/vendorcheck.mjs (CI, dev/release.mjs); rewritten only for a
+# deliberate upgrade with node dev/vendorcheck.mjs --update. See vendor/AGENTS.md.
+b634ab5640e258563c536e658cad87080553df6f34f62269a21d554844e58bfe  ffaudio/COPYING.LGPLv2.1  FFmpeg n7.1.5, Emscripten 6.0.9 (dev/wasm/build.sh)
+650d2d91fa1a15fa035d06eb6e3a37802cdf548f6cdead1b4377b76762a927ad  ffaudio/LICENSE  FFmpeg n7.1.5, Emscripten 6.0.9 (dev/wasm/build.sh)
+b9a1961eb5d910648091cd43c1d030e8358db473ed95cad289074ee868d8a371  ffaudio/ffaudio.js  FFmpeg n7.1.5, Emscripten 6.0.9 (dev/wasm/build.sh)
+132ea0a7399ecde55a79110190ebec4a1b1a6e6e600e836b3ff5f0c5664fd2b6  ffaudio/ffaudio.wasm  FFmpeg n7.1.5, Emscripten 6.0.9 (dev/wasm/build.sh)
+b634ab5640e258563c536e658cad87080553df6f34f62269a21d554844e58bfe  ffvideo/COPYING.LGPLv2.1  FFmpeg n7.1.5, Emscripten 6.0.9 (dev/wasm/build.sh)
+d2def5cd772be200aaa82df89a33c3f274af2241890d9ed76ed2c687f3716de3  ffvideo/LICENSE  FFmpeg n7.1.5, Emscripten 6.0.9 (dev/wasm/build.sh)
+f649e0f706c47a9540144f88cf748aec319a442ffc63364def5f59bb6cca0500  ffvideo/ffvideo.js  FFmpeg n7.1.5, Emscripten 6.0.9 (dev/wasm/build.sh)
+d77fc99ca74ac0e4c475a5938dfc9f8d9ea4a64e059d9355587479f75392f94f  ffvideo/ffvideo.wasm  FFmpeg n7.1.5, Emscripten 6.0.9 (dev/wasm/build.sh)
+cfc70cc9e9fc63d071919e087670abc760c8fd1bc889b88588026e4d22193bbe  hls.js  hls.js 1.7.4
+bda31748736a69cb610c2edf4623e633f1f4f47b5bda83668c8d287e51b0c3a8  mpegts.js  mpegts.js 1.8.2

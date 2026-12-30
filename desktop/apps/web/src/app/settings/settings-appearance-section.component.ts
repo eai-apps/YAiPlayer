@@ -44,11 +44,13 @@ const SPECIAL_THEME_PRESETS: readonly string[] = [
 ];
 const presetMode = (id: string | undefined) =>
     THEME_PRESETS.find((preset) => preset.id === id)?.mode;
+import { KitSettingComponent } from '../kit/kit-setting.component';
 
 @Component({
     selector: 'app-settings-appearance-section',
     providers: [provideFormFieldDefaults()],
     imports: [
+        KitSettingComponent,
         ReactiveFormsModule,
         MatFormFieldModule,
         MatIconModule,

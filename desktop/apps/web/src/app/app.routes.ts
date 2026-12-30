@@ -260,6 +260,15 @@ export const routes: Routes = [
         ],
     },
     {
+        path: 'kit',
+        canActivate: [serverAccessGuard, profilePickerGuard],
+        resolve: {
+            settingsReady: settingsReadyResolver,
+        },
+        loadComponent: () =>
+            import('./kit/kit-page.component').then((c) => c.KitPageComponent),
+    },
+    {
         path: 'profile-picker',
         canActivate: [serverAccessGuard, profilePickerRouteGuard],
         loadComponent: () =>

@@ -3,12 +3,11 @@
  * with package.json and desktop/release-notes.md (the update feeds).
  * A line starting with «- macOS» or «- Windows» is shown only there.
  */
-export const RELEASE_NOTES_VERSION = '0.2.32';
+export const RELEASE_NOTES_VERSION = '0.2.33';
 
 export const RELEASE_NOTES = `Добавлено
-- Сериалы Stalker-портала, записанные одной карточкой в фильмах, открываются по сезонам с обычными номерами серий.
-Исправлено
-- Серии таких сериалов на Stalker-портале снова запускаются.
+- Вторая тема интерфейса «Kit»: Настройки → Оформление → Интерфейс. Источники, кабинет, избранное и история общие с обычной темой, видео играет тем же плеером.
+- В Kit из «Избранного» каналы переключаются стрелками только по избранным.
 `;
 
 export function releaseNotesFor(

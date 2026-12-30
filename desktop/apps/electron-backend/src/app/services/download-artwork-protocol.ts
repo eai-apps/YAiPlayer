@@ -26,9 +26,15 @@ export function getDownloadArtworkStore(): DownloadArtworkStore {
  * only use these URLs as image sources allowed by its `img-src` policy.
  */
 export function registerDownloadArtworkScheme(
-    protocolApi: Pick<typeof protocol, 'registerSchemesAsPrivileged'> = protocol
+    protocolApi: Pick<
+        typeof protocol,
+        'registerSchemesAsPrivileged'
+    > = protocol,
+    // Electron takes this list once: every other scheme is handed in here.
+    others: Electron.CustomScheme[] = []
 ): void {
     protocolApi.registerSchemesAsPrivileged([
+        ...others,
         {
             scheme: DOWNLOAD_ARTWORK_SCHEME,
             privileges: { secure: true, standard: true },

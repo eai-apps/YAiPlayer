@@ -211,6 +211,19 @@ jobs:
             sleep 20
             package_app
           fi
+      - name: Check the Kit theme is in the package
+        run: |
+          set -euo pipefail
+          asar="$(find dist/executables -name app.asar -print -quit)"
+          node -e '
+            const b = require("fs").readFileSync(process.argv[1]);
+            const top = JSON.parse(b.subarray(16, 16 + b.readUInt32LE(12))).files;
+            const kit = top.kit && top.kit.files;
+            if (!kit || !kit["player.html"] || !kit.LICENSE || !kit["NOTICE.txt"] || !kit.js.files["api.js"]) {
+              console.error("Kit theme files are missing from the package");
+              process.exit(1);
+            }
+          ' "$asar"
       # electron-builder.json lists both mac arches, so every mac job packs
       # arm64 AND x64. Only the job's own arch carries a natively built
       # embedded_mpv.node/libmpv; the other copy of each dmg/zip holds the wrong

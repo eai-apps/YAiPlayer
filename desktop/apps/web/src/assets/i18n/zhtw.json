@@ -3053,5 +3053,14 @@
             "BUTTON": "個人檔案:{{name}}。切換個人檔案",
             "MANAGE": "管理個人檔案"
         }
+    },
+    "KIT": {
+        "BACK": "返回",
+        "CHANNEL_UP": "下一個頻道",
+        "CHANNEL_DOWN": "上一個頻道",
+        "RETURN": "返回 Kit",
+        "INTERFACE": "介面",
+        "INTERFACE_DESCRIPTION": "應用程式的外觀。兩種介面共用來源、我的最愛和觀看記錄。",
+        "CLASSIC": "經典"
     }
 }

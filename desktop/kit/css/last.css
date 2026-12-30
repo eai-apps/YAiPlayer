@@ -1,0 +1,457 @@
+/* Last, see player.css for the order: what has to come after every other rule, the optical alignment of icons beside labels, the narrow layouts that override the sections above, and forced colours. */
+
+/* Optical alignment, measured against the glyphs (the middle of the
+   x-height and the cap height), not the line boxes: a box centred on its
+   line sits higher than the letters beside it, which have room for
+   descenders below them. The boxes half a pixel down. The marks before a
+   label half a pixel up: centred on the line they sat a pixel or two under
+   the middle of the capitals (measured at 2x, 2026-11-07), which is where
+   a mark beside mixed-case text reads as level. The magnifiers stay
+   centred on the field:
+   their handle already draws the ink lower than the ring, and a pixel
+   more set them visibly below the placeholder (measured at 2x: the ring's
+   centre 2 px under the letters' with it, level without). */
+.search svg { top: 50%; translate: 0 -50%; }
+.tab-icon, .icon-button.labelled > svg, .groups-foot svg, .section-icon { translate: 0 -.5px; }
+.toggle input, .choice-row > input, .choice-mode > input { translate: 0 .5px; }
+/* A chip's words and its star. On a 1x screen the words stood half a pixel
+   over the chip's middle: the line's fractional top is rounded up there.
+   Half a pixel more above than below puts them level; a 2x screen draws
+   the half pixel and needs none. The star keeps its line: lifted
+   a pixel it was in the chip's middle, but over the middle of the words and
+   the count beside it, which is what the eye compares it with (measured at
+   1x and 2x: within half a pixel of the count without the lift). */
+@media (resolution < 1.5dppx) { .chip-main { padding-top: 3.5px; padding-bottom: 2.5px; } }
+/* Not in the list's folds: "Show only favourites" is set a size smaller
+   there, and half a pixel down put the box's middle under the middle of
+   its words (measured at 2x: the capitals' middle 0.5 px above the box's). */
+.media-filter-favs input { translate: none; }
+
+/* A field's hint longer than the field (a long language, a narrow window)
+   ends in an ellipsis rather than being cut mid-letter. */
+input[type="search"], input[type="text"], input[type="url"], input:not([type]) { text-overflow: ellipsis; }
+
+/* The guide on a phone (390 to 600 px): the days get a row of their own
+   instead of a third of the width, which showed "Früher" and a clipped
+   "ge" in German, and scroll sideways there. The programme search keeps
+   the field and its button on one row; the two choices that narrow it
+   come in under them once the field is in use (focused, filled, or one of
+   the choices open in its list), rather than taking a row of the four
+   that the grid had left. */
+@media (max-width: 600px) {
+  /* The guide on a phone: two rows of controls and the grid under them,
+     some ten channels where four showed. The way back is the bar's first
+     mark rather than a row of its own; the clock, the steps and the zoom go
+     (the phone has a clock, a swipe moves the time and the scale is one),
+     Now floats only once the time is scrolled away from it, the search waits
+     behind a mark, and the panel of the programme chosen is a sheet that a
+     tap opens and a swipe down closes (js/guideui.js). */
+  main.guide { grid-template-rows: minmax(0, 1fr); position: relative; }
+  main.guide > .guide-header { position: absolute; top: 0; left: 0; z-index: 3; padding: 7px 0 0 8px; background: none; border: 0; }
+  main.guide > .guide-header h2 { display: none; }
+  main.guide .guide-back { padding: 6px 8px; }
+  main.guide .guide-back > span, .epg-favs > span {
+    position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+  main.guide > .epg { grid-area: 1 / 1; position: relative; }
+  .epg-bar { gap: 6px; }
+  .epg-bar .spacer, .epg-clock, #epg-prev, #epg-next, .epg-nav:has(#epg-in) { display: none; }
+  /* Room for the way back on the first row only: the days keep the width. */
+  #epg-group { flex: 1 1 0; min-width: 0; max-width: none; margin-left: 46px; }
+  .epg-search-toggle { display: inline-flex; }
+  .programme-form { display: none; }
+  .epg.searching .programme-form, .epg:has(#programme-panel:not([hidden])) .programme-form { display: flex; }
+  :root { --epg-chan-w: 6.5rem; }
+  .epg-chan { gap: 6px; padding: 0 6px; }
+  .epg-chan-logo { width: 26px; height: 20px; }
+  .epg-chan-body { display: block; }
+  .epg-chan-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.2; font-size: var(--fs-s); }
+  .epg-chan-rec { display: none; }
+  main.guide > .epgview {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; max-height: 60vh; overflow-y: auto;
+    --panel: var(--panel-solid);  /* a sheet over the guide, which would show through */
+    border: 1px solid var(--border); border-bottom: 0; border-radius: 14px 14px 0 0;
+    padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, .35);
+    transform: translateY(105%); visibility: hidden; transition: transform .2s ease, visibility 0s .2s;
+  }
+  main.guide.guide-sheet > .epgview { transform: none; visibility: visible; transition: transform .2s ease; }
+  .epgv-head { flex-wrap: wrap; touch-action: pan-x; }
+  .epgv-close { display: inline-flex; order: 2; }
+  .epgv-actions { order: 3; flex: 1 0 100%; flex-wrap: wrap; }
+  .epgv-actions button { flex: 1 1 auto; }
+  /* A message while the sheet is up stands at the top of the window: at
+     the bottom it lay over the sheet's title and its two buttons. */
+  body:has(main.guide-sheet) .toast { top: 12px; bottom: auto; }
+  /* Under a keyboard that lies over a window of full height, what is in
+     sight begins lower (js/iosapp.js). */
+  html.kb body:has(main.guide-sheet) .toast { top: calc(12px + var(--vvt, 0px)); }
+}
+@media (max-width: 600px) and (prefers-reduced-motion: reduce) {
+  main.guide > .epgview, main.guide.guide-sheet > .epgview { transition: none; }
+}
+@media (max-width: 600px) {
+
+  /* The days, the older ones' menu and the strip with its arrows
+     (js/sidescroll.js), are the bar's item, and the strip has what the
+     menu leaves. */
+  .epg-daybar { flex: 1 0 100%; max-width: none; }
+  .epg-daybar > .epg-days-scroll { flex: 1 1 0; }
+  .programme-form .search-field { flex: 1 1 140px; min-width: 140px; }
+}
+
+/* A touch screen: everything that takes a press is 40 px high and wide
+   at the least (a press 5 px beside a row's 32 px star played the
+   channel; at Apple's 44 pt the owner found the bars heavy and the
+   list's foot too narrow for its marks). Keyed on the pointer, never on .ios, so
+   that a phone's browser gains too and a mouse sees none of it. One block
+   for all of them; node dev/playcheck.mjs touchsizes measures every
+   control in sight in each view. */
+@media (hover: none) {
+  /* What has a box of its own grows to the size. */
+  button, select, summary, .section-toggle, .popitem, .picker-option, .toggle, .radio, .choice-mode, .group, .choice-row, .chip-main,
+  .modal-actions > button, .title-links a, input:not([type="checkbox"], [type="radio"], [type="file"]) { min-height: 2.5rem; }
+  .picker-option { display: flex; align-items: center; }
+  /* A slider takes the press in the same height and keeps a slider's
+     place: at their full height the two of the subtitles' look pushed its
+     panel up over the picture of an upright phone. */
+  input[type="range"] { margin-block: -0.625rem; }
+  /* The two that share a track lie over it, placed by their box: the
+     margin above moved them 3 px up off the line, the handles with them
+     (seen on an iPhone). They take the size about the track's middle. */
+  .range-pair input[type="range"] { top: calc(50% - 1.25rem); bottom: auto; height: 2.5rem; margin: 0; }
+  /* A mark in a frame is a square of it. */
+  .icon-button, .modal-close, .group-picker-star, .epg-search-toggle, .epgv-close, .epg-bar button.ghost, .guide-back, #btn-full,
+  .chip-main, .season, .crumbs button, .epg-day, .now-actions > button { min-width: 2.5rem; flex-shrink: 0; }
+  .icon-button, .modal-close, .epg-search-toggle, .epgv-close { height: 2.5rem; }
+  .icon-button:not(.labelled), .modal-close, .epg-search-toggle, .epgv-close { width: 2.5rem; }
+  .topbar.compact .guide-button { width: 2.5rem; }
+  /* A mark without one keeps its place and its look, and takes the press
+     around it: the box grows into a margin of the same size taken back. */
+  .row-star, .row-star:hover, .row-more, .row-x, .row-x:hover { width: 2.5rem; height: 2.5rem; margin: -4px; }
+  /* A cover's star keeps its disc of 28 px inside the press of 40, as the
+     start page's does below: the border is the press, the outline the
+     disc's hairline. */
+  .row .row-star.card-star, .row .row-star.card-star:hover { width: 2.5rem; height: 2.5rem; margin: -6px; border: 6px solid transparent; background-clip: padding-box; }
+  .row .row-star.card-star:not(:focus-visible) { outline: 1px solid rgba(255, 255, 255, .25); outline-offset: -7px; }
+  button.group-star, button.group-star:hover, .group.active .group-star:hover { width: 2.5rem; height: 2.5rem; padding: 11px; margin: -11px; }
+  /* The title's star is centred on the title's first line (1.45 of its
+     1rem), however many lines the title takes; the margins still take
+     back the eight points the box grew by, so nothing under it moves. */
+  button.series-favorite { width: 2.5rem; height: 2.5rem; margin: calc(0.725rem - 1.25rem) -4px calc(1.25rem - 0.725rem - 8px); }
+  .hint-btn { width: 2.5rem; height: 2.5rem; min-height: 0; margin: -11px; border-width: 11px; }
+  .chip { min-height: 2rem; }
+  .chip-main, .chip-star { margin-block: -4px; }
+  /* The chip's star stands next to the count and is a size a thumb can
+     read: centred in its 40 px it stood 13 px from the count, as if it
+     were the next chip's, at the 11 px of a mouse's. The press stays 40
+     wide; what of it the chip has no room for reaches past the chip's
+     end into the gap, where the next chip lies over it. The mark is
+     drawn a pixel above the middle, by the padding under it: measured
+     in the middle it looked low, its weight being in its lower points.
+     Not in the app for the iPhone and the iPad: its system font draws
+     the star a third of a pixel above the middle as it is, and raised
+     it stood 1.3 px high (measured in the simulator). */
+  .chip-star { min-width: 2.5rem; margin-inline: -4px -13px; padding: 0 0 2px 4px; translate: 0 -1px; text-align: start; font-size: 0.9375rem; }
+  .ios .chip-star { padding-bottom: 0; }
+  .search-clear { width: 2.5rem; height: 2.5rem; right: 0; }
+  /* The cross of every other field (js/clearfield.js), a finger's size too. */
+  .field-clear { width: 2.5rem; height: 2.5rem; }
+  .field-reveal button { width: 2.5rem; right: 0; }
+  .field-reveal input { padding-right: 2.5rem; }
+  /* The foot's two marks of the view are 36 px wide, with the gap between
+     them a finger's margin, and the row's full height. */
+  .listinfo .view-toggle { gap: 4px; }
+  .listinfo .view-toggle button { flex: none; width: 2.25rem; height: 2.5rem; }
+  .help-foot > .setup-help { padding-block: 11px; margin-block: -11px; }
+  /* A start page card's star and its cross, and the arrows of a row that
+     scrolls sideways: the disc as it was, in a transparent border that
+     takes the press. */
+  .idle-forget { width: 2.5rem; height: 2.5rem; top: 4px; border: 6px solid transparent; background-clip: padding-box; outline: 1px solid rgba(255, 255, 255, .25); outline-offset: -7px; }
+  .idle-forget { right: 4px; }
+  .idle-channel-wrap > .idle-forget { top: 50%; right: 2px; }
+  .side-scroll-arrow, .side-scroll.compact .side-scroll-arrow { width: 2.5rem; height: 2.5rem; min-height: 0; background-clip: padding-box; box-shadow: none; outline: 1px solid var(--border-strong); }
+  .side-scroll-arrow { border: 3px solid transparent; outline-offset: -4px; }
+  .side-scroll-arrow.prev { left: -17px; }
+  .side-scroll-arrow.next { right: -17px; }
+  .side-scroll.compact .side-scroll-arrow { border-width: 8px; outline-offset: -9px; }
+  .side-scroll.compact .side-scroll-arrow.prev { left: -8px; }
+  .side-scroll.compact .side-scroll-arrow.next { right: -8px; }
+}
+/* Under a finger the list's cursor is not drawn round a cover: back from
+   a film's page, the film last opened stood ringed as if chosen (the
+   owner's iPad). The ring is the keys' place in the grid, so it shows
+   when the list has the focus from a keyboard, and always under a
+   television's remote control. */
+@media (hover: none) {
+  html:not(.tv) #list:not(:focus-visible) .row.card.selected:not(.playing) .card-poster { box-shadow: inset 0 0 0 1px var(--border); }
+  html:not(.tv) #list:not(:focus-visible) .row.card.selected.playing .card-poster { box-shadow: 0 0 0 2px var(--accent); }
+}
+/* Under a finger the three columns' bars end and begin on one line
+   again. Their 40 px controls had made each bar as tall as its own
+   padding left it: 44, 53 and 51 px at the foot of an iPad's columns,
+   and the films' fold 41 px beside the 57 of the categories' search. The
+   feet take the tallest's height and the heads the search's. Not in a
+   low window, which has measures of its own (css/narrow.css). */
+@media (hover: none) and (min-height: 441px) {
+  :root { --foot-h: 3.3125rem; --head-h: 3.5625rem; }
+}
+
+/* The app for the iPhone and the iPad (js/iosapp.js; the page opened with
+   ?ios=1). What the app cannot answer or does not offer is left out: the
+   page is the whole screen already, the app grants a provider's host
+   itself, there is no browser's Back to explain, and nothing is recorded
+   there. What only the app shows (the help's privacy policy and licences)
+   is left out everywhere else. A long press on a link or a picture opens
+   nothing of the system's, and one on a row, a button or a heading
+   selects none of its words (it brought up the system's Copy, Look Up
+   and Translate over the list): the page has its own menus. */
+.ios #btn-screen, .ios #setup-grant-note, .ios .help-note[data-i18n="help.back"], .ios .setup-group[aria-labelledby="group-record"] { display: none; }
+/* The help's keys are all behind its fold there (js/help.js). */
+.ios #help h3, .ios #help-keys { display: none; }
+/* The app's controls lie over the page's own picture (js/nativeplayer.js):
+   full screen is in their bar, and the page's button under them could not
+   be pressed. */
+.ios .videowrap.appbars .full-btn, .app .videowrap.appbars .full-btn { display: none; }
+/* And over the second picture: its own bar of buttons is under the app's. */
+.ios #second.appbars .second-bar, .app #second.appbars .second-bar { display: none; }
+/* In the apps for a touch screen the picture is as tall as its shape whatever the details
+   under it hold: they take what the column has left and scroll there.
+   With the details' own height as their share (css/details.css) the
+   picture gave way to them, so it changed size as the technical details
+   were opened, and the app's picture over it followed a moment later.
+   Not in a low window, whose own rule this is already (css/narrow.css). */
+@media (min-height: 441px) {
+  :is(.ios, .app) main:not(.guide) .stage:has(> .videowrap.sized:not(:fullscreen, .full)) > .infostrip { flex: 1 1 0; }
+}
+html:not(.ios) .ios-only { display: none; }
+.ios .help-star { display: none; }
+/* The guide's days under a finger, in a window wider than a phone's:
+   the strip has all of the bar's row that the selector and the marks
+   before it leave. It kept a third of the window, and an iPad lying down
+   showed its arrow with a stretch of nothing after it. The bar's row of
+   steps and zoom is gone there (css/narrow.css), a swipe and a pinch
+   being theirs (js/epggrid.js), and today's button leads back to now. */
+@media (hover: none) and (min-width: 601px) {
+  .epg-daybar { max-width: none; }
+  /* A television keeps the zoom's two buttons: a remote control has no
+     pinch, and its + and − are not on every remote. */
+  .tv .epg-bar .epg-nav:has(#epg-in) { display: flex; }
+}
+@media (hover: none) and (min-width: 601px) and (min-height: 441px) {
+  .epg-daybar { flex: 1 1 0; }
+  .epg-daybar > .epg-days-scroll { flex: 1 1 0; }
+}
+/* In a low window (a phone lying down) the strip keeps the third it had:
+   its bar is one row with five things on it, and a strip that takes what
+   is left was narrower than the day it shows (css/narrow.css has the
+   bar's basis). */
+@media (hover: none) and (min-width: 601px) and (max-height: 440px) {
+  .epg-days { max-width: 34vw; }
+}
+/* An iPad keeps a phone's sizes. Its text was an eighth larger for a
+   while (the root at 112.5 %), and with a finger's 44 px of the time grown to 49.5
+   the owner found everything large and the three columns tight beside
+   the same page on an Android tablet. */
+html.ios { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* Nor is a picture or a link lifted for a drag by a finger held on it
+   (js/iosapp.js refuses the drag too; this keeps the lift from starting). */
+html.ios :is(img, a) { -webkit-user-drag: none; }
+/* What is read and may be wanted elsewhere stays selectable: what a
+   field holds, and a film's, an episode's or a programme's description. */
+html.ios :is(input, textarea, .detail-plot, .plot, .epgdesc, .epgv-desc) { -webkit-user-select: text; user-select: text; }
+/* The Cast mark on the bar while a Chromecast plays: lit in the accent,
+   as Google's own button is, where the menu's item is gold. */
+#btn-cast-top.on { color: var(--accent-ink); border-color: var(--accent-ink); }
+
+/* What a pointer does to everything that has a frame of its own and can be
+   pressed, in one place: the accent's line and its soft ground. Each had a
+   hover of its own, most of them a grey a shade from the resting one. A new
+   button, chip or tile is added here and gets no colours of its own. The
+   website takes the same variables (dev/site.mjs). A row in a list has no
+   frame and keeps the veil, --row-hover. Here and not in player.css, as it
+   has to outrank the resting colours of every sheet before it. */
+:is(button.ghost, .toast-action, .title-links a, .radio, .chip, .filter-chip, .guide-back,
+  .modal-close, .side-scroll-arrow, .idle-card, .idle-channel, .idle-pick, select:not([multiple])):hover:where(:not(:disabled, .active)) {
+  background-color: var(--accent-soft-hover); border-color: var(--accent);
+}
+/* The words too, but not a selector's: the list's order hides its own. */
+:is(.radio, .chip, .modal-close):hover:where(:not(.active)) { color: var(--text); }
+
+/* Forced colours (Windows High Contrast): the system replaces every
+   background and drops every box-shadow, and with them went each mark of
+   where you are: the chosen tab, group, topic, season and day, the list's
+   cursor and the playing row all looked like the rest. Outlines and
+   borders survive, drawn in the system's own highlight colour. */
+@media (forced-colors: active) {
+  .tabs button.active, .group.active, .chip.active, .season.active, .epg-day.active,
+  .compact-nav button[aria-pressed="true"], .listinfo .view-toggle button[aria-pressed="true"],
+  .epg-favs[aria-pressed="true"], .account-row.selected, .picker-option[aria-selected="true"] {
+    outline: 2px solid Highlight; outline-offset: -2px;
+  }
+  #list .row.selected, .epg-chan.cursor, .picker-option.active, .epg-prog.sel { outline: 2px solid Highlight; outline-offset: -2px; }
+  .groups-list:focus-visible .group.cursor { outline: 2px dashed Highlight; outline-offset: -4px; }
+  #list .row.playing, .epg-chan.playing { border-left: 4px solid Highlight; }
+  .row.card.selected .card-poster, .row.card.playing .card-poster { outline: 3px solid Highlight; outline-offset: 2px; }
+  .list-frame:has(> .list:focus-visible)::after { border: 2px solid Highlight; }
+  /* Marks drawn as a fill, a progress share, and the bars' fill. */
+  .row-progress i, .bar-fill, .overlay-bar-fill, .psr-now i { background: Highlight; forced-color-adjust: none; }
+  /* The chips that said themselves by a coloured ground alone: a cover's
+     ✓ and New, the list's New badge, the guide search's "now" and its
+     counts. A border keeps them chips; the ✓ keeps a colour of its own. */
+  .card-flag, .row-badge.new, .psr-now, .psr-n { border: 1px solid CanvasText; }
+  .card-flag.watched, .row-badge.watched { color: Highlight; }
+  /* Hover and focus that were a ring of shadow or a ground: the related
+     covers, the guide search's results and their channel headings, the
+     filter chips. */
+  .related-tile:is(:hover, :focus-visible) .related-cover { outline: 2px solid Highlight; outline-offset: 2px; }
+  .psr-row:is(:hover, :focus-visible), button.psr-head:is(:hover, :focus-visible), .psr-more:is(:hover, :focus-visible),
+  .filter-chip:hover { outline: 2px solid Highlight; outline-offset: -2px; }
+  /* The order marks and the list or covers marks, wherever they stand. */
+  .view-toggle button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
+/* A television's remote control (js/remote.js; the page opened with ?tv=1).
+   The focus is the only pointer there is, and it is read from the sofa: the
+   ring is wider, and the row under the cursor wears one too, where a
+   keyboard's viewer has the bar at the row's left edge. The page is the
+   whole screen already, so the button that makes it so is left out. */
+.tv :where(button, select, summary, a[href], input, textarea, [tabindex]):focus-visible { outline-width: 3px; }
+/* The list and the sidebar show where the remote is by their row alone: a
+   ring round the whole list as well went out and came back with every
+   menu opened from a row, which read as the list flashing. The row keeps
+   its ring while its menu is open. */
+.tv .list-frame:has(> .list:focus-visible)::after { content: none; }
+/* The sidebar likewise: the ring round the whole strip of countries stood
+   round the ringed row as a second frame. The row's ring is the mark, and
+   the keyboard viewer's turquoise edge inside it goes too. */
+.tv .groups-list:focus-visible { outline: none; }
+.tv .groups-list:focus-visible .group.cursor { box-shadow: none; }
+.tv #list:focus-visible .row.selected:not(.card), .tv:has(.row-menu) #list .row.selected:not(.card), .tv .groups-list:focus-visible .group.cursor { outline: 3px solid var(--accent-ink); outline-offset: -3px; }
+/* The ring is that row's whole mark: the bar a keyboard's viewer has at
+   the row's left edge stayed inside it, a strip of turquoise in a purple
+   ring that read as a fault on a television. The bar of the channel that
+   plays goes as well: it is the row's full height and stood a pixel out
+   of the ring above and below. That row still says it plays by its
+   ground and its bold name. */
+.tv #list:focus-visible .row.selected:not(.card), .tv:has(.row-menu) #list .row.selected:not(.card) { box-shadow: none; }
+/* A cover under the remote wears the ring every other stop wears there,
+   three pixels of the same colour, clear of the cover. The film that plays
+   had a ring of its own purple, two pixels wide, and from a sofa the two
+   could not be told apart: it has the remote's ring in thin, one pixel in
+   the same place and colour, which the remote's grows out of when it
+   comes to that cover. The wide ring is drawn only while the covers have
+   the focus, so that the one left behind does not pass for it. */
+.tv #list .row.card.selected .card-poster { box-shadow: none; }
+.tv #list .row.card.playing .card-poster { box-shadow: 0 0 0 2px var(--panel), 0 0 0 3px var(--accent-ink); }
+.tv #list:focus-visible .row.card.selected .card-poster, .tv:has(.row-menu) #list .row.card.selected .card-poster { box-shadow: 0 0 0 2px var(--panel), 0 0 0 5px var(--accent-ink); }
+/* The player's menu with nothing playing: reloading the stream, the small
+   window, the stream's address and another player all act on what plays,
+   and are left out; the recordings are the one thing there that does not.
+   With them out too (recording off and nothing recorded) the menu would be
+   empty, and its button goes: it stood on the start page offering to
+   reload a stream that was not there. */
+main:not(.has-playback) :is(#btn-reload, #btn-pip, #btn-second, #btn-copy, #btn-ext, #more-imdb, #more-tmdb, #more-trailer) { display: none; }
+main:not(.has-playback):not(:has(#btn-recordings-menu:not([hidden]))) #btn-more { display: none; }
+/* Where a pane stands in what it scrolls (js/remote.js): a thin track at
+   its right edge and the part in sight on it, in the ring's colour. */
+/* The television's own bar, drawn over the content while it moves, is
+   left out: it showed beside this one for a moment after every change,
+   paler and of another length. */
+.tv, .tv * { scrollbar-width: none; }
+.pane-bar { position: fixed; z-index: 30; width: 4px; border-radius: 2px; background: color-mix(in srgb, var(--text) 14%, transparent); pointer-events: none; }
+.pane-bar > i { position: absolute; left: 0; width: 100%; border-radius: 2px; background: var(--accent-ink); }
+.pane-bar[hidden] { display: none; }
+/* The list's rows end short of that bar, as the sidebar's do: a row ran to
+   the list's very edge, and its ring was drawn across the bar. */
+.tv .list:not(.covers) .vlist-window { padding-inline-end: 10px; }
+.pane-bar.across { width: auto; height: 4px; }
+.pane-bar.across > i { top: 0; width: auto; height: 100%; }
+/* The arrows at the ends of a strip that goes on sideways are a pointer's:
+   a remote walks the strip's covers, and the bar along its foot says how
+   far it goes. */
+.tv .side-scroll-arrow { display: none; }
+/* Any strip that goes on sideways has room under its items for its bar
+   (js/remote.js marks it): the bar lay over a series' season buttons. */
+.tv .pane-across { padding-bottom: 12px; }
+/* Room in such a strip for the remote's ring, five pixels out of a cover,
+   which the strip cut at its top and foot, and under that for the bar,
+   which the ring was drawn across. */
+.tv :is(.idle-cards, .related-row) { padding: 6px 6px 16px; margin: -6px -6px -6px; scroll-padding-inline: 6px; }
+/* A chosen radio's dot on a television, whose page is drawn at one and a
+   half device pixels to one: the dot's ten-pixel tile is fifteen of the
+   screen's, an odd number inside a ring that leaves twenty, so it stood
+   half a pixel off the middle and was drawn to one side. A tile of
+   sixteen screen pixels has a whole pixel on each side and a centre of
+   its own. */
+.tv input[type="radio"]:checked { background-size: calc(16px / 1.5) calc(16px / 1.5); }
+/* A "?" beside a setting: at a finger's size its box reaches eleven pixels
+   out of what is drawn and over the button beside it, and a box that
+   overlaps the one in focus is not "to the right of" it for the arrows:
+   the "?" after "Filter countries" could not be reached. A remote needs no
+   finger's room, so it has the small size and overlaps nothing. */
+.tv .hint-btn { width: 1.5rem; height: 1.5rem; margin: -3px; border-width: 3px; }
+/* The "?" of Accounts opens one line, "Your provider's address and
+   credentials", whose worth is its link to where those are found; a
+   television hides links, so there the "?" explained nothing. */
+.tv #accounts-help { display: none; }
+/* The choice the remote stands on in a drop-down's list: the ring of every
+   other stop. It had the pointer's faint ground alone, which from a sofa
+   said nothing. */
+.tv .picker-option.active { outline: 3px solid var(--accent-ink); outline-offset: -3px; }
+/* The handle of a pair that the remote moves (OK takes the other one): the
+   same three pixels round it, and round it alone. The field itself is a
+   finger's height here and its own ring was a box over the label above. */
+.tv .range-pair input[type="range"]:focus-visible { outline: none; }
+.tv .range-pair input:focus-visible::-moz-range-thumb { outline-width: 3px; }
+.tv .range-pair input:focus-visible::-webkit-slider-thumb { outline-width: 3px; }
+/* A small cover among the titles alike: the same three pixels. */
+.tv .related-tile:focus-visible .related-cover { outline-width: 3px; }
+/* The words about a title as the remote's stop (js/infostrip.js), and a
+   text that scrolls made one (js/remote.js): the ring stands clear of the
+   text. */
+.tv :is(.info-stop, .read-stop):focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 4px; border-radius: 6px; }
+/* A topic is one stop for the remote, its star with it (OK held down):
+   the ring goes round the whole of it, not round its name alone. */
+.tv .chip:has(> .chip-main:focus-visible) { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.tv .chip.active:has(> .chip-main:focus-visible) { outline-color: var(--text); }
+.tv .chip-main:focus-visible { outline: none; }
+/* The help names the remote's keys (js/help.js): the keyboard's further
+   shortcuts and the note on the browser's Back are not a television's, and
+   a key named in words ("OK held down") needs the room of its language. */
+.tv #help .help-more, .tv #help .help-more + .help-note { display: none; }
+.tv #help .help-keys { grid-template-columns: max-content 1fr; }
+.tv #btn-screen { display: none; }
+/* What the Android TV app cannot answer is not offered there: it has no
+   browser to open a link in and no file picker, and it grants a provider's
+   host itself, so the note about the browser's question would be untrue. */
+.tv a[target="_blank"], .tv #f-file-pick, .tv #setup-grant-note { display: none; }
+/* Nor what would do nothing there. The playback mode chooses among the
+   page's own players, and the app's plays nearly everything on a
+   television; the statistics are drawn by the page's player too. A
+   television's app has no small window, no clipboard to paste from, no
+   downloads for another player to open, nothing to sync with and no
+   notifications of the system's. */
+.tv #mode-pick, .tv #btn-pip, .tv #btn-copy, .tv #btn-ext, .tv #sync-box,
+.tv .toggle:has(#f-notify), .tv .setup-group[aria-labelledby="group-trouble"] { display: none; }
+/* The Android app on a phone or a tablet (the page opened with ?app=1)
+   grants a provider's host itself as well. */
+.app #setup-grant-note { display: none; }
+/* Its help begins with what touch and the app do (js/help.js), under the
+   dialog's own heading; the keys are all behind the fold, and the note on
+   the browser's Back is not about the app, whose Back steps back. */
+.app #help-shortcuts, .app #help .help-more + .help-note { display: none; }
+.app #help #help-keys { grid-template-columns: max-content 1fr; }
+.app #help #help-keys dt { white-space: normal; max-width: 9rem; }
+/* The app as a small window over other apps (picture in picture, .pip set
+   by js/androidapp.js when the app says so): the picture and its subtitles
+   fill the window. Nothing in it can be pressed, so what is drawn over the
+   picture for pressing is left out, and a dialog that was open waits out
+   of sight. The phone's layout keeps the player's pane hidden while the
+   list is shown; here it is brought out as it is for full screen. */
+.pip main > .stage { display: flex; }
+.pip #videowrap { position: fixed; inset: 0; z-index: 1000; background: #000; }
+.pip :is(.second-bar, .statbadge, .zap, dialog, #toast) { display: none; }
+/* The app's Cast mark on the top bar, lit while a device is connected (app.js renderCastState). */
+#btn-cast-top.on { color: var(--accent-ink); border-color: var(--accent-ink); }

@@ -3053,5 +3053,14 @@
             "BUTTON": "프로필: {{name}}. 프로필 전환",
             "MANAGE": "프로필 관리"
         }
+    },
+    "KIT": {
+        "BACK": "뒤로",
+        "CHANNEL_UP": "다음 채널",
+        "CHANNEL_DOWN": "이전 채널",
+        "RETURN": "Kit으로 돌아가기",
+        "INTERFACE": "인터페이스",
+        "INTERFACE_DESCRIPTION": "앱의 모양입니다. 소스, 즐겨찾기, 기록은 함께 사용합니다.",
+        "CLASSIC": "클래식"
     }
 }

@@ -3053,5 +3053,14 @@
             "BUTTON": "Profil: {{name}}. Profilváltás",
             "MANAGE": "Profilok kezelése"
         }
+    },
+    "KIT": {
+        "BACK": "Vissza",
+        "CHANNEL_UP": "Következő csatorna",
+        "CHANNEL_DOWN": "Előző csatorna",
+        "RETURN": "Vissza a Kit felülethez",
+        "INTERFACE": "Kezelőfelület",
+        "INTERFACE_DESCRIPTION": "Az alkalmazás kinézete. A források, kedvencek és előzmények közösek.",
+        "CLASSIC": "Klasszikus"
     }
 }

@@ -1,0 +1,57 @@
+<app-kit-titlebar />
+<div class="kit-body">
+    <iframe
+        #frame
+        class="kit-frame"
+        title="Kit"
+        src="yai-kit://app/kit/player.html"
+        allow="autoplay; fullscreen"
+        [class.kit-frame--behind]="playing()"
+        (load)="focusFrame()"
+    ></iframe>
+
+    @if (playing(); as now) {
+        <section class="kit-player">
+            <header class="kit-player__bar">
+                <button
+                    mat-icon-button
+                    type="button"
+                    [attr.aria-label]="'KIT.BACK' | translate"
+                    (click)="back()"
+                >
+                    <mat-icon>arrow_back</mat-icon>
+                </button>
+                <h1>{{ now.playback.title }}</h1>
+                @if (now.playback.isLive) {
+                    <button
+                        mat-icon-button
+                        type="button"
+                        [attr.aria-label]="'KIT.CHANNEL_UP' | translate"
+                        (click)="zap('up')"
+                    >
+                        <mat-icon>keyboard_arrow_up</mat-icon>
+                    </button>
+                    <button
+                        mat-icon-button
+                        type="button"
+                        [attr.aria-label]="'KIT.CHANNEL_DOWN' | translate"
+                        (click)="zap('down')"
+                    >
+                        <mat-icon>keyboard_arrow_down</mat-icon>
+                    </button>
+                }
+            </header>
+            <div class="kit-player__picture">
+                <app-web-player-view
+                    [playbackSessionKey]="now.id"
+                    [streamUrl]="now.playback.streamUrl"
+                    [title]="now.playback.title"
+                    [playback]="now.playback"
+                    [startTime]="now.playback.startTime ?? 0"
+                    (timeUpdate)="onTime($event)"
+                    (playbackEnded)="back(true)"
+                />
+            </div>
+        </section>
+    }
+</div>

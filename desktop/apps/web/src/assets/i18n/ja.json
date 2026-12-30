@@ -3053,5 +3053,14 @@
             "BUTTON": "プロフィール: {{name}}。プロフィールを切り替える",
             "MANAGE": "プロフィールを管理"
         }
+    },
+    "KIT": {
+        "BACK": "戻る",
+        "CHANNEL_UP": "次のチャンネル",
+        "CHANNEL_DOWN": "前のチャンネル",
+        "RETURN": "Kit に戻る",
+        "INTERFACE": "インターフェース",
+        "INTERFACE_DESCRIPTION": "アプリの見た目です。ソース、お気に入り、履歴は共通です。",
+        "CLASSIC": "クラシック"
     }
 }

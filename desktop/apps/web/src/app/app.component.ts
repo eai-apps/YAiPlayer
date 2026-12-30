@@ -46,7 +46,8 @@ import { AppStartupStatusComponent } from './app-startup-status.component';
 import { syncDocumentLanguage } from './services/document-language';
 import { SourceSyncStatusComponent } from './source-sync-status.component';
 import { YaiAccountSyncService } from './account/yai-account-sync.service';
-
+import { KitInterfaceService } from './kit/kit-interface.service';
+import { KitReturnComponent } from './kit/kit-return.component';
 
 @Component({
     selector: 'app-root',
@@ -74,6 +75,7 @@ import { YaiAccountSyncService } from './account/yai-account-sync.service';
         RouterOutlet,
         WindowControlsComponent,
         SourceSyncStatusComponent,
+        KitReturnComponent,
     ],
 })
 export class AppComponent implements OnInit {
@@ -104,6 +106,7 @@ export class AppComponent implements OnInit {
 
     constructor() {
         startAppMenuActions();
+        inject(KitInterfaceService).openChosenAtStart();
         syncDocumentLanguage();
         if (typeof window.electron?.yaiAccount === 'function') {
             inject(YaiAccountSyncService).start();

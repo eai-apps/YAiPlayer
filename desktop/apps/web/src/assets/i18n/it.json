@@ -3053,5 +3053,14 @@
             "BUTTON": "Profilo: {{name}}. Cambia profilo",
             "MANAGE": "Gestisci profili"
         }
+    },
+    "KIT": {
+        "BACK": "Indietro",
+        "CHANNEL_UP": "Canale successivo",
+        "CHANNEL_DOWN": "Canale precedente",
+        "RETURN": "Torna a Kit",
+        "INTERFACE": "Interfaccia",
+        "INTERFACE_DESCRIPTION": "L’aspetto dell’app. Sorgenti, preferiti e cronologia sono comuni.",
+        "CLASSIC": "Classica"
     }
 }

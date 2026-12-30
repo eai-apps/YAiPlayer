@@ -26,6 +26,10 @@ import {
     handleDownloadArtworkProtocol,
     registerDownloadArtworkScheme,
 } from './app/services/download-artwork-protocol';
+import {
+    handleKitProtocol,
+    KIT_SCHEME_PRIVILEGES,
+} from './app/services/kit-protocol';
 import { registerStaticHeaderShims } from './app/services/request-header-overrides.service';
 import WindowEvents from './app/events/window.events';
 import { bootstrapWindowCloseGuard } from './app/services/window-close-guard.service';
@@ -67,7 +71,7 @@ const logger = createLogger('App');
 
 app.setName('YAiPlayer');
 // Custom schemes can only be granted privileges before `ready`.
-registerDownloadArtworkScheme();
+registerDownloadArtworkScheme(undefined, [KIT_SCHEME_PRIVILEGES]);
 
 traceStartupPhase('compile-cache', () => readCompileCacheOutcome());
 // Before anything can open the shared database connection.
@@ -175,6 +179,7 @@ export default class Main {
         registerStaticHeaderShims();
         // Before the renderer loads, so cached artwork never races a 404.
         handleDownloadArtworkProtocol();
+        handleKitProtocol();
         WindowEvents.bootstrapWindowEvents();
         PlaylistOpenEvents.bootstrapPlaylistOpenEvents();
         registerHostedServerEvents(() => App.mainWindow);

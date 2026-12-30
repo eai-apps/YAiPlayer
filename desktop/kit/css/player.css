@@ -1,0 +1,354 @@
+/* The player's stylesheet, the first of thirteen that player.html links in
+   this order, which is the cascade's: player (the colours and measures as
+   custom properties, both themes, contrast, the page's base rules and the
+   scrollbars), topbar, layout, topics, details, list, playback, dialogs,
+   guide, narrow, pickers, recordings and last. A rule goes into the file of
+   what it styles; one that has to win over another file's goes after it. */
+
+:root {
+  /* The three small type sizes the interface uses over and over. */
+  --fs-xs: 0.6875rem; --fs-s: 0.71875rem; --fs-m: 0.75rem;
+  /* The bars under the sidebar, the list and the player: one height, and
+     a slim one (53 px until 2026-11-10, which the owner found heavy). The
+     header over the picture keeps the old height for its two lines. */
+  --foot-h: 2.75rem;
+  --head-h: 3.375rem;
+  --bg: #050b16;
+  /* The panes let the page's glow (body, below) through; what floats over
+     them (a dialog, a menu, a picker) is drawn on --panel-solid instead, as
+     the pane under it would show through otherwise. */
+  --panel-solid: #0b1424;
+  --panel: rgba(11, 20, 36, .65);
+  --glow-1: rgba(109, 79, 240, .45);
+  --glow-2: rgba(34, 211, 238, .26);
+  --panel-2: #161a24;
+  /* A veil rather than a colour: it lifts whatever is under it by the same
+     step, the glow's violet included, on which a grey of its own all but
+     vanished (1.07:1 against the next row, measured). */
+  --row-hover: rgba(255, 255, 255, .08);
+  --border: #232838;
+  --text: #e7eaf2;
+  --muted: #8d95aa;
+  --dim: #868fa3;         /* 4.5:1 on every ground it sits on, the selected row included */
+  /* White on this is 5.2:1 and the 2px focus outline still reads at 3.3:1
+     on the darkest panel. The old #7c5cff left white at 4.35:1 — under the
+     4.5:1 normal text asks for — on the active tab, the primary buttons,
+     the chosen sidebar group and the chosen topic chip, which is to say on
+     every control that says where you are. */
+  --accent: #5b3fd6;
+  /* The accent under a pointer: darker, as white on it must stay readable
+     (6.8:1); lighter, it fell to 4.5:1. */
+  --accent-hover: #6d52e3;
+  /* The same hue for accent-coloured text, which needs to go the other way:
+     a ground darkens to carry white, a word lightens to be read on a dark
+     panel. */
+  --accent-ink: #a48cff;
+  --accent-2: #22d3ee;
+  --warn: #e0a458;
+  --danger: #ff5c7a;
+  --row-h: 3.125rem;          /* the same number as ROW_H in app.js */
+  --sep-h: 2rem;              /* the same number as SEP_H in app.js */
+  --topbar-h: 3.25rem;
+  --epg-row: 3rem;
+  --epg-chan-w: 13.125rem;
+  --epg-line: #1b2030;
+  /* The tones between the ones above, named so that the light theme can
+     give its own: a stronger border, a progress track, the resting star,
+     the gold of a favourite and of a rating, the selected row. */
+  --border-strong: #333a4f;
+  --track: #262c3d;
+  --star: #707b96;
+  --faint: #5a6480;
+  --chevron: #4b5368;
+  --gold: #ffc857;
+  --gold-line: #4a4230;
+  /* Seen to the end: the ✓ in a row (on the theme's panel) and on a cover
+     (on the dark disc every cover mark has, in either theme). */
+  --seen: #7ee2a8;
+  --seen-on-cover: #7ee2a8;
+  --list-bg: rgba(13, 16, 22, .55);
+  --selected: #202538;
+  --row-line: rgba(35, 40, 56, .45);
+  --danger-soft: #2b2230;
+  --warn-line: #3d3627;
+  --archive-line: #1f3a42;
+  --accent-soft: #211b39;
+  --accent-soft-hover: #30244f;
+  --toast-warn: #241d13;
+  --toast-warn-line: #5b4526;
+  --toast-error: #27141b;
+  --toast-error-line: #6d2b3e;
+  --epg-bg: #0b0e14;
+  --tick-hour: #2b3247;
+  --prog-past: #10131b;
+  --prog-live: #1d2333;
+  --prog-live-line: #39415c;
+  --prog-sel: #2a2350;
+  --scroll-thumb: #262c3d;
+  --scroll-thumb-hover: #333b52;
+  --backdrop: rgba(5, 6, 10, .66);
+  color-scheme: dark;
+  font-synthesis-weight: none;
+}
+
+/* The light theme, from the sun and moon button at the right of the header (see
+   js/theme.js). The same roles in daylight colours; every text colour is
+   4.5:1 or more on the grounds it sits on, the accent's text colours
+   included: the cyan of the times is darkened to teal to be read on white.
+   The picture and its controls stay dark, below, as a cinema does. */
+:root[data-theme="light"],
+:root[data-theme="light"] .overlay.idle {
+  --bg: #f3f4f8;
+  --panel-solid: #ffffff;
+  --panel: rgba(255, 255, 255, .65);
+  --glow-1: rgba(109, 79, 240, .22);
+  --glow-2: rgba(34, 211, 238, .18);
+  --panel-2: #eef0f5;
+  --row-hover: rgba(22, 25, 37, .09);
+  --border: #d6dae4;
+  --text: #161925;
+  --muted: #555d70;
+  --dim: #5b6377;
+  --accent-ink: #5537d6;
+  --accent-2: #09687a;
+  --warn: #8f5a0b;
+  --danger: #c41d3d;
+  --epg-line: #e2e5ed;
+  --border-strong: #b8bfcd;
+  --track: #dce0e9;
+  --star: #7b8498;
+  --faint: #8a92a5;
+  --chevron: #a0a7b6;
+  --gold: #805600;
+  --gold-line: #e2cf9f;
+  --seen: #146c43;          /* 6.4:1 on white, 5.1:1 on the selected row */
+  --list-bg: rgba(255, 255, 255, .55);
+  --selected: #e2e6f3;
+  --row-line: rgba(22, 25, 37, .08);
+  --danger-soft: #fbe5ea;
+  --warn-line: #ead7b0;
+  --archive-line: #b3dce5;
+  --accent-soft: #ece7fe;
+  --accent-soft-hover: #ddd4fd;
+  --toast-warn: #fff4df;
+  --toast-warn-line: #e6c88d;
+  --toast-error: #fde8ed;
+  --toast-error-line: #eaa2b3;
+  --epg-bg: #f7f8fb;
+  --tick-hour: #c7ccd9;
+  --prog-past: #eceef3;
+  --prog-live: #e6eaf6;
+  --prog-live-line: #b7bfd8;
+  --prog-sel: #e7e1fd;
+  --scroll-thumb: #c9ced9;
+  --scroll-thumb-hover: #a9b0bf;
+  --backdrop: rgba(22, 25, 37, .35);
+  color-scheme: light;
+}
+
+/* The picture and what is drawn over it are dark in either theme: a white
+   frame around a film is a light left on in the cinema. The details and
+   the bar under the picture follow the theme, and so does the empty
+   player's own page (.overlay.idle, the light variables above), which is
+   a page of the app rather than a picture. */
+:root[data-theme="light"] .videowrap {
+  --bg: #050b16;
+  --panel-solid: #0b1424;
+  --panel: #0b1424;
+  --panel-2: #161a24;
+  --row-hover: rgba(255, 255, 255, .08);
+  --border: #232838;
+  --text: #e7eaf2;
+  --muted: #8d95aa;
+  --dim: #868fa3;
+  --accent-ink: #a48cff;
+  --accent-2: #22d3ee;
+  --warn: #e0a458;
+  --danger: #ff5c7a;
+  --border-strong: #333a4f;
+  --track: #262c3d;
+  --gold: #ffc857;
+  --gold-line: #4a4230;
+  --seen: #7ee2a8;
+  --selected: #202538;
+  --accent-soft: #211b39;
+  --accent-soft-hover: #30244f;
+  --danger-soft: #2b2230;
+  color-scheme: dark;
+  color: var(--text);
+}
+
+* { box-sizing: border-box; }
+/* hidden hides, whatever display a class gives the element: the browser's
+   own rule for it is the weakest there is, and a class with a display
+   outranked it — the empty player's page stayed on screen under
+   "Connecting…" that way, spilling over the picture. */
+[hidden] { display: none !important; }
+
+/* A viewer who has asked the system for more contrast gets it: the borders
+   that separate one panel from the next are the first thing to go at low
+   contrast, and the muted text is the next. The palette is otherwise the
+   same, so nothing moves. */
+@media (prefers-contrast: more) {
+  :root:not([data-theme="light"]) {
+    --border: #626f94;      /* 3.7:1 on the panel, 3.2:1 on the darker one */
+    --muted: #b6bdcd;
+    --dim: #b0b8c8;
+    --panel-2: #1b2130;
+    --row-hover: rgba(255, 255, 255, .14);
+  }
+  :root:not([data-theme="light"]) :is(.row-star, .row-x, .group-star, .chip-star):not(.on) { color: #97a1ba; }
+  :root[data-theme="light"] {
+    --border: #8b93a7;
+    --muted: #3f4657;
+    --dim: #434a5b;
+  }
+  :root[data-theme="light"] :is(.row-star, .row-x, .group-star, .chip-star):not(.on) { color: #5d6579; }
+  .row { border-bottom-color: var(--border); }
+}
+
+/* Asked for more contrast or less transparency, the panes are solid again
+   and the glow stays only where no pane covers it. */
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  :root { --panel: var(--panel-solid); --list-bg: #08101f; }
+  :root[data-theme="light"] { --panel: var(--panel-solid); --list-bg: #fafbfd; }
+}
+
+/* What floats over the panes is solid, whatever the pane under it. */
+dialog, .picker-pop, .row-menu, .pop, .side-scroll-arrow { --panel: var(--panel-solid); }
+
+/* Said to a screen reader and to nothing else: a badge shows "7 d" where the
+   column has room for two characters, and the whole sentence goes here. */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+
+/* The skip link waits above the page until the keyboard reaches it: it is
+   the first Tab stop, and only then does it come into sight, over the top
+   bar's left end. */
+.skip-link {
+  position: fixed; top: 6px; left: 6px; z-index: 1000; transform: translateY(-200%);
+  background: var(--accent); color: #fff; border: 0; border-radius: 8px; padding: 0.5rem 0.875rem;
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.skip-link:focus { transform: none; }
+
+html, body { height: 100%; margin: 0; overflow: hidden; }
+/* The page is an app, not a document: a phone's double tap zoomed it
+   rather than acting, and the viewport tag in player.html keeps it at its
+   scale for a pinch and for a field's focus too, which on the iPhone zoomed
+   in on every field under 16 px and scrolled the page away under it. The
+   text follows the browser's own size setting (rem) instead. Nor does a
+   phone lying down enlarge the text of the wider blocks, as an iPhone's
+   WebKit does by itself: a heading, a note and one label of six stood at
+   18 to 20 px beside neighbours at 12 and 13 (measured in the app). */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+/* The type is on the body alone. On html it would set the root size that rem
+   is measured from, and 0.8125rem of itself compounds: the root fell from the
+   browser's 16px to 13, and the body's own 0.8125rem of that to 10.6. The
+   root is the reader's setting and stays untouched; everything the app draws
+   is a fraction of it. */
+body {
+  color: var(--text);
+  font: 0.8125rem/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+}
+
+/* The page glows in the theme's two colours, the accent from the top left
+   and the second accent from the bottom right; the panes over it are
+   partly see-through (--panel, --list-bg) so that it shows. */
+body {
+  background:
+    radial-gradient(ellipse 75% 70% at 0% 0%, var(--glow-1), transparent 72%),
+    radial-gradient(ellipse 65% 60% at 100% 100%, var(--glow-2), transparent 72%),
+    var(--bg);
+}
+
+/* The page is a column of two: the bar and everything under it. The bar was
+   a fixed 52 px and the rest calc(100vh - 52px), which held only while the
+   bar stayed one row high. It no longer does — below 900 px it wraps — and
+   a measured height would then have pushed the player's own row off the
+   bottom of the window. The column gives the bar what it needs and the rest
+   to what is under it. */
+body { display: flex; flex-direction: column; }
+
+button, input, select { font: inherit; color: inherit; }
+
+/* One check box everywhere, drawn here rather than by the browser. The
+   browser's own came in three sizes with and without the accent, and
+   standing on a fraction of a pixel — as rem-sized rows put it — its top
+   edge was drawn fainter than its bottom (Filter movies in a narrow
+   window). A box of the page's own is laid on whole pixels. Under forced
+   colours the system's own box stays, as it is the one that follows them. */
+input[type="checkbox"] {
+  -webkit-appearance: none; appearance: none; flex: none; box-sizing: border-box;
+  width: 16px; height: 16px; margin: 0; vertical-align: middle;
+  border: 1.5px solid var(--border-strong); border-radius: 4px;
+  background: var(--panel-2) center / 12px 12px no-repeat; cursor: pointer;
+}
+input[type="checkbox"]:checked {
+  border-color: var(--accent); background-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6l4.5-5' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+/* Some but not all ("Select all" in Filter countries): a bar. */
+input[type="checkbox"]:indeterminate {
+  border-color: var(--accent); background-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M3 6h6' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+input[type="checkbox"]:hover:not(:disabled) { border-color: var(--accent); }
+input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+input[type="checkbox"]:disabled { opacity: .5; cursor: default; }
+/* A choice of one: the page's own ring, the checkbox's size and line, with
+   a dot of the accent when chosen. The engines' own differ: WebKit on an
+   iPhone and an iPad filled the whole disc with a pale tint of the accent
+   and set a white dot in it, which read as another product's. */
+input[type="radio"] {
+  -webkit-appearance: none; appearance: none; flex: none; box-sizing: border-box;
+  width: 16px; height: 16px; margin: 0; vertical-align: middle;
+  border: 1.5px solid var(--border-strong); border-radius: 50%;
+  background: var(--panel-2); cursor: pointer;
+}
+/* The dot is a tile of its own in the middle and never reaches the ring: a
+   gradient over the whole disc left one lit pixel at the box's corner in
+   the television's engine (GeckoView at 1.5x) once the focus ring had
+   been on the button and gone. */
+input[type="radio"]:checked { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 3.5px, transparent 4.5px) center / 10px 10px no-repeat var(--panel-2); }
+input[type="radio"]:hover:not(:disabled) { border-color: var(--accent); }
+input[type="radio"]:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+input[type="radio"]:disabled { opacity: .5; cursor: default; }
+@media (forced-colors: active) {
+  input[type="checkbox"], input[type="radio"] { -webkit-appearance: auto; appearance: auto; }
+}
+
+/* One focus ring for every control: the accent's text colour, 2px, a
+   little off the edge. Half the controls had a ring of their own and the
+   other half the browser's, a hairline in Chrome and something else in
+   Firefox, and the text fields showed focus by a 1px border changing colour
+   alone. The text colour rather than the accent itself because it is the
+   one made to stand on the panels: 5.9:1 or more on every dark ground and
+   6.3:1 on the light ones, where 3:1 is asked of a focus mark. :where()
+   keeps this the weakest rule there is, so a control with a reason for
+   another offset (a ring inside a scrolling box, which would cut it) says
+   so in its own rule. */
+:where(button, select, summary, a[href], input, textarea, [tabindex]):focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+:where(input, select, textarea):focus-visible { outline-offset: 1px; }
+/* Placeholders are the only words some fields show (the searches, the
+   filters), and the browser's grey was 3.8:1 on their ground. */
+::placeholder { color: var(--dim); opacity: 1; }
+h2, h3 { font-weight: 600; }
+
+/* As slim as Firefox's own overlay bar and the scroll hint below: a 4 px
+   thumb in an 8 px lane, a little wider under the pointer to take hold of. */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 99px; border: 2px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); background-clip: content-box; border-width: 1px; }
+::-webkit-scrollbar-track { background: transparent; }
+/* Where an upright bar and a lying one meet (the guide), the browser drew a
+   white square of its own. */
+::-webkit-scrollbar-corner { background: transparent; }
+/* The bar drawn where the browser's own fades away (js/scrollhint.js):
+   an indicator over the box's right edge, never in the way of a press. */
+.scrollhint-layer { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
+.scrollhint { position: absolute; width: 4px; border-radius: 99px; background: var(--muted); opacity: .45; }
+.scrollhint[hidden] { display: none; }

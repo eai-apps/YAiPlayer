@@ -49,6 +49,13 @@
                 "**/*"
             ]
         },
+        {
+            "from": "kit",
+            "to": "kit",
+            "filter": [
+                "**/*"
+            ]
+        },
         "electron-backend/**/*",
         "!electron-backend/native{,/**/*}",
         "web/**/*",

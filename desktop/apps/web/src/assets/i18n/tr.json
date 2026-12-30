@@ -3053,5 +3053,14 @@
             "BUTTON": "Profil: {{name}}. Profil değiştir",
             "MANAGE": "Profilleri yönet"
         }
+    },
+    "KIT": {
+        "BACK": "Geri",
+        "CHANNEL_UP": "Sonraki kanal",
+        "CHANNEL_DOWN": "Önceki kanal",
+        "RETURN": "Kit’e dön",
+        "INTERFACE": "Arayüz",
+        "INTERFACE_DESCRIPTION": "Uygulamanın görünümü. Kaynaklar, favoriler ve geçmiş ortaktır.",
+        "CLASSIC": "Klasik"
     }
 }

@@ -3053,5 +3053,14 @@
             "BUTTON": "个人资料:{{name}}。切换个人资料",
             "MANAGE": "管理个人资料"
         }
+    },
+    "KIT": {
+        "BACK": "返回",
+        "CHANNEL_UP": "下一个频道",
+        "CHANNEL_DOWN": "上一个频道",
+        "RETURN": "返回 Kit",
+        "INTERFACE": "界面",
+        "INTERFACE_DESCRIPTION": "应用的外观。两种界面共用来源、收藏和历史记录。",
+        "CLASSIC": "经典"
     }
 }

@@ -1,0 +1,158 @@
+/* A series' or a film's page: covers, facts, credits, related titles (see player.css for the order). */
+
+/* ---------------------------------------------------- series details */
+
+.detail { border-bottom: 1px solid var(--border); background: var(--panel); }
+.detail-main { display: flex; gap: 12px; padding: 12px; }
+/* A quiet, fixed-size cover while loading, with an icon for missing art. */
+.poster { position: relative; display: grid; place-items: center; overflow: hidden; color: var(--muted); background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--border); }
+.poster > svg { width: 58%; max-width: 32px; height: auto; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; opacity: .65; }
+.poster.loading > svg, .poster.loaded > svg { visibility: hidden; }
+.poster > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.poster.loaded > img { opacity: 1; }
+.poster.channel-logo { border-radius: 3px; }
+.poster.channel-logo > img { object-fit: contain; }
+.poster.channel-logo.loading > svg { visibility: visible; }
+.poster.channel-logo.loaded { background: transparent; box-shadow: none; }
+button.poster { padding: 0; border: 0; }
+button.poster:enabled { cursor: zoom-in; }
+button.poster:enabled:hover { box-shadow: 0 0 0 2px var(--accent); }
+button.poster:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+button.poster:disabled { cursor: default; }
+/* A cover that opens larger says so: a small mark in its corner. Under a
+   finger nothing else did; the zoom cursor and the ring are a pointer's. */
+button.poster:enabled::after {
+  content: ""; position: absolute; right: 4px; bottom: 4px; width: 20px; height: 20px; border-radius: 999px; pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, .25);
+  background: rgba(10, 12, 18, .78) center / 11px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4h4v4M16 4l-5 5M8 16H4v-4M4 16l5-5'/%3E%3C/svg%3E");
+}
+.detail-cover { width: 76px; height: 114px; flex: none; object-fit: cover; border-radius: 7px; background: var(--panel-2); }
+.detail-body { min-width: 0; flex: 1; }
+.detail-heading { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 3px; }
+.detail-title { flex: 1; min-width: 0; font-weight: 650; font-size: 1rem; letter-spacing: -0.005em; overflow-wrap: anywhere; }
+/* The list's star, a size up for the heading beside it: a framed 32 px
+   button with a 19 px glyph stood out from every other star in the app. */
+button.series-favorite { flex: none; width: 26px; height: 26px; padding: 0; display: grid; place-items: center;
+  border: 0; border-radius: 5px; background: transparent; color: var(--star); font-size: 0.9375rem; line-height: 1; }
+button.series-favorite:hover { color: var(--text); background: var(--track); }
+button.series-favorite.on { color: var(--gold); }
+.series-favorite:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+/* Labelled facts separate catalogue metadata from playback diagnostics. */
+.title-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 2px 0 12px; }
+.title-facts > div { min-width: 0; }
+.title-facts dt { font-size: var(--fs-xs); color: var(--muted); margin-bottom: 3px; }
+.title-facts dd { margin: 0; font-size: var(--fs-m); font-weight: 550; color: var(--text); overflow-wrap: anywhere; }
+.title-fact-rating dd { color: var(--gold); font-variant-numeric: tabular-nums; }
+.row-duration { flex: none; color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.title-links { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+/* A series' links on one line that scrolls sideways (js/seriesui.js). */
+.title-links-scroll { margin-top: 12px; }
+.title-links-scroll > .title-links { margin-top: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.title-links-scroll > .title-links::-webkit-scrollbar { display: none; }
+.title-links-scroll > .title-links a { flex: none; white-space: nowrap; }
+.title-links a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: var(--fs-xs); line-height: 1.4; color: var(--text); background: var(--panel-2); text-decoration: none; cursor: pointer; }
+.title-links a > span { color: var(--muted); }
+.title-links a:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+/* When the film playing ends, under its facts. */
+/* Credits: each name a quiet link to its search on IMDb. */
+.title-credits a.person { color: inherit; text-decoration: none; border-bottom: 1px dotted var(--border-strong); }
+.title-credits a.person:hover, .title-credits a.person:focus-visible { color: var(--accent-ink); border-bottom-color: currentColor; }
+/* Under a finger the name takes the press in 40 px of height. The padding
+   of a link in a line of text moves nothing, but a border would hang
+   under it, so the dots are the text's own line there. */
+@media (hover: none) {
+  .title-credits a.person { padding-block: 14px; border-bottom: 0; text-decoration: underline dotted var(--border-strong); text-underline-offset: 3px; }
+  .title-credits a.person:hover, .title-credits a.person:focus-visible { text-decoration-color: currentColor; }
+}
+/* The other copies and the other parts of a series of films, as small covers in a row. */
+.related { display: grid; gap: 8px; margin-top: 4px; }
+.vodinfo .plot-head { margin: 0 0 4px; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.related h4 { margin: 6px 0 0; color: var(--muted); font-size: var(--fs-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+/* Room round the covers for the focus ring, which stands four pixels out of
+   a cover: a strip that scrolls sideways cuts at its upper edge too, and the
+   ring lost its top (and, on the first cover, its left side). The margins
+   take the room back, so nothing moves. */
+.related-row { display: flex; gap: 12px; overflow-x: auto; padding: 5px 5px 6px; margin: -5px -5px -2px; scroll-padding-inline: 5px; }
+.related-tile { flex: none; width: 6rem; display: flex; flex-direction: column; gap: 3px; padding: 0; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.related-cover { width: 96px; aspect-ratio: 2 / 3; border-radius: 6px; }
+/* Hover lifts the cover as a cover in the list does; the keyboard's focus
+   is the accent outline every other tile and button has. */
+.related-tile:hover .related-cover { box-shadow: inset 0 0 0 1px var(--border), 0 6px 18px rgba(0, 0, 0, .45); }
+.related-tile:focus-visible { outline: none; }
+.related-tile:focus-visible .related-cover { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.related-name { font-size: var(--fs-m); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.related-meta { display: flex; column-gap: 8px; font-size: var(--fs-xs); color: var(--muted); overflow: hidden; white-space: nowrap; }
+.related-meta .related-warn { color: var(--warn); }
+.vodinfo-body { min-width: 0; flex: 1; }
+.vodinfo .title-links { margin: 10px 0 2px; }
+.infostrip:has(.title-facts) { max-height: 13.125rem; }
+/* The picture's shape known (sizePicture in js/app.js): the box is as tall
+   as the picture, so the column does not spend its height on black bands,
+   and the details below take the rest — all of them where they fit. When
+   the column is too low for both, the picture gives way first, down to
+   about half the column, and the details scroll after that. Not in the
+   guide, whose thumbnail has a shape of its own, nor in full screen, nor
+   with no details to show, when the picture keeps the whole column. The
+   floor is no higher than a 16:9 picture as wide as the window: in a
+   window of one pane narrower than 427 px (a phone, an iPad's Split View)
+   it stood black bands over and under the picture. */
+main:not(.guide) .stage:has(> .infostrip:not([hidden])) > .videowrap.sized:not(:fullscreen, .full) {
+  flex: 0 1 auto; width: 100%; aspect-ratio: var(--pic-ratio); min-height: min(240px, 50%, 56.25vw);
+}
+/* Two pictures side by side (js/secondui.js) are half as tall for their
+   width: the floor of one picture would put black bands around them. */
+main:not(.guide) .stage:has(> .infostrip:not([hidden])) > .videowrap.split.sized:not(:fullscreen, .full) { min-height: min(150px, 40%); }
+/* The details keep a floor of their own, the programme on now and the
+   next one: in a wide window the picture's height took the column and left
+   them a line, with the next programme to be scrolled to. Within a third of
+   the column, so that a low window still has its picture. */
+main:not(.guide) .stage:has(> .videowrap.sized:not(:fullscreen, .full)) > .infostrip { flex: 1 1 auto; max-height: none; min-height: min(8.5rem, 33%); }
+/* A stage so wide that the picture at its full height leaves room at its
+   side (placeDetails in js/tracksui.js): the details stand there, the
+   stage's whole height, in place of black bands either side of the
+   picture and a strip of a few lines under it. The picture's column is
+   --beside-w wide, the details have the rest: 26 to 40 rem, so that the
+   cover, the facts and the names read as a page. */
+main:not(.guide) .stage.beside { display: grid; grid-template-columns: var(--beside-w) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+main:not(.guide) .stage.beside > .stagehead { grid-column: 1 / -1; grid-row: 1; }
+main:not(.guide) .stage.beside > .nowbar { grid-column: 1 / -1; grid-row: 3; }
+/* The picture at the top of its column and as tall as its own shape makes
+   it there: where the column is narrower than the picture at full height,
+   what is left is under it, not black bands over and under. */
+main:not(.guide) .stage.beside:has(> .infostrip:not([hidden])) > .videowrap.sized:not(:fullscreen, .full) { grid-column: 1; grid-row: 2; align-self: start; width: 100%; height: auto; max-height: 100%; aspect-ratio: var(--pic-ratio); min-height: 0; }
+main:not(.guide) .stage.beside:has(> .videowrap.sized:not(:fullscreen, .full)) > .infostrip { grid-column: 2; grid-row: 2; max-height: none; min-height: 0; border-top: 0; border-left: 1px solid var(--border); padding: 14px 16px; }
+/* The rows of other versions, parts and similar titles are rows no more in
+   the column: the covers stand in a grid as wide as it and go on downwards,
+   as the column scrolls that way already. A row that also scrolled
+   sideways inside it showed two and a half covers and an arrow. */
+main:not(.guide) .stage.beside > .infostrip .related-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr)); gap: 12px 10px; overflow: visible; }
+main:not(.guide) .stage.beside > .infostrip .related-tile { width: auto; min-width: 0; }
+main:not(.guide) .stage.beside > .infostrip .related-cover { width: 100%; }
+main:not(.guide) .stage.beside > .infostrip .side-scroll-arrow { display: none; }
+/* In the column the cover is a fixed share of it, not of the window (it
+   stands in the text's corner there as under the picture, css/playback.css). */
+main:not(.guide) .stage.beside:has(> .videowrap.sized:not(:fullscreen, .full)) .info-cover { width: 6.5rem; margin-right: 14px; }
+/* In the column there is no room for the plot beside the cover: its
+   heading and its text both start under the cover, at the left edge. */
+main:not(.guide) .stage.beside > .infostrip .plot-head { clear: left; }
+.vodinfo .title-facts { grid-template-columns: repeat(auto-fit, minmax(5.625rem, 1fr)); }
+/* Four facts are four in a row or two and two, never three and one, and
+   six are six or three and three: where the row cannot hold them all, a
+   column's least width becomes a half (a third) of the row, which leaves
+   room for exactly that many. The width that holds them all is their
+   least widths and the gaps between them. */
+.vodinfo .title-facts:has(> :nth-child(4):last-child) { grid-template-columns: repeat(auto-fit, minmax(max(5.625rem, min(50% - 8px, (4 * 5.625rem + 48px - 100%) * 9999)), 1fr)); }
+.vodinfo .title-facts:has(> :nth-child(6):last-child) { grid-template-columns: repeat(auto-fit, minmax(max(5.625rem, min(33.33% - 11px, (6 * 5.625rem + 80px - 100%) * 9999)), 1fr)); }
+.vodinfo .meta { padding-top: 8px; border-top: 1px solid var(--border); }
+.vodinfo .meta:empty { display: none; }
+
+.detail-plot { color: var(--muted); font-size: var(--fs-m); max-height: 4.125rem; overflow-y: auto; }
+/* The seasons on one line that scrolls sideways between its arrows
+   (js/sidescroll.js), the line's inset on its box so that the arrows
+   stand inside it. */
+.seasons-scroll { margin: 0 12px 10px; }
+.seasons { display: flex; gap: 5px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.seasons::-webkit-scrollbar { display: none; }
+.season { flex: none; background: var(--panel-2); border: 1px solid var(--border); border-radius: 7px; padding: 3px 10px; cursor: pointer; color: var(--muted); }
+.season:hover { color: var(--text); }
+.season.active { background: var(--accent); border-color: var(--accent); color: #fff; }

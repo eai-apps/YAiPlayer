@@ -1,0 +1,28 @@
+What this directory holds was built from third-party code.
+
+--------------------------------------------------------------------------
+ffvideo.wasm, ffvideo.js — FFmpeg's H.264 and MPEG-2 decoders
+  https://github.com/FFmpeg/FFmpeg  tag n7.1.5
+
+Copyright (c) 2000-2025 the FFmpeg developers
+
+Licensed under the GNU Lesser General Public License, version 2.1 or any
+later version. The licence's text is in COPYING.LGPLv2.1.
+
+The build holds no GPL or non-free part: configure is run without
+--enable-gpl and --enable-nonfree, and only the decoders h264 and
+mpeg2video are taken in, with FFmpeg's error concealment.
+
+LGPL 2.1 §6 requires that a user can replace the library with another
+version of it. That is met so:
+
+  - the build's commands in full: dev/wasm/build.sh
+  - the only code of our own against the library: dev/wasm/ffvideo.c
+  - FFmpeg's source is fetched by the script from the tag it names
+
+Running the script gives the same ffvideo.wasm, and changing FFMPEG_TAG
+gives the same interface from another version of FFmpeg.
+
+--------------------------------------------------------------------------
+CHANGES TO FFmpeg: none. The source is built as it is; all code of our own
+is in ffvideo.c, apart.

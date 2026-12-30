@@ -3053,5 +3053,14 @@
             "BUTTON": "Perfil: {{name}}. Trocar de perfil",
             "MANAGE": "Gerenciar perfis"
         }
+    },
+    "KIT": {
+        "BACK": "Voltar",
+        "CHANNEL_UP": "Próximo canal",
+        "CHANNEL_DOWN": "Canal anterior",
+        "RETURN": "Voltar ao Kit",
+        "INTERFACE": "Interface",
+        "INTERFACE_DESCRIPTION": "A aparência do aplicativo. Fontes, favoritos e histórico são compartilhados.",
+        "CLASSIC": "Clássica"
     }
 }

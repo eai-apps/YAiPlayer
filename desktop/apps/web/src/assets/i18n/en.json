@@ -3212,5 +3212,14 @@
         "EPG_PROVIDER_LOADING": "Loading the provider's guide…",
         "EPG_PROVIDER_DONE": "Guide updated",
         "EPG_PROVIDER_EMPTY": "The portal sent no guide"
+    },
+    "KIT": {
+        "BACK": "Back",
+        "CHANNEL_UP": "Next channel",
+        "CHANNEL_DOWN": "Previous channel",
+        "RETURN": "Back to Kit",
+        "INTERFACE": "Interface",
+        "INTERFACE_DESCRIPTION": "How the app looks. Sources, favourites and history are the same in both.",
+        "CLASSIC": "Classic"
     }
 }

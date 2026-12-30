@@ -101,3 +101,6 @@ vendor/embedded-mpv/*/runtime-manifest.json
 mempalace.yaml
 entities.json
 .claude/settings.local.json
+
+# The Kit theme has a source file of this name.
+!kit/js/api.js
