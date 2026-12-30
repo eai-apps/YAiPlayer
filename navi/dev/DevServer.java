@@ -1,4 +1,5 @@
 import app.yaiplayer.navi.backend.HttpFetcher;
+import app.yaiplayer.navi.backend.KitProxy;
 import app.yaiplayer.navi.backend.ShellSite;
 import app.yaiplayer.navi.backend.WebBackend;
 import app.yaiplayer.navi.backend.epg.EpgService;
@@ -37,6 +38,7 @@ public class DevServer {
         backend.withIcons(new app.yaiplayer.navi.backend.epg.IconService(fetcher, new File(args.length < 6 ? "/tmp/navi/icons.tsv" : args[5] + ".icons"), 0));
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0);
         server.setExecutor(Executors.newCachedThreadPool());
+        KitProxy kit = new KitProxy("stand");
         server.createContext("/", exchange -> {
             try (exchange) {
                 String path = exchange.getRequestURI().getPath();
@@ -55,7 +57,21 @@ public class DevServer {
                     send(exchange, r.status, r.contentType, r.openBody().readAllBytes());
                     return;
                 }
+                if (path.equals("/kit-net")) {
+                    if (!kit.allowed(exchange.getRequestHeaders().getFirst("Cookie"))) {
+                        send(exchange, 403, "text/plain", new byte[0]);
+                        return;
+                    }
+                    String u = URLDecoder.decode(exchange.getRequestURI().getRawQuery().substring(2), StandardCharsets.UTF_8);
+                    KitProxy.Answer a = kit.fetch(exchange.getRequestMethod(), u,
+                        KitProxy.headers(exchange.getRequestHeaders().getFirst("x-yai-headers")), exchange.getRequestBody().readAllBytes());
+                    exchange.getResponseHeaders().set("x-yai-url", a.url);
+                    send(exchange, a.status, a.contentType, a.body == null ? new byte[0] : a.body.readAllBytes());
+                    return;
+                }
                 ShellSite.Resource res = site.serve(path);
+                // The app gives its WebView the cookie itself; the stand's browser gets it with the page.
+                if (path.startsWith("/kit/")) exchange.getResponseHeaders().add("Set-Cookie", "yaikit=stand; Path=/kit-net; SameSite=Strict");
                 exchange.getResponseHeaders().set("Cache-Control", res.cacheControl);
                 send(exchange, res.status, res.contentType, res.body);
             } catch (RuntimeException | IOException e) {

@@ -1,0 +1,11 @@
+/* What differs in Navi: the app's own player is the picture, sources are the classic theme's. */
+#btn-cast-top, #btn-screen, #btn-pip, #btn-second, #btn-record, #btn-ext, #btn-recordings-menu,
+#recordings, #f-add-account, .ios-only { display: none !important; }
+.navi-empty { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
+.navi-empty button { min-width: 240px; min-height: 48px; }
+.navi-empty button:focus-visible { outline: 3px solid #52dbc8; outline-offset: 2px; }
+/* Sources are added and changed in the classic theme only: here one is chosen. */
+#panel-connection > :not(#accounts):not(.navi-note), #account-list .danger, #sync-box { display: none !important; }
+.navi-note { margin: 12px 0; }
+.navi-note button { margin-top: 12px; min-height: 44px; }
+section[aria-labelledby="group-record"] { display: none !important; }

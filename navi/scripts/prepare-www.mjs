@@ -279,6 +279,12 @@ const moreWords = {
 };
 for (const [name, more] of Object.entries(moreWords)) Object.assign(words[name], more);
 
+/** The choice between the two interfaces. */
+Object.assign(words['en.json'], { INTERFACE_TITLE: 'Interface', INTERFACE_HINT: 'Kit is the second interface: the same sources, favorites and history.', INTERFACE_OLD: 'Kit needs a newer Android System WebView (105 or later).', INTERFACE_CLASSIC: 'Classic' });
+Object.assign(words['ru.json'], { INTERFACE_TITLE: 'Интерфейс', INTERFACE_HINT: 'Kit — второй интерфейс: те же источники, избранное и история.', INTERFACE_OLD: 'Для Kit нужен Android System WebView новее (105 или выше).', INTERFACE_CLASSIC: 'Классический' });
+Object.assign(words['de.json'], { INTERFACE_TITLE: 'Oberfläche', INTERFACE_HINT: 'Kit ist die zweite Oberfläche: dieselben Quellen, Favoriten und derselbe Verlauf.', INTERFACE_OLD: 'Kit braucht ein neueres Android System WebView (ab 105).', INTERFACE_CLASSIC: 'Klassisch' });
+Object.assign(words['uk.json'], { INTERFACE_TITLE: 'Інтерфейс', INTERFACE_HINT: 'Kit — другий інтерфейс: ті самі джерела, обране та історія.', INTERFACE_OLD: 'Для Kit потрібен новіший Android System WebView (105 або вище).', INTERFACE_CLASSIC: 'Класичний' });
+
 const searchWord = { 'ru.json': 'Поиск…', 'uk.json': 'Пошук…', 'de.json': 'Suche…' };
 
 const deviceWords = {
@@ -379,6 +385,8 @@ function walk(dir) {
     }
 }
 walk(to);
+// The Kit theme: a page of its own, copied as it is (its LICENSE and NOTICE.txt with it).
+cpSync(fileURLToPath(new URL('../kit', import.meta.url)), join(to, 'kit'), { recursive: true });
 cpSync(fileURLToPath(new URL('../changelog.json', import.meta.url)), join(to, 'navi-changelog.json'));
 const bundled = spawnSync(process.execPath, [new URL('./bundle-account.mjs', import.meta.url).pathname], { stdio: 'inherit' });
 if (bundled.status !== 0) process.exit(bundled.status || 1);

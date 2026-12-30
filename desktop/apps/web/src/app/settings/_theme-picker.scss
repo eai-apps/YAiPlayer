@@ -348,3 +348,35 @@ html {
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+.navi-interface {
+    display: flex;
+    gap: 8px;
+}
+
+.navi-interface__choice {
+    min-width: 120px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--app-border-color, rgb(128 128 128 / 40%));
+    border-radius: 12px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &--on {
+        border-color: #52dbc8;
+        background: rgb(82 219 200 / 16%);
+    }
+
+    &:focus-visible {
+        outline: 3px solid #52dbc8;
+        outline-offset: 2px;
+    }
+
+    &:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+}

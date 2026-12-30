@@ -1,0 +1,729 @@
+/* The player: the picture, the subtitles, the empty player's page, the details strip and the controls under the picture (see player.css for the order). */
+
+/* ----------------------------------------------------------- player */
+
+.stage { display: flex; flex-direction: column; min-width: 0; }
+.videowrap { flex: 1; position: relative; background: #000; min-height: 0; }
+/* color-scheme: Chrome's own controls draw their ⋮ menu by the element's
+   scheme, and in the dark one the line under "Captions" ("Off", the
+   language) is black at 54 % on the menu's dark grey: Chrome's sheet has
+   that one colour fixed, inside a shadow tree no page rule reaches. In the
+   light scheme the menu is white with dark words and the line reads. The
+   bar over the picture is the same in either. */
+video { width: 100%; height: 100%; display: block; background: #000; color-scheme: light; }
+
+/* Full screen: the browser's own button takes the bare <video>, where the
+   browser draws the subtitles itself for the duration (js/subdisplay.js,
+   mode); the double click and f take the wrapper, subtitle layer and all
+   (enterFullscreen in js/app.js). */
+
+/* --------------------------------------------------------- subtitles */
+
+/* The subtitles are drawn by the app in a layer over the picture, see
+   js/subdisplay.js. The size is a share of the picture's height, so the
+   same in a window and in full screen, where the wrapper goes and the
+   layer with it: --sub-scale in the body's style is the viewer's choice,
+   --pic-h on the wrapper the picture's height. */
+.videowrap:is(:fullscreen, .full) { background: #000; }
+/* The app's own full screen (.full, js/playercontrols.js): in the iPhone
+   and iPad app the shell gives the page the whole screen and the wrapper is
+   laid over the window, which the browser's full screen does elsewhere.
+   Over the top bar and under the toasts, which so stay in sight. The box
+   keeps clear of what the screen is not safe for (--full-*, said by the
+   app: the island and the rounded corners, where the picture's own
+   controls would be out of reach), and black is spread around it to the
+   screen's edges. The home indicator's strip is given up only when the
+   picture has no use for it: a phone lying down is as high as a 16:9
+   picture, which then reaches the top and the bottom of the screen. A
+   swipe down leaves it, so the page does not pan under the finger. */
+.videowrap.full {
+  position: fixed; z-index: 9; width: auto; height: auto; margin: 0; touch-action: none;
+  inset: var(--full-top, 0px) var(--full-right, 0px)
+    clamp(0px, calc(100dvh - var(--full-top, 0px) - (100vw - var(--full-left, 0px) - var(--full-right, 0px)) / (var(--pic-ratio, 16 / 9))), var(--full-bottom, 0px))
+    var(--full-left, 0px);
+  box-shadow: 0 0 0 100vmax #000;
+}
+/* Nothing under it scrolls meanwhile: an iPhone draws the scroll mark of
+   a box that can scroll over whatever lies on top of it, and the
+   details' one stood in the black beside the picture for as long as the
+   film ran. Measured in the app: neither scrollbar-width: none nor
+   visibility: hidden takes the mark away, only a box that does not
+   scroll. Each keeps its place, and scrolls again when the picture is
+   back in its own. */
+main:has(.videowrap.full) :not(.videowrap, .videowrap *) { overflow: hidden; }
+
+/* The channel over the full-screen picture, for a few seconds after a
+   remote control has changed it (js/remote.js): the logo, the name and the
+   programme on now, copied from the head and the strip the full screen
+   covers. At the top, out of the subtitles' way, and in colours of its own:
+   it lies on the picture, whatever the theme. */
+.zap {
+  position: absolute; left: 4%; top: 6%; z-index: 3; max-width: 70%; box-sizing: border-box;
+  display: flex; align-items: center; gap: 16px; padding: 14px 22px; border-radius: 14px;
+  background: rgba(10, 12, 17, .84); color: #e7eaf2; pointer-events: none;
+}
+.zap[hidden] { display: none; }
+/* Where the remote's left and right are taking a film (js/remote.js): the
+   place aimed at, the bar filled up to it with a mark where the picture
+   still is, and the length. The jump is made when the keys rest. */
+.scrub {
+  position: absolute; left: 6%; right: 6%; bottom: 9%; z-index: 3; box-sizing: border-box;
+  display: flex; align-items: center; gap: 18px; padding: 14px 22px; border-radius: 14px;
+  background: rgba(10, 12, 17, .84); color: #e7eaf2; pointer-events: none;
+  font-size: 1.375rem; font-variant-numeric: tabular-nums;
+}
+.scrub[hidden] { display: none; }
+.scrub-length { color: #a9b0c2; }
+.scrub-bar { position: relative; flex: 1; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, .22); }
+.scrub-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: #8f78ff; }
+.scrub-now { position: absolute; top: -5px; bottom: -5px; width: 3px; margin-left: -1px; border-radius: 2px; background: #fff; }
+.zap-text { min-width: 0; }
+.zap .now-logo { width: 66px; height: 45px; margin: 0; }
+.zap .now-title { font-size: 1.375rem; }
+.zap .now-sub { font-size: 0.9375rem; color: #a9b0c2; }
+.zap .epgnow { margin-top: 6px; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zap .epgnow-time { color: #67d9ee; }
+
+.subdisplay {
+  /* From the picture's bottom edge, the bar under a letterboxed film not
+     counted: --sub-lift is the viewer's height, a share of the picture. */
+  --sub-rest: calc(var(--pic-bar, 0px) + var(--pic-h, 450px) * var(--sub-lift, 0.06));
+  position: absolute; left: 5%; right: 5%; bottom: var(--sub-rest);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: .3em;
+  pointer-events: none; text-align: center;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* A share of the picture's height (js/subdisplay.js): --pic-h is the
+     picture without its bars, --sub-scale the viewer's size, 1 at 100 %.
+     The floor of 14 px, for a small picture, is the viewer's share too
+     below 100 %: with a fixed floor the slider did nothing from 100 % down
+     in a picture under some 330 px high (the preview in Settings, a film
+     beside its details), where 100 % is the floor already. */
+  font-size: max(calc(14px * min(1, var(--sub-scale, 1))), calc(var(--pic-h, 450px) * var(--sub-scale, 1) * 0.0425)); font-weight: 500; line-height: 1.3;
+  transition: bottom .2s ease;
+}
+/* Above the browser's controls while they are likely on show, see wake()
+   in js/subdisplay.js. Never out of the picture, though: both lifts are a
+   desktop's measures, and in a picture lower than them (a phone's, 125 to
+   240 px, the guide's corner picture) the text stood over the heading
+   above the picture. Two lines keep their room under its top edge. */
+/* No higher than the controls reach: Chrome's bar and its buttons end 70 px
+   over the picture's foot (measured on a picture 560 px high). At 132 px
+   the text leapt some 85 px up at every move of the pointer and back
+   again, in a picture of that size; now it clears the buttons by a few
+   pixels, and where it already rests above them it does not move. */
+.videowrap.controls .subdisplay { bottom: min(max(var(--sub-rest), 76px), calc(100% - var(--pic-bar, 0px) - 3.5em)); }
+/* And above the subtitle-look popover while that is open: it is opened to
+   judge the subtitles by, so it is the one thing that must not cover
+   them. By as much as the panel lies over the picture, measured while it
+   is open (--look-lift, js/tracksui.js): on an upright phone it lies
+   under the picture and not over it, and lifted by a desktop's 210 px the
+   text was pinned to the picture's top, where Height changed nothing to
+   be seen. */
+.videowrap.looking .subdisplay { bottom: min(max(var(--sub-rest), var(--look-lift, 210px)), calc(100% - var(--pic-bar, 0px) - 3.5em)); }
+/* In the app WebKit's controls are a row along the bottom and three marks
+   in the picture's middle: the text clears the row and stays under the
+   marks, where the desktop's lift put it on them. */
+html.ios .videowrap.controls:not(.looking) .subdisplay { bottom: min(max(var(--sub-rest), 44px), calc(100% - var(--pic-bar, 0px) - 3.5em)); }
+
+/* One box per cue, lines and all. The measures are in em, so that the
+   padding and the corners follow the text. Line breaks come from the file;
+   a line the box cannot hold is wrapped in balance rather than left with a
+   word on the second row. */
+.subdisplay .cue {
+  max-width: 100%; color: #fff;
+  white-space: pre-line; text-wrap: balance; overflow-wrap: break-word;
+}
+
+/* The looks: the names are the values of the settings menu. */
+body[data-substyle="box"] .videowrap .subdisplay .cue,
+.sublook[data-substyle="box"] .subdisplay .cue {
+  background: rgba(0, 0, 0, .62); border-radius: .3em; padding: .2em .55em .26em;
+  text-shadow: 0 .04em .1em rgba(0, 0, 0, .55);
+}
+body[data-substyle="shadow"] .videowrap .subdisplay .cue,
+.sublook[data-substyle="shadow"] .subdisplay .cue {
+  text-shadow: 0 0 .12em rgba(0, 0, 0, .95), 0 .06em .16em rgba(0, 0, 0, .9), 0 .12em .4em rgba(0, 0, 0, .55);
+}
+body[data-substyle="outline"] .videowrap .subdisplay .cue,
+.sublook[data-substyle="outline"] .subdisplay .cue,
+body[data-substyle="yellow"] .videowrap .subdisplay .cue,
+.sublook[data-substyle="yellow"] .subdisplay .cue {
+  font-weight: 600;
+  text-shadow: -.06em -.06em 0 #000, .06em -.06em 0 #000, -.06em .06em 0 #000, .06em .06em 0 #000,
+               0 -.08em 0 #000, 0 .08em 0 #000, -.08em 0 0 #000, .08em 0 0 #000, 0 .1em .25em rgba(0, 0, 0, .6);
+}
+/* A real stroke where it can be painted under the fill — Chrome 123,
+   Firefox; the shadow stack above stands in elsewhere. */
+@supports (paint-order: stroke fill) {
+  body[data-substyle="outline"] .videowrap .subdisplay .cue,
+  .sublook[data-substyle="outline"] .subdisplay .cue,
+  body[data-substyle="yellow"] .videowrap .subdisplay .cue,
+  .sublook[data-substyle="yellow"] .subdisplay .cue {
+    -webkit-text-stroke: .07em #000; paint-order: stroke fill;
+    text-shadow: 0 .08em .22em rgba(0, 0, 0, .6);
+  }
+}
+body[data-substyle="yellow"] .videowrap .subdisplay .cue,
+.sublook[data-substyle="yellow"] .subdisplay .cue { color: #ffe14d; }
+body[data-substyle="contrast"] .videowrap .subdisplay .cue,
+.sublook[data-substyle="contrast"] .subdisplay .cue {
+  background: #000; border-radius: .12em; padding: .22em .6em .28em; font-weight: 600;
+}
+
+/* The browser's own drawing, kept for the case where the video element
+   itself is full screen — Firefox's own button, see js/subdisplay.js — and
+   hidden the rest of the time. It approximates the look as far as ::cue
+   goes: no padding, no corners, each line a box of its own. */
+body[data-subrender="overlay"] video::cue { visibility: hidden; opacity: 0; }
+body[data-subrender="overlay"] video::-webkit-media-text-track-container { display: none; }
+/* The look reaches ::cue through custom properties set on the body: Chrome
+   applies a plain video::cue rule to the cues but not one behind an
+   attribute of the body, and left with the plain rule every look became
+   the dark box in the browser's own full screen. */
+video::cue {
+  color: var(--cue-color, #fff); background: var(--cue-back, rgba(0, 0, 0, .62)); line-height: 1.25;
+  text-shadow: var(--cue-shadow, none);
+  /* The browser draws only for a bare <video> taken full screen, which is
+     then the whole screen: the same share, of the screen's height. */
+  /* A share of the picture's height, as the layer's is: the screen's
+     height alone made them larger than in the window wherever the screen
+     is less wide than 16:9 (a 16:10 laptop). */
+  font-size: calc(var(--sub-scale, 1) * min(100vh, 56.25vw) * 0.0425);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+body[data-substyle="shadow"] {
+  --cue-back: transparent;
+  --cue-shadow: 0 0 .12em rgba(0, 0, 0, .95), 0 .06em .16em rgba(0, 0, 0, .9), 0 .12em .4em rgba(0, 0, 0, .55);
+}
+body[data-substyle="outline"], body[data-substyle="yellow"] {
+  --cue-back: transparent;
+  --cue-shadow: -.06em -.06em 0 #000, .06em -.06em 0 #000, -.06em .06em 0 #000, .06em .06em 0 #000,
+                0 -.08em 0 #000, 0 .08em 0 #000, -.08em 0 0 #000, .08em 0 0 #000, 0 .1em .25em rgba(0, 0, 0, .6);
+}
+body[data-substyle="yellow"] { --cue-color: #ffe14d; }
+body[data-substyle="contrast"] { --cue-back: #000; }
+
+.overlay { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, #12151f, #06070a 70%); text-align: center; padding: 24px; }
+/* Solid: the picture's black box and the video's own controls are under
+   it, and see-through (for the page's glow) it showed them, with dark
+   text on the black, whenever nothing played in the light theme. */
+:root[data-theme="light"] .overlay.idle { background: var(--bg); color: var(--text); }
+.overlay[hidden] { display: none; }
+.overlay-inner { max-width: 480px; }
+.overlay-head { margin-bottom: 6px; }
+.overlay-title { font-size: 1.0625rem; font-weight: 650; letter-spacing: -0.005em; }
+.overlay-text { color: var(--muted); }
+/* A failed connection offers five of these: they take another line rather
+   than being squeezed until their words stand one above another. */
+.overlay-actions { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.overlay-actions button:has(> svg) { display: inline-flex; align-items: center; gap: 7px; }
+.overlay-actions button > svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.now-title:empty { display: none; }
+
+/* The empty player's page: covers to carry on with, then channels. */
+/* The whole of the player's area, rather than a column down its middle;
+   what does not fit is hidden by fitIdleHome in js/app.js, and the overlay
+   scrolls for a window too low for even one row. */
+/* With something to offer the page begins with it: "Nothing playing" and
+   the line under it said what the empty picture already shows, and took
+   the room of a row of picks. They are still said to a screen reader
+   (the live region), and still seen when there is nothing to offer. */
+.overlay:has(.idle-home:not([hidden])) { --idle-gap: clamp(20px, 4.5vh, 44px); overflow-y: auto; place-items: start center; padding: 14px 14px 16px; }
+.overlay-inner:has(.idle-home:not([hidden])) .overlay-said { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.overlay-inner:has(.idle-home:not([hidden])) .idle-home { margin-top: 0; }
+/* The page's margins are the 14 px of the panels around it (the list's
+   rows, the guide's programme panel): up to 40 px at the sides and 48 px
+   under it were wider than anything else on the page. Beside the guide
+   it stands under that panel, and takes its 12 px above as well. */
+main.guide .overlay:has(.idle-home:not([hidden])) { padding: 12px 14px; }
+.overlay-inner:has(.idle-home:not([hidden])) { max-width: 1200px; width: 100%; }
+/* The page's own heading, set apart by a mark rather than by size: a
+   television in the accent's soft circle over the title, and a hairline
+   under the line of text that closes the heading off from the sections. */
+.overlay.idle .overlay-head::before {
+  content: ""; display: block; width: 44px; height: 44px; margin: 0 auto 10px; border-radius: 999px;
+  background: var(--accent-soft) center / 22px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%237c5cff' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='5' width='15' height='10.5' rx='1.8'/%3E%3Cpath d='M7 2.5 10 5l3-2.5M6.5 18h7'/%3E%3C/svg%3E");
+}
+.overlay-inner:has(.idle-home:not([hidden])) .overlay-text { padding-bottom: var(--idle-gap); border-bottom: 1px solid var(--border); }
+.idle-home { margin-top: 22px; display: grid; gap: 22px; text-align: left; }
+/* The display above outranks the browser's own rule for [hidden]: without
+   this the page stayed on screen, narrow and spilling over the picture,
+   under "Connecting…" and "Examining the file", which hide it. */
+.idle-home[hidden] { display: none; }
+.idle-home h3 { margin: 0 0 10px; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+/* A cover's width follows the height there is: a low window gets small
+   covers and still room for the channels under them. */
+.idle-home { --idle-card: clamp(92px, calc((100dvh - 330px) * 0.26), 168px); }
+.idle-home > section { min-width: 0; }
+/* The Android app told of once (js/appnotice.js): the accent's own panel
+   over the page's sections, its buttons at the right while there is room. */
+.app-notice {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 16px; padding: 14px 60px 14px 16px;
+  border: 1px solid var(--accent); border-radius: 12px; background: var(--accent-soft);
+}
+/* The corner's: the card's right edge is kept clear for it. */
+.app-notice > .modal-close { position: absolute; top: 8px; right: 8px; }
+.app-notice > div:not(.app-notice-buttons) { flex: 1 1 20rem; min-width: 0; }
+.idle-home .app-notice h3 { margin: 0 0 3px; font-size: 0.9375rem; letter-spacing: 0; text-transform: none; color: var(--text); }
+.app-notice p { margin: 0; font-size: 0.8125rem; line-height: 1.5; color: var(--text); }
+.app-notice-mark { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); }
+.app-notice-mark svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.app-notice-mark .front { fill: var(--panel); }
+.app-notice-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Continue watching: one row that scrolls sideways (idleCarousel). The
+   padding keeps the focus ring inside the scroller, which would clip it. */
+.idle-cards {
+  display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity; scroll-padding: 0 3px;
+  padding: 3px; margin: -3px;
+}
+/* Under a finger the row scrolls freely: with the snapping on, WebKit
+   held it at its far end (the last cover has no place to snap to there,
+   and a drag back was pulled to the end again), and the row opened at its
+   end beside the guide. The snap is for the arrows' steps and a wheel. */
+@media (hover: none) { .idle-cards { scroll-snap-type: none; } }
+.idle-cards > .idle-card-wrap { flex: none; width: var(--idle-card); scroll-snap-align: start; }
+/* A row that scrolls sideways, with its ‹ and › (js/sidescroll.js): over
+   the row's ends, or inside them in a toolbar (compact). */
+.side-scroll { position: relative; min-width: 0; }
+.side-scroll-arrow {
+  position: absolute; top: var(--side-mid, 50%); z-index: 1; width: 34px; height: 34px; padding: 0; transform: translateY(-50%);
+  display: grid; place-items: center; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--border-strong); background: var(--panel); color: var(--text);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+}
+.side-scroll-arrow[hidden] { display: none; }
+.side-scroll-arrow.prev { left: -14px; }
+.side-scroll-arrow.next { right: -14px; }
+.side-scroll-arrow svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.side-scroll.compact .side-scroll-arrow { width: 24px; height: 24px; box-shadow: 0 1px 6px rgba(0, 0, 0, .35); }
+.side-scroll.compact .side-scroll-arrow.prev { left: 0; }
+.side-scroll.compact .side-scroll-arrow.next { right: 0; }
+/* A compact strip's arrows lie over its two ends, and what is brought
+   into view (the day chosen, the one a key gives the focus) stops short
+   of them: brought to the strip's very edge, a day with the focus had its
+   ring under the arrow, wherever the days do not all fit (the CI's fonts
+   at 760 px, a longer language). */
+.side-scroll.compact > :not(.side-scroll-arrow) { scroll-padding-inline: 28px; }
+/* A row that scrolls sideways cuts what is drawn outside it, a focus ring
+   among it: the ring of what is in such a row is drawn inside its box. */
+.side-scroll.compact > :not(.side-scroll-arrow) > :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+.side-scroll.compact .side-scroll-arrow svg { width: 13px; height: 13px; }
+/* A film's rows of tiles reach the strip's edge: the arrows stay inside it. */
+.related .side-scroll-arrow.prev { left: 2px; }
+.related .side-scroll-arrow.next { right: 2px; }
+.idle-channels { display: grid; grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr)); gap: 8px; }
+.idle-card[hidden], .idle-channel[hidden], .idle-channel-wrap[hidden] { display: none; }
+/* A tile of the history with its cross at the right, in the middle of the
+   tile's height; the name keeps clear of it. */
+.idle-channel-wrap { position: relative; display: flex; min-width: 0; }
+.idle-channel-wrap > .idle-channel { flex: 1; min-width: 0; padding-right: 44px; }
+.idle-channel-wrap > .idle-forget { top: 50%; right: 8px; translate: 0 -50%; }
+.idle-channel-wrap:hover .idle-forget { opacity: 1; }
+.idle-card, .idle-channel {
+  display: flex; min-width: 0; border: 1px solid var(--border); background: var(--panel); color: var(--text);
+  font: inherit; text-align: left; cursor: pointer; border-radius: 9px;
+}
+.idle-card { flex-direction: column; gap: 7px; padding: 7px; }
+.idle-channel { align-items: center; gap: 10px; padding: 8px 10px; }
+.idle-card:focus-visible, .idle-channel:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.idle-cover { width: 100%; aspect-ratio: 2 / 3; border-radius: 6px; }
+.idle-logo { width: 44px; height: 30px; flex: none; border-radius: 4px; }
+.idle-name { font-size: 0.8125rem; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.idle-card .row-progress { width: 100%; margin-top: 0; }
+/* The ✕ that takes a card off Continue watching: in the cover's top right
+   corner, shown on hover and on focus — and always where nothing hovers. */
+.idle-card-wrap { position: relative; display: flex; min-width: 0; }
+.idle-card-wrap[hidden] { display: none; }
+.idle-card-wrap > .idle-card { flex: 1; }
+.idle-forget {
+  position: absolute; top: 12px; right: 12px; width: 28px; height: 28px; padding: 0;
+  display: grid; place-items: center; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .25); background: rgba(10, 12, 18, .78); color: #fff;
+  opacity: 0; transition: opacity .12s, background-color .12s;
+}
+.idle-forget svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.idle-card-wrap:hover .idle-forget, .idle-forget:focus-visible { opacity: 1; }
+/* Red under a pointer, and under a finger only while it presses. A
+   finger leaves the hover where it tapped: the cross stayed a red disc,
+   and with its card gone the next card's cross slid under the same spot
+   and turned red untouched (the owner's iPad). */
+@media (hover: hover) { .idle-forget:hover { background-color: rgba(200, 40, 50, .92); border-color: transparent; } }
+/* The colour alone, not the shorthand: that put back the clip the touch
+   size sets (css/last.css), and the red filled the whole 40 px of the
+   press instead of the disc of 28. */
+.idle-forget:active { background-color: rgba(200, 40, 50, .92); }
+/* Pressed once: red, and in sight, until the second press or four seconds (js/idlehome.js). */
+.idle-forget.armed, .idle-forget.armed:hover { opacity: 1; background-color: rgba(200, 40, 50, .92); border-color: transparent; }
+.idle-forget:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+@media (hover: none) { .idle-forget { opacity: 1; } }
+/* The picks (js/picks.js): a programme per card, its channel's logo beside
+   it. One row of them, as many as the window is wide for (fitIdleHome). */
+/* A card is no wider than the column: in the guide on an upright iPad the
+   panel is 210 px inside its padding, and a card held to 15rem made the
+   whole panel scroll sideways. */
+.idle-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); gap: 10px; }
+.idle-pick[hidden] { display: none; }
+.idle-pick {
+  position: relative; display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 10px 12px 12px;
+  border: 1px solid var(--border); background: var(--panel); color: var(--text);
+  font: inherit; text-align: left; cursor: pointer; border-radius: 9px; overflow: hidden;
+}
+.idle-pick:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+.idle-pick-logo { width: 44px; height: 30px; flex: none; border-radius: 4px; margin-top: 2px; }
+.idle-pick-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.idle-pick-when { display: flex; align-items: center; gap: 5px; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+.idle-pick.on .idle-pick-when { color: var(--accent-ink); }
+.idle-pick-title {
+  font-size: 0.875rem; font-weight: 600; line-height: 1.3;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.idle-pick-where { font-size: var(--fs-s); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.idle-pick .row-progress { position: absolute; left: 0; right: 0; bottom: 0; width: auto; margin: 0; border-radius: 0; }
+/* A bell before a later programme's time: hollow until a reminder is set. */
+.idle-pick-bell {
+  width: 11px; height: 11px; flex: none; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M5 8a5 5 0 0 1 10 0v4l1.5 2.5h-13L5 12z'/%3E%3Cpath d='M8 16.5a2 2 0 0 0 4 0'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M5 8a5 5 0 0 1 10 0v4l1.5 2.5h-13L5 12z'/%3E%3Cpath d='M8 16.5a2 2 0 0 0 4 0'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.idle-pick.reminded .idle-pick-when { color: var(--accent-ink); }
+.idle-pick.reminded .idle-pick-bell {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='black' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M5 8a5 5 0 0 1 10 0v4l1.5 2.5h-13L5 12z'/%3E%3Cpath d='M8 16.5a2 2 0 0 0 4 0' fill='none'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='black' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M5 8a5 5 0 0 1 10 0v4l1.5 2.5h-13L5 12z'/%3E%3Cpath d='M8 16.5a2 2 0 0 0 4 0' fill='none'/%3E%3C/svg%3E");
+}
+.overlay.loading .overlay-title::after {
+  content: ""; display: inline-block; width: 12px; height: 12px; margin-left: 8px;
+  border: 2px solid var(--accent); border-right-color: transparent; border-radius: 50%;
+  animation: spin .8s linear infinite; vertical-align: -1px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* A start's or a stall's progress, in a column of its own width: the
+   title with the time waited at its right, the bar, and under it the
+   figures, the speed at the left and what the film needs at the right.
+   The figures are tabular so that a count going up twice a second does
+   not shake the line. */
+.overlay.waiting .overlay-inner { width: min(320px, 80vw); text-align: left; }
+.overlay.waiting .overlay-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.overlay.waiting .overlay-actions { justify-content: flex-start; }
+.overlay-elapsed { flex: none; color: var(--dim); font-variant-numeric: tabular-nums; }
+.overlay-elapsed[hidden] { display: none; }
+.overlay-text:empty { display: none; }
+.overlay-load { margin-top: 10px; display: grid; gap: 6px; font-size: 0.8125rem; }
+.overlay-load[hidden], .overlay-load [hidden] { display: none; }
+.overlay-bar { height: 4px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.overlay-bar-fill { height: 100%; width: 0; background: var(--accent); transition: width .45s linear; }
+.overlay-bar.slow .overlay-bar-fill { background: var(--warn); }
+.overlay-figures, .overlay-slow { color: var(--muted); font-variant-numeric: tabular-nums; }
+.overlay-slow { display: flex; justify-content: space-between; gap: 16px; }
+.overlay-slow.only, .overlay-speed .value.slow { color: var(--warn); }
+/* Stopped mid-film, the picture stays in sight around the account, which
+   sits on a card of its own: dimming alone left the words on top of
+   whatever the frozen frame held. Clicks go through to the controls. */
+.overlay.stall { background: rgba(6, 7, 10, .3); pointer-events: none; }
+/* Solid, and no lower than the browser's own spinner: Chrome draws one in
+   the middle of a picture that waits for data, in a part of its controls
+   no page style reaches, and through a card at nine tenths it turned
+   behind the card's own, two spinners at once. The card covers it. */
+.overlay.stall .overlay-inner {
+  background: rgb(10, 12, 17); border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px 20px;
+  min-height: 6.5rem; display: flex; flex-direction: column; justify-content: center;
+}
+@media (prefers-reduced-motion: reduce) { .overlay-bar-fill { transition: none; } }
+
+.statbadge {
+  position: absolute; top: 12px; left: 12px;
+  max-width: calc(100% - 80px); overflow-wrap: anywhere;
+  background: rgba(10, 12, 17, .78); border: 1px solid var(--border);
+  border-radius: 7px; padding: 4px 8px; font-size: var(--fs-xs); color: var(--muted);
+  font-variant-numeric: tabular-nums; pointer-events: none;
+}
+/* Everything the stream says of itself, a line each: what it is, its value. */
+.statbadge.details { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; padding: 7px 10px; }
+.statbadge.details[hidden] { display: none; }
+.statbadge b { color: var(--text); font-weight: 500; }
+
+/* --------------------------------------------------- the second picture */
+
+/* Another channel in the right half of the box (js/secondui.js): the
+   first picture, what is said over it and its subtitles keep to the left
+   half, and the box is twice as wide for its height (sizePicture), so
+   that neither picture stands between black bands. In the guide the
+   picture is a corner of the page, too small to halve: the second one
+   waits out of sight there, still playing. */
+.videowrap.split > video, .videowrap.split > .overlay { width: 50%; }
+.videowrap.split > .overlay { right: auto; }
+.videowrap.split > .subdisplay { left: 2.5%; right: 52.5%; }
+.second { position: absolute; top: 0; right: 0; bottom: 0; width: 50%; background: #000; border-left: 2px solid #000; }
+.second[hidden] { display: none; }
+/* Its name is in the title bar over it and not on the picture: in full
+   screen there are the two pictures and nothing else. Hidden, it still
+   keeps the buttons to the right. */
+.second-name { visibility: hidden; }
+/* In full screen the buttons come and go with the browser's own controls:
+   there while the pointer moves over the pictures (.controls, see wake()
+   in js/subdisplay.js) or the keyboard is on one of them, gone when it
+   rests, so that a match is watched without three buttons on it. */
+.videowrap:is(:fullscreen, .full) .second-bar { opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+.videowrap:is(:fullscreen, .full).controls .second-bar, .videowrap:is(:fullscreen, .full) .second-bar:focus-within { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .videowrap:is(:fullscreen, .full) .second-bar { transition: none; } }
+/* The pictures on each other's sides (the swap button, js/secondui.js):
+   the second on the left with its bar, the first and all that is drawn
+   over it on the right, and the halves of the title bar and the details
+   following their pictures. */
+.videowrap.split.swapped > video { margin-left: 50%; }
+.videowrap.split.swapped > .overlay { left: 50%; }
+.videowrap.split.swapped > .subdisplay { left: 52.5%; right: 2.5%; }
+/* Under the title the apps' own controls have in full screen. */
+:is(.app, .ios) .videowrap:is(:fullscreen, .full) > .statbadge { top: 5rem; }
+.videowrap.split.swapped > .statbadge { left: calc(50% + 12px); }
+.videowrap.split.swapped > .full-btn { left: calc(50% + 2px); }
+.videowrap.swapped > .second { right: auto; left: 0; border-left: 0; border-right: 2px solid #000; }
+main.guide .videowrap.split.swapped:not(:fullscreen, .full) > video { margin-left: 0; }
+main.guide .videowrap.split.swapped:not(:fullscreen, .full) > .overlay { left: 0; }
+main.guide .videowrap.split.swapped:not(:fullscreen, .full) > .full-btn { left: 2px; }
+.stagehead.swapped .stagehead-second { order: -1; padding-left: 0; margin-right: 14px; }
+.infostrip.split.swapped .info-half:first-child { order: 2; }
+.infostrip.split.swapped .info-half + .info-half { border-left: 0; border-right: 1px solid var(--border); }
+/* The details in two halves, each under its own picture. */
+.infostrip.split:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; padding-inline: 0; }
+.info-half { min-width: 0; padding: 0 12px; }
+.info-half + .info-half { border-left: 1px solid var(--border); }
+.info-none { color: var(--muted); font-size: var(--fs-m); }
+main.guide .videowrap.split:not(:fullscreen, .full) > video, main.guide .videowrap.split:not(:fullscreen, .full) > .overlay { width: 100%; }
+main.guide .videowrap:not(:fullscreen, .full) > .second { display: none; }
+/* The name and the two buttons stay in sight: a touch screen has no hover
+   to bring them out with, and the picture has no other controls. */
+.second-bar {
+  position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 6px;
+  padding: 8px 8px 18px 12px; color: #fff;
+  background: linear-gradient(rgba(0, 0, 0, .7), transparent);
+}
+.second-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-m); font-weight: 600; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+.second-btn {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  border: 1px solid transparent; border-radius: 8px; background: rgba(10, 12, 17, .55); color: #fff; cursor: pointer;
+}
+.second-btn:hover { background: rgba(10, 12, 17, .85); border-color: var(--accent-ink); }
+.second-btn:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 1px; }
+.second-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+/* The speaker says where the sound is: crossed out here, gold with its
+   waves when this picture has it. */
+/* The app's full-screen button, in the picture's corner over WebKit's own,
+   whose full screen is the system's player without the page's subtitles
+   and overlay. It comes and goes with the controls, as the second
+   picture's buttons do in full screen; nothing to press with nothing
+   playing. Opaque, or WebKit's mark shows through it. */
+.full-btn { position: absolute; top: 2px; left: 2px; width: 36px; height: 36px; background: #14171f; opacity: 0; pointer-events: none; transition: opacity .25s ease; }
+.videowrap.sized.controls .full-btn, .videowrap.sized .full-btn:focus-visible { opacity: 1; pointer-events: auto; }
+/* In full screen it is also the way out, so it stands over whatever has
+   taken the picture's place there (the start page once a film has ended,
+   an error, the note of a cast session), where no controls come and go. */
+.videowrap.full .full-btn { z-index: 1; }
+.videowrap.full:has(> .overlay:not([hidden])) .full-btn { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .full-btn { transition: none; } }
+.second-btn .waves { display: none; }
+.second-btn .screen-leave, .videowrap:is(:fullscreen, .full) .second-btn .screen-enter { display: none; }
+.videowrap:is(:fullscreen, .full) .second-btn .screen-leave { display: inline; }
+#second-sound[aria-pressed="true"] { color: var(--gold); }
+.second-btn[aria-pressed="true"] .waves { display: inline; }
+.second-btn[aria-pressed="true"] .off { display: none; }
+.second-note {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: 48px 16px 16px; text-align: center; color: var(--muted); font-size: var(--fs-m);
+  background: radial-gradient(circle at 50% 45%, #12151f, #06070a 70%);
+}
+.second-note[hidden] { display: none; }
+
+/* scroll-padding: a cover or a button focused at the strip's edge is
+   scrolled in with room for its ring, which the scroller would cut. */
+.infostrip { border-top: 1px solid var(--border); background: var(--panel); padding: 9px 12px; max-height: 132px; overflow-y: auto; scroll-padding-block: 9px; }
+.infostrip[hidden] { display: none; }
+.epgnow { display: flex; align-items: baseline; gap: 8px; }
+.epgnow-time { color: var(--accent-2); font-variant-numeric: tabular-nums; flex: none; font-size: var(--fs-s); }
+.epgnow-title { font-weight: 600; font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.epgbar { height: 3px; background: var(--track); border-radius: 2px; margin: 6px 0; overflow: hidden; }
+.epgbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+.epgdesc { color: var(--muted); font-size: var(--fs-m); }
+/* The programme on next reads in the same two columns as the one on now,
+   under a label in the same voice as the day headings in the lists. The
+   rule above it is dropped when nothing is on now: then this is the whole
+   strip, and a line across the top of it would separate nothing. */
+.epgnext { display: flex; align-items: baseline; gap: 8px; font-size: var(--fs-s); }
+.epgnext:not(:first-child) { margin-top: 7px; padding-top: 6px; border-top: 1px solid var(--border); }
+.epgnext-label { flex: none; font-size: var(--fs-xs); letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+.epgnext-time { flex: none; color: var(--accent-2); font-variant-numeric: tabular-nums; }
+.epgnext-title { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vodinfo { display: flex; gap: 10px; }
+/* align-self: the row's stretch would otherwise make the cover as tall as
+   the facts beside it, the poster's 2:3 lost and its picture cropped. */
+.info-cover { width: 54px; height: 80px; border-radius: 5px; flex: none; align-self: flex-start; }
+/* With the picture at its own height the details have room (see
+   .videowrap.sized), and the cover need not be a stamp: it grows with the
+   window, a poster's 2:3, up to about the height of the facts beside it.
+   It stands in the text's corner, not in a column of its own down the
+   whole of the details: the facts and the plot go round it, and what
+   comes after (the names, the links, the other titles) has the whole
+   width, where it used to begin a cover's width in with nothing under
+   the cover. */
+main:not(.guide) .stage:has(> .videowrap.sized:not(:fullscreen, .full)) .vodinfo { display: flow-root; }
+main:not(.guide) .stage:has(> .videowrap.sized:not(:fullscreen, .full)) .info-cover { float: left; margin: 0 16px 8px 0; width: clamp(72px, 8vw, 136px); height: auto; aspect-ratio: 2 / 3; border-radius: 7px; }
+main:not(.guide) .stage:has(> .videowrap.sized:not(:fullscreen, .full)) > .infostrip :is(.title-credits, .title-links, .related, .playback-facts, .meta) { clear: left; }
+/* A heading and what it heads begin at one edge. The plot is a column of
+   its own beside the cover, under its heading: as plain text it went on
+   under the cover from the strip's left edge, its heading left standing
+   a cover's width in. */
+main:not(.guide) .stage:has(> .videowrap.sized:not(:fullscreen, .full)) > .infostrip .plot { display: flow-root; }
+.playback-facts { display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 0 0 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.playback-facts:empty { display: none; }
+.vodinfo-body > .playback-facts:first-child { padding-top: 0; border-top: 0; }
+.playback-facts > div { min-width: 0; }
+.playback-facts dt { color: var(--muted); font-size: var(--fs-xs); margin-bottom: 3px; }
+.playback-facts dd { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 6px; margin: 0; color: var(--text); font-size: var(--fs-s); overflow-wrap: anywhere; }
+.playback-facts dd.playback-pending { align-items: center; min-width: 86px; color: var(--muted); }
+.playback-pending .fact-spinner { width: 14px; height: 14px; }
+.playback-warning { color: var(--gold); font-size: var(--fs-xs); }
+.vodinfo .plot { color: var(--muted); font-size: var(--fs-m); }
+/* Who made it, under the plot (titleCredits in js/titleinfo.js): the
+   label in a narrow column and the names beside it, line by line. */
+.title-credits { display: grid; grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr); gap: 5px 14px; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--border); font-size: var(--fs-s); }
+.title-credits:empty { display: none; }
+.title-credits > div { display: contents; }
+/* The technical details, where Settings ask for them, are that list's
+   last lines, a little apart from the credits (js/infostrip.js). */
+.title-credits > .tech-first > :is(dt, dd) { margin-top: 10px; }
+.title-credits dt { color: var(--muted); }
+.title-credits dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+/* The subtitles' line among them (js/infostrip.js): its wait and its warning as the file's facts have them. */
+.title-credits dd.playback-pending { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.title-credits .playback-warning { margin-left: 6px; }
+
+/* Three selectors and seven buttons do not fit beside the title in a
+   narrow player column — 1280 px of window leaves it about 675 — and a
+   button pushed off the edge is a button the viewer cannot reach. The row
+   therefore wraps: the title keeps its line and the actions drop below it,
+   and if even they do not fit on one line they wrap among themselves.
+   It keeps the height its rows need (flex: none): its min-height let the
+   column squeeze it, and at 760 px its second row of buttons hung 15 px
+   below the window, where focusing one scrolled the whole page. */
+.nowbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: var(--foot-h); padding: 5px 12px; background: var(--panel); border-top: 1px solid var(--border); }
+.now { min-width: 0; flex: 1; }
+/* The title over the picture, on the theme's panel; with nothing playing
+   the empty player's page says it all, and the head is left out. */
+.now-logo { width: 44px; height: 30px; flex: none; margin-right: 10px; }
+.now-logo[hidden] { display: none; }
+.stagehead { flex: none; box-sizing: border-box; display: flex; align-items: center; min-height: var(--head-h); padding: 7px 14px; background: var(--panel); border-bottom: 1px solid var(--border); color: var(--text); }
+main:not(.has-playback) .stagehead { display: none; }
+/* The second picture's channel: half the bar's own width, which ends
+   where the picture does, so it starts where the second picture starts. */
+.stagehead-second { flex: 0 0 50%; min-width: 0; display: flex; align-items: center; padding-left: 14px; }
+.stagehead-second[hidden], main.guide .stagehead-second { display: none; }
+/* The bar under the picture holds the controls alone now: to the right. */
+.nowbar { justify-content: flex-end; }
+/* What is playing is the largest words on the page after the brand: at
+   the body's 13 px it was the same size as every row name in the list. */
+.now-title { font-weight: 650; font-size: 0.9375rem; letter-spacing: -0.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.now-sub { color: var(--muted); font-size: var(--fs-s); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The buttons are never dropped and never wrap: what gives when the row
+   runs short is the two track selectors, which is why the actions may
+   shrink at all. Measured in a 1024 px window — the narrowest the layout
+   is drawn for — the actions still come out on one line. */
+.now-actions { display: flex; gap: 6px; align-items: center; flex: 0 1 auto; min-width: 0; }
+.now-actions > :not(.trackpick, .trackpick-mark) { flex: none; }
+.now-actions select { background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+/* A track name can be long ("Swedish (Forced Narrative)", "English
+   (Commentary, AC3 5.1)"): a selector must not push the other buttons off
+   the row. It is given the width it asks for up to a ceiling, and taken
+   back down to a readable stub before anything else on the row goes — the
+   whole name is still in the menu it opens, and in its tooltip. */
+.now-actions .trackpick { flex: 0 1 auto; min-width: 90px; max-width: 190px; }
+.now-actions .trackpick[hidden] { display: none; }
+/* A selector with its mark before the value (the format's film frame, the
+   subtitles' caption box): the mark sits over the select's own padding,
+   as in the account switch, and goes with it when the select is hidden. */
+.select-mark { position: relative; display: inline-flex; align-items: center; min-width: 0; }
+.select-mark:has(> select[hidden]) { display: none; }
+.select-mark svg { position: absolute; left: 8px; width: 15px; height: 15px; pointer-events: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; color: var(--muted); }
+.now-actions .select-mark select { padding-left: 29px; }
+/* "Playback mode:" between the mark and the value, in the select's box;
+   the select's left padding follows its width (wireUi in js/app.js). Left out
+   where the bar is short of room: the narrow layout and the guide's
+   corner player. */
+.select-mark .select-label { position: absolute; left: 29px; pointer-events: none; color: var(--muted); white-space: nowrap; }
+.select-mark .select-label::after { content: ":"; }
+@media (max-width: 1099px) { .select-mark .select-label { display: none; } }
+/* And wherever the row would break onto a second line (fitNowbar). The
+   row never breaks: it used to below 1180 px, a second line of selectors
+   under the picture. Short of room the selectors — the format's too —
+   give way down to their mark and the start of their value, and the
+   buttons keep their place. */
+.nowbar:is(.nolabel, .tight) .select-mark .select-label { display: none; }
+.now-actions { flex-wrap: nowrap; }
+.nowbar.tight .now-actions > #mode-pick { flex: 0 1 auto; min-width: 64px; }
+.nowbar.tight #mode-pick > select { width: 100%; min-width: 0; }
+.nowbar.tight .now-actions .trackpick, .nowbar.tight .now-actions > .trackpick-mark { min-width: 64px; }
+/* Beside a track's selector the playback mode is then its mark and its
+   chevron alone, and the width it gives up is the track's, whose value
+   says what is on: "Automatic" stood there as "Automa" or "Auton" beside
+   a subtitle language cut short as well, in every language. Its name is
+   its title, and its list reads in full.
+   The width is the mark's and the chevron's paddings (29 and 28 px) with
+   the border: narrower, the selector reached out of its box and under
+   the next one, and lost its focus ring's side there. */
+.nowbar.tight .now-actions:has(.trackpick:not([hidden])) > #mode-pick { flex: none; width: 3.75rem; min-width: 0; }
+.nowbar.tight .now-actions:has(.trackpick:not([hidden])) > #mode-pick > select { color: transparent; }
+/* With a sound track's selector on the row as well (a file with several
+   tracks), the subtitles' gives way in the same manner and the sound's has
+   the width: the two read "English (AA" and "Engli" on an upright phone.
+   What the subtitles are is read in the picture, and in the list. */
+/* 4rem, the least a track's selector goes in a tight bar: narrower, the
+   selector reached out of its box. */
+.nowbar.tight .now-actions:has(#audio:not([hidden])) > .trackpick-mark:has(#subs:not([hidden])) { flex: none; width: 4rem; }
+.nowbar.tight .now-actions:has(#audio:not([hidden])) > .trackpick-mark > #subs { color: transparent; }
+/* In the narrowest window (an iPad's Split View, 320 px) the sound's own
+   value had room for a letter, "E": it is its mark there too. */
+@media (max-width: 360px) {
+  .nowbar.tight .now-actions:has(#subs:not([hidden])) > .trackpick-mark:has(#audio:not([hidden])) { flex: none; width: 4rem; }
+  .nowbar.tight .now-actions:has(#subs:not([hidden])) > .trackpick-mark > #audio { color: transparent; }
+}
+.now-actions select { text-overflow: ellipsis; }
+/* fitNowbar's measure: each control at its own width for a moment. */
+.nowbar.measuring .now-actions > * { flex-shrink: 0 !important; }
+.nowbar.measuring .now-actions { overflow: hidden; }
+main.guide .select-mark .select-label { display: none; }
+/* The subtitles' label takes the selector's place on the row: it is what
+   gives way when the row runs short, down to a readable stub. */
+.now-actions > .trackpick-mark { flex: 0 1 auto; min-width: 90px; max-width: 190px; }
+.trackpick-mark > .trackpick { width: 100%; min-width: 0; max-width: none; }
+/* The subtitle look, over the picture it is judged against. Above the row
+   rather than in it, because the row is full and a popover that took part
+   in its layout would push a button off the edge every time it opened. */
+.nowbar { position: relative; }
+.pop {
+  position: absolute; z-index: 5; bottom: calc(100% - 4px); right: 12px;
+  display: flex; flex-direction: column; gap: 12px; width: 250px;
+  padding: 14px; background: var(--panel); border: 1px solid var(--border);
+  border-radius: 12px; box-shadow: 0 18px 44px rgba(0, 0, 0, .55);
+}
+.pop[hidden] { display: none; }
+#btn-sublook[aria-expanded="true"], #btn-more[aria-expanded="true"] { color: var(--text); background: var(--row-hover); border-color: var(--border-strong); }
+
+/* The menu of the actions that are wanted now and then. Same panel, but a
+   list rather than a form: no padding of its own, so a row can light up
+   edge to edge, and the room a word needs rather than a fixed width. */
+.more-pop { width: auto; min-width: 216px; max-width: min(320px, calc(100vw - 24px)); gap: 2px; padding: 6px; }
+.popitem {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 8px 10px; border: 0; border-radius: 8px; background: transparent;
+  color: var(--text); font: inherit; text-align: left; cursor: pointer; text-decoration: none;
+}
+.popitem[hidden] { display: none; }
+.popitem:hover { background: var(--row-hover); }
+.popitem:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: -2px; }
+/* The same gold as the row's own Cast button had while a device plays. */
+.popitem.on { color: var(--gold); }
+.popitem svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+
+/* A button with a drawn symbol: the same height as the ones with a word. */
+.now-actions .icon svg { display: block; width: 14px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

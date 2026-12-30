@@ -1,0 +1,5 @@
+YAiPlayer web player
+
+Contains code from a project under the MIT License:
+Copyright (c) 2026 BigTimeSam (see LICENSE).
+Third-party libraries and their licences are in vendor/.

@@ -13,7 +13,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { provideFormFieldDefaults } from '@iptvnator/ui/components/form-field-defaults';
 import {
     CoverSize,
@@ -74,6 +74,29 @@ export class SettingsAppearanceSectionComponent {
     readonly selectCoverSize = output<CoverSize>();
 
     readonly systemTheme = Theme.SystemTheme;
+
+    /** Navi carries a second interface, "Kit": a page of its own (/kit). */
+    protected readonly inShell = 'TvShell' in window;
+    /** Its styles need Chromium 105. */
+    protected readonly kitRuns =
+        typeof CSS !== 'undefined' && !!CSS.supports?.('selector(:has(a))');
+
+    private readonly translate = inject(TranslateService);
+
+    protected openKit(): void {
+        const shell = window as unknown as {
+            __NAVI_DEVICE_KIND__?: string;
+            __NAVI_VERSION__?: string;
+        };
+        localStorage.setItem('navi-theme', 'kit');
+        localStorage.setItem('navi-lang', this.translate.currentLang || 'en');
+        localStorage.setItem('navi-version', shell.__NAVI_VERSION__ ?? '');
+        sessionStorage.removeItem('navi-classic');
+        window.location.assign(
+            '/kit/player.html?' +
+                (shell.__NAVI_DEVICE_KIND__ === 'tv' ? 'tv=1' : 'app=1')
+        );
+    }
 
     readonly systemOption = computed(() =>
         this.themeOptions().find((option) => !option.presetId)

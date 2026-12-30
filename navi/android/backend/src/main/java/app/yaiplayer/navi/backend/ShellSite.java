@@ -157,7 +157,13 @@ public class ShellSite {
     static String bootScript(String versionName, String deviceKind) {
         return "window.__NAVI_VERSION__=" + Json.write(versionName)
             + ";window.__NAVI_DEVICE_KIND__=" + Json.write(deviceKind)
-            + ";document.documentElement.classList.add(\"navi\",\"navi-" + ("tv".equals(deviceKind) ? "tv" : "phone") + "\");\n";
+            + ";document.documentElement.classList.add(\"navi\",\"navi-" + ("tv".equals(deviceKind) ? "tv" : "phone") + "\");\n"
+            // The Kit theme is a page of its own (www/kit): chosen in the settings, it opens in place of this one.
+            // Its styles need Chromium 105 (:has); an older WebView stays here.
+            + "try{localStorage.setItem(\"navi-version\",window.__NAVI_VERSION__);if(localStorage.getItem(\"navi-theme\")===\"kit\"&&!sessionStorage.getItem(\"navi-classic\")&&CSS.supports(\"selector(:has(a))\"))"
+            + "location.replace(\"/kit/player.html?" + ("tv".equals(deviceKind) ? "tv=1" : "app=1") + "\");"
+            // Only the classic theme changes its sources: Kit reads them again after it was open.
+            + "else localStorage.setItem(\"navi-classic-used\",String(Date.now()))}catch(e){}\n";
     }
 
     private static Resource text(int status, String message) {

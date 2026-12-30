@@ -4,6 +4,46 @@
         <p>{{ 'SETTINGS.APPEARANCE_SUBTITLE' | translate }}</p>
     </header>
 
+    @if (inShell) {
+        <section class="settings-section">
+            <div class="settings-card">
+                <div class="setting-item" data-setting-id="interface">
+                    <div class="setting-item__meta">
+                        <h4>{{ 'NAVI.INTERFACE_TITLE' | translate }}</h4>
+                        <p>
+                            {{
+                                (kitRuns
+                                    ? 'NAVI.INTERFACE_HINT'
+                                    : 'NAVI.INTERFACE_OLD'
+                                ) | translate
+                            }}
+                        </p>
+                    </div>
+                    <div class="setting-item__control navi-interface">
+                        <button
+                            type="button"
+                            class="navi-interface__choice navi-interface__choice--on"
+                            aria-pressed="true"
+                            data-test-id="interface-classic"
+                        >
+                            {{ 'NAVI.INTERFACE_CLASSIC' | translate }}
+                        </button>
+                        <button
+                            type="button"
+                            class="navi-interface__choice"
+                            aria-pressed="false"
+                            data-test-id="interface-kit"
+                            [disabled]="!kitRuns"
+                            (click)="openKit()"
+                        >
+                            Kit
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    }
+
     <section class="settings-section">
         <div class="settings-section__header">
             <h3>{{ 'SETTINGS.THEME' | translate }}</h3>

@@ -184,6 +184,11 @@ export class AppComponent implements OnInit {
         this.triggerAutoUpdatePlaylists();
         this.store.dispatch(PlaylistActions.loadPlaylists());
         this.translate.setDefaultLang(this.DEFAULT_LANG);
+        // Navi's Kit theme speaks the language chosen here.
+        if ('TvShell' in window)
+            this.translate.onLangChange.subscribe(({ lang }) =>
+                localStorage.setItem('navi-lang', lang)
+            );
 
         this.initSettings();
     }

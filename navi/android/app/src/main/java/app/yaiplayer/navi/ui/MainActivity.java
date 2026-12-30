@@ -540,6 +540,7 @@ public class MainActivity extends ComponentActivity {
         String url = restoreUrl != null && HostedOrigin.sameOrigin(activeOrigin, restoreUrl)
             ? restoreUrl : activeOrigin + defaultPath;
         restoreUrl = null;
+        if (server != null) android.webkit.CookieManager.getInstance().setCookie("http://127.0.0.1:" + server.port() + "/kit-net", server.kitCookie());
         webView.setVisibility(View.VISIBLE);
         webView.loadUrl(url);
         if (loadedLayoutWidth != ShellSite.DEVICE_VIEWPORT) webView.requestFocus(View.FOCUS_DOWN);

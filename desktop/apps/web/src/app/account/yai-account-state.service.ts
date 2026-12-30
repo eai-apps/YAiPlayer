@@ -55,6 +55,9 @@ export class YaiAccountState {
                   }
                 : null;
         this.store.dispatch(PlaylistActions.setAccountProfileFilter({ filter }));
+        // The Kit theme of Navi is a page of its own and shows the same sources.
+        if ('TvShell' in window)
+            localStorage.setItem('navi-account-filter', JSON.stringify(filter));
     }
 
     async run(command: YaiAccountCommand): Promise<YaiAccountStatus | null> {

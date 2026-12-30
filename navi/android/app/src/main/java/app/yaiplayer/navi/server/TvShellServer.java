@@ -7,6 +7,7 @@ import android.util.Log;
 import app.yaiplayer.navi.Prefs;
 import app.yaiplayer.navi.ShellApp;
 import app.yaiplayer.navi.backend.DiagnosticRedactor;
+import app.yaiplayer.navi.backend.KitProxy;
 import app.yaiplayer.navi.backend.ShellSite;
 import app.yaiplayer.navi.backend.WebBackend;
 import app.yaiplayer.navi.backend.epg.EpgService;
@@ -33,6 +34,10 @@ import fi.iki.elonen.NanoHTTPD;
  * because the web app's storage (IndexedDB, localStorage) belongs to the origin.
  */
 public final class TvShellServer extends NanoHTTPD {
+
+    /** Opens the Kit theme's way to providers; given to the WebView as a cookie, new in every process. */
+    private static final String KIT_TOKEN = java.util.UUID.randomUUID().toString().replace("-", "");
+    private final KitProxy kit = new KitProxy(KIT_TOKEN);
 
     private final AssetManager assets;
     private final ShellSite site;
@@ -122,6 +127,49 @@ public final class TvShellServer extends NanoHTTPD {
         return port;
     }
 
+    public String kitCookie() {
+        return "yaikit=" + KIT_TOKEN + "; Path=/kit-net; SameSite=Strict; HttpOnly";
+    }
+
+    private Response relay(IHTTPSession session) throws IOException {
+        if (!kit.allowed(session.getHeaders().get("cookie"))) return close(error(Response.Status.FORBIDDEN, "forbidden"));
+        List<String> address = session.getParameters().get("u");
+        if (address == null || address.size() != 1) return close(error(Response.Status.BAD_REQUEST, "no address"));
+        byte[] body = null;
+        String length = session.getHeaders().get("content-length");
+        if (length != null && !"0".equals(length.trim())) {
+            long declared;
+            try {
+                declared = Long.parseLong(length.trim());
+            } catch (NumberFormatException e) {
+                return close(error(Response.Status.BAD_REQUEST, "invalid Content-Length"));
+            }
+            if (declared < 0 || declared > MAX_GUIDE_BODY_BYTES) return close(error(Response.Status.PAYLOAD_TOO_LARGE, "request body too large"));
+            body = KitProxy.readBody(session.getInputStream(), (int) declared);
+        }
+        KitProxy.Answer answer;
+        try {
+            answer = kit.fetch(session.getMethod().name(), address.get(0),
+                KitProxy.headers(session.getHeaders().get("x-yai-headers")), body);
+        } catch (IOException | RuntimeException e) {
+            // The page tells an unreached provider from one that answered an error by this mark.
+            Response failed = error(status(502), "unreachable");
+            failed.addHeader("x-yai-unreached", "1");
+            return failed;
+        }
+        Response response;
+        if (answer.body == null) {
+            response = newFixedLengthResponse(status(answer.status), answer.contentType, new ByteArrayInputStream(new byte[0]), 0);
+        } else if (answer.length >= 0) {
+            response = newFixedLengthResponse(status(answer.status), answer.contentType, answer.body, answer.length);
+        } else {
+            response = newChunkedResponse(status(answer.status), answer.contentType, answer.body);
+        }
+        response.addHeader("x-yai-url", answer.url.replace("\r", "").replace("\n", ""));
+        response.addHeader("Cache-Control", "no-store");
+        return response;
+    }
+
     public void setLayoutWidth(int width) {
         site.setLayoutWidth(width);
     }
@@ -202,6 +250,7 @@ public final class TvShellServer extends NanoHTTPD {
     public Response serve(IHTTPSession session) {
         String uri = session.getUri();
         try {
+            if (uri.equals("/kit-net")) return relay(session);
             if (uri.startsWith("/api")) {
                 String sub = uri.substring(4);
                 String body = null;
