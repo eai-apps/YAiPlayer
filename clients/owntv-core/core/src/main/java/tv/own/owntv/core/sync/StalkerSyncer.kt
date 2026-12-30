@@ -98,10 +98,20 @@ internal class StalkerSyncer(
                             val split = VodSplit(keepSeries = false, besideSection = true, showPrefix = "")
                             guardStep("movies", stats) { syncMovies(s, progress, stats, creds, budget, split) }
                         } else if (contentTypes.movies) {
-                            val split = VodSplit(keepSeries = false)
+                            val splitBefore = ceilings.filmsSplit(s.id)
+                            // Owner 31.12 (п.464): the shows were stored only after the whole film walk (five minutes and
+                            // more), so a box switched off or restarted before its end had no «Series» tab at all.
+                            if (s.lastSyncAt != null && (!splitBefore || noShowsStored(s))) {
+                                guardStep("series", stats) { syncShowsFirst(s, progress, stats, creds, budget) }
+                            }
+                            val split = VodSplit(keepSeries = false, skipUnchangedFilms = true, showPrefix = "")
+                            split.wholeWalk = !splitBefore
                             guardStep("movies", stats) { syncMovies(s, progress, stats, creds, budget, split) }
                             guardStep("series", stats) { syncSeriesFromFilms(s, progress, stats, creds, budget, split) }
-                            if (split.complete) dropShowOnlyFilmCategories(s)
+                            if (split.complete) {
+                                dropShowOnlyFilmCategories(s)
+                                ceilings.setFilmsSplit(s.id)
+                            }
                         } else {
                             guardStep("series", stats) { syncSeriesInFilms(s, progress, stats, creds, budget) }
                         }
@@ -507,6 +517,7 @@ internal class StalkerSyncer(
         split: VodSplit? = null,
         prune: Boolean = true,
         keepAsIs: Set<String> = emptySet(),
+        skipUnchanged: Boolean = true,
     ) =
         syncPagedCatalog(
             s, progress, stats, creds, budget,
@@ -518,6 +529,7 @@ internal class StalkerSyncer(
             split = split,
             prune = prune,
             keepAsIs = keepAsIs,
+            skipUnchanged = skipUnchanged,
             map = { item, catDbId, order -> showRow(s, item, catDbId, order) },
         )
 
@@ -556,7 +568,55 @@ internal class StalkerSyncer(
                 StalkerClient.Page(shows.size, shows.size, shows)
             },
             prune = films.complete,
+            // The rows are in hand: an equal count must not keep a show's old name, date or number.
+            skipUnchanged = false,
         )
+    }
+
+    private suspend fun noShowsStored(s: SourceEntity): Boolean =
+        support.seriesAdapter.countsByCategory?.invoke(s.id).orEmpty().values.sum() == 0
+
+    /**
+     * The shows of a portal without a series section, ahead of its films: only the film categories whose first page is
+     * mostly shows are walked, some tens of pages instead of more than a thousand. Nothing is pruned here; the film
+     * walk that follows finds the rest and settles what is gone.
+     */
+    private suspend fun syncShowsFirst(
+        s: SourceEntity, progress: SyncCounters, stats: SyncStatsCollector, creds: StalkerCredentials, budget: AdaptivePortalLimiter,
+    ) {
+        val cats = auth.withAuthRetry(creds) { client.getVodCategories(it.apiBase, creds.mac, it.token, creds.userAgent) }
+            .filter { it.id.isNotBlank() && it.id != "*" }
+        val holding = coroutineScope {
+            cats.map { cat ->
+                async {
+                    val page = try {
+                        budget.page { auth.withAuthRetry(creds) { client.getVodPage(it.apiBase, creds.mac, it.token, creds.userAgent, cat.id, 1) } }
+                    } catch (c: CancellationException) {
+                        throw c
+                    } catch (e: Exception) {
+                        null // the film walk asks for it again
+                    }
+                    cat.takeIf { page != null && mostlyShows(page.items) }
+                }
+            }.awaitAll().filterNotNull()
+        }
+        vodTrace("shows first: categories=${holding.size} of ${cats.size}")
+        if (holding.isEmpty()) return
+        val shows = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        syncSeries(
+            s, progress, stats, creds, budget,
+            fetchCategories = { holding },
+            fetchPage = { catId, page ->
+                // "*" answers with nothing, so the walk takes the per-category path.
+                if (catId == "*") StalkerClient.Page(0, 0, emptyList())
+                else auth.withAuthRetry(creds) { client.getVodPage(it.apiBase, creds.mac, it.token, creds.userAgent, catId, page) }
+                    .also { got -> got.items.forEach { if (it.isSeries) shows.add(it.id) } }
+            },
+            split = VodSplit(keepSeries = true),
+            prune = false,
+        )
+        // The same shows stored as films by an earlier version leave Movies at once.
+        shows.toList().chunked(SyncSupport.QUERY_CHUNK).forEach { support.movieAdapter.deleteByRemoteIds(s.id, it) }
     }
 
     /**
@@ -641,6 +701,11 @@ internal class StalkerSyncer(
         val besideSection: Boolean = false,
         /** What the Series category of the shows found in a film category has before the film category's id. */
         val showPrefix: String = MOVED_SHOWS,
+        /**
+         * Film categories holding no show, with the portal's count and its newest titles already stored, are left as
+         * they are (п.465). Categories with shows are always walked: a show gains episodes without a new record.
+         */
+        val skipUnchangedFilms: Boolean = false,
     ) {
         /** Every category is walked whatever its count says: the first time, to find the shows stored as films. */
         var wholeWalk = false
@@ -648,7 +713,7 @@ internal class StalkerSyncer(
         /** Film categories (portal ids) this walk left as they are. */
         val skipped = HashSet<String>()
 
-        val maySkip: Boolean get() = besideSection && !wholeWalk
+        val maySkip: Boolean get() = (besideSection || skipUnchangedFilms) && !wholeWalk
 
         val elsewhere = LinkedHashMap<String, MutableList<StalkerClient.VodItem>>()
 
@@ -684,6 +749,8 @@ internal class StalkerSyncer(
         prune: Boolean = true,
         /** Categories whose stored rows stay as they are, whatever the portal answers. */
         keepAsIs: Set<String> = emptySet(),
+        /** False: a category is walked even when the portal's count equals the stored one. */
+        skipUnchanged: Boolean = true,
     ) = coroutineScope {
         val ctx = currentCoroutineContext()
         val freshSource = s.lastSyncAt == null
@@ -742,13 +809,14 @@ internal class StalkerSyncer(
         // first item"). Blind spot: same-count swaps (1 added + 1 removed) keep the old rows until
         // a count change; item *detail* edits are invisible either way (hash-diff needs the row).
         val dbCategoryCounts: Map<Long, Int> =
-            if (!freshSource && (split == null || split.maySkip)) {
+            if (!freshSource && skipUnchanged && (split == null || split.maySkip)) {
                 val own = adapter.countsByCategory?.invoke(s.id) ?: emptyMap()
                 // The portal counts the shows of a film category as well; they are stored under Series.
                 if (split == null) own else {
                     val shows = support.seriesAdapter.countsByCategory?.invoke(s.id).orEmpty()
                     val moved = support.categoriesWithPrefix(s.id, MediaType.SERIES, split.showPrefix).associate { it.remoteId!!.removePrefix(split.showPrefix) to (shows[it.id] ?: 0) }
-                    catMap.entries.associate { (remote, db) -> db to (own[db] ?: 0) + (moved[remote] ?: 0) }
+                    catMap.entries.filterNot { split.skipUnchangedFilms && (moved[it.key] ?: 0) > 0 }
+                        .associate { (remote, db) -> db to (own[db] ?: 0) + (moved[remote] ?: 0) }
                 }
             } else emptyMap()
         val skippedCatDbIds = ArrayList<Long>() // written by the single producer, read after its join
@@ -864,7 +932,9 @@ internal class StalkerSyncer(
                                     .coerceAtMost(MAX_PAGES_PER_GENRE)
                                 // Unchanged count ⇒ keep the category's rows as-is, skip its pages.
                                 // catBase still advances so the other categories' sort layout is stable.
-                                if (catDbId != null && (cat.id in frozen || cat.id in keepAsIs || (page1.totalItems > 0 && dbCategoryCounts[catDbId] == page1.totalItems))) {
+                                if (catDbId != null && (cat.id in frozen || cat.id in keepAsIs || (page1.totalItems > 0 && dbCategoryCounts[catDbId] == page1.totalItems &&
+                                    (split?.skipUnchangedFilms != true || allStored(page1.items, adapter.remoteIdsForCategory?.invoke(s.id, catDbId).orEmpty())))
+                                ) {
                                     skippedCatDbIds.add(catDbId)
                                     split?.skipped?.add(cat.id)
                                     catBase += (pages * maxPer).coerceAtLeast(page1.items.size)
@@ -1430,6 +1500,16 @@ internal class StalkerSyncer(
 
         /** Portal-numbered channels sort below this; channels without a number follow in the portal's order. */
         private const val UNNUMBERED_SORT_BASE = 1_000_000
+
+        /** A film category to be read before the films: at least half of its first page are shows. */
+        internal fun mostlyShows(items: List<StalkerClient.VodItem>): Boolean =
+            items.isNotEmpty() && items.count { it.isSeries } * 2 >= items.size
+
+        /** Every title of a category's first page is stored: an equal count alone hides a swap or renumbered records. */
+        internal fun allStored(items: List<StalkerClient.VodItem>, stored: Collection<String>): Boolean {
+            val known = stored.toHashSet()
+            return items.all { it.id in known }
+        }
 
         /**
          * Portal answers worth one more attempt after a backoff — "ask again in a moment", not

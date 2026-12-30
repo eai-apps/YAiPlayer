@@ -5943,7 +5943,7 @@
 1	technical	core/src/main/java/tv/own/owntv/core/sync/RefreshQueue.kt	c
 1	technical	core/src/main/java/tv/own/owntv/core/sync/RefreshQueue.kt	g
 1	json	core/src/main/java/tv/own/owntv/core/sync/RefreshQueue.kt	stalker://
-4	json	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	\0
+5	technical	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	\0
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	$label backfill cat=${row.categoryRemoteId} page=$p
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	$label backfill cat=${row.categoryRemoteId} page=$p failed (${e.message})
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	$label backfill end sourceId=${s.id} pages=$pagesFetched inserted=$inserted
@@ -5991,7 +5991,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	$what transient $reason — retrying in ${wait}ms (attempt $attempt/${PAGE_ATTEMPTS - 1})
 1	technical	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	${SyncPhase.LIVE.name} genre=$genreId page=$page
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	${e.javaClass.simpleName}: ${e.message}
-7	json	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	*
+9	technical	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	*
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	HTTP ${it.code}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	MOVIES backfill skipped sourceId=${s.id} — could not tell whether the films hold the shows
 1	json	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	MOVIES moved-show category cleanup failed sourceId=${s.id}
@@ -6027,9 +6027,10 @@
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	portal XMLTV probe failed sourceId=${s.id}: ${it.message}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	portal ceiling sourceId=${s.id} learned=${learned.ceiling} cleanRuns=${learned.cleanRuns} max=${budget.max}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	portal limit sourceId=${s.id} throttledAt=${budget.throttledAt} reachedMax=${budget.reachedMax} final=${budget.currentLimit}
-7	room-schema	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	series
+8	technical	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	series
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	series section refused: ${e.message?.take(80)}
 3	room-schema	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	series_fts
+1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	shows first: categories=${holding.size} of ${cats.size}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	streamUrl=${StalkerClient.withoutPlayToken(c.streamUrl).hashCode()} epgChannelId=${c.epgChannelId.hashCode()}
 1	technical	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	tv_guide_url
 1	technical	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	unknown
