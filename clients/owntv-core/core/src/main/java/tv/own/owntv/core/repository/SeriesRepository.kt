@@ -71,7 +71,7 @@ class SeriesRepository(
         val series = seriesDao.getSeriesById(shown.id) ?: shown
         val cachedCount = seriesDao.episodeCount(series.id)
         val hasCache = cachedCount > 0
-        val stored = if (hasCache) EpisodeLoad.Ready else EpisodeLoad.Empty
+        var stored: EpisodeLoad = if (hasCache) EpisodeLoad.Ready else EpisodeLoad.Empty
         val source = sourceDao.getById(series.sourceId) ?: return@withContext stored
 
         // M3U is not affected and deliberately doesn't take this path: its episodes come from
@@ -99,7 +99,18 @@ class SeriesRepository(
         val codedEpisodes = source.type == SourceType.STALKER && cachedCount > 0 &&
             runCatching { seriesDao.episodesBySeriesOnce(series.id).any { StalkerClient.splitEpisodeCode(it.episodeNumber) != null } }
                 .getOrDefault(false)
-        if (!oldSiblingRule && !missingSiblings && !codedEpisodes && !shouldRefreshEpisodes(cachedCount, syncedAt, System.currentTimeMillis())) return@withContext EpisodeLoad.Ready
+        // Rows the old tree walk made out of unrelated films (dozens of "seasons"): a random film played for an
+        // episode. They go at once, so a failed re-read cannot keep them.
+        val junkCache = source.type == SourceType.STALKER && cachedCount > 0 && runCatching {
+            val rows = seriesDao.episodesBySeriesOnce(series.id)
+            val junk = rows.filter { StalkerClient.parseVodEpisodeRef(it.streamUrl) != null }
+            val isJunk = junk.map { it.seasonNumber }.distinct().size > MAX_SIBLING_RECORDS
+            if (isJunk) junk.map { it.id }.chunked(CHUNK).forEach { seriesDao.deleteEpisodesByIds(it) }
+            isJunk
+        }.getOrDefault(false)
+        val cacheLeft = hasCache && !(junkCache && seriesDao.episodeCount(series.id) == 0)
+        if (!cacheLeft) stored = EpisodeLoad.Empty
+        if (!junkCache && !oldSiblingRule && !missingSiblings && !codedEpisodes && !shouldRefreshEpisodes(cachedCount, syncedAt, System.currentTimeMillis())) return@withContext EpisodeLoad.Ready
 
         val remoteId = series.remoteId
         if (remoteId.isNullOrBlank()) return@withContext stored
@@ -131,7 +142,7 @@ class SeriesRepository(
             tv.own.owntv.core.PerfJournal.add(
                 listOf("episodes failed", series.id, System.currentTimeMillis() - t0, e.javaClass.simpleName, e.message?.take(80)).joinToString(" "),
             )
-            return@withContext if (hasCache) EpisodeLoad.Ready else EpisodeLoad.Failed(episodeLoadFailure(e))
+            return@withContext if (cacheLeft) EpisodeLoad.Ready else EpisodeLoad.Failed(episodeLoadFailure(e))
         }
         var complete = true
         val withSiblings = if (source.type == SourceType.STALKER && !fetched.isNullOrEmpty()) {
@@ -311,20 +322,31 @@ class SeriesRepository(
                 tv.own.owntv.core.content.SeasonRecordTitle.base(series.name),
                 series.name.substringBefore('/').substringBefore('[').trim(),
             ).map { it.trim() }.filter { it.length >= 2 }.distinct()
-            for (query in queries) {
-                val found = ArrayList<StalkerClient.SeasonItem>()
-                var page = 1
-                while (page <= MAX_SEARCH_PAGES) {
-                    val p = stalkerAuth.withAuthRetry(creds) { session ->
-                        stalkerClient.searchSeasonRows(session.apiBase, mac, session.token, creds.userAgent, catRemote, query, page)
+            // The portal re-filed its shows under new ids (operator 30.12): the row with the very same title and an
+            // episode list is the show, when the stored id is found nowhere. Also searched outside the old category.
+            val wanted = tv.own.owntv.core.content.SeasonRecordTitle.base(series.name)
+            var renamed: StalkerClient.SeasonItem? = null
+            for (category in listOf(catRemote, "*")) {
+                for (query in queries) {
+                    val found = ArrayList<StalkerClient.SeasonItem>()
+                    var page = 1
+                    while (page <= MAX_SEARCH_PAGES) {
+                        val p = stalkerAuth.withAuthRetry(creds) { session ->
+                            stalkerClient.searchSeasonRows(session.apiBase, mac, session.token, creds.userAgent, category, query, page)
+                        }
+                        found += p.items.filter { it.id == remoteId }
+                        if (renamed == null) renamed = p.items.firstOrNull { row ->
+                            row.episodes.isNotEmpty() && row.name != null &&
+                                tv.own.owntv.core.content.SeasonRecordTitle.base(row.name).equals(wanted, ignoreCase = true)
+                        }
+                        val maxPer = p.maxPageItems.takeIf { it > 0 } ?: p.items.size
+                        val pages = if (maxPer > 0) (p.totalItems + maxPer - 1) / maxPer else 1
+                        if (found.isNotEmpty() || p.items.isEmpty() || page >= pages) break
+                        page++
                     }
-                    found += p.items.filter { it.id == remoteId }
-                    val maxPer = p.maxPageItems.takeIf { it > 0 } ?: p.items.size
-                    val pages = if (maxPer > 0) (p.totalItems + maxPer - 1) / maxPer else 1
-                    if (found.isNotEmpty() || p.items.isEmpty() || page >= pages) break
-                    page++
+                    if (found.isNotEmpty()) return found
                 }
-                if (found.isNotEmpty()) return found
+                renamed?.let { return listOf(it) }
             }
             return emptyList()
         }
@@ -333,11 +355,15 @@ class SeriesRepository(
         var filmListingFailure: Exception? = null
         // Rows that came from the film catalogue: their id is a video id, so `/media/<id>.mpg` names them.
         var fromFilms = false
+        // The portal answered `type=series` with a refusal before, and its films with rows: not asked again this
+        // session (each such question costs a new handshake in the middle of a running sync).
+        var seriesRefused = false
         val seasons = try {
-            seasonsFrom("series")
+            if (source.id in noSeriesSection) emptyList() else seasonsFrom("series")
         } catch (c: kotlinx.coroutines.CancellationException) {
             throw c
         } catch (e: Exception) {
+            seriesRefused = e is StalkerClient.StalkerAuthException
             android.util.Log.i(TAG, "stalker seasons via type=series failed remoteId=$remoteId (${e.message})")
             emptyList()
         }.ifEmpty {
@@ -360,6 +386,7 @@ class SeriesRepository(
                 emptyList()
             }
         }
+        if (seriesRefused && seasons.isNotEmpty()) noSeriesSection += source.id
         val episodes = ArrayList<EpisodeEntity>()
         val seasonNumbers = plausibleSeasonNumbers(series.name, seasons.map { it.seasonNumber })
         seasons.forEachIndexed { index, season ->
@@ -367,7 +394,7 @@ class SeriesRepository(
             val seasonNo = seasonNumbers[index]
             // The show's own catalogue row with a file address for a cmd: the episode link is asked for by
             // the show's id, not by that address. One such row may hold every season, as episode codes.
-            val ownRow = fromFilms && season.id == remoteId && "://" in cmd
+            val ownRow = fromFilms && "://" in cmd
             season.episodes.forEach { epNo ->
                 val split = StalkerClient.splitEpisodeCode(epNo)
                 episodes.add(
@@ -380,7 +407,7 @@ class SeriesRepository(
                         // value locale-neutral; Compose renders the episode number when it is blank.
                         name = "",
                         // season cmd or episode ref — resolved per-episode at play time
-                        streamUrl = if (ownRow || split != null) StalkerClient.mediaEpisodeRef(remoteId, epNo, cmd) else cmd,
+                        streamUrl = if (ownRow || split != null) StalkerClient.mediaEpisodeRef(season.id.substringBefore(':'), epNo, cmd) else cmd,
                         containerExt = null,
                         remoteId = "${season.id}:$epNo",
                     )
@@ -470,6 +497,9 @@ class SeriesRepository(
      */
     private val vodTreeSources: MutableSet<Long> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
+    /** Stalker playlists that refused `type=series` and listed the show among films. */
+    private val noSeriesSection: MutableSet<Long> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     private companion object {
         const val TAG = "SeriesRepository"
 
@@ -497,7 +527,7 @@ class SeriesRepository(
         private const val SIBLING_RECHECK_MS = 10L * 60 * 1000
 
         /** Seasons cached before this moment (2026-11-12 13:30 UTC) were folded by the older sibling rule. */
-        const val SIBLING_RULE_EPOCH_MS = 1798665000000L
+        const val SIBLING_RULE_EPOCH_MS = 1798671600000L
 
         /** Longest wait for the opened record, and then for all other season records together. */
         const val OWN_FETCH_BUDGET_MS = 60_000L

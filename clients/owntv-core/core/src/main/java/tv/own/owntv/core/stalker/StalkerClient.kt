@@ -555,6 +555,8 @@ open class StalkerClient(okHttpClient: OkHttpClient) {
         return request(url, mac, token, userAgent) { reader ->
             readScalarPage(reader) { f ->
                 val id = f["id"]?.takeIf { it.isNotBlank() } ?: return@readScalarPage null
+                // A portal that ignores `movie_id` answers with its whole catalogue: a film is not a season.
+                if (!isFlagSet(f["is_season"]) && f["video_id"] != movieId && f["season_number"].isNullOrBlank()) return@readScalarPage null
                 VodSeason(id, f["season_number"]?.trim()?.toIntOrNull(), (f["season_name"] ?: f["name"])?.takeIf { it.isNotBlank() })
             }
         }
@@ -568,6 +570,7 @@ open class StalkerClient(okHttpClient: OkHttpClient) {
         return request(url, mac, token, userAgent) { reader ->
             readScalarPage(reader) { f ->
                 val id = f["id"]?.takeIf { it.isNotBlank() } ?: return@readScalarPage null
+                if (!isFlagSet(f["is_episode"]) && f["season_id"] != seasonId && f["series_number"].isNullOrBlank()) return@readScalarPage null
                 VodEpisode(id, f["series_number"]?.trim()?.toIntOrNull(), f["series_name"]?.takeIf { it.isNotBlank() })
             }
         }
