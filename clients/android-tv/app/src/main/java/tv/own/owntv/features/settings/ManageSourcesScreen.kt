@@ -86,7 +86,7 @@ fun ManageSourcesScreen(
     val defaultPlaylistName = stringResource(R.string.setup_name_default_playlist)
     val defaultPortalName = stringResource(R.string.setup_default_portal)
     val settings: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
-    val isGuest by settings.isGuestActive.collectAsStateWithLifecycle(initialValue = false)
+    val guestFull by settings.isGuestFull.collectAsStateWithLifecycle(initialValue = false)
     var showLimitPopup by remember { mutableStateOf(false) }
 
     var showAdd by remember { mutableStateOf(startOnAdd) }
@@ -322,7 +322,7 @@ fun ManageSourcesScreen(
                 toolbar = {
                     tv.own.owntv.ui.stage.StageTool(
                         stringResource(R.string.settings_sources_add), onClick = {
-                            if (!tv.own.owntv.core.profile.GuestPolicy.canAddAnySource(isGuest, sources)) {
+                            if (!tv.own.owntv.core.profile.GuestPolicy.canAddAnySource(guestFull, sources)) {
                                 showLimitPopup = true
                             } else {
                                 showAdd = true
@@ -333,7 +333,7 @@ fun ManageSourcesScreen(
                     )
                     tv.own.owntv.ui.stage.StageTool(
                         stringResource(R.string.settings_sources_use_other_profiles), onClick = {
-                            if (!tv.own.owntv.core.profile.GuestPolicy.canAddAnySource(isGuest, sources)) {
+                            if (!tv.own.owntv.core.profile.GuestPolicy.canAddAnySource(guestFull, sources)) {
                                 showLimitPopup = true
                             } else {
                                 confirmShare = true

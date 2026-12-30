@@ -128,7 +128,7 @@ fun AddSourceForm(
     val editing = onSave != null
     val settings: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
     val sourceDao: tv.own.owntv.core.database.dao.SourceDao = org.koin.compose.koinInject()
-    val isGuest by settings.isGuestActive.collectAsStateWithLifecycle(initialValue = false)
+    val guestFull by settings.isGuestFull.collectAsStateWithLifecycle(initialValue = false)
     val activeProfileId by settings.activeProfileId.collectAsStateWithLifecycle(initialValue = -1L)
     val sources by sourceDao.observeForProfile(activeProfileId).collectAsStateWithLifecycle(initialValue = emptyList())
     var showLimitSheet by remember { mutableStateOf(false) }
@@ -419,7 +419,7 @@ fun AddSourceForm(
                 item(key = "stalker-connect-btn") {
                     StageButton(
                         onClick = {
-                            if (tv.own.owntv.core.profile.GuestPolicy.isLimitReached(isGuest, sources, tv.own.owntv.core.model.SourceType.STALKER)) {
+                            if (tv.own.owntv.core.profile.GuestPolicy.isLimitReached(guestFull, sources, tv.own.owntv.core.model.SourceType.STALKER)) {
                                 showLimitSheet = true
                                 return@StageButton
                             }
@@ -578,7 +578,7 @@ fun AddSourceForm(
                             SourceKind.M3U -> tv.own.owntv.core.model.SourceType.M3U
                             SourceKind.STALKER -> tv.own.owntv.core.model.SourceType.STALKER
                         }
-                        if (tv.own.owntv.core.profile.GuestPolicy.isLimitReached(isGuest, sources, targetType)) {
+                        if (tv.own.owntv.core.profile.GuestPolicy.isLimitReached(guestFull, sources, targetType)) {
                             showLimitSheet = true
                             return@StageButton
                         }

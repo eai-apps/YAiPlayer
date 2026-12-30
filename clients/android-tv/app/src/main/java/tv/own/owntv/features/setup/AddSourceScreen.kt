@@ -214,7 +214,7 @@ fun AddSourceScreen(
     val settings: SettingsRepository = koinInject()
     val profileDao: ProfileDao = koinInject()
     val sourceDao: tv.own.owntv.core.database.dao.SourceDao = koinInject()
-    val isGuest by settings.isGuestActive.collectAsStateWithLifecycle(initialValue = false)
+    val guestFull by settings.isGuestFull.collectAsStateWithLifecycle(initialValue = false)
     val activeProfileId by settings.activeProfileId.collectAsStateWithLifecycle(initialValue = -1L)
     val sources by sourceDao.observeForProfile(activeProfileId).collectAsStateWithLifecycle(initialValue = emptyList())
     var showLimitPopup by remember { mutableStateOf(false) }
@@ -485,7 +485,7 @@ fun AddSourceScreen(
                 SourceKind.M3U -> tv.own.owntv.core.model.SourceType.M3U
                 SourceKind.STALKER -> tv.own.owntv.core.model.SourceType.STALKER
             }
-            if (tv.own.owntv.core.profile.GuestPolicy.isLimitReached(isGuest, sources, targetType)) {
+            if (tv.own.owntv.core.profile.GuestPolicy.isLimitReached(guestFull, sources, targetType)) {
                 showLimitPopup = true
                 return@submit
             }

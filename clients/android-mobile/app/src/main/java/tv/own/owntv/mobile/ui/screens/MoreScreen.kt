@@ -106,8 +106,8 @@ fun MoreScreen(
     val hasLibrary = (activeSource?.type == tv.own.owntv.core.model.SourceType.STALKER || activeSource?.type == tv.own.owntv.core.model.SourceType.XTREAM) ||
         (activePlaylistId <= 0L && playlists.any { it.type == tv.own.owntv.core.model.SourceType.STALKER || it.type == tv.own.owntv.core.model.SourceType.XTREAM })
     val profile = profiles.orEmpty().firstOrNull { it.id == activeId }
-    val guestProfileId by profilesVm.guestProfileId.collectAsStateWithLifecycle()
-    val isGuest = profile != null && profile.id >= 0L && profile.id == guestProfileId
+    val guestProfileIds by profilesVm.guestProfileIds.collectAsStateWithLifecycle()
+    val isGuest = profile != null && profile.id >= 0L && profile.id in guestProfileIds
 
     // The log is a file, not a flow: read again whenever More comes back (an export or a clear on its page).
     val context = LocalContext.current

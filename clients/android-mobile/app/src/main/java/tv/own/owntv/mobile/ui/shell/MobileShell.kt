@@ -370,6 +370,7 @@ fun MobileShell(
     val activePlaylistId by shellViewModel.activePlaylistId.collectAsStateWithLifecycle()
     var playlistSheet by remember { mutableStateOf(false) }
     val isGuest by settings.isGuestActive.collectAsStateWithLifecycle(initialValue = false)
+    val guestFull by settings.isGuestFull.collectAsStateWithLifecycle(initialValue = false)
     var showGuestLimitSheet by remember { mutableStateOf(false) }
 
     val chrome = remember { ShellChromeState() }
@@ -494,10 +495,11 @@ fun MobileShell(
     val accountSession = accountService?.session?.collectAsStateWithLifecycle()?.value
     val guestId by profilesViewModel.guestProfileId.collectAsStateWithLifecycle()
     val hiddenIds by profilesViewModel.hiddenProfileIds.collectAsStateWithLifecycle()
-    val switchProfiles = remember(loadedProfiles, accountSession, guestId, hiddenIds, activeId) {
+    val guestIds by profilesViewModel.guestProfileIds.collectAsStateWithLifecycle()
+    val switchProfiles = remember(loadedProfiles, accountSession, guestId, guestIds, hiddenIds, activeId) {
         val account = accountService?.accountProfileIds().orEmpty()
         loadedProfiles.orEmpty().filter { p ->
-            p.id == activeId || (p.id != guestId && p.id !in hiddenIds && (activeId !in account || p.id in account))
+            p.id == activeId || ((p.id != guestId || activeId in guestIds) && p.id !in hiddenIds && (activeId !in account || p.id in account))
         }
     }
     fun switchSource(profile: tv.own.owntv.core.database.entity.ProfileEntity) {
@@ -702,7 +704,7 @@ fun MobileShell(
                         playlist = clusterPlaylist,
                         profile = activeProfile,
                         onSync = if (playlists.isNotEmpty() && !(onHome && vizoMode)) ({ resyncOpen = true }) else null,
-                        sourceMark = activeProfile?.takeIf { !isGuest && switchProfiles.size > 1 }?.let { current ->
+                        sourceMark = activeProfile?.takeIf { (!isGuest || switchProfiles.count { p -> p.id in guestIds } > 1) && switchProfiles.size > 1 }?.let { current ->
                             tv.own.owntv.core.ui.stage.PlaylistMark.of(current.name, switchProfiles.indexOfFirst { it.id == current.id }.coerceAtLeast(0))
                         },
                         onSource = { sourceSheet = true },
@@ -714,7 +716,7 @@ fun MobileShell(
                         onSearch = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } },
                         onAvatar = { navController.navigate(MobileDestination.MORE.route) { launchSingleTop = true } },
                         onSources = if (onHome) ({
-                            if (!tv.own.owntv.core.profile.GuestPolicy.canAddAnySource(isGuest, playlists)) {
+                            if (!tv.own.owntv.core.profile.GuestPolicy.canAddAnySource(guestFull, playlists)) {
                                 showGuestLimitSheet = true
                             } else {
                                 navController.navigate(setupRoute(SetupEntry.FORM)) { launchSingleTop = true }

@@ -125,6 +125,7 @@ fun ProfileGate(
     val activeProfileId by vm.activeProfileId.collectAsStateWithLifecycle()
     val hiddenProfileIds by vm.hiddenProfileIds.collectAsStateWithLifecycle()
     val guestId by vm.guestProfileId.collectAsStateWithLifecycle()
+    val guestIds by vm.guestProfileIds.collectAsStateWithLifecycle()
 
     val visibleProfiles = remember(profiles, hiddenProfileIds, guestId, accountProfileIds, emptyLocalIds) {
         profiles.filter { it.id == guestId || (it.id !in hiddenProfileIds && it.id !in accountProfileIds && it.id !in emptyLocalIds) }
@@ -263,7 +264,7 @@ fun ProfileGate(
                             ProfileTile(
                                 profile = profile,
                                 current = profile.id == activeProfileId,
-                                isGuest = profile.id == guestId,
+                                isGuest = profile.id in guestIds,
                                 onClick = {
                                     if (profile.id == guestId && !guestGroupOpen && localProfiles.isNotEmpty()) {
                                         guestGroupOpen = true

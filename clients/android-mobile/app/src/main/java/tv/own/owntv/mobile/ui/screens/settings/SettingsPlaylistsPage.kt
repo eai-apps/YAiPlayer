@@ -85,7 +85,7 @@ fun SettingsPlaylistsPage(
     val test by vm.sourceTest.collectAsStateWithLifecycle()
     val playlistRefresh = vm.settings.playlistAutoRefresh.pref(emptyMap())
     val nav = LocalSettingsNav.current
-    val isGuest by vm.settings.isGuestActive.collectAsStateWithLifecycle(initialValue = false)
+    val guestFull by vm.settings.isGuestFull.collectAsStateWithLifecycle(initialValue = false)
     var showLimitSheet by remember { mutableStateOf(false) }
 
     var menuSource by remember { mutableStateOf<SourceEntity?>(null) }
@@ -104,14 +104,14 @@ fun SettingsPlaylistsPage(
         item(key = "add") {
             androidx.compose.foundation.layout.Row(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StageButton(onClick = {
-                    if (!tv.own.owntv.core.profile.GuestPolicy.canAddAnySource(isGuest, sources)) {
+                    if (!tv.own.owntv.core.profile.GuestPolicy.canAddAnySource(guestFull, sources)) {
                         showLimitSheet = true
                     } else {
                         nav(SettingsLeaf.ADD_SOURCE.route)
                     }
                 }, text = stringResource(R.string.settings_sources_add), icon = MobileIcons.Add, small = true)
                 StageButton(onClick = {
-                    if (!tv.own.owntv.core.profile.GuestPolicy.canAddAnySource(isGuest, sources)) {
+                    if (!tv.own.owntv.core.profile.GuestPolicy.canAddAnySource(guestFull, sources)) {
                         showLimitSheet = true
                     } else {
                         confirmShare = true

@@ -13,6 +13,7 @@ import tv.own.owntv.core.database.dao.SourceDao
 import tv.own.owntv.core.database.entity.ProfileSourceCrossRef
 import tv.own.owntv.core.database.entity.SourceEntity
 import tv.own.owntv.core.epg.BuiltinGuideMatcher
+import tv.own.owntv.core.profile.GuestSlots
 import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.settings.SettingsRepository
 
@@ -32,7 +33,20 @@ object ProfilePlaylists {
             val own = dao.observeForProfile(profileId).first()
             if (own.isNotEmpty() && own.none { it.id == settings.defaultSourceId.first() }) settings.setDefaultSource(own.first().id)
         }
-        dao.allSourceIds().forEach { dao.link(ProfileSourceCrossRef(profileId = profileId, sourceId = it)) }
+        val koin = GlobalContext.getOrNull()
+        val settings = koin?.getOrNull<SettingsRepository>()
+        if (settings != null && profileId in settings.guestProfileIds.first()) {
+            // A guest holds one source (п.445): each of the others goes to a guest of its own.
+            val profiles = koin!!.get<tv.own.owntv.core.database.dao.ProfileDao>()
+            val held = GuestSlots.ids(profiles, settings).flatMap { dao.sourceIdsForProfile(it) }.toSet()
+            for (id in dao.allSourceIds().filter { it !in held }) {
+                val target = GuestSlots.targetFor(profiles, dao, settings, profileId)
+                if (target == profileId && dao.sourceIdsForProfile(profileId).isNotEmpty()) break
+                dao.link(ProfileSourceCrossRef(profileId = target, sourceId = id))
+            }
+        } else {
+            dao.allSourceIds().forEach { dao.link(ProfileSourceCrossRef(profileId = profileId, sourceId = it)) }
+        }
         changed()
     }
 

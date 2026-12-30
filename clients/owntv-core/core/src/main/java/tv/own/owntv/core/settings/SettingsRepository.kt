@@ -341,6 +341,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         val FOCUS_HIGHLIGHT_WIDTH = intPreferencesKey("focus_highlight_width")
         val ACTIVE_PROFILE = longPreferencesKey("active_profile_id")
         val GUEST_PROFILE = longPreferencesKey("guest_profile_id")
+        val GUEST_EXTRA_PROFILES = stringSetPreferencesKey("guest_extra_profile_ids")
         val GUEST_HOOK_DISMISSED_AT = longPreferencesKey("guest_hook_dismissed_at")
         val HIDDEN_PROFILE_IDS = stringSetPreferencesKey("hidden_profile_ids")
         val PORTAL_BUILTIN_EPG_SOURCES = stringSetPreferencesKey("portal_builtin_epg_sources")
@@ -3377,6 +3378,21 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         context.dataStore.edit { it[Keys.GUEST_PROFILE] = id }
     }
 
+    /** Every guest profile of this device: the first one, then those made for further sources (п.445). */
+    val guestProfileIds: Flow<List<Long>> = prefsFlow { prefs ->
+        val first = prefs[Keys.GUEST_PROFILE] ?: -1L
+        if (first < 0L) emptyList()
+        else listOf(first) + prefs[Keys.GUEST_EXTRA_PROFILES].orEmpty().mapNotNull { it.toLongOrNull() }.filter { it != first }.sorted()
+    }
+
+    suspend fun addGuestProfileId(id: Long) {
+        context.dataStore.edit { it[Keys.GUEST_EXTRA_PROFILES] = it[Keys.GUEST_EXTRA_PROFILES].orEmpty() + id.toString() }
+    }
+
+    suspend fun removeGuestProfileId(id: Long) {
+        context.dataStore.edit { it[Keys.GUEST_EXTRA_PROFILES] = it[Keys.GUEST_EXTRA_PROFILES].orEmpty() - id.toString() }
+    }
+
     /** Last time the guest hook card on Home was dismissed; 0 = never dismissed. */
     val guestHookDismissedAt: Flow<Long> = prefsFlow { it[Keys.GUEST_HOOK_DISMISSED_AT] ?: 0L }
 
@@ -3438,8 +3454,13 @@ class SettingsRepository(private val context: Context, private val localeStore: 
     }
 
     /** Whether the active profile is the local guest profile. */
-    val isGuestActive: Flow<Boolean> = kotlinx.coroutines.flow.combine(activeProfileId, guestProfileId) { active, guest ->
-        active >= 0L && active == guest
+    val isGuestActive: Flow<Boolean> = kotlinx.coroutines.flow.combine(activeProfileId, guestProfileIds) { active, guests ->
+        active >= 0L && active in guests
+    }
+
+    /** A guest is in use and no further guest can be made. */
+    val isGuestFull: Flow<Boolean> = kotlinx.coroutines.flow.combine(activeProfileId, guestProfileIds) { active, guests ->
+        active in guests && guests.size >= tv.own.owntv.core.profile.GuestPolicy.MAX_GUESTS
     }
 
     // --- Global proxy (Approach 1 — one app-wide HTTP proxy) ---
@@ -3659,7 +3680,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         Keys.LIVE_ENGINE, Keys.VOD_ENGINE, Keys.VOD_PREFER_EXO, Keys.HW_DECODING, Keys.SOFTWARE_DECODE_ABOVE_1080P, Keys.AUTO_FRAME_RATE, Keys.AUTO_FRAME_RATE_LIVE,
         Keys.AFR_PAUSE_SECS, Keys.AFR_MATCH_RESOLUTION,
         Keys.PREFER_SDR, Keys.SURROUND_MODE, Keys.SURROUND_SOUND, Keys.AUDIO_PASSTHROUGH,
-        Keys.TUNNELED_PLAYBACK, Keys.GUEST_PROFILE,
+        Keys.TUNNELED_PLAYBACK, Keys.GUEST_PROFILE, Keys.GUEST_EXTRA_PROFILES,
     ).map { it.name }.toSet()
 
     /** Whether a backup's settings block holds any of the [deviceSpecificSettings]. */

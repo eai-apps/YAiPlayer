@@ -67,6 +67,7 @@ class WebRemote private constructor(private val context: Context) : WebRemoteApi
     private val settings: SettingsRepository by inject()
     private val profileDao: ProfileDao by inject()
     private val sources: SourceRepository by inject()
+    private val sourceDao: tv.own.owntv.core.database.dao.SourceDao by inject()
     private val channelDao: ChannelDao by inject()
     private val categoryDao: CategoryDao by inject()
     private val orderDao: ContentOrderDao by inject()
@@ -114,30 +115,46 @@ class WebRemote private constructor(private val context: Context) : WebRemoteApi
     }
 
     override suspend fun playlist(payload: CompanionPayload): Boolean {
-        val profile = profile()
         fun host(u: String) = runCatching { URI(u.trim()).host }.getOrNull()
         val added = when (payload.type) {
             SourceType.STALKER -> {
                 val mac = payload.mac.uppercase().replace('-', ':')
                 if (!MAC.matches(mac) || host(payload.portalUrl) == null) return false
-                sources.addStalkerSource(profile, payload.name.ifBlank { host(payload.portalUrl)!! }, payload.portalUrl, mac)
+                sources.addStalkerSource(profileForNewSource() ?: return false, payload.name.ifBlank { host(payload.portalUrl)!! }, payload.portalUrl, mac)
             }
             SourceType.XTREAM -> {
                 if (host(payload.server) == null) return false
-                sources.addXtreamSource(profile, payload.name.ifBlank { host(payload.server)!! }, payload.server, payload.user, payload.pass)
+                sources.addXtreamSource(profileForNewSource() ?: return false, payload.name.ifBlank { host(payload.server)!! }, payload.server, payload.user, payload.pass)
             }
             else -> {
                 // A file sent from the phone is on this device by now and arrives as its path.
                 if (!payload.server.startsWith("/") && host(payload.server) == null) return false
-                sources.addM3uSource(profile, payload.name.ifBlank { host(payload.server) ?: "M3U" }, payload.server)
+                sources.addM3uSource(profileForNewSource() ?: return false, payload.name.ifBlank { host(payload.server) ?: "M3U" }, payload.server)
             }
         }
         catalogSync.enqueueSync(added.id, reason = "web_remote")
+        // A guest made for this playlist is what is shown now.
+        newGuest?.let { (from, to) ->
+            newGuest = null
+            tv.own.owntv.core.profile.GuestSlots.handOver(from, to)
+            settings.setActiveProfile(to)
+        }
         return true
     }
 
     // ---------- pieces ----------
     private suspend fun profile(): Long = profileDao.resolveExistingProfileId(settings.activeProfileId.first()) ?: error("no profile")
+
+    /** Where a new source goes: a guest that has one already gets a further guest (п.445). */
+    private suspend fun profileForNewSource(): Long? {
+        val current = profile()
+        if (current in settings.guestProfileIds.first() && settings.isGuestFull.first() &&
+            sourceDao.sourceIdsForProfile(current).isNotEmpty()) return null
+        val target = tv.own.owntv.core.profile.GuestSlots.targetFor(profileDao, sourceDao, settings, current)
+        newGuest = if (target != current) current to target else null
+        return target
+    }
+    private var newGuest: Pair<Long, Long>? = null
     private suspend fun mySources(): List<SourceEntity> = sources.observeSources(profile()).first()
     private suspend fun source(id: Long) = mySources().firstOrNull { it.id == id }
 

@@ -43,37 +43,9 @@ class GuestPolicyTest {
     }
 
     @Test
-    fun `guest with 1 M3U cannot add another playlist but can add stalker`() {
+    fun `a full guest keeps its one source`() {
         val sources = listOf(fakeSource(1, SourceType.M3U))
         assertFalse(GuestPolicy.canAddSource(isGuest = true, currentSources = sources, type = SourceType.M3U))
-        assertFalse(GuestPolicy.canAddSource(isGuest = true, currentSources = sources, type = SourceType.XTREAM))
-        assertTrue(GuestPolicy.canAddSource(isGuest = true, currentSources = sources, type = SourceType.STALKER))
-        assertTrue(GuestPolicy.canAddAnySource(isGuest = true, currentSources = sources))
-    }
-
-    @Test
-    fun `guest with 1 Xtream cannot add another playlist but can add stalker`() {
-        val sources = listOf(fakeSource(1, SourceType.XTREAM))
-        assertFalse(GuestPolicy.canAddSource(isGuest = true, currentSources = sources, type = SourceType.M3U))
-        assertFalse(GuestPolicy.canAddSource(isGuest = true, currentSources = sources, type = SourceType.XTREAM))
-        assertTrue(GuestPolicy.canAddSource(isGuest = true, currentSources = sources, type = SourceType.STALKER))
-        assertTrue(GuestPolicy.canAddAnySource(isGuest = true, currentSources = sources))
-    }
-
-    @Test
-    fun `guest with 1 Stalker cannot add another Stalker but can add playlist`() {
-        val sources = listOf(fakeSource(1, SourceType.STALKER))
-        assertTrue(GuestPolicy.canAddSource(isGuest = true, currentSources = sources, type = SourceType.M3U))
-        assertTrue(GuestPolicy.canAddSource(isGuest = true, currentSources = sources, type = SourceType.XTREAM))
-        assertFalse(GuestPolicy.canAddSource(isGuest = true, currentSources = sources, type = SourceType.STALKER))
-        assertTrue(GuestPolicy.canAddAnySource(isGuest = true, currentSources = sources))
-    }
-
-    @Test
-    fun `guest with 1 playlist and 1 Stalker cannot add any source`() {
-        val sources = listOf(fakeSource(1, SourceType.M3U), fakeSource(2, SourceType.STALKER))
-        assertFalse(GuestPolicy.canAddSource(isGuest = true, currentSources = sources, type = SourceType.M3U))
-        assertFalse(GuestPolicy.canAddSource(isGuest = true, currentSources = sources, type = SourceType.XTREAM))
         assertFalse(GuestPolicy.canAddSource(isGuest = true, currentSources = sources, type = SourceType.STALKER))
         assertFalse(GuestPolicy.canAddAnySource(isGuest = true, currentSources = sources))
     }

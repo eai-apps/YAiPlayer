@@ -22,6 +22,7 @@ import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.network.ConnectivityObserver
 import tv.own.owntv.core.parser.XtreamClient
 import tv.own.owntv.core.parser.XtreamM3uLink
+import tv.own.owntv.core.profile.GuestSlots
 import tv.own.owntv.core.repository.SourceRepository
 import tv.own.owntv.core.settings.PlaylistRefresh
 import tv.own.owntv.core.settings.SettingsRepository
@@ -112,6 +113,7 @@ class SourceImporter(
 
     private var createdProfileId = -1L
     private var createdProfileName = ""
+    private var newGuestId = -1L
 
     /** Creates the profile (not active yet); the rest of onboarding attaches content to it. */
     suspend fun createProfile(name: String, avatarId: Int, isKids: Boolean, pin: String?): Long {
@@ -336,7 +338,10 @@ class SourceImporter(
                 _state.value = ImportState.Failed(SetupFailure.Sync(classifySyncFailure(null, online = false)))
                 return
             }
-            val profileId = createdProfileId.takeIf { it > 0 } ?: ensureFallbackProfile()
+            val askedFor = createdProfileId.takeIf { it > 0 } ?: ensureFallbackProfile()
+            // A guest that has its source already: the new one gets a guest of its own (п.445).
+            val profileId = GuestSlots.targetFor(profileDao, sourceDao, settings, askedFor)
+            newGuestId = if (profileId != askedFor) profileId else -1L
             source = addSource(profileId)
             val freshSync = source.lastSyncAt == null
             val remainder = if (enqueueRemainder) {
@@ -350,6 +355,14 @@ class SourceImporter(
                     // Just the playlist content — EPG is added separately (Settings → EPG sources).
                     val counts = importFinalizer.finalize(source, deferIndexes = freshSync)
                     if (makeDefault) settings.setDefaultSource(source.id)
+                    // What was just added is what is shown.
+                    if (profileId != askedFor) {
+                        if (createdProfileId == askedFor) createdProfileId = profileId
+                        if (settings.activeProfileId.first() == askedFor) {
+                            GuestSlots.handOver(askedFor, profileId)
+                            settings.setActiveProfile(profileId)
+                        }
+                    }
                     val syncedSource = sourceDao.getById(source.id) ?: source
                     if (enqueueRemainder) enqueueRemainderSync(source, contentTypes, enabledScope)
                     if (freshSync && !remainder.hasAny) catalogSyncScheduler.enqueueContentIndexBuild(reason = "fresh_add")
@@ -412,7 +425,11 @@ class SourceImporter(
         _progress.value = null
         try {
             val pid = createdProfileId.takeIf { it > 0 } ?: ensureFallbackProfile()
-            sourceIds.forEach { sourceDao.link(ProfileSourceCrossRef(profileId = pid, sourceId = it)) }
+            // In a guest each source goes to a guest of its own (п.445).
+            for (sourceId in sourceIds) {
+                val target = GuestSlots.targetFor(profileDao, sourceDao, settings, pid)
+                sourceDao.link(ProfileSourceCrossRef(profileId = target, sourceId = sourceId))
+            }
             val sources = sourceDao.getAllOnce().filter { it.id in sourceIds }
             var total = SyncCounts(0, 0, 0, 0)
             var failure: String? = null
@@ -572,7 +589,10 @@ class SourceImporter(
     }
 
     private suspend fun cleanupFailedAdd(source: SourceEntity?) {
-        if (source == null) return
+        if (source == null) {
+            dropNewGuest()
+            return
+        }
         withContext(NonCancellable) {
             catalogSyncScheduler.cancelSync(source.id)
             if (backgroundHandoff) {
@@ -585,7 +605,15 @@ class SourceImporter(
                 runCatching { sourceRepository.deleteSource(source) }
                 runCatching { settings.setPlaylistAutoRefresh(source.id, PlaylistRefresh.OFF) }
             }
+            dropNewGuest()
         }
+    }
+
+    /** The guest made for an add that failed, if it is left without a source. */
+    private suspend fun dropNewGuest() {
+        val id = newGuestId.takeIf { it > 0 } ?: return
+        newGuestId = -1L
+        withContext(NonCancellable) { runCatching { GuestSlots.dropIfEmpty(profileDao, sourceDao, settings, id) } }
     }
 
     internal companion object {

@@ -462,7 +462,7 @@ open class MainActivity : ComponentActivity() {
                     app.yai.shells.vizo.ShellModeHost(
                         television = true,
                         profileId = activeProfileId,
-                        guest = activeProfileId != null && activeProfileId == quickStartSettings.guestProfileId.collectAsStateWithLifecycle(-1L).value,
+                        guest = quickStartSettings.isGuestActive.collectAsStateWithLifecycle(false).value,
                         previewSound = quickStartSettings.livePreviewAudio.collectAsStateWithLifecycle(true).value,
                         onPreviewSound = { on -> lifecycleScope.launch { quickStartSettings.setLivePreviewAudio(on) } },
                         // Owner 25.12 (п.318): the radio comes with an account; without signing in there is none.

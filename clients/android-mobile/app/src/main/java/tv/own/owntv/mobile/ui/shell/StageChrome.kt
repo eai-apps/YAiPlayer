@@ -603,8 +603,8 @@ data class ClusterPlaylist(val label: String, val mark: PlaylistMark?, val switc
 @Composable
 internal fun ShellAvatar(profile: ProfileEntity?, onClick: (() -> Unit)?, diameter: androidx.compose.ui.unit.Dp = 32.dp) {
     val settings: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
-    val guestId by settings.guestProfileId.collectAsStateWithLifecycle(initialValue = -1L)
-    val isGuest = profile != null && profile.id >= 0L && profile.id == guestId
+    val guestIds by settings.guestProfileIds.collectAsStateWithLifecycle(initialValue = emptyList())
+    val isGuest = profile != null && profile.id >= 0L && profile.id in guestIds
     val amber = Color(0xFFF59E0B)
     val interaction = remember { MutableInteractionSource() }
     val more = stringResource(R.string.common_nav_more)

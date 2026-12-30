@@ -60,6 +60,8 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
     val hiddenProfileIds by vm.hiddenProfileIds.collectAsStateWithLifecycle()
 
     val guestId by vm.guestProfileId.collectAsStateWithLifecycle()
+
+    val guestIds by vm.guestProfileIds.collectAsStateWithLifecycle()
     val guestName = stringResource(R.string.profiles_guest_name)
 
     // Main account (owner 13.11): its profiles live inside the account tile, next to Guest and Radio.
@@ -252,7 +254,7 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                     val requester = profileFocus.getOrPut(p.id) { FocusRequester() }
                     ProfileTile(
                         profile = p,
-                        isGuest = p.id == guestId,
+                        isGuest = p.id in guestIds,
                         modifier = Modifier.focusRequester(requester),
                         onClick = { choose(p) },
                     )

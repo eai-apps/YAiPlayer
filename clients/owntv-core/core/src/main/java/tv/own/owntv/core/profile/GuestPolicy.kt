@@ -2,16 +2,19 @@ package tv.own.owntv.core.profile
 
 import tv.own.owntv.core.database.entity.SourceEntity
 import tv.own.owntv.core.model.SourceType
+import tv.own.owntv.core.settings.SettingsRepository
 
 /**
- * Enforces guest profile limitations:
- * - A guest may have at most 1 playlist (M3U or Xtream) and at most 1 Stalker portal.
+ * Guest limits (owner 30.12, п.445):
+ * - one source to a guest; a further one gets a guest of its own, up to [MAX_GUESTS] ([GuestSlots]).
  * - Regular (registered / non-guest) profiles have no limits.
  * - Hook card on Home is shown once per week to guest users.
+ *
+ * `isGuest` of the functions that limit adding means "a guest with every guest slot taken"
+ * ([SettingsRepository.isGuestFull]).
  */
 object GuestPolicy {
-    const val MAX_PLAYLISTS = 1
-    const val MAX_STALKER_PORTALS = 1
+    const val MAX_GUESTS = 4
 
     /** 7 days in milliseconds */
     const val HOOK_DISMISS_DURATION_MS = 7L * 24 * 60 * 60 * 1000L
@@ -22,32 +25,16 @@ object GuestPolicy {
     fun isStalker(type: SourceType): Boolean =
         type == SourceType.STALKER
 
-    fun playlistCount(sources: Collection<SourceEntity>): Int =
-        sources.count { isPlaylist(it.type) }
-
-    fun stalkerCount(sources: Collection<SourceEntity>): Int =
-        sources.count { isStalker(it.type) }
-
     /**
-     * Whether a new source of [type] can be added.
-     * Regular profiles ([isGuest] == false) are unlimited.
+     * Whether a new source can be added: always, except in a guest that has its source already while
+     * no further guest can be made ([isGuest] true).
      */
-    fun canAddSource(isGuest: Boolean, currentSources: Collection<SourceEntity>, type: SourceType): Boolean {
-        if (!isGuest) return true
-        return when {
-            isPlaylist(type) -> playlistCount(currentSources) < MAX_PLAYLISTS
-            isStalker(type) -> stalkerCount(currentSources) < MAX_STALKER_PORTALS
-            else -> true
-        }
-    }
+    fun canAddSource(isGuest: Boolean, currentSources: Collection<SourceEntity>, type: SourceType): Boolean =
+        !isGuest || currentSources.isEmpty()
 
-    /**
-     * Whether any new source (playlist or stalker) can be added under guest limits.
-     */
-    fun canAddAnySource(isGuest: Boolean, currentSources: Collection<SourceEntity>): Boolean {
-        if (!isGuest) return true
-        return playlistCount(currentSources) < MAX_PLAYLISTS || stalkerCount(currentSources) < MAX_STALKER_PORTALS
-    }
+    /** Whether any new source (playlist or stalker) can be added under guest limits. */
+    fun canAddAnySource(isGuest: Boolean, currentSources: Collection<SourceEntity>): Boolean =
+        !isGuest || currentSources.isEmpty()
 
     /**
      * Whether the limit for [type] has been reached.

@@ -79,7 +79,9 @@ class ProfileGateSessionViewModel : ViewModel() {
         // null means the asynchronous active-id stream has not emitted yet. Do not turn a
         // configuration recreation's transient null into a needless PIN prompt.
         if (activeProfileId != null && authenticatedProfileId != null && authenticatedProfileId != activeProfileId) {
-            authenticatedProfileId = null
+            val from = authenticatedProfileId ?: return
+            // From a guest to the guest just made for a new playlist (п.445) nothing is asked again.
+            authenticatedProfileId = activeProfileId.takeIf { tv.own.owntv.core.profile.GuestSlots.takeHandOver(from, it) }
         }
     }
 
