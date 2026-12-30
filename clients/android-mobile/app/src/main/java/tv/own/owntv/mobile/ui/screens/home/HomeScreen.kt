@@ -401,7 +401,7 @@ fun HomeScreen(
                         guide = state.favoriteGuide,
                         mode = vm.modeOf(row, state),
                         onToggleMode = { vm.toggleLiveMode(row) },
-                        onOpenChannel = { id -> onOpenFavorite(id, favoriteChannels) },
+                        onOpenChannel = { id -> onOpenFavorite(id, state.favoriteLive) },
                         onMenu = { menuFor = it },
                     )
                     HomeRow.FAVORITE_MOVIES -> PosterRow(
