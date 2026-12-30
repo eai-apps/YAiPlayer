@@ -10,6 +10,8 @@
   `type=vod&action=create_link&cmd=/media/<id записи>.mpg&series=<код серии>`.
   На `cmd=<адрес файла>` портал отвечает `nothing_to_play`.
 - `movie_id=` портал игнорирует (отдаёт весь каталог).
+- Названия: «Гарри Поттер [02 из 08] [ua] [ru]». Показывать без `[NN из NN]`, `[ua]`/`[ru]`, `[Sxx]` и с годом: «Гарри Поттер (2026)».
+  Убирать только при показе; `[4K]`, `[EN]` оставлять (`SeasonRecordTitle.label`).
 
 Образец: приложение — `StalkerClient.kt` (`splitEpisodeCode`, `mediaEpisodeRef`), `StreamUrlResolver.resolveMediaEpisode`;
 веб-плеер — `yai-cloud/player/js/stalker.js`.

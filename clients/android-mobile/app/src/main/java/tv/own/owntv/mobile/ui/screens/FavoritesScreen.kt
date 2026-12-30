@@ -77,9 +77,9 @@ fun FavoritesScreen(
     val showLive = (filter == FavFilter.ALL || filter == FavFilter.LIVE) && lists.live.isNotEmpty()
     val vod = when (filter) {
         FavFilter.ALL -> lists.movies.map { VodFav(MediaType.MOVIE, it.id, it.name, it.posterUrl, it.rating) } +
-            lists.series.map { VodFav(MediaType.SERIES, it.id, it.name, it.posterUrl, it.rating) }
+            lists.series.map { VodFav(MediaType.SERIES, it.id, tv.own.owntv.core.content.SeasonRecordTitle.label(it.name), it.posterUrl, it.rating) }
         FavFilter.MOVIES -> lists.movies.map { VodFav(MediaType.MOVIE, it.id, it.name, it.posterUrl, it.rating) }
-        FavFilter.SERIES -> lists.series.map { VodFav(MediaType.SERIES, it.id, it.name, it.posterUrl, it.rating) }
+        FavFilter.SERIES -> lists.series.map { VodFav(MediaType.SERIES, it.id, tv.own.owntv.core.content.SeasonRecordTitle.label(it.name), it.posterUrl, it.rating) }
         FavFilter.LIVE -> emptyList()
     }
 

@@ -440,7 +440,7 @@ fun SearchScreen(
                             modifier = rowModifier,
                         )
                         is Entry.Series -> SearchRow(
-                            title = e.series.name,
+                            title = tv.own.owntv.core.content.SeasonRecordTitle.label(e.series.name),
                             line = vodRowLine(e.series.year, e.series.rating, e.series.categoryId?.let { categoryNames[it] }),
                             tags = emptyList(), mark = marks[e.series.sourceId],
                             onClick = { goTo(e) },

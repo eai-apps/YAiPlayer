@@ -292,7 +292,7 @@ fun VodMenu(
         }
         ContentMenuSheet(
             menu = if (movie) ContentMenu.MOVIE else ContentMenu.SERIES,
-            title = item.name,
+            title = if (movie) item.name else tv.own.owntv.core.content.SeasonRecordTitle.label(item.name),
             actions = actions,
             onDismiss = { sheetOpen = false },
             groupLabels = mapOf(
@@ -316,7 +316,7 @@ fun VodMenu(
 
     when (dialog) {
         VodDialog.MOVE -> ReorderSheet(
-            title = item.name,
+            title = if (movie) item.name else tv.own.owntv.core.content.SeasonRecordTitle.label(item.name),
             openAt = item.id,
             load = { vm.moveList(selected) },
             onSave = { ids, moved -> vm.contextKeyOf(selected)?.let { vm.commitMove(it, ids, moved) } },

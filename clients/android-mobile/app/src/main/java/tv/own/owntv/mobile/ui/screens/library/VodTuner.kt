@@ -174,7 +174,7 @@ class VodTuner(
                 _playing.value = VodPlayback(
                     MediaType.EPISODE,
                     episode.id,
-                    q.show.name,
+                    tv.own.owntv.core.content.SeasonRecordTitle.label(q.show.name),
                     episodeLabel(episode),
                     q.show.posterUrl,
                     q.show.id,
@@ -283,7 +283,7 @@ class VodTuner(
         val pid = currentProfileId() ?: return false
         if (!allows(pid, show.categoryId)) return false
         val source = withContext(Dispatchers.IO) { sourceDao.getById(show.sourceId) }
-        val title = show.name
+        val title = tv.own.owntv.core.content.SeasonRecordTitle.label(show.name)
         val subtitle = episodeLabel(episode)
 
         if (settings.externalPlayerSeries.first() && episode.drmConfig == null) {
@@ -495,7 +495,7 @@ class VodTuner(
         val pid = currentProfileId() ?: return false
         if (!allows(pid, show.categoryId)) return false
         val source = withContext(Dispatchers.IO) { sourceDao.getById(show.sourceId) }
-        return handOver(show.name, source, episode.streamUrl, episode.httpHeaders, pid, MediaType.EPISODE, episode.id, savedPositionMs(pid, MediaType.EPISODE, episode.id), episode)
+        return handOver(tv.own.owntv.core.content.SeasonRecordTitle.label(show.name), source, episode.streamUrl, episode.httpHeaders, pid, MediaType.EPISODE, episode.id, savedPositionMs(pid, MediaType.EPISODE, episode.id), episode)
     }
 
     private suspend fun savedPositionMs(profileId: Long, mediaType: MediaType, itemId: Long): Long =

@@ -1013,13 +1013,15 @@
 1	empty	core/src/main/java/tv/own/owntv/core/content/SearchReader.kt	\0
 1	sql	core/src/main/java/tv/own/owntv/core/content/SearchReader.kt	$it*
 1	technical	core/src/main/java/tv/own/owntv/core/content/SearchReader.kt	[^\\p{L}\\p{Nd}]+
-2	regex	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	\0
+4	regex	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	\0
+1	technical	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	$shown ($year)
 1	technical	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	(
 1	technical	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	-
 1	technical	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	.
 2	technical	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	:
 1	regex	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	\\[S(\\d{1,3})(?:E\\d{1,4})?]
 1	regex	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	\\s*\\[[^\\]]*]\\s*
+1	regex	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	\\s*\\[\\s*(?:\\d{1,4}(?:\\s*-\\s*\\d{1,4})?\\s*(?:из|із|з|of)\\s*\\d{1,4}|[a-z]{2})\\s*]\\s*
 2	technical	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	–
 2	technical	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	—
 1	empty	core/src/main/java/tv/own/owntv/core/customize/BulkRenameSession.kt	\0

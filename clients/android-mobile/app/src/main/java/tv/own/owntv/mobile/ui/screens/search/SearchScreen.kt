@@ -267,7 +267,7 @@ private fun LazyListScope.results(
     if (shown.series.isNotEmpty()) {
         if (headings) item(key = "h-series") { GroupHeading(R.string.common_nav_series, shown.series.size, first = shown.channels.isEmpty() && shown.programmes.isEmpty() && shown.movies.isEmpty()) }
         items(shown.series, key = { "s" + it.id }) { s ->
-            VodResult(s.posterUrl, s.name, s.year ?: s.parsedYear, s.rating, s.categoryId?.let { categories[it] }, marks[s.sourceId]) { onSeries(s.id) }
+            VodResult(s.posterUrl, tv.own.owntv.core.content.SeasonRecordTitle.label(s.name), s.year ?: s.parsedYear, s.rating, s.categoryId?.let { categories[it] }, marks[s.sourceId]) { onSeries(s.id) }
         }
     }
 }

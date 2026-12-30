@@ -692,7 +692,7 @@ private fun SeriesGrid(
                                 items(count = series.itemCount, key = series.steadyKey { it.id }, contentType = series.itemContentType { "series" }) { index ->
                                     val show = series.at(index) ?: return@items
                                     StagePoster(
-                                        title = show.name,
+                                        title = tv.own.owntv.core.content.SeasonRecordTitle.labelWithYear(show.name, show.year ?: show.parsedYear),
                                         rating = show.rating?.takeIf { it > 0 }?.let(::vodRating),
                                         width = 196.mpx, height = 294.mpx,
                                         titleMaxLines = 4,
@@ -806,7 +806,7 @@ private fun SeriesGrid(
                         ) {
                             items(count = series.itemCount, key = series.steadyKey { it.id }, contentType = series.itemContentType { "series" }) { index ->
                                 val show = series.at(index) ?: return@items
-                                val displayTitle = show.canonicalTitle.ifBlank { show.name }
+                                val displayTitle = tv.own.owntv.core.content.SeasonRecordTitle.label(show.canonicalTitle.ifBlank { show.name })
                                 VodListRow(
                                     title = displayTitle,
                                     originalTitle = show.originalTitle?.takeIf { it.trim() != displayTitle.trim() },
@@ -859,7 +859,7 @@ private fun SeriesGrid(
                             items(count = series.itemCount, key = series.steadyKey { it.id }, contentType = series.itemContentType { "series" }) { index ->
                                 val show = series.at(index) ?: return@items
                                 StagePoster(
-                                    title = show.name,
+                                    title = tv.own.owntv.core.content.SeasonRecordTitle.labelWithYear(show.name, show.year ?: show.parsedYear),
                                     rating = show.rating?.takeIf { it > 0 }?.let(::vodRating),
                                     width = posterW, height = posterW * 1.5f,
                                     compact = true,
@@ -986,7 +986,7 @@ private fun SeriesGrid(
             }
         }
         VodOptionsMenu(
-            title = s.name,
+            title = tv.own.owntv.core.content.SeasonRecordTitle.label(s.name),
             subtitle = listOfNotNull(
                 s.year?.toString(),
                 s.categoryId?.let { id -> categoryEntries.firstOrNull { it.item.key == LiveKey.Folder(id) }?.label },
@@ -1190,7 +1190,7 @@ private fun buildSeriesDetails(
     val rating = if (tmdbWins) meta?.rating?.takeIf { it > 0 } ?: s.rating?.takeIf { it > 0 }
         else s.rating?.takeIf { it > 0 } ?: meta?.rating?.takeIf { it > 0 }
     val metaLine = listOfNotNull(year?.let { localizedInteger(it, grouping = false) }, rating?.let { stringResource(R.string.content_rating, it) }).joinToString(stringResource(R.string.content_metadata_separator))
-    val displayTitle = if (tmdbWins && !meta?.title.isNullOrBlank()) meta.title else s.canonicalTitle.ifBlank { s.name }
+    val displayTitle = if (tmdbWins && !meta?.title.isNullOrBlank()) meta.title else tv.own.owntv.core.content.SeasonRecordTitle.label(s.canonicalTitle.ifBlank { s.name })
     return tv.own.owntv.features.shell.components.MediaDetailsUi(
         title = displayTitle,
         originalTitle = s.originalTitle?.takeIf { it.trim() != displayTitle.trim() },
@@ -1456,7 +1456,7 @@ private fun EpisodeView(
         // The operator's layout (owner 18.11): cover, title, original title, «year ● genres ● N seasons», country,
         // director, cast and the full description on the right — one panel.
         val seasonYears by androidx.compose.runtime.produceState(emptyMap<Int, Int>(), series.id) { value = vm.seasonYears(series) }
-        val pageTitle = if (tv.own.owntv.core.content.SeasonRecordTitle.isSeasonRecord(series.name)) tv.own.owntv.core.content.SeasonRecordTitle.base(series.name) else series.name
+        val pageTitle = tv.own.owntv.core.content.SeasonRecordTitle.label(series.name)
         tv.own.owntv.features.shell.components.VodInfoPanel(
             title = pageTitle,
             originalTitle = series.originalTitle,
@@ -1774,7 +1774,7 @@ private fun EpisodeView(
         val title = epName(ep, seasonMeta[ep.id])
         VodOptionsMenu(
             title = stringResource(R.string.content_episode_numbered, localizedInteger(ep.episodeNumber, grouping = false), title),
-            subtitle = series.name + " · " + if (ep.seasonNumber == 0) stringResource(R.string.content_season_specials) else stringResource(R.string.content_season, ep.seasonNumber),
+            subtitle = tv.own.owntv.core.content.SeasonRecordTitle.label(series.name) + " · " + if (ep.seasonNumber == 0) stringResource(R.string.content_season_specials) else stringResource(R.string.content_season, ep.seasonNumber),
             posterUrl = episodeStillUrl(seasonMeta[ep.id], series, "w300"),
             x = 1290f,
             menu = ContentMenu.EPISODE,
@@ -1845,7 +1845,7 @@ private fun EpisodeView(
             }
         }
         VodOptionsMenu(
-            title = series.name,
+            title = tv.own.owntv.core.content.SeasonRecordTitle.label(series.name),
             subtitle = listOfNotNull(info.year?.toString(), categoryName).joinToString(" · ").ifBlank { null },
             posterUrl = info.posterUrl,
             x = 1300f,
@@ -1957,7 +1957,7 @@ internal fun seriesTitleInfo(
     val providerPoster = series.posterUrl?.takeIf { it.isNotBlank() }
     val tmdbPoster = tv.own.owntv.core.metadata.MetadataImages.poster(meta?.posterPath)
     return VodTitleInfo(
-        title = series.name,
+        title = tv.own.owntv.core.content.SeasonRecordTitle.label(series.name),
         logoUrl = tv.own.owntv.core.metadata.MetadataImages.logo(meta?.logoPath),
         backdropUrl = tv.own.owntv.core.metadata.MetadataImages.backdrop(meta?.backdropPath, size = "w1280")
             ?: series.backdropUrl?.takeIf { it.isNotBlank() },
