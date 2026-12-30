@@ -133,6 +133,9 @@ open class StalkerClient(okHttpClient: OkHttpClient) {
     /** Where a [VodEpisode]'s file is listed: the parts of a [vodEpisodeRef]. */
     data class VodEpisodeRef(val movieId: String, val seasonId: String, val episodeId: String)
 
+    /** An episode of a show whose whole record lists every episode: see [mediaEpisodeRef]. */
+    data class MediaEpisodeRef(val movieId: String, val code: Int, val cmd: String)
+
     /** One programme from `get_short_epg` — times in epoch ms. */
     data class ShortEpgEntry(val title: String, val description: String?, val startMs: Long, val stopMs: Long)
 
@@ -725,7 +728,11 @@ open class StalkerClient(okHttpClient: OkHttpClient) {
             categoryId = (f["category_id"] ?: f["category"])?.takeIf { it.isNotBlank() && it != "*" },
             addedAt = parseAddedAt(f["added"]),
             // Some portals never set `is_series` and instead name each season row "Title [S01]".
-            isSeries = isFlagSet(f["is_series"]) || hasSeasonTag(title),
+            // Operator 30.12: the season tag left the title when one record began to hold every season
+            // («Король гольфа [09 из 10]», `has_seasons`), so the episode list itself counts too — the
+            // STB menu asks for an episode whenever `series` is not empty.
+            isSeries = isFlagSet(f["is_series"]) || isFlagSet(f["has_seasons"]) || hasSeasonTag(title) ||
+                (f[SERIES_COUNT]?.toIntOrNull() ?: 0) > 0,
             details = tv.own.owntv.core.content.ProviderMediaDetails.from(f),
         )
     }
@@ -1062,7 +1069,14 @@ open class StalkerClient(okHttpClient: OkHttpClient) {
                 JsonToken.NUMBER -> fields[name] = reader.nextString()
                 JsonToken.BOOLEAN -> fields[name] = reader.nextBoolean().toString()
                 JsonToken.NULL -> reader.nextNull()
-                JsonToken.BEGIN_ARRAY -> if (name in listOf("actors", "cast", "genres", "genre")) {
+                JsonToken.BEGIN_ARRAY -> if (name == "series") {
+                    // Only how many there are: a film-catalogue row that lists episodes is a show.
+                    var count = 0
+                    reader.beginArray()
+                    while (reader.hasNext()) { reader.skipValue(); count++ }
+                    reader.endArray()
+                    fields[SERIES_COUNT] = count.toString()
+                } else if (name in listOf("actors", "cast", "genres", "genre")) {
                     tv.own.owntv.core.content.readProviderField(reader)?.let { fields[name] = it }
                 } else reader.skipValue()
                 else -> reader.skipValue()
@@ -1376,6 +1390,35 @@ open class StalkerClient(okHttpClient: OkHttpClient) {
         }
 
         private const val VOD_EPISODE_SCHEME = "stalker-vod-episode://"
+
+        /**
+         * The stored "URL" of an episode listed on the show's own film-catalogue row. The portal mints
+         * its link only for `cmd=/media/<movie>.mpg&series=<code>`; the row's own cmd is a file address
+         * it answers with `nothing_to_play`. [cmd] is kept for portals that want the old request.
+         */
+        fun mediaEpisodeRef(movieId: String, code: Int, cmd: String): String =
+            "$MEDIA_EPISODE_SCHEME$movieId/$code/$cmd"
+
+        fun parseMediaEpisodeRef(stored: String): MediaEpisodeRef? {
+            if (!stored.startsWith(MEDIA_EPISODE_SCHEME)) return null
+            val parts = stored.removePrefix(MEDIA_EPISODE_SCHEME).split('/', limit = 3)
+            if (parts.size != 3 || parts.any { it.isBlank() }) return null
+            return MediaEpisodeRef(parts[0], parts[1].toIntOrNull() ?: return null, parts[2])
+        }
+
+        private const val MEDIA_EPISODE_SCHEME = "stalker-media-episode://"
+        private const val SERIES_COUNT = "series_count"
+
+        /**
+         * Season and episode from a portal episode code, `1000000 + season * 1000 + episode`
+         * (`1002001` is S2E1); null for a plain episode number.
+         */
+        fun splitEpisodeCode(code: Int): Pair<Int, Int>? {
+            if (code <= 1_000_000 || code >= 2_000_000) return null
+            val season = (code - 1_000_000) / 1000
+            val episode = code % 1000
+            return if (season >= 1 && episode >= 1) season to episode else null
+        }
 
         /** True when [cmd] carries a `play_token`, so its stored copy is renewed on each re-sync. */
         fun hasPlayToken(cmd: String): Boolean = PLAY_TOKEN.containsMatchIn(cmd)
