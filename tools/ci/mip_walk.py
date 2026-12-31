@@ -103,17 +103,19 @@ def to_chooser():
         if not PKG in sh("dumpsys activity activities | grep mResumedActivity"): sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(8)
     say("could not reach the chooser"); return False
 def theme(name):
-    ok = tap("Тема оформления", part=True) if find("Тема оформления", part=True) else False
-    if not ok and TV and not find("Настройки"): key("DPAD_LEFT", "DPAD_LEFT"); time.sleep(1); shot("rail-for-settings")
-    if not ok and (tap("Настройки", t=2) or tap("Ещё", t=2)): scroll_to("Тема оформления", part=True); ok = tap("Тема оформления", part=True)
+    if TV and find("Категории каналов"): d.click(70, 720); time.sleep(4); shot("classic-more")
+    if TV and find("Меню") and find("Все каналы"): tap("Настройки")
+    if not find("Тема оформления", part=True) and (tap("Настройки", t=2) or tap("Ещё", t=2)): time.sleep(1)
+    scroll_to("Тема оформления", part=True); tap("Тема оформления", part=True)
     shot(f"theme-cards-for-{name}"); tap(name, part=True, last=True); time.sleep(6); shot(f"theme-{name}")
 def classic_walk():
     if find("Что смотрим?"): return
     names = ["Каналы", "Прямой эфир", "Телепрограмма", "Телегид", "Фильмы", "Сериалы", "Избранное", "Поиск", "Спорт", "Загрузки", "Ещё"]
     if TV:
-        key("DPAD_LEFT", "DPAD_LEFT"); time.sleep(1); shot("classic-rail")
-        for i in range(8):
-            key("DPAD_LEFT", "DPAD_LEFT", "DPAD_DOWN", "DPAD_CENTER"); time.sleep(5); shot(f"classic-section-{i + 1}")
+        # The rail's icons have no names: by their place (1920x1080, the playlist's rail).
+        for m, y in (("search", 272), ("live", 463), ("favourites", 527), ("sport", 591), ("guide", 656), ("more", 720)):
+            d.click(70, y); time.sleep(5); shot(f"classic-{m}")
+        d.click(70, 463); time.sleep(4); play_from_list("classic")
     else:
         for m in names:
             if find(m): tap(m); time.sleep(3); shot(f"classic-{m}")
@@ -122,7 +124,7 @@ def play_from_list(tag):
     if not x: say(f"no channel to play in {tag}"); return
     tap(x[0]); time.sleep(6); shot(f"{tag}-preview"); time.sleep(4); shot(f"{tag}-preview-later")
     if TV: key("DPAD_CENTER"); time.sleep(7); shot(f"{tag}-fullscreen"); key("DPAD_UP"); time.sleep(5); shot(f"{tag}-zapped"); key("DPAD_CENTER", pause=2); shot(f"{tag}-controls"); back(2); time.sleep(2); shot(f"{tag}-back")
-    else: time.sleep(3); d.click(0.5, 0.2); time.sleep(1); shot(f"{tag}-player"); back(1); shot(f"{tag}-back")
+    else: time.sleep(3); d.click(0.5, 0.2); time.sleep(1); shot(f"{tag}-player"); back(1); time.sleep(7); shot(f"{tag}-back-fog")
 def vizo_home():
     for _ in range(6):
         if find("Все каналы") and find("Меню"): return True
@@ -192,6 +194,6 @@ def finish():
 
 step(login); step(lambda: enter("Плейлист")); step(classic_walk); step(to_chooser); step(lambda: enter("Плейлист"))
 step(lambda: theme("Vizo")); step(vizo_walk)
-if TV: step(lambda: theme("Mate")); step(mate_walk)
+if TV: step(vizo_home); step(lambda: theme("Mate")); step(mate_walk)
 step(portal); step(videoclub); step(radio); step(finish)
 done()

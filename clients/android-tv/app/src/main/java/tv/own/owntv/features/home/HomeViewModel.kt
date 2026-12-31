@@ -232,6 +232,12 @@ class HomeViewModel(
             customize.sealedCategoryKeys(settings.activeProfileId).drop(1).collect { reloadRequests.emit(null) }
         }
         viewModelScope.launch {
+            tv.own.owntv.core.home.reloadHomeUntilTiles(settings, sourceDao, categoryDao, missing = {
+                val s = _uiState.value
+                !s.isLoading && s.liveCategoryRails.isEmpty() && tv.own.owntv.core.model.HomeRow.LIVE_CATEGORIES in s.config.visibleOrder
+            }) { reloadRequests.tryEmit(null) }
+        }
+        viewModelScope.launch {
             while (true) {
                 delay(60_000L)
                 val pid = currentProfileId() ?: continue
