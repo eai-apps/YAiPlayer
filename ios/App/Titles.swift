@@ -36,12 +36,30 @@ enum TitleFinder {
         return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
     }
 
+    /// Без своего ключа описание отдаёт наш сервер (см. SERVER_TITLES.md). Пока он этого не умеет, спрашиваем не чаще раза в сутки.
+    private static func ours(_ kind: String, _ title: String, _ year: String, _ language: String, _ place: String, _ catalog: CatalogStore) async -> TitleInfo? {
+        let box = UserDefaults.standard, now = Date().timeIntervalSince1970
+        guard now - box.double(forKey: "titlesOffAt") > 86_400 else { return nil }
+        var parts = URLComponents()
+        parts.queryItems = [URLQueryItem(name: "kind", value: kind), URLQueryItem(name: "title", value: title), URLQueryItem(name: "year", value: year), URLQueryItem(name: "language", value: language)]
+        do {
+            let answer = try await AccountAPI.object("GET", "/v1/titles?" + (parts.percentEncodedQuery ?? ""))
+            guard let found = answer["title"] as? [String: Any], let data = try? JSONSerialization.data(withJSONObject: found), let info = try? JSONDecoder().decode(TitleInfo.self, from: data) else { return nil }
+            catalog.saveTitle(place, data)
+            return info
+        } catch {
+            if (error as? AccountError)?.status == 404 { box.set(now, forKey: "titlesOffAt") }
+            return nil
+        }
+    }
+
     static func find(_ item: MovieItem, language: String, catalog: CatalogStore) async -> TitleInfo? {
-        guard !key.isEmpty, UserDefaults.standard.object(forKey: "titles") as? Bool != false else { return nil }
+        guard UserDefaults.standard.object(forKey: "titles") as? Bool != false else { return nil }
         let (title, year) = query(item.name)
         guard !title.isEmpty else { return nil }
         let kind = item.series ? "tv" : "movie", place = [kind, language, title, year].joined(separator: "|")
         if let saved = catalog.title(place), let info = try? JSONDecoder().decode(TitleInfo.self, from: saved) { return info }
+        if key.isEmpty { return await ours(kind, title, year, language, place, catalog) }
         var ask = ["query": title, "language": language]
         if !year.isEmpty { ask[item.series ? "first_air_date_year" : "year"] = year }
         var found = await fetch("/search/" + kind, ask)?["results"] as? [[String: Any]] ?? []

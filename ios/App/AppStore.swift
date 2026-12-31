@@ -153,8 +153,21 @@ final class AppStore: ObservableObject {
         return profile.name
     }
 
+    /// Свои названия категорий профиля в этом источнике. Хранятся на устройстве: в записи аккаунта для них нет поля.
+    private var namesKey: String { "names." + (currentProfile?.id ?? "") + "|" + (activeSourceID ?? "") }
+    private var ownNames: [String: String] { UserDefaults.standard.dictionary(forKey: namesKey) as? [String: String] ?? [:] }
+
+    func renameGroup(_ raw: String, _ name: String) {
+        var names = ownNames
+        let text = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        names[raw] = text.isEmpty || text == raw ? nil : text
+        objectWillChange.send()
+        UserDefaults.standard.set(names, forKey: namesKey)
+    }
+
     func groupName(_ raw: String) -> String {
         if raw.hasPrefix("yai-default-") { return t(String(raw.dropFirst("yai-default-".count))) }
+        if !ownNames.isEmpty, let own = ownNames[raw] { return own }
         return raw
     }
 

@@ -540,6 +540,7 @@ struct PlayerView: View {
             return
         }
         guard let item = player.currentItem else { return }
+        SubtitleLook.apply(item)
         let preferences: [(AVMediaCharacteristic, String)] = [(.audible, preferredAudio), (.legible, preferredSubs)]
         for (kind, language) in preferences where language != "auto" {
             guard let group = try? await item.asset.loadMediaSelectionGroup(for: kind), item === player.currentItem else { continue }

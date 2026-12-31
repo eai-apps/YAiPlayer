@@ -43,6 +43,10 @@ struct SettingsView: View {
     @State private var problemText = ""
     @State private var update = ""
     @AppStorage("homeRows") private var homeRows = false
+    @AppStorage("systemFont") private var systemFont = false
+    @AppStorage("subSize") private var subSize = 100
+    @AppStorage("subColor") private var subColor = "white"
+    @AppStorage("subBack") private var subBack = false
 
     var body: some View {
         NavigationStack {
@@ -194,6 +198,9 @@ struct SettingsView: View {
             settingSwitch("preview", "tv.fill", store.palette.accent, Binding(get: { !noPreview }, set: { noPreview = !$0 })).accessibilityIdentifier("settings-preview")
             trackPreference("preferredAudio", $preferredAudio)
             trackPreference("preferredSubs", $preferredSubs)
+            Picker(store.t("sub_size"), selection: $subSize) { ForEach([75, 100, 125, 150, 200], id: \.self) { Text(String($0) + " %").tag($0) } }.accessibilityIdentifier("sub-size")
+            Picker(store.t("sub_color"), selection: $subColor) { ForEach(SubtitleLook.colors, id: \.0) { Text(store.t("sub_" + $0.0)).tag($0.0) } }
+            Toggle(store.t("sub_back"), isOn: $subBack).tint(store.palette.accent)
             Stepper(store.t("reconnectCount") + " · " + String(reconnectCount), value: $reconnectCount, in: 0...6)
                 .accessibilityIdentifier("reconnect-count")
             Text(store.t("x_retries_hint")).font(Onest.caption).foregroundStyle(store.palette.secondary)
@@ -225,9 +232,29 @@ struct SettingsView: View {
         }
     }
 
+    private static let icons: [(String?, String, Color)] = [(nil, "icon_violet", Color(red: 0.36, green: 0.25, blue: 0.84)), ("AppIconDark", "icon_dark", Color(red: 0.02, green: 0.08, blue: 0.07)), ("AppIconAqua", "icon_aqua", Color(red: 0.09, green: 0.55, blue: 0.48))]
+    @State private var icon = UIApplication.shared.alternateIconName
+
+    private var iconRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(store.t("app_icon"))
+            HStack(spacing: 14) {
+                ForEach(Self.icons, id: \.1) { item in
+                    Button { UIApplication.shared.setAlternateIconName(item.0) { _ in Task { @MainActor in icon = UIApplication.shared.alternateIconName } } } label: {
+                        Image(systemName: "play.fill").font(.system(size: 22)).foregroundStyle(.white).frame(width: 56, height: 56)
+                            .background(item.2, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).stroke(icon == item.0 ? store.palette.accent : store.palette.text.opacity(0.15), lineWidth: icon == item.0 ? 3 : 1))
+                    }.buttonStyle(.plain).accessibilityLabel(store.t(item.1)).accessibilityAddTraits(icon == item.0 ? .isSelected : [])
+                }
+            }
+        }.padding(.vertical, 4)
+    }
+
     private var themePage: some View {
         Section(store.t("theme")) {
             LookSelector()
+            iconRow
+            Toggle(store.t("system_font"), isOn: Binding(get: { systemFont }, set: { systemFont = $0; store.objectWillChange.send() })).tint(store.palette.accent)
             ThemeSwatches().padding(.vertical, 6)
             EachLook()
             Picker(store.t("appearance"), selection: $store.appearance) {
@@ -463,7 +490,7 @@ private struct EachLook: View {
                     Text(store.t("set_shared")).tag("")
                     Text(store.t("classic")).tag("classic")
                     Text(store.t("look_vizo")).tag("vizo")
-                    if UIDevice.current.userInterfaceIdiom == .pad { Text(store.t("look_mate")).tag("mate") }
+                    Text(store.t("look_mate")).tag("mate")
                 } label: { HStack { ProfileAvatar(profile: profile, size: 30); Text(store.profileLabel(profile)) } }
                     .accessibilityIdentifier("look-of-" + profile.id)
             }

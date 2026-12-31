@@ -86,4 +86,46 @@ final class AccountTests: XCTestCase {
         XCTAssertEqual(match?.start, 1_798_659_000)
         XCTAssertTrue(Matches.words("Bayern Munich").contains("Бавария"))
     }
+
+    func testAdbKeyAndPackets() throws {
+        let hex = Array("98f135d25f557203301850c5a38fd547923a736994e3bf911a61dbe22e44158bae97ba94d0eda82f8f6d05584ef8aa38922766581e27a1c08a6a63ec24ede6a46b4cb2424a23d5962217beaddbc496cb8e81973e0becd7b03898d190f9ebdacc0cb1e29c658cda1495e60af593bd04cf0fd630f1f29d0da9953f48f1a09f76b5a170b33839263059f28c105d1fb17c2390c192cfd3ac94af0f21ddb66cad4a268d116ece1738f7d93d9c172411e20b8f6b0d549b6f03675a1600a35a099950d836f675cc81e74ef5e8e25d940ed904759531985d5d9dc9f81818e811892f902bd23f0824128b2f330c5c7fd0a6a3a4506513270e269e0d37f2a74de452e6b439")
+        let number = stride(from: 0, to: hex.count, by: 2).map { UInt8(String(hex[$0...$0 + 1]), radix: 16)! }
+        let sum = SHA256.hash(data: AdbWire.publicKey(modulus: [0] + number, exponent: 65537)).map { String(format: "%02x", $0) }.joined()
+        XCTAssertEqual(sum, "6d27a14cb13f9fa799d93e3824f815a3812cd28af79692d7f18656b26d204fd8")
+        let packed = AdbWire.pack(.init(command: AdbWire.connect, first: 0x0100_0000, second: 4096, body: Data("host::\0".utf8)))
+        XCTAssertEqual(packed.prefix(4), Data("CNXN".utf8))
+        XCTAssertEqual(AdbWire.head(packed.prefix(24))?.size, 7)
+        XCTAssertNil(AdbWire.head(Data(count: 24)))
+    }
+
+    func testTvAppsProtection() {
+        XCTAssertTrue(TvApps.locked("com.google.android.gms", home: [], keyboard: ""))
+        XCTAssertTrue(TvApps.locked("com.vendor.start", home: ["com.vendor.start"], keyboard: ""))
+        XCTAssertTrue(TvApps.locked("com.vendor.keys", home: [], keyboard: "com.vendor.keys"))
+        XCTAssertTrue(TvApps.locked("com.yai.iptv.player.tv", home: [], keyboard: ""))
+        XCTAssertFalse(TvApps.locked("com.vendor.games", home: [], keyboard: ""))
+        XCTAssertEqual(TvApps.names("package:com.a.b\npackage:x; rm -rf\nerror\n"), ["com.a.b"])
+    }
+
+    func testSettingsMerge() {
+        // Впервые на устройстве: верх берёт аккаунт, ключи Android остаются.
+        let first = SettingsMerge.merge(local: ["language": "ru"], last: nil, lastAt: [:], server: ["ios_language": "de", "theme_mode": "DARK"], serverAt: ["ios_language": 5], now: 10)
+        XCTAssertEqual(first.apply, ["language": "de"])
+        XCTAssertFalse(first.push)
+        XCTAssertEqual(first.values["theme_mode"] as? String, "DARK")
+        let second = SettingsMerge.merge(local: ["language": "uk"], last: ["language": "de"], lastAt: ["language": 5], server: ["ios_language": "de"], serverAt: ["ios_language": 5], now: 10)
+        XCTAssertTrue(second.push)
+        XCTAssertEqual(second.values["ios_language"] as? String, "uk")
+    }
+
+    func testQrAndTable() {
+        let server = QrScan.xtream("http://example.invalid:8080/get.php?username=a&password=b&type=m3u_plus")
+        XCTAssertEqual(server?.server, "http://example.invalid:8080")
+        XCTAssertEqual(server?.password, "b")
+        XCTAssertNil(QrScan.xtream("http://example.invalid/list.m3u"))
+        let body = """
+        {"children":[{"name":"League","standings":{"entries":[{"team":{"displayName":"Arsenal","logos":[]},"stats":[{"name":"gamesPlayed","displayValue":"18"},{"name":"points","displayValue":"41"}]}]}}]}
+        """
+        XCTAssertEqual(Matches.parseTable(Data(body.utf8), soccer: true).rows.first?.values, ["18", "–", "41"])
+    }
 }

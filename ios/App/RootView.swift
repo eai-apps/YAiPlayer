@@ -25,9 +25,11 @@ struct RootView: View {
         Group {
             if store.currentProfile == nil {
                 WhoView()
-            } else if store.shell == "mate" && store.mode != "lite" && sizeClass == .regular {
-                // Mate — для планшета в горизонтали; в вертикали места на четыре колонки нет.
-                GeometryReader { area in if area.size.width > area.size.height { MateShell() } else { VizoShell() } }
+            } else if store.shell == "mate" && store.mode != "lite" {
+                // Четыре колонки помещаются на iPad в горизонтали; на телефоне те же части стоят друг под другом.
+                GeometryReader { area in
+                    if sizeClass != .regular { MatePhone() } else if area.size.width > area.size.height { MateShell() } else { VizoShell() }
+                }
             } else if store.shell != "classic" && store.mode != "lite" {
                 VizoShell()
             } else if sizeClass == .regular {

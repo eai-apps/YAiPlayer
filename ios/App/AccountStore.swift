@@ -109,6 +109,37 @@ extension AppStore {
         account.changed()
     }
 
+    // MARK: Настройки между устройствами
+
+    func ownSettings() -> [String: String] {
+        let box = UserDefaults.standard
+        var out = ["appearance": appearance, "language": language, "accent": theme, "shell": sharedShell]
+        for key in SettingsMerge.keys where out[key] == nil {
+            if let value = box.object(forKey: key) { out[key] = (value as? String) ?? (value as? NSNumber)?.stringValue }
+        }
+        return out
+    }
+
+    func applySettings(_ values: [String: String]) {
+        guard !values.isEmpty else { return }
+        let box = UserDefaults.standard
+        for (key, value) in values {
+            switch key {
+            case "appearance": if ["dark", "light", "system"].contains(value) { appearance = value }
+            case "language": if L10n.languages.contains(value) { language = value }
+            case "accent": if Theme.names.contains(value) { theme = value }
+            case "shell":
+                guard ["classic", "vizo", "mate"].contains(value) else { continue }
+                sharedShell = value
+                if let profile = currentProfile { shell = look(profile.id) }
+            case "vizoView", "preferredAudio", "preferredSubs", "subColor", "sportLeagues", "channelOrder": box.set(value, forKey: key)
+            default: if let number = Int(value) { box.set(number, forKey: key) }
+            }
+        }
+        save()
+        objectWillChange.send()
+    }
+
     // MARK: Личное
 
     /// Запись в том виде, в каком она ходит между устройствами.

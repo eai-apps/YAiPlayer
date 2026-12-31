@@ -7,6 +7,8 @@ struct OwnList: View {
     @State private var edit = PlaylistEdit()
     @State private var groups = [Part]()
     @State private var ready = false
+    @State private var renaming: String?
+    @State private var title = ""
     @State private var target: (profile: String, source: String)?
 
     fileprivate struct Part: Identifiable, Sendable { let id: String; let name: String; var channels: [ChannelItem] }
@@ -21,6 +23,8 @@ struct OwnList: View {
                             HStack { Text(store.groupName(part.name)); Spacer(); Text(String(part.channels.count)).foregroundStyle(store.palette.secondary) }
                         }
                     }.opacity(edit.hiddenCats.contains(part.id) ? 0.45 : 1)
+                    .swipeActions { Button(store.t("own_rename")) { title = store.groupName(part.name); renaming = part.name }.tint(store.palette.accent) }
+                    .contextMenu { Button { title = store.groupName(part.name); renaming = part.name } label: { Label(store.t("own_rename"), systemImage: "pencil") } }
                 }
                 .onMove { from, to in groups.move(fromOffsets: from, toOffset: to); edit.catOrder = groups.map(\.id); save() }
             } footer: { Text(store.t("own_help")) }
@@ -29,6 +33,11 @@ struct OwnList: View {
         .scrollContentBackground(.hidden).background(CanvasBackground())
         .navigationTitle(store.t("own_list")).navigationBarTitleDisplayMode(.inline)
         .toolbar { EditButton() }
+        .alert(store.t("own_rename"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField(store.t("src_name"), text: $title)
+            Button(store.t("sport_done")) { if let renaming { store.renameGroup(renaming, title) }; renaming = nil }
+            Button(store.t("cancel"), role: .cancel) { renaming = nil }
+        }
         .overlay { if !ready { ProgressView() } else if groups.isEmpty { Text(store.t("empty")).foregroundStyle(store.palette.secondary) } }
         .task { load() }
     }

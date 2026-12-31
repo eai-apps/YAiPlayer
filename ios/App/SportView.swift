@@ -1,5 +1,6 @@
 // Copyright (C) 2026 YAi. All rights reserved.
 import SwiftUI
+import UserNotifications
 
 struct Match: Identifiable, Sendable {
     struct Team: Sendable { var name: String; var logo: String; var score: String }
@@ -104,6 +105,68 @@ enum Matches {
     }
 }
 
+/// Строка таблицы лиги.
+struct Standing: Identifiable, Sendable { let id: String; let group: String; let name: String; let logo: String; let values: [String] }
+
+extension Matches {
+    /// Футбол — игры, разница, очки; американские лиги — победы, поражения, процент.
+    static func table(_ league: String) async throws -> (heads: [String], rows: [Standing]) {
+        guard let url = URL(string: "https://site.api.espn.com/apis/v2/sports/" + league + "/standings") else { return ([], []) }
+        let (data, answer) = try await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 15))
+        guard (answer as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return parseTable(data, soccer: league.hasPrefix("soccer"))
+    }
+
+    static func parseTable(_ data: Data, soccer: Bool) -> (heads: [String], rows: [Standing]) {
+        let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        let wanted = soccer ? ["gamesPlayed", "pointDifferential", "points"] : ["wins", "losses", "points"]
+        var rows = [Standing]()
+        func walk(_ node: [String: Any]) {
+            for entry in (node["standings"] as? [String: Any])?["entries"] as? [[String: Any]] ?? [] {
+                let team = entry["team"] as? [String: Any], stats = entry["stats"] as? [[String: Any]] ?? []
+                func value(_ name: String) -> String { stats.first { $0["name"] as? String == name }?["displayValue"] as? String ?? "–" }
+                let group = node["name"] as? String ?? ""
+                rows.append(Standing(id: group + (team?["displayName"] as? String ?? String(rows.count)), group: group, name: team?["displayName"] as? String ?? "",
+                                     logo: (team?["logos"] as? [[String: Any]])?.first?["href"] as? String ?? "", values: wanted.map(value)))
+            }
+            for child in node["children"] as? [[String: Any]] ?? [] { walk(child) }
+        }
+        walk(root)
+        return (soccer ? ["table_played", "table_diff", "table_points"] : ["table_wins", "table_losses", "table_points"], rows)
+    }
+}
+
+private struct LeagueTable: View {
+    @EnvironmentObject var store: AppStore
+    let league: (id: String, name: String)
+    @State private var heads = [String]()
+    @State private var rows: [Standing]?
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 6) {
+                if let rows {
+                    if rows.isEmpty { Text(store.t("table_none")).foregroundStyle(store.palette.secondary) }
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { i, row in
+                        if i == 0 || rows[i - 1].group != row.group {
+                            HStack { Text(row.group).font(Onest.headline).foregroundStyle(store.palette.accent).lineLimit(1); Spacer(); ForEach(heads, id: \.self) { Text(store.t($0)).font(Onest.captionB).foregroundStyle(store.palette.secondary).frame(width: 40) } }.padding(.top, 10)
+                        }
+                        HStack(spacing: 10) {
+                            Text(String(i - (rows.firstIndex { $0.group == row.group } ?? 0) + 1)).font(Onest.captionB).frame(width: 22)
+                            AsyncImage(url: URL(string: row.logo)) { $0.resizable().scaledToFit() } placeholder: { Image(systemName: "shield") }.frame(width: 24, height: 24)
+                            Text(row.name).font(Onest.subheadlineB).lineLimit(1)
+                            Spacer(minLength: 4)
+                            ForEach(Array(row.values.enumerated()), id: \.offset) { Text($1).font(Onest.subheadline.monospacedDigit()).frame(width: 40) }
+                        }.padding(.horizontal, 10).frame(minHeight: 40).glass(12)
+                    }
+                } else { ProgressView().frame(maxWidth: .infinity) }
+            }.padding()
+        }
+        .foregroundStyle(store.palette.text).background(CanvasBackground()).navigationTitle(league.name).navigationBarTitleDisplayMode(.inline)
+        .task { let found = try? await Matches.table(league.id); heads = found?.heads ?? []; rows = found?.rows ?? [] }
+    }
+}
+
 /// «Спорт»: матчи дня по лигам и спортивные каналы плейлиста.
 struct SportView: View {
     @EnvironmentObject var store: AppStore
@@ -151,7 +214,9 @@ struct SportView: View {
                 if loading { ProgressView().frame(maxWidth: .infinity) }
                 if !loading && matches.isEmpty { Text(store.t(failed ? "acc_error_network" : "sport_none")).foregroundStyle(store.palette.secondary).padding(.horizontal) }
                 ForEach(Matches.leagues.filter { league in matches.contains { $0.league == league.name } }, id: \.id) { league in
-                    Text(league.name).font(Onest.headline).foregroundStyle(store.palette.accent).padding(.horizontal)
+                    NavigationLink { LeagueTable(league: league) } label: {
+                        HStack { Text(league.name).font(Onest.headline); Text(store.t("table")).font(Onest.caption).foregroundStyle(store.palette.secondary); Image(systemName: "chevron.right").font(.system(size: 12)) }.foregroundStyle(store.palette.accent).padding(.horizontal)
+                    }.accessibilityIdentifier("league-table")
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 10)], spacing: 10) {
                         ForEach(matches.filter { $0.league == league.name }) { match in
                             Button { opened = match } label: { MatchCard(match: match) }.accessibilityIdentifier("match")
@@ -230,6 +295,22 @@ private struct MatchView: View {
     @Environment(\.dismiss) private var dismiss
     let match: Match
     @State private var channels: [ChannelItem]?
+    @State private var reminded = false
+    @AppStorage("remindBefore") private var remindBefore = 5
+
+    private func remind() async {
+        let center = UNUserNotificationCenter.current(), id = "match" + match.id
+        if reminded { center.removePendingNotificationRequests(withIdentifiers: [id]); reminded = false; return }
+        guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
+        let message = UNMutableNotificationContent()
+        message.title = match.home.name + " – " + match.away.name
+        message.body = match.league + " · " + Date(timeIntervalSince1970: match.start).shown(date: .omitted, time: .shortened)
+        message.sound = .default
+        if let channel = channels?.first { message.userInfo = ["channel": channel.id, "profile": store.currentProfile?.id ?? ""] }
+        let wait = max(2, match.start - Double(remindBefore) * 60 - Date().timeIntervalSince1970)
+        reminded = (try? await center.add(UNNotificationRequest(identifier: id, content: message, trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)))) != nil
+    }
+
 
     var body: some View {
         NavigationStack {
@@ -237,6 +318,9 @@ private struct MatchView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     MatchCard(match: match)
                     if !match.place.isEmpty { Label(match.place, systemImage: "mappin.and.ellipse").font(Onest.subheadline).foregroundStyle(store.palette.secondary) }
+                    if match.state == "pre" && match.start > Date().timeIntervalSince1970 {
+                        Button { Task { await remind() } } label: { Label(store.t(reminded ? "sport_reminded" : "sport_remind"), systemImage: reminded ? "bell.fill" : "bell") }.buttonStyle(GlassChip())
+                    }
                     Text(store.t("sport_where")).font(Onest.headline)
                     if let channels {
                         if channels.isEmpty { Text(store.t("sport_nowhere")).font(Onest.subheadline).foregroundStyle(store.palette.secondary) }
@@ -253,6 +337,7 @@ private struct MatchView: View {
             .toolbar { Button(store.t("sport_done")) { dismiss() } }
         }
         .task {
+            reminded = await UNUserNotificationCenter.current().pendingNotificationRequests().contains { $0.identifier == "match" + match.id }
             let index = store.index, match = match, guide = await store.guide(around: match.start)
             channels = await Task.detached(priority: .userInitiated) { Matches.channels(match, index: index, guide: guide) }.value
         }

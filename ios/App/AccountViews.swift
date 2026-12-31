@@ -167,6 +167,7 @@ struct AccountView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     var choose: ((Profile) -> Void)? = nil
+    @AppStorage("syncSettings") private var syncSettings = false
     @State private var adding = false
     @State private var name = ""
     @State private var pairing = false
@@ -196,6 +197,12 @@ struct AccountView: View {
                     }
                 }
                 if !account.unlocked { locked }
+                Toggle(isOn: Binding(get: { syncSettings }, set: { on in
+                    syncSettings = on
+                    UserDefaults.standard.removeObject(forKey: "settingsLast")
+                    if on { account.changed() }
+                })) { VStack(alignment: .leading, spacing: 3) { Text(store.t("acc_settings")).font(Onest.subheadlineB); Text(store.t("acc_settings_help")).font(Onest.caption).foregroundStyle(store.palette.secondary) } }
+                    .tint(store.palette.accent).padding(16).glass(22).accessibilityIdentifier("account-settings-sync")
                 ForEach(account.requests) { request in
                     VStack(alignment: .leading, spacing: 8) {
                         Text(store.t("acc_key_asks", request.name)).font(Onest.subheadline)

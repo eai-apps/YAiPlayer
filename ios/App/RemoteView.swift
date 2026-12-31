@@ -6,10 +6,18 @@ struct RemoteView: View {
     @StateObject private var remote = TVRemote()
     @State private var code = ""
     @State private var input = ""
+    @State private var tab = "remote"
     var body: some View {
         ScrollView {
             VStack(spacing: 18) {
-                if remote.phase == .ready {
+                Picker(store.t("remote"), selection: $tab) {
+                    Text(store.t("remote_tab")).tag("remote")
+                    Text(store.t("tvscreen")).tag("screen")
+                    Text(store.t("tvapps")).tag("apps")
+                }.pickerStyle(.segmented).accessibilityIdentifier("remote-tab")
+                if tab == "screen" { TvScreenView(host: remote.host) }
+                else if tab == "apps" { TvAppsView(host: remote.host) }
+                else if remote.phase == .ready {
                     Text(remote.host).font(Onest.headline).privacySensitive()
                     pad
                     HStack {
@@ -40,7 +48,7 @@ struct RemoteView: View {
                         Button(store.t("repair")) { remote.connect(force: true) }
                     }
                 }
-                if remote.phase != .idle && remote.phase != .failed {
+                if tab == "remote" && remote.phase != .idle && remote.phase != .failed {
                     Button(store.t("disconnect")) { remote.disconnect(); code = ""; input = "" }
                 }
             }.frame(maxWidth: 420).padding().frame(maxWidth: .infinity)

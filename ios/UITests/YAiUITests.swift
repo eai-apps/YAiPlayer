@@ -43,6 +43,12 @@ final class YAiUITests: XCTestCase {
             attach(app, name: "sport-match")
             app.navigationBars.buttons["Готово"].firstMatch.tap()
         }
+        if app.buttons["league-table"].firstMatch.exists {
+            app.buttons["league-table"].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 4)
+            attach(app, name: "sport-table")
+            app.navigationBars.buttons.firstMatch.tap()
+        }
         app.segmentedControls["sport-mode"].buttons.element(boundBy: 1).tap()
         attach(app, name: "sport-channels")
         app.buttons["tab-home"].tap()
@@ -812,6 +818,28 @@ final class YAiUITests: XCTestCase {
         app.segmentedControls["account-mode"].buttons.element(boundBy: 0).tap()
         app.buttons["account-forgot"].tap()
         attach(app, name: "account-recover")
+    }
+
+    /// Mate на телефоне: выбор канала, меню листом, раздел поверх.
+    func testMatePhone() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-look.guest", "mate", "-yai-reset"]
+        app.launch()
+        enterGuest(app)
+        openDemo(app, app.buttons["mate-watch"])
+        Thread.sleep(forTimeInterval: 3)
+        attach(app, name: "mate-phone")
+        app.buttons["mate-menu"].tap()
+        let sport = app.buttons["mate-line-vizo_sport"]
+        XCTAssertTrue(sport.waitForExistence(timeout: 8))
+        attach(app, name: "mate-phone-menu")
+        app.buttons["mate-line-vizo_remote"].tap()
+        XCTAssertTrue(app.segmentedControls["remote-tab"].waitForExistence(timeout: 10))
+        app.segmentedControls["remote-tab"].buttons.element(boundBy: 2).tap()
+        XCTAssertTrue(app.textFields["adb-host"].waitForExistence(timeout: 8))
+        attach(app, name: "remote-apps")
+        app.buttons["mate-back"].tap()
+        XCTAssertTrue(app.buttons["mate-watch"].waitForExistence(timeout: 10))
     }
 
     /// Mate живёт на iPad в горизонтали, в вертикали тот же профиль показывает VIZO.

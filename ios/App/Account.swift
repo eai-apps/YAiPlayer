@@ -326,6 +326,7 @@ final class Account: ObservableObject {
             try await pushSources()
             applySettings()
             try await syncPersonal()
+            try await syncSettings(profiles)
             try await pushStatus()
             lastSync = Date()
             lastError = nil
@@ -536,6 +537,25 @@ final class Account: ObservableObject {
                 UserDefaults.standard.set(next, forKey: "agreed." + id)
                 break
             }
+        }
+    }
+
+    /// Настройки идут в аккаунт, только если это включили: iPad в комнате не должен сам менять вид телефона.
+    private func syncSettings(_ profiles: [[String: Any]]) async throws {
+        let box = UserDefaults.standard
+        guard let store, box.bool(forKey: "syncSettings"), let main = profiles.first(where: { $0["isMain"] as? Bool == true })?["id"] as? String else { return }
+        for _ in 0..<3 {
+            let known = records.values.first { $0["kind"] as? String == "setting" && $0["deleted"] as? Bool != true && $0["profileId"] as? String == main }
+            let id = known?["id"] as? String ?? "set_" + String(main.filter { $0.isLetter || $0.isNumber }.prefix(40))
+            let data = known?["data"] as? [String: Any] ?? [:]
+            let mine = store.ownSettings()
+            let result = SettingsMerge.merge(local: mine, last: box.dictionary(forKey: "settingsLast") as? [String: String], lastAt: (box.dictionary(forKey: "settingsAt") ?? [:]).mapValues(AccountMerge.number),
+                                             server: data["values"] as? [String: Any] ?? [:], serverAt: data["at"] as? [String: Any] ?? [:], now: Int64(Date().timeIntervalSince1970 * 1000))
+            if result.push { guard try await push([change(id, main, "setting", ["values": result.values, "at": result.at])])[id] != nil else { continue } }
+            store.applySettings(result.apply)
+            box.set(store.ownSettings(), forKey: "settingsLast")
+            box.set(Dictionary(uniqueKeysWithValues: SettingsMerge.keys.compactMap { key in result.at["ios_" + key].map { (key, NSNumber(value: AccountMerge.number($0))) } }), forKey: "settingsAt")
+            return
         }
     }
 

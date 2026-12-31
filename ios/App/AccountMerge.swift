@@ -80,6 +80,25 @@ enum AccountMerge {
 }
 
 /// Правка плейлиста из кабинета: что скрыто и в каком порядке идти.
+/// Настройки между iPhone и iPad: у каждой побеждает более новая. Чужие ключи (Android) проходят нетронутыми.
+enum SettingsMerge {
+    static let keys = ["appearance", "language", "accent", "shell", "vizoView", "vizoRows", "tiles", "homeRows", "fog", "largerText", "preferredAudio", "preferredSubs",
+                       "subSize", "subColor", "subBack", "remindBefore", "guideFuture", "sportLeagues", "systemFont", "channelOrder"]
+
+    /// [last] — что было при прошлой сверке; его нет — на этом устройстве впервые, и верх берёт аккаунт.
+    static func merge(local: [String: String], last: [String: String]?, lastAt: [String: Int64], server: [String: Any], serverAt: [String: Any], now: Int64)
+        -> (apply: [String: String], values: [String: Any], at: [String: Any], push: Bool) {
+        var apply = [String: String](), values = server, at = serverAt, push = false
+        for key in keys {
+            let name = "ios_" + key, mine = local[key], theirs = server[name] as? String, theirAt = AccountMerge.number(serverAt[name])
+            let myAt: Int64 = mine == nil ? -1 : last == nil ? (theirs == nil ? now : -1) : mine != last?[key] ? now : lastAt[key] ?? 0
+            if let theirs, theirAt > myAt || theirs == mine { if theirs != mine { apply[key] = theirs } }
+            else if let mine { values[name] = mine; at[name] = myAt; push = true }
+        }
+        return (apply, values, at, push)
+    }
+}
+
 struct PlaylistEdit: Codable, Equatable, Sendable {
     var hiddenCats = Set<String>()
     var hidden = Set<String>()

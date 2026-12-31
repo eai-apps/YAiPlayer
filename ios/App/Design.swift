@@ -85,7 +85,7 @@ struct LookSelector: View {
         HStack(spacing: 12) {
             choice("classic")
             choice("vizo")
-            if UIDevice.current.userInterfaceIdiom == .pad { choice("mate") }
+            choice("mate")
         }
     }
 

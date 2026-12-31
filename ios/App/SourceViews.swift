@@ -101,6 +101,7 @@ struct SourceEditor: View {
     @State private var copied = false
     @State private var choosing = false
     @State private var importing = false
+    @State private var scanning = false
     @State private var open = true
     @State private var fresh = true
     @State private var shared = false
@@ -142,6 +143,12 @@ struct SourceEditor: View {
                         .accessibilityLabel(store.t("cancel")).accessibilityIdentifier("source-cancel")
                 }
             }
+            .sheet(isPresented: $scanning) {
+                QrScan { text in
+                    if let server = QrScan.xtream(text), fresh { source.kind = "xtream"; source.url = server.server; source.login = server.login; source.password = server.password }
+                    else { source.url = text }
+                }.environmentObject(store)
+            }
             .onAppear(perform: prepare)
             .onChange(of: source.connection) { _ in status = nil; store.clearVerification() }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.item]) { result in if case .success(let url) = result { take(url) } }
@@ -173,6 +180,7 @@ struct SourceEditor: View {
                 Button(store.t("url")) { source.url = "" }.buttonStyle(GlassChip())
             }.padding(14).glass(20)
         } else {
+            Button { scanning = true } label: { Label(store.t("qr_scan"), systemImage: "qrcode.viewfinder") }.buttonStyle(GlassChip()).accessibilityIdentifier("source-qr")
             field(source.kind == "m3u" ? "library_playlist_url" : source.kind == "xtream" ? "library_server" : "library_portal", $source.url, id: "source-url")
                 .keyboardType(.URL).focused($typing)
         }

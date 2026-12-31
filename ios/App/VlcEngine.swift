@@ -1,4 +1,6 @@
 // Copyright (C) 2026 YAi. All rights reserved.
+import AVFoundation
+import CoreMedia
 import SwiftUI
 import UIKit
 import YAiCore
@@ -8,6 +10,24 @@ import MobileVLCKit
 enum VlcEngine {
     static var available: Bool {
         true
+    }
+}
+
+/// Вид субтитров: размер, цвет и подложка, одинаково для обоих движков.
+enum SubtitleLook {
+    static let colors: [(String, Int, [Double])] = [("white", 0xFFFFFF, [1, 1, 1, 1]), ("yellow", 0xFFE14D, [1, 1, 0.88, 0.30]), ("mint", 0x52DBC8, [1, 0.32, 0.86, 0.78])]
+    private static var size: Int { let saved = UserDefaults.standard.integer(forKey: "subSize"); return saved == 0 ? 100 : saved }
+    private static var color: (String, Int, [Double]) { colors.first { $0.0 == UserDefaults.standard.string(forKey: "subColor") } ?? colors[0] }
+    private static var back: Bool { UserDefaults.standard.bool(forKey: "subBack") }
+
+    static var vlc: [String] {
+        ["--sub-text-scale=" + String(size), "--freetype-color=" + String(color.1), "--freetype-background-opacity=" + (back ? "160" : "0")]
+    }
+
+    static func apply(_ item: AVPlayerItem) {
+        var look: [String: Any] = [kCMTextMarkupAttribute_RelativeFontSize as String: size, kCMTextMarkupAttribute_ForegroundColorARGB as String: color.2]
+        if back { look[kCMTextMarkupAttribute_CharacterBackgroundColorARGB as String] = [0.63, 0, 0, 0] }
+        item.textStyleRules = AVTextStyleRule(textMarkupAttributes: look).map { [$0] }
     }
 }
 
@@ -137,7 +157,7 @@ struct VlcSurface: UIViewRepresentable {
     func makeUIView(context: Context) -> UIView {
         let view = UIView()
         view.backgroundColor = .black
-        let player = VLCMediaPlayer()
+        let player = VLCMediaPlayer(options: SubtitleLook.vlc) ?? VLCMediaPlayer()
         player.drawable = view
         if let mediaURL = URL(string: url) {
             let prefs = UserDefaults.standard
