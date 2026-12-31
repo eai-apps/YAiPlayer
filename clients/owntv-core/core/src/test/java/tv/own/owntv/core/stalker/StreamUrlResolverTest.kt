@@ -57,6 +57,14 @@ class StreamUrlResolverTest {
         assertEquals("create_link must not run for a direct-play cmd", 0, client.createLinkCalls)
     }
 
+    @Test fun resolve_liveLinkWithoutExtensionPlaysAsListed() = runBlocking {
+        val client = RecordingClient()
+        val r = resolver(client = client)
+        val cmd = "ffmpeg http://192.0.2.1:80/discoverychannel/mpegts"
+        assertEquals("http://192.0.2.1:80/discoverychannel/mpegts", r.resolve(stalkerSource(cmd), cmd))
+        assertEquals(0, client.createLinkCalls)
+    }
+
     // --- An episode of a show from the film catalogue's three-level tree ---
 
     @Test fun resolve_vodEpisodeListsItsFileThenLinksItAsAFilm() = runBlocking {

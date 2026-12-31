@@ -5529,6 +5529,7 @@
 1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	cast
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	category
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	category_id
+1	technical	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	ch
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	ch_id
 5	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	cmd
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	cover
