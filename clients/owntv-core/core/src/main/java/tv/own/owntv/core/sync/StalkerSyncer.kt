@@ -933,7 +933,7 @@ internal class StalkerSyncer(
                                 // Unchanged count ⇒ keep the category's rows as-is, skip its pages.
                                 // catBase still advances so the other categories' sort layout is stable.
                                 if (catDbId != null && (cat.id in frozen || cat.id in keepAsIs || (page1.totalItems > 0 && dbCategoryCounts[catDbId] == page1.totalItems &&
-                                    (split?.skipUnchangedFilms != true || allStored(page1.items, adapter.remoteIdsForCategory?.invoke(s.id, catDbId).orEmpty())))
+                                    (split?.skipUnchangedFilms != true || allStored(page1.items, adapter.remoteIdsForCategory?.invoke(s.id, catDbId).orEmpty()))))
                                 ) {
                                     skippedCatDbIds.add(catDbId)
                                     split?.skipped?.add(cat.id)
