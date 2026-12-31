@@ -103,7 +103,10 @@ def to_chooser():
         if not PKG in sh("dumpsys activity activities | grep mResumedActivity"): sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(8)
     say("could not reach the chooser"); return False
 def theme(name):
-    if TV and find("Категории каналов"): d.click(70, 720); time.sleep(4); shot("classic-more")
+    if TV and not find("Меню"):
+        for y in (720, 816):  # the rail's «Ещё»: the playlist's place, then the portal's (films and series above it)
+            if not find("Тема оформления", part=True): d.click(70, y); time.sleep(4)
+        shot("classic-more")
     if TV and find("Меню") and find("Все каналы"): tap("Настройки")
     if not find("Тема оформления", part=True) and (tap("Настройки", t=2) or tap("Ещё", t=2)): time.sleep(1)
     scroll_to("Тема оформления", part=True); tap("Тема оформления", part=True)
