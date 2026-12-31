@@ -490,7 +490,8 @@ internal fun GateVersionLine(modifier: Modifier = Modifier) {
             else -> null
         }
         line?.let { Text(it, style = stageText(11f, 500), color = palette.muted, textAlign = TextAlign.End) }
-        tv.own.owntv.mobile.ui.stage.StageButton(
+        // miptv: one «Проверить обновления» is enough (the button below opens the same check with the notes).
+        if (!tv.own.owntv.mobile.BuildConfig.MIP) tv.own.owntv.mobile.ui.stage.StageButton(
             text = stringResource(tv.own.owntv.core.R.string.update_check_now),
             onClick = { manager?.check() },
             modifier = Modifier.padding(top = 6.dp),

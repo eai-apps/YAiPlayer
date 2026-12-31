@@ -71,15 +71,16 @@ def step(f):
 def login():
     sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(3); shot("intro"); wait("Вход", t=60); shot("login")
     if TV:
-        tap("Логин", part=True); sh("input text demo"); shot("login-field"); tap("ОК", "OK"); tap("Пароль", part=True, last=True); sh("input text wrong"); tap("ОК", "OK")
+        tap("Логин:", part=True); sh("input text demo"); shot("login-field"); tap("ОК", "OK"); tap("Пароль:", part=True); sh("input text wrong"); tap("ОК", "OK")
         tap("Войти"); time.sleep(4); shot("login-wrong")
-        tap("Пароль", part=True, last=True); sh("input text demo"); tap("ОК", "OK"); tap("Войти")
+        tap("Пароль:", part=True); sh("input text demo"); tap("ОК", "OK"); tap("Войти")
     else:
-        fields = [x for x in nodes() if "EditText" in x[3]]
-        for x, v in zip(fields, ("demo", "demo")):
-            b = x[1]; d.click((b[0] + b[2]) // 2, (b[1] + b[3]) // 2); time.sleep(1); sh(f"input text {v}"); time.sleep(0.5)
-        shot("login-field"); key("BACK"); tap("Войти")
+        for i in (0, 1): d(className="android.widget.EditText", instance=i).set_text("demo"); time.sleep(1)
+        shot("login-field")
+        if "mInputShown=true" in sh("dumpsys input_method"): key("BACK", pause=1.5)
+        tap("Войти")
     wait("Что смотрим?", t=60); time.sleep(2); shot("chooser")
+    if not find("Что смотрим?"): bad.append("LOGIN did not pass"); done()
 def dismiss():
     for _ in range(4):
         if not tap("Понятно", "Закрыть", "Позже", "Не сейчас", "OK", "ОК", "Хорошо", t=1, pause=1): return
@@ -174,6 +175,9 @@ def videoclub():
     back(1)
 def portal():
     to_chooser(); enter("Сталкер-портал"); time.sleep(20); shot("portal-later")
+def done():
+    open(f"{OUT}/{KIND}-notes.txt", "w").write("\n".join(notes + ["", "PROBLEMS:"] + bad))
+    print("PROBLEMS:", bad); sys.exit(1 if bad else 0)
 def finish():
     to_chooser(); tap("Сообщение оператору"); shot("message"); back(1); to_chooser(); tap("Выход"); shot("logout-question"); tap("Выйти (каналы", part=True); time.sleep(4); shot("after-logout")
 
@@ -181,5 +185,4 @@ step(login); step(lambda: enter("Плейлист")); step(classic_walk); step(t
 step(lambda: theme("Vizo")); step(vizo_walk)
 if TV: step(lambda: theme("Mate")); step(mate_walk)
 step(portal); step(videoclub); step(radio); step(finish)
-open(f"{OUT}/{KIND}-notes.txt", "w").write("\n".join(notes + ["", "PROBLEMS:"] + bad))
-print("PROBLEMS:", bad); sys.exit(1 if bad else 0)
+done()

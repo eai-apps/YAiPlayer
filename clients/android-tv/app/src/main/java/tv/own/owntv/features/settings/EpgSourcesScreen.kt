@@ -34,7 +34,9 @@ fun EpgSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnA
     val useLogosIds by vm.useLogos.collectAsStateWithLifecycle()
     val deletingIds by vm.deletingIds.collectAsStateWithLifecycle()
     val stalkerCatchupEnabled by vm.stalkerCatchupEnabled.collectAsStateWithLifecycle()
-    val builtinEnabled by vm.builtinEnabled.collectAsStateWithLifecycle()
+    val builtinOn by vm.builtinEnabled.collectAsStateWithLifecycle()
+    // miptv: the operator's guide only, the built-in sources are not shown (owner 31.12).
+    val builtinEnabled = builtinOn && !tv.own.owntv.BuildConfig.MIP
     val portalGuide by vm.portalGuide.collectAsStateWithLifecycle()
     val portalExtraGuide by vm.portalExtraGuide.collectAsStateWithLifecycle()
     val builtinStatus by vm.builtinStatus.collectAsStateWithLifecycle()
@@ -215,7 +217,7 @@ fun EpgSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnA
         )
         val extraTitle = stringResource(R.string.settings_epg_portal_extra)
         val extraDesc = stringResource(R.string.settings_epg_portal_extra_desc)
-        StageSettingRow(
+        if (!tv.own.owntv.BuildConfig.MIP) StageSettingRow(
             icon = OwnTVIcon.EPG,
             title = extraTitle,
             desc = extraDesc,
@@ -223,7 +225,7 @@ fun EpgSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnA
             onClick = { vm.setPortalExtraGuide(!portalExtraGuide) },
             help = SettingHelp(extraTitle, extraDesc, hints = listOf(ok to stringResource(R.string.settings_key_switch), back to parent)),
         )
-        StageSettingRow(
+        if (!tv.own.owntv.BuildConfig.MIP) StageSettingRow(
             icon = OwnTVIcon.EPG,
             title = builtinTitle,
             desc = builtinDesc,

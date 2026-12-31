@@ -68,7 +68,9 @@ fun SettingsEpgSourcesPage(
     val autoRefresh by vm.autoRefresh.collectAsStateWithLifecycle()
     val useLogos by vm.useLogos.collectAsStateWithLifecycle()
     val stalkerCatchupEnabled by vm.stalkerCatchupEnabled.collectAsStateWithLifecycle()
-    val builtinEnabled by vm.builtinEnabled.collectAsStateWithLifecycle()
+    val builtinOn by vm.builtinEnabled.collectAsStateWithLifecycle()
+    // miptv: the operator's guide only, the built-in sources are not shown (owner 31.12).
+    val builtinEnabled = builtinOn && !tv.own.owntv.mobile.BuildConfig.MIP
     val portalGuide by vm.portalGuide.collectAsStateWithLifecycle()
     val portalExtraGuide by vm.portalExtraGuide.collectAsStateWithLifecycle()
     val builtinStatus by vm.builtinStatus.collectAsStateWithLifecycle()
@@ -169,7 +171,7 @@ fun SettingsEpgSourcesPage(
                 onClick = { vm.setPortalGuide(!portalGuide) },
             ) { StageSwitch(portalGuide) }
         }
-        item(key = "portal_extra_guide") {
+        if (!tv.own.owntv.mobile.BuildConfig.MIP) item(key = "portal_extra_guide") {
             StageSettingRow(
                 title = stringResource(R.string.settings_epg_portal_extra),
                 subtitle = stringResource(R.string.settings_epg_portal_extra_desc),
@@ -178,7 +180,7 @@ fun SettingsEpgSourcesPage(
                 onClick = { vm.setPortalExtraGuide(!portalExtraGuide) },
             ) { StageSwitch(portalExtraGuide) }
         }
-        item(key = "builtin") {
+        if (!tv.own.owntv.mobile.BuildConfig.MIP) item(key = "builtin") {
             StageSettingRow(
                 title = stringResource(R.string.settings_epg_builtin),
                 subtitle = stringResource(R.string.settings_epg_builtin_description),

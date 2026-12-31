@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -95,7 +96,9 @@ fun MipLoginScreen(modifier: Modifier = Modifier) {
             }
         }
         // Owner 28.11: the version and the update check (with the notes) on the sign-in screen, as in YAiPlayer.
-        tv.own.owntv.mobile.ui.profiles.GateVersionLine(
+        // Not while the keyboard is open: the logo moves up and the buttons would lie on it.
+        val keyboard = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+        if (!keyboard) tv.own.owntv.mobile.ui.profiles.GateVersionLine(
             Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 12.dp, end = 16.dp),
         )
     }

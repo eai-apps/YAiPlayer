@@ -511,13 +511,16 @@ internal fun GateVersionCorner(modifier: Modifier = Modifier) {
             Spacer(Modifier.height(6.mpx))
             Text(it, style = tv.own.owntv.ui.theme.stageText(17, 500), color = StageColors.Text.copy(alpha = 0.7f), textAlign = TextAlign.End)
         }
-        Spacer(Modifier.height(10.mpx))
-        tv.own.owntv.ui.stage.StageButton(
-            text = stringResource(tv.own.owntv.core.R.string.update_check_now),
-            onClick = { manager?.check() },
-            height = 48.mpx,
-            textSize = 18,
-        )
+        // miptv: one «Проверить обновления» is enough (the button below opens the same check with the notes).
+        if (!tv.own.owntv.BuildConfig.MIP) {
+            Spacer(Modifier.height(10.mpx))
+            tv.own.owntv.ui.stage.StageButton(
+                text = stringResource(tv.own.owntv.core.R.string.update_check_now),
+                onClick = { manager?.check() },
+                height = 48.mpx,
+                textSize = 18,
+            )
+        }
         Spacer(Modifier.height(8.mpx))
         tv.own.owntv.ui.stage.StageButton(
             text = stringResource(tv.own.owntv.core.R.string.update_whats_new),

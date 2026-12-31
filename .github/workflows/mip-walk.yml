@@ -1,6 +1,6 @@
 name: MIP Player walk-through
 # Owner 31.12: before a beta of the operator edition every menu point is opened on an emulator, television and phone,
-# with a pretend panel and portal (tools/ci/mip_panel.py). Publishes no app. Pictures: the branch `ci-shots-mip`.
+# with a pretend panel and portal (tools/ci/mip_panel.py). Publishes no app. Pictures: the branches `ci-shots-mip-tv`, `ci-shots-mip-phone`.
 on:
   workflow_dispatch:
   push:
@@ -64,17 +64,12 @@ jobs:
         with:
           name: walk-${{ matrix.kind }}
           path: out
-  pictures:
-    needs: walk
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { path: out, merge-multiple: true }
-      - name: Pictures to ci-shots-mip
+      - name: Pictures to ci-shots-mip-*
+        if: always()
         run: |
-          cd out; sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick >/dev/null
+          cd out; sudo apt-get install -y -qq imagemagick >/dev/null
           for f in *.png; do convert "$f" -resize 960x960 -quality 80 "${f%.png}.jpg" && rm "$f"; done
-          git init -q; git checkout -q -b ci-shots-mip; git config user.name ci; git config user.email ci@users.noreply.github.com
+          b=ci-shots-mip-${{ matrix.kind }}
+          git init -q; git checkout -q -b $b; git config user.name ci; git config user.email ci@users.noreply.github.com
           git add .; git commit -qm "Walk $GITHUB_SHA"
-          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-shots-mip
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" $b
