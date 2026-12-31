@@ -806,7 +806,8 @@ fun LiveScreen(
         val listX = if (separate) margin + colW + gapCat else margin
         val slide = if (mateLayout) app.yai.shells.mate.rememberMateSlide() else null
         // Mate's fog has no sound either until one is picked (owner 26.12, п.358).
-        val quietFog = fogOn && (mateLayout || !previewShown) && !app.yai.shells.vizo.LocalShellModes.current.fogSoundPicked
+        val quietFog = fogOn && (mateLayout || !previewShown) && !app.yai.shells.vizo.LocalShellModes.current.fogSoundPicked ||
+            app.yai.shells.vizo.LocalShellModes.current.fogSilentFirst
         LaunchedEffect(quietFog) { vm.setFogQuiet(quietFog) }
         if (fogOn) LiveFog(fogSource, vm.previewEngine, show = effectivePreview, ownSurface = !previewShown)
         val listWidth = if (previewShown) listW else row - (listX - margin)

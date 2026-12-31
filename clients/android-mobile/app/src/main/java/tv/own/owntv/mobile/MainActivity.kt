@@ -184,6 +184,7 @@ open class MainActivity : FragmentActivity() {
                                 television = false,
                                 profileId = settings.activeProfileId.collectAsStateWithLifecycle(null as Long?).value,
                                 guest = !BuildConfig.MIP && settings.isGuestActive.collectAsStateWithLifecycle(false).value,
+                                quietFog = tv.own.owntv.mobile.BuildConfig.MIP,
                                 previewSound = settings.livePreviewAudio.collectAsStateWithLifecycle(true).value,
                                 onPreviewSound = { on -> lifecycleScope.launch { settings.setLivePreviewAudio(on) } },
                                 // Owner 25.12 (п.318): the radio comes with an account; without signing in there is none.

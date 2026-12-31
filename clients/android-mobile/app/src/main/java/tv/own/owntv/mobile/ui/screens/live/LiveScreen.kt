@@ -131,6 +131,7 @@ fun LiveScreen(
     // Owner 13.12 (п.195/199): in the Vizo theme — a sort menu and a list / tile / grid / poster view (parity with the TV).
     val vizoTheme = app.yai.shells.vizo.LocalShellModes.current.selected == app.yai.shells.vizo.ShellMode.VIZO
     val shellModes = app.yai.shells.vizo.LocalShellModes.current
+    androidx.compose.runtime.remember(shellModes.fogSilentFirst) { tuner.setFogQuiet(shellModes.fogSilentFirst) }
     val viewMode = LiveViewMode.of(shellModes.liveView)
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val cellFocus = remember { HashMap<Int, androidx.compose.ui.focus.FocusRequester>() }

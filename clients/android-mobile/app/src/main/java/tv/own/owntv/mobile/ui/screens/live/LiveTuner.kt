@@ -556,9 +556,13 @@ class LiveTuner(
      *  dropping the user at the live edge. Null whenever a replay is not what is playing. */
     private var lastCatchup: EpgProgrammeEntity? = null
 
+    /** miptv: the channel behind the list is silent until «со звуком» is picked. */
+    private val fogQuiet = kotlinx.coroutines.flow.MutableStateFlow(false)
+    fun setFogQuiet(quiet: Boolean) { fogQuiet.value = quiet }
+
     init {
         // Preview sound applies to the pane already playing, as on the television.
-        scope.launch { settings.livePreviewAudio.collect { on -> if (_previewing.value) exo.setMuted(!on) } }
+        scope.launch { kotlinx.coroutines.flow.combine(settings.livePreviewAudio, fogQuiet) { on, quiet -> on && !quiet }.collect { on -> if (_previewing.value) exo.setMuted(!on) } }
         scope.launch { player.archiveEnded.collect { continueAfterCatchup() } }
         scope.launch { player.archiveStalled.collect { liveAfterStall() } }
     }
@@ -685,7 +689,7 @@ class LiveTuner(
             returnToId = channel.id
             _previewing.value = true
             _channel.value = custom.value.itemNames[CustomizeKeys.channel(channel)]?.let { channel.copy(name = it) } ?: channel
-            live.preview(channel, muted = !settings.livePreviewAudio.first())
+            live.preview(channel, muted = fogQuiet.value || !settings.livePreviewAudio.first())
             _nowNext.value = epgReader.nowNext(channel, custom.value, settings.epgOffsetMinutes.first())
             loadSiblings(channel)
         }

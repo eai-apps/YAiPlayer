@@ -469,7 +469,8 @@ open class MainActivity : ComponentActivity() {
                         television = true,
                         profileId = activeProfileId,
                         guest = !BuildConfig.MIP && quickStartSettings.isGuestActive.collectAsStateWithLifecycle(false).value,
-                        previewSound = quickStartSettings.livePreviewAudio.collectAsStateWithLifecycle(true).value,
+                        quietFog = tv.own.owntv.BuildConfig.MIP,
+                                previewSound = quickStartSettings.livePreviewAudio.collectAsStateWithLifecycle(true).value,
                         onPreviewSound = { on -> lifecycleScope.launch { quickStartSettings.setLivePreviewAudio(on) } },
                         // Owner 25.12 (п.318): the radio comes with an account; without signing in there is none.
                         radio = tv.own.owntv.features.radio.RadioFeature.AVAILABLE && (BuildConfig.MIP || tv.own.owntv.features.profiles.accountSignedIn()), // miptv has no account

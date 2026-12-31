@@ -154,13 +154,16 @@ class ShellModes internal constructor(private val preferences: SharedPreferences
         private set
     internal var previewSound by mutableStateOf(false)
     internal var onPreviewSound: (Boolean) -> Unit = {}
+    /** An edition whose fog is silent until its sound is picked, a preview window and a phone included (owner 31.12). */
+    internal var quietFirst by mutableStateOf(false)
+    val fogSilentFirst: Boolean get() = quietFirst && fog && selected != ShellMode.CLASSIC && !fogSoundPicked
     val fogMode: FogMode get() = when {
         !fog -> FogMode.OFF
-        previewSound && (fogSoundPicked || !television) -> FogMode.SOUND
+        previewSound && (fogSoundPicked || !(television || fogSilentFirst)) -> FogMode.SOUND
         else -> FogMode.SILENT
     }
     /** What a settings row says; plain «Вкл.» until the sound was chosen: a preview window keeps its own sound then. */
-    val fogLabel: Int get() = if (fog && television && !fogSoundPicked) R.string.shell_on else fogMode.title
+    val fogLabel: Int get() = if (fog && television && !fogSoundPicked && !fogSilentFirst) R.string.shell_on else fogMode.title
 
     fun pickFog(mode: FogMode) {
         val on = mode != FogMode.OFF
@@ -261,6 +264,8 @@ fun ShellModeHost(
     onPreviewSound: (Boolean) -> Unit = {},
     /** The app's light mode: the fog is then off until switched on. */
     light: Boolean = false,
+    /** The fog has no sound anywhere until «со звуком» is picked. */
+    quietFog: Boolean = false,
     /** The radio is in this build and an account is signed in on the device. */
     radio: Boolean = false,
     updateContent: (@Composable (onDismiss: () -> Unit) -> Unit)? = null,
@@ -273,9 +278,10 @@ fun ShellModeHost(
     }
     // In the composition, not in an effect: the profile's first frame is already in its own theme.
     remember(modes, profileId, guest) { if (profileId != null) modes.enterProfile(profileId, guest); profileId }
-    remember(modes, previewSound, light, radio, animate) {
+    remember(modes, previewSound, light, radio, animate, quietFog) {
         modes.previewSound = previewSound
         modes.light = light
+        modes.quietFirst = quietFog
         modes.radioAllowed = radio
         modes.animate = animate && !light
     }
