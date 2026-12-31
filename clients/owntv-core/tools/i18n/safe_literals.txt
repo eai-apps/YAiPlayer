@@ -1082,6 +1082,7 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	epg_channels
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	movies_fts
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	room_fts_content_sync_${it}_AFTER_INSERT
+1	log	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	search indexes repaired ms=${SystemClock.elapsedRealtime() - start}
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	series_fts
 1	sql	core/src/main/java/tv/own/owntv/core/database/Migration50To51.kt	ALTER TABLE `channels` ADD COLUMN `providerName` TEXT
 1	sql	core/src/main/java/tv/own/owntv/core/database/Migration50To51.kt	ALTER TABLE `sources` ADD COLUMN `channelNameStrip` TEXT
@@ -6042,6 +6043,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	<url>
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Cancelled
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Counts: ${stats.processedCounts.entries.joinToString { "${it.key}=${it.value}" }}
+1	regex	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Error code: 267\\b
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Failed: ${stats.result.message}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Phase errors: ${stats.phaseErrors.entries.joinToString { "${it.key}=${it.value}" }}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Phases: ${stats.phaseTiming.entries.joinToString { "${it.key}=${it.value}ms" }}
@@ -6055,6 +6057,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	markSynced sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - markStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	pre-phase done sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - prePhaseStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	requestedContentTypes=$contentTypes effective=$effective target=$target forcePrune=$forcePrune
+1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	search index damaged: repairing, then updating again
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	sec=${syncMs / 1000} min=${"%.1f".format(syncMs / 60_000.0)}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	sync end sourceId=${source.id} totalElapsedMs=${SystemClock.elapsedRealtime() - syncStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	sync no-op empty effective sourceId=${source.id}

@@ -128,6 +128,9 @@
 1	core/src/main/java/tv/own/owntv/core/customize/RenameRules.kt	^$wrapped(?![\\p{L}\\p{N}])
 1	core/src/main/java/tv/own/owntv/core/customize/RenameRules.kt	^(?:\\|?[A-Za-z]{2,4}\\s*\\||\\[[A-Za-z]{2,4}]|\\([A-Za-z]{2,4}\\))
 1	core/src/main/java/tv/own/owntv/core/customize/RenameRules.kt	{2,}
+1	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	DROP TABLE IF EXISTS `$name`
+1	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	INSERT INTO `$name`(`$name`) VALUES('rebuild')
+1	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	rebuild of $name failed, creating it anew
 1	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ALTER TABLE `playback_prefs` ADD COLUMN `audioDelayMs` INTEGER
 1	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ALTER TABLE `sources` ADD COLUMN `hlsSupported` INTEGER NOT NULL DEFAULT 0
 1	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ALTER TABLE `sources` ADD COLUMN `liveEnginePreference` TEXT

@@ -65,6 +65,28 @@ class BulkInsertHelper(
         }
     }
 
+    /**
+     * Rebuild every full-text search index from its content table (п.467: a damaged one fails each write to its
+     * table with SQLite error 267, so channels stopped updating). An index too damaged for that is created anew.
+     */
+    suspend fun repairSearchIndexes() {
+        val start = SystemClock.elapsedRealtime()
+        db.useWriterConnection { connection ->
+            OwnTVDatabase.EXPECTED_FTS_TABLES.forEach { (name, createSql) ->
+                val rebuild = "INSERT INTO `$name`(`$name`) VALUES('rebuild')"
+                try {
+                    connection.execSQL(rebuild)
+                } catch (e: android.database.SQLException) {
+                    Log.w(TAG, "rebuild of $name failed, creating it anew", e)
+                    connection.execSQL("DROP TABLE IF EXISTS `$name`")
+                    connection.execSQL(createSql)
+                    connection.execSQL(rebuild)
+                }
+            }
+        }
+        Log.i(TAG, "search indexes repaired ms=${SystemClock.elapsedRealtime() - start}")
+    }
+
     suspend fun analyzeTables(vararg tables: String) {
         tables.forEach { requireKnownAnalyzeTable(it) }
         db.useWriterConnection { connection ->
