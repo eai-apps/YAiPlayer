@@ -103,13 +103,17 @@ enum AppInfo {
 
     /// Журнал с общими сведениями; адреса и пароли из него уже убраны.
     @MainActor static func report(_ store: AppStore) -> String {
-        var size = utsname()
-        uname(&size)
-        let model = withUnsafeBytes(of: &size.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
-        let head = ["YAiPlayer iOS " + version, model + " · iOS " + UIDevice.current.systemVersion, "theme " + store.shell + " · " + store.language,
-                    "sources " + String(store.sources.count) + " · channels " + String(store.channels.count) + " · videos " + String(store.movies.count),
-                    "guide " + String(store.guideCount) + " · db " + ByteCountFormatter.string(fromByteCount: store.guideSize, countStyle: .file),
-                    "account " + (store.account.session == nil ? "no" : store.account.lastError ?? "ok")]
+        var system = utsname()
+        uname(&system)
+        let model = withUnsafeBytes(of: &system.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        var head = ["YAiPlayer iOS " + version]
+        head.append("\(model) · iOS \(UIDevice.current.systemVersion)")
+        head.append("theme \(store.shell) · \(store.language)")
+        head.append("sources \(store.sources.count) · channels \(store.channels.count) · videos \(store.movies.count)")
+        let size = ByteCountFormatter.string(fromByteCount: store.guideSize, countStyle: .file)
+        head.append("guide \(store.guideCount) · db \(size)")
+        let state: String = store.account.session == nil ? "no" : (store.account.lastError ?? "ok")
+        head.append("account " + state)
         return (head + [""] + store.log).joined(separator: "\n")
     }
 }
