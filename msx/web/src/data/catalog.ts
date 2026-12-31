@@ -100,6 +100,8 @@ export async function live(s: Source, fresh?: boolean): Promise<Catalog> {
   if (!fresh) {
     var saved = await dbGet(k);
     if (saved && saved.channels) {
+      // lists saved by an earlier version still carry the portal's HTML
+      if (s.type === "stalker") saved.channels.concat(saved.groups || []).forEach(function (c: any) { c.name = portal.bare(c.name); });
       mem[k] = saved;
       renew(s, saved);
       return saved;

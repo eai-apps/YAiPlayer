@@ -1,3 +1,4 @@
+import { bare } from "../src/data/portal";
 import { describe, it, expect } from "vitest";
 // @ts-expect-error plain JS modules of the server side
 import { safeTarget, makeTicket, readTicket } from "../functions/_lib/common.js";
@@ -165,5 +166,19 @@ describe("operator portal", () => {
     expect(label("Кино [4K] [EN] [ru]")).toBe("Кино [4K] [EN]");
     expect(label("Король гольфа [S02] [05 из 06]")).toBe("Король гольфа");
     expect(sameShow("Х [01 из 10]", "Х [02 из 10] [ua]")).toBe(true);
+  });
+});
+
+describe("portal 31.12", () => {
+  const tv: World = { tv: true, avplay: false, mse: true, hls: true, https: true, token: true, gw: true };
+  const order = (first: boolean) => plan(["http://x/live/index.m3u8"], true, "auto", tv, true, false, first).map((s) => s.how + "/" + s.kind).slice(0, 2);
+  it("opens portal channels with our own HLS player on a TV, others as before", () => {
+    expect(order(true)).toEqual(["pass/hls", "pass/native"]);
+    expect(order(false)).toEqual(["pass/native", "pass/hls"]);
+  });
+  it("shows channel names without the portal's HTML", () => {
+    expect(bare("Amedia 1 <span style=color:lime>HD</span>")).toBe("Amedia 1 HD");
+    expect(bare("Amedia 2 <span style=color:lime>HD</sp")).toBe("Amedia 2 HD");
+    expect(bare("Кино & <3")).toBe("Кино & <3");
   });
 });

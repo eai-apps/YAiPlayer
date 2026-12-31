@@ -66,7 +66,7 @@ export function world(token: boolean, gw: boolean): World {
  * rec: an archive recording. It arrives as fast as the line allows and would overflow a TV's memory, so there our
  * server hands it out at watching speed (picture and sound copied) before anything else is tried.
  */
-export function plan(urls: string[], live: boolean, choice: string, w: World, audioOk: boolean, rec?: boolean): Step[] {
+export function plan(urls: string[], live: boolean, choice: string, w: World, audioOk: boolean, rec?: boolean, jsFirst?: boolean): Step[] {
   var out: Step[] = [];
   urls.forEach(function (u) {
     var k = kindOf(u), http = u.indexOf("http:") === 0 && w.https, add = function (kind: Kind, how: Step["how"]): void {
@@ -80,7 +80,8 @@ export function plan(urls: string[], live: boolean, choice: string, w: World, au
     var abs = /^https?:/.test(u);
     add("avplay", "direct");
     if (k === "hls") {
-      var one: Kind = w.tv && w.hls ? "native" : "hls", two: Kind = one === "native" ? "hls" : "native";
+      // jsFirst: portal channels, which the Samsung's own player opens and then stands still (journal 31.12)
+      var one: Kind = w.tv && w.hls && !(jsFirst && w.mse) ? "native" : "hls", two: Kind = one === "native" ? "hls" : "native";
       if (!http) { add(one, "direct"); add(two, "direct"); }
       if (abs) { add(one, "pass"); add(two, "pass"); add(one, "cf"); add(two, "cf"); }
     } else if (k === "dash") {

@@ -165,7 +165,7 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
     var tracks = about ? about.streams.filter(function (x) { return x.kind === "audio"; }) : [];
     var audioOk = !aud && (!tracks.length || sounds("native").indexOf(tracks[0].codec) >= 0);
     if (only && urls.indexOf(only.url) < 0) only = { url: urls[nth] || urls[0], kind: only.kind, how: only.how }; // portal links are new each time
-    var steps = only ? [only] : plan(urls, i.live, force || S.settings.player, w, audioOk, !!i.arc);
+    var steps = only ? [only] : plan(urls, i.live, force || S.settings.player, w, audioOk, !!i.arc, i.live && i.src.type === "stalker");
     if (!only) {
       var left = steps.filter(function (x) { return !bad[way(x)]; });
       left = left.filter(function (x) { return !slow[way(x)]; }).concat(left.filter(function (x) { return slow[way(x)]; }));
@@ -177,9 +177,10 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
     for (var n = 0; n < steps.length; n++) {
       var p = steps[n];
       try {
-        if (spent && !i.live && i.src.type === "stalker" && (i.cmd || i.arc)) {
-          // the token in a portal link lives for a moment or for one opening: each attempt gets its own
-          p = { url: (await addresses(i, off))[0], kind: p.kind, how: p.how };
+        if (spent && i.src.type === "stalker" && (i.cmd || i.arc)) {
+          // the token in a portal link lives for a moment or for one opening: each attempt gets its own, channels too
+          var place = Math.max(0, urls.indexOf(p.url)), again_ = await addresses(i, off);
+          p = { url: again_[place] || again_[0], kind: p.kind, how: p.how };
           if (my !== run) return;
         }
         spent = true;

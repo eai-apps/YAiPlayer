@@ -61,8 +61,13 @@ async function call(s: Source, params: any, again?: boolean, soft?: boolean): Pr
 export function reset(id: string): void { delete sessions[id]; }
 
 function str(v: any): string { return v === null || v === undefined ? "" : String(v); }
+/** Some portals colour parts of a name with HTML ("Name <span style=color:lime>HD</span>"): only the words are shown. */
+export function bare(name: string): string {
+  if (name.indexOf("<") < 0 && name.indexOf("&") < 0) return name;
+  return name.replace(/<\/?(span|font|b|i|u|em|strong|sup|sub|br)\b[^<>]*(>|$)/gi, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+}
 function groups(js: any): Group[] {
-  return (Array.isArray(js) ? js : []).filter(function (g: any) { return str(g.id) !== "*"; }).map(function (g: any) { return { id: str(g.id), name: str(g.title) }; });
+  return (Array.isArray(js) ? js : []).filter(function (g: any) { return str(g.id) !== "*"; }).map(function (g: any) { return { id: str(g.id), name: bare(str(g.title)) }; });
 }
 function origin(s: Source): string { var m = /^https?:\/\/[^/]+/i.exec(s.url); return m ? m[0] : ""; }
 function img(s: Source, u: any): string {
@@ -81,7 +86,7 @@ export async function live(s: Source): Promise<Catalog> {
   var rows = Array.isArray(js) ? js : (js && js.data) || [];
   var ch = rows.map(function (x: any, i: number): Channel {
     return {
-      id: str(x.id), name: str(x.name), num: str(x.number || i + 1), group: str(x.tv_genre_id), url: "", cmd: str(x.cmd), logo: img(s, x.logo), epg: str(x.xmltv_id),
+      id: str(x.id), name: bare(str(x.name)), num: str(x.number || i + 1), group: str(x.tv_genre_id), url: "", cmd: str(x.cmd), logo: img(s, x.logo), epg: str(x.xmltv_id),
       arch: [x.enable_tv_archive, x.archive, x.tv_archive].some(function (v) { return Number(v) > 0; }) ? archDays(x.tv_archive_duration) : 0
     };
   }).filter(function (c: Channel) { return !!c.name; });
@@ -218,7 +223,7 @@ export async function vodPage(s: Source, series: boolean, group: string, page: n
       more: more, page: page,
       items: found.map(function (x: any): Vod {
         return {
-          id: str(x.id), name: str(x.name), group: str(x.category_id || group), img: img(s, x.screenshot_uri || x.poster || x.cover), year: str(x.year).slice(0, 4), rating: str(x.rating_imdb || x.rating_kinopoisk),
+          id: str(x.id), name: bare(str(x.name)), group: str(x.category_id || group), img: img(s, x.screenshot_uri || x.poster || x.cover), year: str(x.year).slice(0, 4), rating: str(x.rating_imdb || x.rating_kinopoisk),
           plot: str(x.description), genre: str(x.genres_str), cast: str(x.actors), url: "", cmd: str(x.cmd),
           series: series || isShow(x), eps: eps(x), film: film
         };
