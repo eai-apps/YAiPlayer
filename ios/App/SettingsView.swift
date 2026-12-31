@@ -34,9 +34,9 @@ struct SettingsView: View {
     @AppStorage("largerText") private var largerText = false
     private let items = [
         ("quick", "bolt"), ("start", "person.2"), ("sources", "square.stack"), ("guide", "calendar"),
-        ("theme", "paintpalette"), ("layout", "rectangle.grid.2x2"), ("titles", "film"), ("player", "play.circle"),
+        ("theme", "paintpalette"), ("layout", "rectangle.grid.2x2"), ("own_list", "arrow.up.arrow.down"), ("titles", "film"), ("player", "play.circle"),
         ("audio", "headphones"), ("parental", "lock"), ("language", "globe"), ("remote", "appletvremote.gen4"),
-        ("local", "arrow.down.circle"), ("export", "externaldrive"), ("log", "text.alignleft"), ("about", "info.circle"),
+        ("local", "arrow.down.circle"), ("export", "externaldrive"), ("net", "network"), ("log", "text.alignleft"), ("about", "info.circle"),
     ]
     @EnvironmentObject var account: Account
     @State private var sent = ""
@@ -72,7 +72,7 @@ struct SettingsView: View {
                         }.buttonStyle(.plain).accessibilityIdentifier("settings-hub")
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: store.mode == "lite" ? 280 : 148), spacing: 10)], spacing: 12) {
-                        ForEach(items.indices, id: \.self) { i in
+                        ForEach(items.filter { !store.off.contains($0.0) }.indices, id: \.self) { i in
                             let item = items[i]
                             if (store.t(item.0) + " " + store.t("about_" + item.0)).matchesQuery(query) && (store.currentProfile != nil || !["sources","export","parental","guide"].contains(item.0)) { tile(item.0, item.1, i) }
                         }
@@ -147,6 +147,7 @@ struct SettingsView: View {
                     } else { Toggle(store.t("tile"), isOn: $tiles); Toggle(store.t("home_rows"), isOn: $homeRows) }
                     Toggle(store.t("textSize"), isOn: $largerText)
                 case "titles": TitleSettings()
+                case "net": NetworkPage()
                 case "audio": EqualizerPanel()
                 case "player": playerPage
                 case "language": languagePage

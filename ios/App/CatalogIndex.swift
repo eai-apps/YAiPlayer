@@ -20,7 +20,8 @@ struct CatalogIndex {
     var videos = [MovieItem]()
     var favoriteVideos = [MovieItem]()
 
-    static func build(channels: [ChannelItem], movies: [MovieItem], hidden: Set<String>, order: [String], edit: PlaylistEdit) -> CatalogIndex {
+    static func build(channels: [ChannelItem], movies: [MovieItem], hidden: Set<String>, order: [String], edit: PlaylistEdit, off: Set<String> = []) -> CatalogIndex {
+        let channels = off.contains("live") ? [] : channels
         var result = CatalogIndex()
         var seen = Set<String>(), found = [String](), cats = [String: String]()
         for item in channels {
@@ -47,7 +48,7 @@ struct CatalogIndex {
         result.favorites = result.names.flatMap { name in (result.groups[name] ?? []).filter(\.favorite) }
 
         var films = Set<String>(), shows = Set<String>()
-        for item in movies where !hidden.contains(item.group) {
+        for item in movies where !hidden.contains(item.group) && !off.contains(item.series ? "series" : "movies") {
             result.videos.append(item)
             if item.favorite { result.favoriteVideos.append(item) }
             if item.series {

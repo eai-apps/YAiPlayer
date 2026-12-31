@@ -489,8 +489,22 @@ final class Account: ObservableObject {
 
     private func syncPersonal() async throws {
         guard let store, let profile = store.currentProfile, let server = profile.serverID, let source = store.activeSource, source.rev != nil, store.catalogReady else { return }
-        let edit = live(AccountCrypto.recordID("pe_", profile: server, source: source.id))?["data"] as? [String: Any]
-        store.setEdit(edit.map { PlaylistEdit(($0["live"] as? [String: Any]) ?? $0) }, profile: profile.id, source: source.id)
+        let editID = AccountCrypto.recordID("pe_", profile: server, source: source.id), editKey = "editNew." + profile.id + "|" + source.id
+        for _ in 0..<3 where UserDefaults.standard.bool(forKey: editKey) {
+            let mine = store.savedEdit(profile.id, source.id)
+            var data = live(editID)?["data"] as? [String: Any] ?? [:]
+            data["source"] = source.id
+            data["hiddenCats"] = mine.hiddenCats.sorted()
+            data["hidden"] = mine.hidden.sorted()
+            data["catOrder"] = mine.catOrder
+            data["order"] = mine.order
+            guard try await push([change(editID, server, "playlist_edit", data)])[editID] != nil else { continue }
+            // Пока отправляли, могли поменять ещё раз: такая правка уйдёт следующей.
+            if store.savedEdit(profile.id, source.id) == mine { UserDefaults.standard.removeObject(forKey: editKey) }
+        }
+        guard !UserDefaults.standard.bool(forKey: editKey) else { return }
+        let edit = live(editID)?["data"] as? [String: Any]
+        store.setEdit(edit.map { PlaylistEdit($0) }, profile: profile.id, source: source.id)
         guard !store.channels.isEmpty || !store.movies.isEmpty else { return }
 
         for (kind, prefix) in [("favorite", "fav_"), ("history", "his_"), ("progress", "pro_")] {

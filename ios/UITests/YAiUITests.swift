@@ -24,6 +24,33 @@ final class YAiUITests: XCTestCase {
         XCTFail("Guest profile remained on screen")
     }
 
+    private func openLibrary(_ app: XCUIApplication, series: Bool) {
+        app.buttons["tab-library"].tap()
+        let kind = app.segmentedControls["library-kind"].buttons.element(boundBy: series ? 1 : 0)
+        XCTAssertTrue(kind.waitForExistence(timeout: 8))
+        kind.tap()
+    }
+
+    /// Спорт открывается, лиги выбираются, список каналов на месте. Сами матчи зависят от дня.
+    func testSportAndOwnOrder() {
+        let app = startDemo()
+        app.buttons["tab-sport"].tap()
+        XCTAssertTrue(app.buttons["sport-day-0"].waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 5)
+        attach(app, name: "sport")
+        if app.buttons["match"].firstMatch.exists {
+            app.buttons["match"].firstMatch.tap()
+            attach(app, name: "sport-match")
+            app.navigationBars.buttons["Готово"].firstMatch.tap()
+        }
+        app.segmentedControls["sport-mode"].buttons.element(boundBy: 1).tap()
+        attach(app, name: "sport-channels")
+        app.buttons["tab-home"].tap()
+        app.buttons["home-settings"].tap()
+        reveal(app.buttons["settings-own_list"], in: app).tap()
+        attach(app, name: "own-list")
+    }
+
     func testGuestOpensHomeAndSettings() {
         let app = XCUIApplication()
         app.launchArguments = ["-look.guest", "classic", "-yai-reset"]
@@ -36,7 +63,7 @@ final class YAiUITests: XCTestCase {
         XCTAssertTrue(app.buttons["tab-home"].waitForExistence(timeout: 5))
         app.buttons["tab-live"].tap()
         app.buttons["tab-guide"].tap()
-        app.buttons["tab-movies"].tap()
+        openLibrary(app, series: false)
         app.buttons["tab-home"].tap()
         app.buttons["home-settings"].tap()
         XCTAssertTrue(app.buttons["settings-sources"].waitForExistence(timeout: 5))
@@ -178,9 +205,9 @@ final class YAiUITests: XCTestCase {
         app.buttons["search-guide"].tap()
         XCTAssertTrue(app.textFields["global-search"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
-        app.buttons["tab-series"].tap()
+        openLibrary(app, series: true)
         attach(app, name: "shows")
-        app.buttons["tab-movies"].tap()
+        openLibrary(app, series: false)
         attach(app, name: "movies")
     }
 
@@ -216,7 +243,7 @@ final class YAiUITests: XCTestCase {
 
     func testSeriesNavigation() {
         let app = startDemo()
-        app.buttons["tab-series"].tap()
+        openLibrary(app, series: true)
         let show = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'movie-'")).firstMatch
         XCTAssertTrue(show.waitForExistence(timeout: 8))
         show.tap()
@@ -234,7 +261,7 @@ final class YAiUITests: XCTestCase {
         XCTAssertTrue(app.buttons["player-close"].waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'S1E2'")).firstMatch.exists)
         app.buttons["player-close"].tap()
-        app.buttons["tab-movies"].tap()
+        openLibrary(app, series: false)
         show.tap()
         app.buttons["mark-watched"].tap()
         app.buttons["play-movie"].tap()
@@ -406,7 +433,7 @@ final class YAiUITests: XCTestCase {
         attach(app, name: "lite-settings")
         app.buttons["settings-close"].tap()
         XCTAssertTrue(app.buttons["tab-favorites"].waitForExistence(timeout: 8))
-        XCTAssertFalse(app.buttons["tab-movies"].exists)
+        XCTAssertFalse(app.buttons["tab-library"].exists)
         attach(app, name: "lite-live")
         app.buttons["tab-favorites"].tap()
         attach(app, name: "lite-favorites")

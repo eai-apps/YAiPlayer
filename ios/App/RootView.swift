@@ -96,8 +96,8 @@ struct PhoneShell: View {
                 switch tab {
                 case "live": LiveView()
                 case "guide": GuideView()
-                case "movies": LibraryView(series: false)
-                case "series": LibraryView(series: true)
+                case "sport": SportView()
+                case "library": LibraryTabs()
                 case "favorites": ChannelCollection(mode: "favorites")
                 case "local": LocalFilesView()
                 default: HomeView()
@@ -119,6 +119,22 @@ struct PhoneShell: View {
 
 }
 
+/// «Библиотека» телефона: фильмы и сериалы одной вкладкой.
+struct LibraryTabs: View {
+    @EnvironmentObject var store: AppStore
+    @AppStorage("libraryKind") private var kind = "movies"
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker(store.t("library"), selection: $kind) {
+                if !store.off.contains("movies") { Text(store.t("movies")).tag("movies") }
+                if !store.off.contains("series") { Text(store.t("series")).tag("series") }
+            }.pickerStyle(.segmented).padding(.horizontal).padding(.top, 10).accessibilityIdentifier("library-kind")
+            LibraryView(series: kind == "series").id(kind)
+                .onAppear { if store.off.contains(kind) { kind = kind == "movies" ? "series" : "movies" } }
+        }.background(CanvasBackground())
+    }
+}
+
 struct PhoneTabs: View {
     @EnvironmentObject var store: AppStore
     let tab: String
@@ -127,11 +143,11 @@ struct PhoneTabs: View {
     var body: some View {
             HStack {
                 if store.mode != "lite" { tabButton("home", "house", store.t("home")) }
-                tabButton("live", "tv", store.t("live"))
-                tabButton("guide", "calendar", store.t("guide"))
+                if !store.off.contains("live") { tabButton("live", "tv", store.t("live")) }
+                if store.mode != "lite" && !store.off.contains("sport") { tabButton("sport", "trophy", store.t("sport")) }
+                if store.off.isDisjoint(with: ["guide", "live"]) { tabButton("guide", "calendar", store.t("guide")) }
                 if store.mode != "lite" {
-                tabButton("movies", "film", store.t("movies"))
-                tabButton("series", "play.rectangle", store.t("series"))
+                    if !store.off.isSuperset(of: ["movies", "series"]) { tabButton("library", "film.stack", store.t("library")) }
                 } else {
                     tabButton("favorites","heart.fill",store.t("favorites"))
                     Button { if tab == "settings" { store.showSettings = false } else { store.showSettings = true } } label: {

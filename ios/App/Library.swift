@@ -54,11 +54,11 @@ extension AppStore {
 
     private func loadActive(_ token: UUID) async {
         guard let source = activeSource, let profile = currentProfile?.id else { catalogReady = true; return }
-        let hidden = Set(hiddenGroups), order = source.groupOrder ?? [], edit = savedEdit(profile, source.id)
+        let hidden = Set(hiddenGroups), order = source.groupOrder ?? [], edit = savedEdit(profile, source.id), off = off
         let loaded = await Task.detached(priority: .userInitiated) { [catalog] in
             let channels = catalog.channels(source: source.id, profile: profile)
             let movies = catalog.movies(source: source.id, profile: profile)
-            return (channels, movies, CatalogIndex.build(channels: channels, movies: movies, hidden: hidden, order: order, edit: edit))
+            return (channels, movies, CatalogIndex.build(channels: channels, movies: movies, hidden: hidden, order: order, edit: edit, off: off))
         }.value
         guard token == generation else { return }
         channels = loaded.0
@@ -74,10 +74,10 @@ extension AppStore {
         indexing?.cancel()
         let token = generation, channels = channels, movies = movies
         let hidden = Set(hiddenGroups), order = activeSource?.groupOrder ?? []
-        let edit = currentProfile.flatMap { p in activeSourceID.map { savedEdit(p.id, $0) } } ?? PlaylistEdit()
+        let edit = currentProfile.flatMap { p in activeSourceID.map { savedEdit(p.id, $0) } } ?? PlaylistEdit(), off = off
         indexing = Task {
             let next = await Task.detached(priority: .userInitiated) {
-                CatalogIndex.build(channels: channels, movies: movies, hidden: hidden, order: order, edit: edit)
+                CatalogIndex.build(channels: channels, movies: movies, hidden: hidden, order: order, edit: edit, off: off)
             }.value
             guard !Task.isCancelled, token == generation else { return }
             index = next
@@ -480,6 +480,16 @@ extension AppStore {
         guideCount = result.1
         guideSize = result.2
         guideRevision = UUID()
+    }
+
+    /// Программа вокруг нужного часа: по ней «Спорт» ищет канал матча.
+    func guide(around time: Double) async -> [String: [ProgrammeItem]] {
+        guard let source = activeSourceID else { return [:] }
+        let shift = guideShift(source), move = Double(shift) * 60
+        let found = await Task.detached(priority: .userInitiated) { [catalog] in
+            catalog.guide(source: source, windows: [time - 3600 - move...time + 7200 - move])
+        }.value
+        return shift == 0 ? found : found.mapValues { shifted($0, shift) }
     }
 
     func openGuide(at anchor: Date) async {

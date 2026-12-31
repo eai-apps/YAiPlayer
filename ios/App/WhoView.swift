@@ -120,9 +120,10 @@ struct PadShell: View {
     @State private var section = "home"
 
     private var items: [(String, String, String)] {
-        let all = [("search", "magnifyingglass", "search"), ("home", "house", "home"), ("live", "tv", "live"), ("favorites", "heart", "favorites"), ("recent", "clock", "recent"),
+        let every: [(String, String, String)] = [("search", "magnifyingglass", "search"), ("home", "house", "home"), ("live", "tv", "live"), ("favorites", "heart", "favorites"), ("recent", "clock", "recent"),
                    ("sport", "trophy", "sport"), ("guide", "calendar", "guide"), ("movies", "film", "movies"), ("series", "play.rectangle.on.rectangle", "series"),
                    ("multi", "square.grid.2x2", "multi"), ("local", "arrow.down.circle", "local"), ("sources", "square.stack", "sources"), ("remote", "appletvremote.gen4", "remote")]
+        let all = every.filter { !store.off.contains($0.0) && !(store.off.contains("live") && ["guide", "multi", "favorites", "recent"].contains($0.0)) }
         return store.mode == "lite" ? all.filter { !["home", "movies", "series"].contains($0.0) } : all
     }
 
@@ -167,7 +168,8 @@ struct PadShell: View {
         case "movies": LibraryView(series: false)
         case "series": LibraryView(series: true)
         case "search": SearchView()
-        case "favorites", "recent", "sport": ChannelCollection(mode: section)
+        case "favorites", "recent": ChannelCollection(mode: section)
+        case "sport": SportView()
         case "multi": MultiScreen()
         case "remote": RemoteView()
         case "sources": SourcesView()

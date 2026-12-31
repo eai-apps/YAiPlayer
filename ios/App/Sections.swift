@@ -15,10 +15,10 @@ struct QuickSections: View {
             HStack(spacing: 10) {
                 entry("favorites","heart.fill") { ChannelCollection(mode: "favorites") }
                 entry("recent","clock") { ChannelCollection(mode: "recent") }
-                entry("sport","figure.run") { ChannelCollection(mode: "sport") }
-                entry("multi","square.grid.2x2") { MultiScreen() }
-                entry("remote","appletvremote.gen1") { RemoteView() }
-                entry("local","folder") { LocalFilesView() }
+                if !store.off.contains("sport") { entry("sport","figure.run") { SportView() } }
+                if !store.off.contains("multi") { entry("multi","square.grid.2x2") { MultiScreen() } }
+                if !store.off.contains("remote") { entry("remote","appletvremote.gen1") { RemoteView() } }
+                if !store.off.contains("local") { entry("local","folder") { LocalFilesView() } }
                 entry("audio","slider.horizontal.3") { ScrollView { EqualizerPanel() }.background(CanvasBackground()).navigationTitle(store.t("audio")) }
             }
         }.accessibilityIdentifier("quick-sections")

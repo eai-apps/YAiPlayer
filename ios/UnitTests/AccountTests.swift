@@ -73,4 +73,17 @@ final class AccountTests: XCTestCase {
     func testEditOrder() {
         XCTAssertEqual(PlaylistEdit.sorted(["a", "b", "c", "d"], ["c", "a"]) { $0 }, ["c", "a", "b", "d"])
     }
+
+    func testScoreboard() {
+        let body = """
+        {"events":[{"id":"1","date":"2026-12-30T19:30Z","competitions":[{"venue":{"fullName":"Arena"},"competitors":[
+        {"homeAway":"away","score":"1","team":{"displayName":"Borussia Dortmund","logo":""}},
+        {"homeAway":"home","score":"2","team":{"displayName":"Bayern Munich","logo":""}}],"status":{"type":{"state":"in","shortDetail":"55'"}}}]}]}
+        """
+        let match = Matches.parse(Data(body.utf8), league: "Bundesliga").first
+        XCTAssertEqual(match?.home.name, "Bayern Munich")
+        XCTAssertEqual(match?.home.score, "2")
+        XCTAssertEqual(match?.start, 1_798_659_000)
+        XCTAssertTrue(Matches.words("Bayern Munich").contains("Бавария"))
+    }
 }

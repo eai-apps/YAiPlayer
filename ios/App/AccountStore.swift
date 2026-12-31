@@ -102,6 +102,13 @@ extension AppStore {
         if activeSourceID == source && currentProfile?.id == profile { rebuildIndex() }
     }
 
+    /// Правка, сделанная здесь: сразу видна и уйдёт в аккаунт при ближайшей синхронизации.
+    func editHere(_ edit: PlaylistEdit, profile: String, source: String) {
+        UserDefaults.standard.set(true, forKey: "editNew." + profile + "|" + source)
+        setEdit(edit, profile: profile, source: source)
+        account.changed()
+    }
+
     // MARK: Личное
 
     /// Запись в том виде, в каком она ходит между устройствами.

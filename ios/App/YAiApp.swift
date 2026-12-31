@@ -44,6 +44,7 @@ struct YAiApp: App {
             RootView()
                 .environmentObject(store)
                 .environmentObject(store.account)
+                .task { await store.loadSections() }
                 .onReceive(ReminderCenter.shared.$target) { target in
                     guard let target else { return }
                     ReminderCenter.shared.target = nil
