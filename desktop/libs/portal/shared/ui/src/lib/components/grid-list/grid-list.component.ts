@@ -95,6 +95,24 @@ function normalizeArtworkUrl(value: unknown): string | undefined {
     return trimmed;
 }
 
+/** The release year under a show's card; films keep the plain title. */
+export function resolveSeriesYear(item: unknown, title: string): string | null {
+    const row = (item ?? {}) as {
+        year?: unknown;
+        yai_seasons?: unknown;
+        series?: unknown;
+        is_series?: unknown;
+    };
+    const isShow =
+        !!row.yai_seasons ||
+        (Array.isArray(row.series) && row.series.length > 0) ||
+        row.is_series === true ||
+        row.is_series === 1 ||
+        row.is_series === '1';
+    const year = /\b(19|20)\d{2}\b/.exec(String(row.year ?? ''))?.[0];
+    return isShow && year && !title.includes(year) ? year : null;
+}
+
 @Component({
     selector: 'app-grid-list',
     templateUrl: './grid-list.component.html',
@@ -159,6 +177,7 @@ export class GridListComponent {
         );
     }
     protected readonly resolveRating = resolveGridRating;
+    protected readonly seriesYear = resolveSeriesYear;
     protected readonly ratingLabelKey = (item: GridListItem): string =>
         formatGridRating(item.rating_imdb)
             ? 'XTREAM.IMDB_RATING'

@@ -195,3 +195,37 @@ export function resolveStalkerStaticPlaybackUrl(
 
     return url;
 }
+
+/**
+ * The listed address of a live row, for when the portal has no temporary link
+ * to give: operators add channels as plain links (`http://ip/name/mpegts`,
+ * `http://host/user/key/3696`) that a flagged row still sends to
+ * `create_link`. `null` for anything only the portal could resolve, including
+ * its own `…/ch/12345_` channel references.
+ */
+export function resolveStalkerListedStreamUrl(cmd: string): string | null {
+    const url = normalizeStalkerPlaybackCommand(cmd);
+    if (!isPlayableHttpUrl(url)) {
+        return null;
+    }
+
+    try {
+        const parsed = new URL(url);
+        const segments = parsed.pathname.split('/').filter(Boolean);
+        const isChannelReference =
+            segments.length >= 2 &&
+            segments[segments.length - 2].toLowerCase() === 'ch' &&
+            /^\d/.test(segments[segments.length - 1]);
+        if (
+            isPortalLocalHostname(parsed.hostname.toLowerCase()) ||
+            segments.length === 0 ||
+            isChannelReference
+        ) {
+            return null;
+        }
+    } catch {
+        return null;
+    }
+
+    return url;
+}

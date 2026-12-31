@@ -93,3 +93,20 @@ export async function fetchStalkerSeriesPages<
         'Stalker series pagination exceeded 1000 pages'
     );
 }
+
+/**
+ * A portal that ignores `movie_id` answers with its whole film catalogue. Page
+ * one without a single wanted row is then all there is to read: it is returned
+ * as one complete page instead of walking thousands of films.
+ */
+export function stopAtForeignRows<T>(
+    response: StalkerSeriesPage<T>,
+    page: number,
+    wanted: (row: T) => boolean
+): StalkerSeriesPage<T> {
+    const js = response?.js;
+    const rows = Array.isArray(js) ? js : js?.data;
+    return page === 1 && rows?.length && !rows.some(wanted)
+        ? { js: rows }
+        : response;
+}

@@ -3061,6 +3061,7 @@
         "RETURN": "返回 Kit",
         "INTERFACE": "界面",
         "INTERFACE_DESCRIPTION": "应用的外观。两种界面共用来源、收藏和历史记录。",
+        "STANDARD": "标准主题",
         "CLASSIC": "经典"
     }
 }

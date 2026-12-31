@@ -3061,6 +3061,7 @@
         "RETURN": "Wróć do Kit",
         "INTERFACE": "Interfejs",
         "INTERFACE_DESCRIPTION": "Wygląd aplikacji. Źródła, ulubione i historia są wspólne.",
+        "STANDARD": "Motyw standardowy",
         "CLASSIC": "Klasyczny"
     }
 }

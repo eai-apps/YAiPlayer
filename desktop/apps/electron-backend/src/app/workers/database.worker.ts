@@ -46,6 +46,7 @@ import {
     type ProgressEventThrottle,
 } from './operation-progress-throttle';
 import { executeWorkerOperation } from './database-worker-operations';
+import { withSearchIndexRepair } from '../database/operations/search-index-repair';
 import type {
     ActiveOperationState,
     OperationController,
@@ -352,13 +353,19 @@ async function executeRequest(
         );
     }
 
-    return executeWorkerOperation({
-        db,
-        message,
-        preRegisteredState,
-        performanceCapture,
-        track: executeTrackedOperation,
-    });
+    return withSearchIndexRepair(
+        message.operation,
+        async () =>
+            executeWorkerOperation({
+                db,
+                message,
+                preRegisteredState,
+                performanceCapture,
+                track: executeTrackedOperation,
+            }),
+        getWorkerSqlite,
+        (text) => logger.warn(text)
+    );
 }
 
 const m3uSearchIndexBuild = createM3uSearchIndexBuildScheduler({

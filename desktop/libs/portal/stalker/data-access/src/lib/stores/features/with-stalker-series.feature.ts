@@ -18,7 +18,10 @@ import {
 import { StalkerContentTypes } from '../../stalker-content-types';
 import { StalkerPortalRepairService } from '../../stalker-portal-repair.service';
 import { StalkerSessionService } from '../../stalker-session.service';
-import { fetchStalkerSeriesPages } from '../../stalker-series-pagination';
+import {
+    fetchStalkerSeriesPages,
+    stopAtForeignRows,
+} from '../../stalker-series-pagination';
 import { isStalkerSeriesFlag } from '../../stalker-vod.utils';
 import { StalkerSeriesFeatureStoreContract } from '../stalker-store.contracts';
 import {
@@ -148,16 +151,20 @@ export function withStalkerSeries() {
 
                             const seasonItems =
                                 await fetchStalkerSeriesPages<StalkerVodSeriesSeason>(
-                                    (page) =>
-                                        executeStalkerRequest(
-                                            requestDeps,
-                                            currentPlaylist,
-                                            {
-                                                action: StalkerPortalActions.GetOrderedList,
-                                                type: 'vod',
-                                                movie_id: movieId,
-                                                p: String(page),
-                                            }
+                                    async (page) =>
+                                        stopAtForeignRows<StalkerVodSeriesSeason>(
+                                            await executeStalkerRequest(
+                                                requestDeps,
+                                                currentPlaylist,
+                                                {
+                                                    action: StalkerPortalActions.GetOrderedList,
+                                                    type: 'vod',
+                                                    movie_id: movieId,
+                                                    p: String(page),
+                                                }
+                                            ),
+                                            page,
+                                            (row) => row.is_season === true
                                         ),
                                     () => !abortSignal.aborted
                                 );
@@ -245,17 +252,21 @@ export function withStalkerSeries() {
                         const contentType = storeContext.selectedContentType();
                         const episodeItems =
                             await fetchStalkerSeriesPages<StalkerVodSeriesEpisode>(
-                                (page) =>
-                                    executeStalkerRequest(
-                                        requestDeps,
-                                        playlist,
-                                        {
-                                            action: StalkerPortalActions.GetOrderedList,
-                                            type: 'vod',
-                                            movie_id: videoId,
-                                            season_id: seasonId,
-                                            p: String(page),
-                                        }
+                                async (page) =>
+                                    stopAtForeignRows<StalkerVodSeriesEpisode>(
+                                        await executeStalkerRequest(
+                                            requestDeps,
+                                            playlist,
+                                            {
+                                                action: StalkerPortalActions.GetOrderedList,
+                                                type: 'vod',
+                                                movie_id: videoId,
+                                                season_id: seasonId,
+                                                p: String(page),
+                                            }
+                                        ),
+                                        page,
+                                        (row) => row.is_episode === true
                                     ),
                                 () =>
                                     isCurrent() &&

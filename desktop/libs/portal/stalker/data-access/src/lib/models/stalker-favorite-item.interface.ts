@@ -48,6 +48,8 @@ export interface StalkerVodSource {
     yai_seasons?: StalkerGroupedSeason[];
     yai_base_title?: string;
     yai_original_title?: string;
+    /** Today's catalogue row of a show the portal filed under a new id. */
+    yai_media_id?: string;
 }
 
 /**

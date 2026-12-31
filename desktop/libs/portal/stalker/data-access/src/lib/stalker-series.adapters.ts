@@ -184,7 +184,7 @@ export function mapRegularSeriesSeasons(
                 name: vodWithSeries.info?.name || 'Episodes',
                 cmd: vodWithSeries.cmd,
                 series: toSeriesNumbers(vodWithSeries.series),
-                movieId: String(vodWithSeries.id),
+                movieId: String(vodWithSeries.yai_media_id ?? vodWithSeries.id),
             },
         ]);
     }

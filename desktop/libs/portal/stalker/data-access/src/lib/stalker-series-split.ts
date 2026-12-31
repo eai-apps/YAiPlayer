@@ -6,6 +6,7 @@ import {
     isStalkerSeriesCategoryTitle,
     isStalkerSeriesLikeRow,
     setStalkerNativeSeries,
+    stalkerSeriesBaseTitle,
     toVodSeriesCategoryId,
     type StalkerSeasonRowLike,
 } from './stalker-season-grouping';
@@ -60,7 +61,9 @@ export async function stalkerHasNativeSeries(
                 return rows.some(
                     (row) =>
                         String(row.id ?? '') !== '*' &&
-                        String(row.title ?? '').trim().toLowerCase() !== 'all'
+                        String(row.title ?? '')
+                            .trim()
+                            .toLowerCase() !== 'all'
                 );
             })
             .catch(() => false)
@@ -134,7 +137,23 @@ export function groupStalkerCatalogRows<T extends StalkerSeasonRowLike>(
     contentType: string,
     rows: readonly T[]
 ): T[] {
-    return contentType === 'vod' || contentType === 'series'
-        ? groupStalkerSeasonRows(rows)
-        : [...rows];
+    if (contentType !== 'vod' && contentType !== 'series') return [...rows];
+    return groupStalkerSeasonRows(rows).map((row) =>
+        contentType === 'series' || isStalkerSeriesLikeRow(row)
+            ? withoutTitleTags(row)
+            : row
+    );
+}
+
+/** A show's title without "[02 из 08]", "[ua]", "[ru]"; films keep theirs. */
+function withoutTitleTags<T extends StalkerSeasonRowLike>(row: T): T {
+    const clean = (value: unknown) =>
+        typeof value === 'string' && value.includes('[')
+            ? stalkerSeriesBaseTitle(value) || value
+            : value;
+    const name = clean(row.name);
+    const original = clean(row.o_name);
+    return name === row.name && original === row.o_name
+        ? row
+        : { ...row, name, o_name: original };
 }

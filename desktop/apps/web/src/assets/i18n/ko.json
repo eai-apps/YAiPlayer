@@ -3061,6 +3061,7 @@
         "RETURN": "Kit으로 돌아가기",
         "INTERFACE": "인터페이스",
         "INTERFACE_DESCRIPTION": "앱의 모양입니다. 소스, 즐겨찾기, 기록은 함께 사용합니다.",
+        "STANDARD": "기본 테마",
         "CLASSIC": "클래식"
     }
 }

@@ -34,11 +34,11 @@ export class StalkerSyncService {
     private readonly translate = inject(TranslateService);
     private running = false;
 
-    async sync(
-        playlist: PlaylistMeta,
-        what: StalkerSyncTarget
-    ): Promise<void> {
-        if (this.running || this.store.currentPlaylist()?._id !== playlist._id) {
+    async sync(playlist: PlaylistMeta, what: StalkerSyncTarget): Promise<void> {
+        if (
+            this.running ||
+            this.store.currentPlaylist()?._id !== playlist._id
+        ) {
             return;
         }
         this.running = true;
@@ -47,10 +47,11 @@ export class StalkerSyncService {
             if (what === 'portal') {
                 this.session.clearCachedToken(playlist._id);
             }
-            if (
+            // A channel failure must not keep films and series from updating.
+            const channelsFailed =
                 what !== 'library' &&
-                !(await this.store.refreshItvChannels())
-            ) {
+                !(await this.store.refreshItvChannels().catch(() => false));
+            if (channelsFailed && what === 'live') {
                 this.say('SYNC.STALKER_FAILED');
                 return;
             }
@@ -73,7 +74,9 @@ export class StalkerSyncService {
                     } as PlaylistMeta,
                 })
             );
-            this.say('SYNC.STALKER_DONE');
+            this.say(
+                channelsFailed ? 'SYNC.STALKER_FAILED' : 'SYNC.STALKER_DONE'
+            );
         } catch (error) {
             console.warn('[stalker] manual refresh failed', error);
             this.say('SYNC.STALKER_FAILED');
@@ -84,7 +87,10 @@ export class StalkerSyncService {
 
     /** Drops the cached portal guide and reads it from the portal again. */
     async refreshGuide(playlist: PlaylistMeta): Promise<void> {
-        if (this.running || this.store.currentPlaylist()?._id !== playlist._id) {
+        if (
+            this.running ||
+            this.store.currentPlaylist()?._id !== playlist._id
+        ) {
             return;
         }
         this.running = true;

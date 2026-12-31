@@ -3061,6 +3061,7 @@
         "RETURN": "Torna a Kit",
         "INTERFACE": "Interfaccia",
         "INTERFACE_DESCRIPTION": "L’aspetto dell’app. Sorgenti, preferiti e cronologia sono comuni.",
+        "STANDARD": "Tema standard",
         "CLASSIC": "Classica"
     }
 }

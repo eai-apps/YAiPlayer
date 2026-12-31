@@ -14,6 +14,7 @@ import { StalkerContentTypes } from '../../stalker-content-types';
 import { StalkerContentType } from '../stalker-store.contracts';
 import {
     hasStalkerLinkFlagEvidence,
+    resolveStalkerListedStreamUrl,
     resolveStalkerStaticPlaybackUrl,
     type StalkerLinkFlagSource,
 } from './stalker-link-semantics.utils';
@@ -142,6 +143,29 @@ export async function resolveStalkerPlaybackLink(
         }
     }
 
+    try {
+        return await requestStalkerPlaybackLink(deps, options);
+    } catch (error) {
+        const contentType =
+            options.forcedContentType ?? options.selectedContentType;
+        const listed =
+            (contentType === 'itv' || contentType === 'radio') &&
+            options.series === undefined &&
+            !options.freshLink
+                ? resolveStalkerListedStreamUrl(options.cmd)
+                : null;
+        if (!listed) throw error;
+        console.warn(
+            '[stalker] no link from create_link, playing the listed address'
+        );
+        return { streamUrl: listed, requiresFreshStreamUrl: false };
+    }
+}
+
+async function requestStalkerPlaybackLink(
+    deps: StalkerPlayerRequestDeps,
+    options: StalkerPlaybackLinkOptions
+): Promise<{ streamUrl: string; requiresFreshStreamUrl: boolean }> {
     const contentType =
         options.forcedContentType ?? options.selectedContentType;
     const isVodLink = contentType === 'vod' || Boolean(options.series);

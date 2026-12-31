@@ -44,6 +44,7 @@ import {
     getStalkerPortalOrigin,
     hasStalkerLinkFlagEvidence,
     isCrossOriginStalkerStream,
+    resolveStalkerListedStreamUrl,
     resolveStalkerPlaybackUrl,
     resolveStalkerStaticPlaybackUrl,
     StalkerPortalRepairService,
@@ -590,33 +591,58 @@ export class StreamResolverService {
             JsHttpRequest: '1-xml',
         };
 
+        // A live row whose address is the stream itself still plays when the
+        // portal gives no temporary link for it.
+        const listedUrl = freshLink
+            ? null
+            : resolveStalkerListedStreamUrl(item.stalkerCmd ?? '');
+        const playListed = (url: string) =>
+            this.buildStalkerPlayback(item, playlist, {
+                macAddress,
+                portalUrl,
+                streamUrl: url,
+                isLive: item.radio === 'true' ? undefined : true,
+            });
+
         let response: StalkerCreateLinkResponse | undefined;
         // Items opened from global collections can carry their own portal
         // coordinates with no playlist row; only a playlist-backed request
         // can go through the shared mode routing + lazy portal repair. When
         // the row exists it wins over the item's snapshot of the portal URL
         // (a repaired endpoint must beat a stale favorite).
-        if (playlist) {
-            response = await executeStalkerRequest<StalkerCreateLinkResponse>(
-                {
-                    dataService: this.dataService,
-                    stalkerSession: this.stalkerSession,
-                    portalRepair: this.portalRepair,
-                },
-                playlist,
-                params
-            );
-        } else {
-            response = await this.dataService.sendIpcEvent(STALKER_REQUEST, {
-                url: portalUrl,
-                macAddress,
-                params,
-            });
+        try {
+            if (playlist) {
+                response =
+                    await executeStalkerRequest<StalkerCreateLinkResponse>(
+                        {
+                            dataService: this.dataService,
+                            stalkerSession: this.stalkerSession,
+                            portalRepair: this.portalRepair,
+                        },
+                        playlist,
+                        params
+                    );
+            } else {
+                response = await this.dataService.sendIpcEvent(
+                    STALKER_REQUEST,
+                    {
+                        url: portalUrl,
+                        macAddress,
+                        params,
+                    }
+                );
+            }
+        } catch (error) {
+            if (!listedUrl) throw error;
+            return playListed(listedUrl);
         }
 
         const rawCmd = response?.js?.cmd ?? '';
         if (freshLink && (response?.js?.error || !rawCmd.trim())) {
             throw new Error('nothing_to_play');
+        }
+        if (listedUrl && (response?.js?.error || !rawCmd.trim())) {
+            return playListed(listedUrl);
         }
 
         // Re-read the override AFTER the request: a lazy repair may have

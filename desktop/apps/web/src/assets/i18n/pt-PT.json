@@ -3061,6 +3061,7 @@
         "RETURN": "Voltar ao Kit",
         "INTERFACE": "Interface",
         "INTERFACE_DESCRIPTION": "O aspeto da aplicação. Fontes, favoritos e histórico são partilhados.",
+        "STANDARD": "Tema padrão",
         "CLASSIC": "Clássica"
     }
 }

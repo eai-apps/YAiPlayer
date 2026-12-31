@@ -3061,6 +3061,7 @@
         "RETURN": "Kit に戻る",
         "INTERFACE": "インターフェース",
         "INTERFACE_DESCRIPTION": "アプリの見た目です。ソース、お気に入り、履歴は共通です。",
+        "STANDARD": "標準テーマ",
         "CLASSIC": "クラシック"
     }
 }

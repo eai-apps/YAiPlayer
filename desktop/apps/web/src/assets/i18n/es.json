@@ -3061,6 +3061,7 @@
         "RETURN": "Volver a Kit",
         "INTERFACE": "Interfaz",
         "INTERFACE_DESCRIPTION": "El aspecto de la aplicación. Fuentes, favoritos e historial son comunes a ambas.",
+        "STANDARD": "Tema estándar",
         "CLASSIC": "Clásica"
     }
 }

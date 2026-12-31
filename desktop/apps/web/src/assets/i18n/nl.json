@@ -3061,6 +3061,7 @@
         "RETURN": "Terug naar Kit",
         "INTERFACE": "Weergave",
         "INTERFACE_DESCRIPTION": "Hoe de app eruitziet. Bronnen, favorieten en geschiedenis zijn gedeeld.",
+        "STANDARD": "Standaardthema",
         "CLASSIC": "Klassiek"
     }
 }

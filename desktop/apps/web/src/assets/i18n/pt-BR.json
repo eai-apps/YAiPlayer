@@ -3061,6 +3061,7 @@
         "RETURN": "Voltar ao Kit",
         "INTERFACE": "Interface",
         "INTERFACE_DESCRIPTION": "A aparência do aplicativo. Fontes, favoritos e histórico são compartilhados.",
+        "STANDARD": "Tema padrão",
         "CLASSIC": "Clássica"
     }
 }

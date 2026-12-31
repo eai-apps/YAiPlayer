@@ -361,3 +361,20 @@ mat-card {
     height: 100%;
     background: var(--app-selection-color);
 }
+
+// Over the poster, so every card keeps one height (windowed grid).
+.card-thumbnail-container {
+    position: relative;
+}
+
+.grid-year {
+    position: absolute;
+    left: 6px;
+    bottom: 10px;
+    padding: 0 6px;
+    border-radius: 4px;
+    background: rgba(0, 0, 0, 0.7);
+    color: #fff;
+    font-size: 12px;
+    line-height: 18px;
+}

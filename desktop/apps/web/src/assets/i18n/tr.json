@@ -3061,6 +3061,7 @@
         "RETURN": "Kit’e dön",
         "INTERFACE": "Arayüz",
         "INTERFACE_DESCRIPTION": "Uygulamanın görünümü. Kaynaklar, favoriler ve geçmiş ortaktır.",
+        "STANDARD": "Standart tema",
         "CLASSIC": "Klasik"
     }
 }

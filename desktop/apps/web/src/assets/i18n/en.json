@@ -3220,6 +3220,7 @@
         "RETURN": "Back to Kit",
         "INTERFACE": "Interface",
         "INTERFACE_DESCRIPTION": "How the app looks. Sources, favourites and history are the same in both.",
+        "STANDARD": "Standard theme",
         "CLASSIC": "Classic"
     }
 }

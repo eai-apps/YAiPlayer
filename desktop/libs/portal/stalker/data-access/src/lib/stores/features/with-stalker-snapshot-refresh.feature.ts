@@ -16,6 +16,7 @@ import { StalkerPortalRepairService } from '../../stalker-portal-repair.service'
 import { StalkerSessionService } from '../../stalker-session.service';
 import { normalizeStalkerEntityId } from '../../stalker-vod.utils';
 import { mergeStalkerDisplayInfo } from '../../stalker-display-info';
+import { stalkerSeriesBaseTitle } from '../../stalker-season-grouping';
 import { StalkerPortalStoreContract } from '../stalker-store.contracts';
 import { executeStalkerRequest, StalkerRequestDeps } from '../utils';
 
@@ -67,7 +68,8 @@ export function withStalkerSnapshotRefresh() {
                     playlist: PlaylistMeta,
                     snapshotId: string,
                     title: string,
-                    category: string
+                    category: string,
+                    renamed: StalkerVodSource[]
                 ): Promise<StalkerVodSource | null> => {
                     // Short/reused titles can push the item past page 1, so
                     // follow the portal's reported page count (bounded).
@@ -100,6 +102,14 @@ export function withStalkerSnapshotRefresh() {
                         if (match) {
                             return match;
                         }
+                        // The portal may have filed the show under a new id.
+                        renamed.push(
+                            ...rows.filter(
+                                (row) =>
+                                    hasEmbeddedSeries(row) &&
+                                    sameShowTitle(row, title)
+                            )
+                        );
                         if (rows.length === 0) {
                             return null;
                         }
@@ -139,6 +149,7 @@ export function withStalkerSnapshotRefresh() {
                         }
 
                         let fresh: StalkerVodSource | null = null;
+                        const renamed: StalkerVodSource[] = [];
                         try {
                             const category = toSearchCategory(
                                 snapshot.category_id
@@ -147,14 +158,16 @@ export function withStalkerSnapshotRefresh() {
                                 playlist,
                                 snapshotId,
                                 title,
-                                category
+                                category,
+                                renamed
                             );
                             if (!fresh && category !== '*') {
                                 fresh = await findFreshRow(
                                     playlist,
                                     snapshotId,
                                     title,
-                                    '*'
+                                    '*',
+                                    renamed
                                 );
                             }
                         } catch (error) {
@@ -164,6 +177,8 @@ export function withStalkerSnapshotRefresh() {
                             );
                             return false;
                         }
+
+                        fresh ??= renamed[0] ?? null;
 
                         if (!fresh || !hasEmbeddedSeries(fresh)) {
                             return false;
@@ -195,7 +210,17 @@ export function withStalkerSnapshotRefresh() {
                             current,
                             fresh
                         );
+                        // Episode links are asked for by the row id of today;
+                        // favorites and progress keep the saved one.
+                        const freshId = normalizeStalkerEntityId(
+                            fresh.id ?? fresh.stream_id
+                        );
+                        const mediaId =
+                            freshId && freshId !== snapshotId
+                                ? { yai_media_id: freshId }
+                                : {};
                         if (
+                            !('yai_media_id' in mediaId) &&
                             nextCmd === current.cmd &&
                             sameEpisodeList(current.series, fresh.series) &&
                             enriched === current
@@ -216,6 +241,7 @@ export function withStalkerSnapshotRefresh() {
                                 ...enriched,
                                 series: fresh.series,
                                 cmd: nextCmd,
+                                ...mediaId,
                             },
                         });
 
@@ -231,6 +257,13 @@ function hasEmbeddedSeries(
     item: StalkerVodSource | null | undefined
 ): item is StalkerVodSource & { series: unknown[] } {
     return Array.isArray(item?.series) && item.series.length > 0;
+}
+
+function sameShowTitle(row: StalkerVodSource, title: string): boolean {
+    const wanted = stalkerSeriesBaseTitle(title).toLowerCase();
+    return [row.name, row.o_name].some(
+        (value) => stalkerSeriesBaseTitle(value).toLowerCase() === wanted
+    );
 }
 
 function resolveSnapshotTitle(

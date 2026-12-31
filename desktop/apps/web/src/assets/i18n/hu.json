@@ -3061,6 +3061,7 @@
         "RETURN": "Vissza a Kit felülethez",
         "INTERFACE": "Kezelőfelület",
         "INTERFACE_DESCRIPTION": "Az alkalmazás kinézete. A források, kedvencek és előzmények közösek.",
+        "STANDARD": "Alap téma",
         "CLASSIC": "Klasszikus"
     }
 }

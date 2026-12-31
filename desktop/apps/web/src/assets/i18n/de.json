@@ -3220,6 +3220,7 @@
         "RETURN": "Zurück zu Kit",
         "INTERFACE": "Oberfläche",
         "INTERFACE_DESCRIPTION": "Wie die App aussieht. Quellen, Favoriten und Verlauf sind in beiden gleich.",
+        "STANDARD": "Standarddesign",
         "CLASSIC": "Klassisch"
     }
 }
