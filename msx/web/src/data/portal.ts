@@ -64,7 +64,7 @@ function str(v: any): string { return v === null || v === undefined ? "" : Strin
 /** Some portals colour parts of a name with HTML ("Name <span style=color:lime>HD</span>"): only the words are shown. */
 export function bare(name: string): string {
   if (name.indexOf("<") < 0 && name.indexOf("&") < 0) return name;
-  return name.replace(/<\/?(span|font|b|i|u|em|strong|sup|sub|br)\b[^<>]*(>|$)/gi, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+  return name.replace(/<\/?(span|font|b|i|u|em|strong|sup|sub|br)\b[^<>]*(>|$)/gi, " ").replace(/<\/?(s|sp|spa)?$/i, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
 }
 function groups(js: any): Group[] {
   return (Array.isArray(js) ? js : []).filter(function (g: any) { return str(g.id) !== "*"; }).map(function (g: any) { return { id: str(g.id), name: bare(str(g.title)) }; });
