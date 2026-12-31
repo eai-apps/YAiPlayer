@@ -52,7 +52,7 @@ struct OwnList: View {
             groups = await Task.detached(priority: .userInitiated) {
                 var place = [String: Int](), out = [Part]()
                 for channel in all where !channel.hidden {
-                    guard let cat = channel.cat else { continue }
+                    let cat = channel.ownCat
                     if let i = place[cat] { out[i].channels.append(channel) } else { place[cat] = out.count; out.append(Part(id: cat, name: channel.group, channels: [channel])) }
                 }
                 return PlaylistEdit.sorted(out, edit.catOrder) { $0.id }

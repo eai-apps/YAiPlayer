@@ -36,7 +36,7 @@ struct RootView: View {
                 PhoneShell()
             }
         }
-        .font(Onest.body)
+        .font(Onest.body).tint(store.palette.accent)
         .environment(\.dynamicTypeSize, largerText ? max(systemSize, .xxLarge) : systemSize)
         .onChange(of: scenePhase) { phase in if phase == .active { Task { await store.refreshIfDue() } } }
         .transaction { if reduceMotion { $0.disablesAnimations = true } }
@@ -49,7 +49,7 @@ struct RootView: View {
             store.pendingLocalPlayback = nil
             Task { await store.launchVideo(item, episode: false) }
         }) {
-            SettingsView().environmentObject(store).environmentObject(store.account)
+            SettingsView().environmentObject(store).environmentObject(store.account).tint(store.palette.accent)
         }
         .alert(store.t("error"), isPresented: Binding(get: { store.errorText != nil }, set: { if !$0 { store.errorText = nil } })) { Button("OK") { store.errorText = nil } } message: { Text(store.errorText ?? "") }
         .alert(store.t("pin"), isPresented: Binding(get: { store.pendingLocked != nil }, set: { if !$0 { store.pendingLocked = nil } })) {

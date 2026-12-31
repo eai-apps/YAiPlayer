@@ -27,12 +27,15 @@ enum Matches {
         let format = DateFormatter()
         format.locale = Locale(identifier: "en_US_POSIX")
         format.dateFormat = "yyyyMMdd"
-        // Сутки табло считаются по времени США: соседний день нужен, чтобы не потерять ночные матчи.
-        let from = format.string(from: day.addingTimeInterval(-86_400)), to = format.string(from: day.addingTimeInterval(86_400))
-        guard let url = URL(string: "https://site.api.espn.com/apis/site/v2/sports/" + league.id + "/scoreboard?limit=200&dates=" + from + "-" + to) else { return [] }
-        let (data, answer) = try await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 15))
-        guard (answer as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        return parse(data, league: league.name).filter { Calendar.current.isDate(Date(timeIntervalSince1970: $0.start), inSameDayAs: day) }
+        // Сутки табло считаются по времени США: ночные матчи лежат в предыдущем дне. Промежуток дат сервер не принимает.
+        var found = [Match](), seen = Set<String>()
+        for date in [day, day.addingTimeInterval(-86_400)] {
+            guard let url = URL(string: "https://site.api.espn.com/apis/site/v2/sports/" + league.id + "/scoreboard?dates=" + format.string(from: date)) else { continue }
+            let (data, answer) = try await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 15))
+            guard (answer as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            found += parse(data, league: league.name).filter { seen.insert($0.id).inserted }
+        }
+        return found.filter { Calendar.current.isDate(Date(timeIntervalSince1970: $0.start), inSameDayAs: day) }
     }
 
     static func parse(_ data: Data, league: String) -> [Match] {
@@ -132,7 +135,7 @@ struct SportView: View {
     private var calendar: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                ScrollView(.horizontal, showsIndicators: false) {
+                ScrollViewReader { proxy in ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(-3..<8, id: \.self) { shift in
                             let date = Calendar.current.date(byAdding: .day, value: shift, to: Calendar.current.startOfDay(for: Date())) ?? Date()
@@ -141,10 +144,10 @@ struct SportView: View {
                                     .font(Onest.subheadlineB).padding(.horizontal, 14).frame(height: 38)
                                     .foregroundStyle(day == date ? Theme.onAccent : store.palette.text)
                                     .background(day == date ? store.palette.accent : .clear, in: Capsule()).glass(19)
-                            }.accessibilityIdentifier("sport-day-\(shift)").accessibilityAddTraits(day == date ? .isSelected : [])
+                            }.id(shift).accessibilityIdentifier("sport-day-\(shift)").accessibilityAddTraits(day == date ? .isSelected : [])
                         }
                     }.padding(.horizontal)
-                }
+                }.onAppear { proxy.scrollTo(0, anchor: .center) } }
                 if loading { ProgressView().frame(maxWidth: .infinity) }
                 if !loading && matches.isEmpty { Text(store.t(failed ? "acc_error_network" : "sport_none")).foregroundStyle(store.palette.secondary).padding(.horizontal) }
                 ForEach(Matches.leagues.filter { league in matches.contains { $0.league == league.name } }, id: \.id) { league in

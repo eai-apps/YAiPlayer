@@ -79,6 +79,7 @@ struct Brand: View {
 }
 
 struct LookSelector: View {
+    static let blocks = [Color(red: 0.25, green: 0.44, blue: 0.86), Color(red: 0.18, green: 0.72, blue: 0.48), Color(red: 0.57, green: 0.31, blue: 0.88), Color(red: 0.18, green: 0.72, blue: 0.48)]
     @EnvironmentObject var store: AppStore
     var body: some View {
         HStack(spacing: 12) {
@@ -103,7 +104,7 @@ struct LookSelector: View {
                         HStack(spacing: 3) {
                             ForEach(0..<4, id: \.self) { i in
                                 RoundedRectangle(cornerRadius: 4)
-                                    .fill(name == "classic" ? (i == 0 ? Color.blue : Theme.accent) : (i == 0 ? Theme.accent : Theme.accent.opacity(0.4)))
+                                    .fill(name == "classic" ? LookSelector.blocks[i] : (i == 0 ? Theme.accent : Color.white.opacity(0.16)))
                                     .frame(height: name == "classic" ? 15 : 23)
                             }
                         }

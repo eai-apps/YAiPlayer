@@ -25,8 +25,8 @@ struct CatalogIndex {
         var seen = Set<String>(), found = [String](), cats = [String: String]()
         for item in channels {
             if seen.insert(item.group).inserted { found.append(item.group) }
-            guard !item.hidden && !hidden.contains(item.group), !edit.hiddenCats.contains(item.cat ?? ""), !edit.hidden.contains(item.rid ?? "") else { continue }
-            if !edit.catOrder.isEmpty || !edit.order.isEmpty { cats[item.group] = item.cat }
+            guard !item.hidden && !hidden.contains(item.group), !edit.hiddenCats.contains(item.ownCat), !edit.hidden.contains(item.rid ?? "") else { continue }
+            if !edit.catOrder.isEmpty || !edit.order.isEmpty { cats[item.group] = item.ownCat }
             result.channels.append(item)
             result.numbers[item.id] = result.channels.count
             result.byID[item.id] = item

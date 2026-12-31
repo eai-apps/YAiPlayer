@@ -102,6 +102,8 @@ struct ChannelItem: Codable, Identifiable, Hashable {
     /// Ключ канала, общий для всех устройств, и ключ категории у провайдера.
     var rid: String? = nil
     var cat: String? = nil
+    /// Без ключа категория узнаётся по названию.
+    var ownCat: String { (cat ?? "").isEmpty ? group : cat! }
 }
 
 struct MovieItem: Codable, Identifiable, Hashable {

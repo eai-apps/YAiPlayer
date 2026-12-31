@@ -117,7 +117,7 @@ struct SourceEditor: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if choosing {
-                        kindCard("m3u", "byFile", "square.stack", .blue)
+                        kindCard("m3u", "byFile", "square.stack", store.palette.accent)
                         kindCard("xtream", "byServer", "lock.fill", store.palette.accent)
                         kindCard("stalker", "byPortal", "tv", .pink)
                     } else { form }
@@ -547,6 +547,8 @@ struct ProfileEditor: View {
 
     private func secure(_ title: String, _ value: Binding<String>, _ id: String) -> some View {
         SecureField("", text: value, prompt: Text(store.t(title)).foregroundColor(store.palette.secondary)).font(Onest.body)
+            // PIN — не пароль: iOS не должна предлагать его сохранить.
+            .textContentType(.oneTimeCode).keyboardType(.numberPad)
             .padding(.horizontal, 16).frame(minHeight: 54).glass(20).accessibilityLabel(store.t(title)).accessibilityIdentifier(id)
     }
 

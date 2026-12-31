@@ -124,6 +124,7 @@ struct SettingsView: View {
         switch key {
         case "sources": SourcesView()
         case "remote": RemoteView()
+        case "own_list": OwnList()
         case "local": LocalFilesView()
         default:
             Form {

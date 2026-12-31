@@ -159,7 +159,7 @@ jobs:
           [ "$SUITE" = ipad ] && args+=("-only-testing:YAiUITests/YAiUITests/testSettingsPages" "-only-testing:YAiUITests/YAiUITests/testAccountForms")
           status=0
           xcodebuild test-without-building -xctestrun "$plan" -destination "platform=iOS Simulator,id=$SIM" -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -parallel-testing-enabled NO "${args[@]}" -resultBundlePath Suite.xcresult > suite.log 2>&1 || status=$?
-          grep -E 'error:|Test Case .*(passed|failed)|Executed|Fatal|crash' suite.log | sed "s#$PWD/##" | awk '!seen[$0]++' | head -150 | tee -a result/$SUITE.txt
+          grep -E 'error:|Test Case .*(passed|failed)|Executed|Fatal|crash' suite.log | sed "s#$PWD/##" | awk '!seen[$0]++' | cut -c1-9000 | head -150 | tee -a result/$SUITE.txt
           python3 - >> result/$SUITE.txt <<'PY'
           import glob, json, os
           for path in glob.glob(os.path.expanduser("~/Library/Logs/DiagnosticReports/**/YAiPlayer*.ips"), recursive=True):
@@ -180,8 +180,8 @@ jobs:
           for test in json.loads((folder / "manifest.json").read_text()):
               for item in test.get("attachments", []):
                   name = re.sub(r"_\d+_[0-9A-F-]{36}", "", item["suggestedHumanReadableName"])
-                  if name.endswith(".png"):
-                      subprocess.run(["sips", "-Z", "1300", "-s", "format", "jpeg", str(folder / item["exportedFileName"]), "--out", f"result/{os.environ['SUITE']}-{name[:-4]}.jpg"], stdout=subprocess.DEVNULL)
+                  if name.lower().endswith((".png", ".jpg", ".jpeg", ".heic")):
+                      subprocess.run(["sips", "-Z", "1300", "-s", "format", "jpeg", str(folder / item["exportedFileName"]), "--out", "result/" + os.environ['SUITE'] + "-" + re.sub(r'[^\w.-]+', '_', name.rsplit('.', 1)[0])[:60] + ".jpg"], stdout=subprocess.DEVNULL)
           PY
       - name: Большой плейлист
         if: matrix.suite == 'benchmark'

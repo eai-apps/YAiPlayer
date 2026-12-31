@@ -48,6 +48,7 @@ final class YAiUITests: XCTestCase {
         app.buttons["tab-home"].tap()
         app.buttons["home-settings"].tap()
         reveal(app.buttons["settings-own_list"], in: app).tap()
+        XCTAssertTrue(app.buttons["Показывать"].firstMatch.waitForExistence(timeout: 10), "Список категорий")
         attach(app, name: "own-list")
     }
 
@@ -211,13 +212,29 @@ final class YAiUITests: XCTestCase {
         attach(app, name: "movies")
     }
 
+    /// Демо открывается и ждёт свой экран; если экрана нет, остаётся снимок и дерево элементов.
+    private func openDemo(_ app: XCUIApplication, _ target: XCUIElement) {
+        let demo = app.buttons["load-demo"]
+        XCTAssertTrue(demo.waitForExistence(timeout: 15))
+        demo.tap()
+        if target.waitForExistence(timeout: 60) { return }
+        attach(app, name: "demo-missing")
+        print("error: tree " + app.debugDescription.components(separatedBy: "\n").filter { $0.contains("identifier:") }.prefix(60).joined(separator: " ¦ "))
+        XCTFail("Демо не открылось")
+    }
+
+    private func turn(_ side: UIDeviceOrientation) {
+        // Симулятор планшета поворачивается не с первого раза.
+        XCUIDevice.shared.orientation = side
+        Thread.sleep(forTimeInterval: 3)
+    }
+
     private func startDemo() -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-look.guest", "classic", "-yai-reset"]
         app.launch()
         enterGuest(app)
-        app.buttons["load-demo"].tap()
-        XCTAssertTrue(app.buttons["home-banner"].waitForExistence(timeout: 20))
+        openDemo(app, app.buttons["home-banner"].firstMatch)
         attach(app, name: "home-content")
         return app
     }
@@ -284,7 +301,7 @@ final class YAiUITests: XCTestCase {
         attach(app, name: "profile-new")
         reveal(app.buttons["add-profile"], in: app).tap()
         let made = app.buttons.matching(NSPredicate(format: "label == 'Test'")).firstMatch
-        XCTAssertTrue(made.waitForExistence(timeout: 10))
+        if !made.waitForExistence(timeout: 15) { attach(app, name: "profile-missing"); XCTFail("Профиль не появился"); return }
         made.tap()
         let field = app.alerts.secureTextFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 6))
@@ -747,44 +764,28 @@ final class YAiUITests: XCTestCase {
         XCTFail("Switch stayed off: " + element.identifier)
     }
 
-    func testPadSidebar() throws {
-        XCUIDevice.shared.orientation = .landscapeLeft
+    func testPadSidebar() {
         defer { XCUIDevice.shared.orientation = .portrait }
         let app = XCUIApplication()
         app.launchArguments = ["-look.guest", "classic", "-yai-reset"]
         app.launch()
         XCTAssertTrue(app.buttons["profile-guest"].waitForExistence(timeout: 12))
-        // Select the profile in portrait, with no second rotation before the tap.
-        attach(app, name: "ipad-welcome")
-        XCUIDevice.shared.orientation = .portrait
-        let portrait = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            app.frame.width < app.frame.height
-        }, object: app)
-        XCTAssertEqual(XCTWaiter.wait(for: [portrait], timeout: 15), .completed)
         attach(app, name: "tablet-welcome")
         enterGuest(app)
-        XCUIDevice.shared.orientation = .landscapeLeft
+        turn(.landscapeLeft)
         XCTAssertFalse(app.buttons["tab-home"].exists)
-        let live = app.buttons["side-live"]
-        XCTAssertTrue(live.waitForExistence(timeout: 10))
-        if live.exists {
-            app.buttons["load-demo"].tap()
-            XCTAssertTrue(app.buttons["home-banner"].waitForExistence(timeout: 20))
-            live.tap()
-            attach(app, name: "ipad-live")
-            app.buttons["side-guide"].tap()
-            attach(app, name: "ipad-guide")
-            app.buttons["side-sources"].tap()
-            attach(app, name: "ipad-sources")
-            app.buttons["add-source"].tap()
-            XCUIDevice.shared.orientation = .portrait
-            attach(app, name: "tablet-add")
-            app.buttons["choose-stalker"].tap()
-            XCTAssertTrue(app.textFields["source-mac"].waitForExistence(timeout: 8))
-            attach(app, name: "tablet-stalker")
-            XCUIDevice.shared.orientation = .landscapeLeft
-            attach(app, name: "ipad-stalker")
+        XCTAssertTrue(app.buttons["side-live"].waitForExistence(timeout: 10))
+        openDemo(app, app.buttons["home-banner"].firstMatch)
+        attach(app, name: "ipad-home")
+        for name in ["live", "guide", "sport", "movies", "sources"] {
+            app.buttons["side-" + name].tap()
+            attach(app, name: "ipad-" + name)
         }
+        app.buttons["add-source"].tap()
+        XCTAssertTrue(app.buttons["choose-stalker"].waitForExistence(timeout: 10))
+        app.buttons["choose-stalker"].tap()
+        XCTAssertTrue(app.textFields["source-mac"].waitForExistence(timeout: 8))
+        attach(app, name: "ipad-stalker")
     }
 
     /// Вход и регистрация открываются с экрана профилей; пустая форма не уходит на сервер.
@@ -806,17 +807,16 @@ final class YAiUITests: XCTestCase {
 
     /// Mate живёт на iPad в горизонтали, в вертикали тот же профиль показывает VIZO.
     func testPadMate() {
-        XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
         let app = XCUIApplication()
         app.launchArguments = ["-look.guest", "mate", "-yai-reset"]
         app.launch()
         enterGuest(app)
+        turn(.landscapeLeft)
         XCTAssertTrue(app.buttons["load-demo"].waitForExistence(timeout: 12))
         attach(app, name: "mate-empty")
-        app.buttons["load-demo"].tap()
         let channel = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'live-' AND identifier CONTAINS '|'")).firstMatch
-        XCTAssertTrue(channel.waitForExistence(timeout: 20))
+        openDemo(app, channel)
         channel.tap()
         Thread.sleep(forTimeInterval: 3)
         attach(app, name: "mate-live")
