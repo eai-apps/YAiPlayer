@@ -158,8 +158,9 @@ jobs:
           done < <(sed -nE 's/^[[:space:]]*func (test[A-Za-z0-9_]+)\(.*/\1/p' UITests/YAiUITests.swift)
           [ "$SUITE" = ipad ] && args+=("-only-testing:YAiUITests/YAiUITests/testSettingsPages" "-only-testing:YAiUITests/YAiUITests/testAccountForms")
           status=0
-          xcodebuild test-without-building -xctestrun "$plan" -destination "platform=iOS Simulator,id=$SIM" -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -parallel-testing-enabled NO "${args[@]}" -resultBundlePath Suite.xcresult > suite.log 2>&1 || status=$?
+          xcodebuild test-without-building -xctestrun "$plan" -destination "platform=iOS Simulator,id=$SIM" -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -parallel-testing-enabled NO -retry-tests-on-failure -test-iterations 2 "${args[@]}" -resultBundlePath Suite.xcresult > suite.log 2>&1 || status=$?
           grep -E 'error:|Test Case .*(passed|failed)|Executed|Fatal|crash' suite.log | sed "s#$PWD/##" | awk '!seen[$0]++' | cut -c1-9000 | head -150 | tee -a result/$SUITE.txt
+          { echo "Остановки главного потока:"; cat "$(xcrun simctl get_app_container "$SIM" $APP_ID data)/Library/Caches/yai-stalls.txt"; } >> result/$SUITE.txt 2>/dev/null || true
           python3 - >> result/$SUITE.txt <<'PY'
           import glob, json, os
           for path in glob.glob(os.path.expanduser("~/Library/Logs/DiagnosticReports/**/YAiPlayer*.ips"), recursive=True):

@@ -193,7 +193,7 @@ struct SportView: View {
                     if on { next.insert(league.id) } else { next.remove(league.id) }
                     chosen = Matches.leagues.map(\.id).filter(next.contains).joined(separator: ",")
                 })).tint(store.palette.accent)
-            }.navigationTitle(store.t("sport_leagues")).navigationBarTitleDisplayMode(.inline).toolbar { Button(store.t("sport_done")) { picking = false } }
+            }.scrollContentBackground(.hidden).background(CanvasBackground()).navigationTitle(store.t("sport_leagues")).navigationBarTitleDisplayMode(.inline).toolbar { Button(store.t("sport_done")) { picking = false } }
         }
     }
 }

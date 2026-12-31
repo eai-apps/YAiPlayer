@@ -316,7 +316,7 @@ struct GuideView: View {
     @State private var matches = [ChannelItem]()
     @State private var now = Date().timeIntervalSince1970
     private func guideSummary(_ channel: ChannelItem) -> some View {
-        TimelineView(.periodic(from: .now, by: 60)) { _ in
+        TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 60)) { _ in
             VStack(alignment: .leading, spacing: 4) {
                 if let event = store.currentProgramme(channel.id) {
                     HStack(spacing: 4) {

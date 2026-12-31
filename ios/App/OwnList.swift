@@ -26,6 +26,7 @@ struct OwnList: View {
             } footer: { Text(store.t("own_help")) }
             if edit != PlaylistEdit() { Button(store.t("own_reset"), role: .destructive) { edit = PlaylistEdit(); save(); load() } }
         }
+        .scrollContentBackground(.hidden).background(CanvasBackground())
         .navigationTitle(store.t("own_list")).navigationBarTitleDisplayMode(.inline)
         .toolbar { EditButton() }
         .overlay { if !ready { ProgressView() } else if groups.isEmpty { Text(store.t("empty")).foregroundStyle(store.palette.secondary) } }
@@ -83,6 +84,7 @@ private struct OwnChannels: View {
             }
             .onMove { from, to in channels.move(fromOffsets: from, toOffset: to); edit.order[part.id] = channels.compactMap(\.rid); save() }
         }
+        .scrollContentBackground(.hidden).background(CanvasBackground())
         .navigationTitle(store.groupName(part.name)).navigationBarTitleDisplayMode(.inline).toolbar { EditButton() }
         .onAppear { if channels.isEmpty { channels = PlaylistEdit.sorted(part.channels, edit.order[part.id] ?? []) { $0.rid ?? "" } } }
     }

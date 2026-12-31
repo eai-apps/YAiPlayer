@@ -171,7 +171,7 @@ struct ProgrammeSummary: View {
     @EnvironmentObject var store: AppStore
     let channel: ChannelItem
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
+        TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 60)) { context in
             if let p = store.currentProgramme(channel.id) {
                 VStack(alignment: .leading, spacing: 5) {
                 Text(p.title).font(Onest.caption).lineLimit(1).foregroundStyle(store.palette.secondary)
@@ -248,7 +248,7 @@ struct HomeHero: View {
     }
 
     private func featuredProgramme(_ channel: ChannelItem) -> some View {
-        TimelineView(.periodic(from: .now, by: 60)) { _ in
+        TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 60)) { _ in
             let show = store.currentProgramme(channel.id)
             VStack(alignment: .leading, spacing: 8) {
                 Text(store.groupName(channel.group)).foregroundStyle(Theme.accent).font(Onest.captionB)

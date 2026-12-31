@@ -17,6 +17,9 @@ struct MateShell: View {
     private var channel: ChannelItem? { chosen.flatMap { store.index.byID[$0] } ?? channels.first }
 
     var body: some View {
+        #if DEBUG
+        let _ = { Stalls.draws += 1 }()
+        #endif
         HStack(alignment: .top, spacing: 16) {
             if level == "menu" { menu.frame(width: 250).transition(.move(edge: .leading).combined(with: .opacity)) }
             else if level == "settings" { quick.frame(width: 320).transition(.move(edge: .leading).combined(with: .opacity)) }
@@ -279,7 +282,7 @@ private struct NowPane: View {
     }
 
     private func card(_ channel: ChannelItem) -> some View {
-        TimelineView(.periodic(from: .now, by: 30)) { time in
+        TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 30)) { time in
             VStack(alignment: .leading, spacing: 7) {
                 Text(String(store.index.numbers[channel.id] ?? 0) + "  " + channel.name).font(Onest.captionB).foregroundStyle(store.palette.accent)
                 if let now = store.currentProgramme(channel.id) {

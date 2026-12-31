@@ -544,7 +544,7 @@ struct VizoCard: View {
     }
 
     private func airing(_ lines: Int) -> some View {
-        TimelineView(.periodic(from: .now, by: 60)) { time in
+        TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 60)) { time in
             if let now = store.currentProgramme(channel.id) {
                 VStack(alignment: .leading, spacing: 5) {
                     Text(now.title).font(Onest.caption).foregroundStyle(VizoStyle.mint).lineLimit(lines).multilineTextAlignment(.leading)

@@ -815,22 +815,27 @@ final class YAiUITests: XCTestCase {
     }
 
     /// Mate живёт на iPad в горизонтали, в вертикали тот же профиль показывает VIZO.
-    func testPadMate() {
+    func testPadMate() { mate(["-noPreview", "YES"], "mate") }
+
+    /// То же с живой картинкой канала.
+    func testPadMatePreview() { mate([], "matepv") }
+
+    private func mate(_ extra: [String], _ prefix: String) {
         defer { XCUIDevice.shared.orientation = .portrait }
         let app = XCUIApplication()
-        app.launchArguments = ["-look.guest", "mate", "-yai-reset"]
+        app.launchArguments = ["-look.guest", "mate", "-yai-reset", "-yai-stalls"] + extra
         app.launch()
         enterGuest(app)
         turn(.landscapeLeft)
         XCTAssertTrue(app.buttons["load-demo"].waitForExistence(timeout: 12))
-        attach(app, name: "mate-empty")
+        attach(app, name: prefix + "-empty")
         let channel = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'live-' AND identifier CONTAINS '|'")).firstMatch
         openDemo(app, channel)
         // Первый канал уже выбран: справа его картинка и программа, просмотр открывает второе касание.
         XCTAssertTrue(app.buttons["mate-watch"].waitForExistence(timeout: 20))
-        attach(app, name: "mate-live")
+        attach(app, name: prefix + "-live")
         app.buttons["mate-menu"].tap()
-        attach(app, name: "mate-menu")
+        attach(app, name: prefix + "-menu")
     }
 
     private func attach(_ app: XCUIApplication, name: String) {
