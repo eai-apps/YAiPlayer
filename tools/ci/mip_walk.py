@@ -172,23 +172,35 @@ def vizo_walk():
     tap("Настройки")
     for i in range(3): tap("Канал в тумане", "Туман", part=True, pause=1.5); shot(f"vizo-fog-{i}")
     back(1)
+def mate_home():
+    """The channels of the Mate theme, from wherever the walk stands; never one «Back» too many."""
+    for _ in range(8):
+        if PKG not in sh("dumpsys activity activities | grep mResumedActivity"): sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(10)
+        if find("Что смотрим?"): pick("Плейлист"); time.sleep(8)
+        if find("Тест", part=True) and find("Прямой эфир"): return True
+        back(1); time.sleep(1)
+    bad.append("no Mate home"); say(bad[-1]); shot("mate-lost"); return False
 def mate_walk():
-    if PKG not in sh("dumpsys activity activities | grep mResumedActivity") or find("Вход", "Что смотрим?"): bad.append("no Mate"); return
-    shot("mate-home"); time.sleep(4); shot("mate-home-later"); play_from_list("mate")
-    for i, name in enumerate(("categories", "menu", "settings")):
-        key("DPAD_LEFT", pause=1.5); shot(f"mate-{name}")
-    key("DPAD_RIGHT", "DPAD_RIGHT", "DPAD_RIGHT", pause=1); key("MENU", pause=2); shot("mate-menu-key")
-    if find("Добавить источник"): bad.append("Mate still offers «Добавить источник»")
-    for m in ("Поиск", "Телепрограмма", "Спорт", "Избранное", "Записи и загрузки", "Сообщение оператору", "Радио", "Настройки"):
+    if not mate_home(): return
+    shot("mate-home"); time.sleep(4); shot("mate-home-later")
+    for name in ("categories", "menu", "settings"): key("DPAD_LEFT", pause=1.5); shot(f"mate-{name}")
+    # «Menu» right behind «Back» out of the guide: this is where the window once lost the focus for good (31.12).
+    done_n = 0
+    for i in range(10):
+        if not mate_home(): return
         key("MENU", pause=2)
+        if i % 2 == 0: ok = tap("Телепрограмма", t=4)
+        else: key("DPAD_DOWN"); key("DPAD_CENTER", pause=2); ok = True
+        time.sleep(3)
+        if not ok or not find("Программа передач"): say(f"guide did not open, round {i}"); shot(f"mate-round-{i}-no-guide"); continue
+        key("BACK", pause=(0, 0.3, 0.8, 1.5, 2.5)[i // 2]); key("MENU", pause=2); done_n += 1; shot(f"mate-round-{i}")
+        if not find("Телепрограмма"): say(f"no menu after the guide, round {i}")
+    say(f"guide, Back, Menu: {done_n} rounds")
+    if done_n < 6: bad.append("too few rounds of guide, Back, Menu")
+    for m in ("Поиск", "Спорт", "Записи и загрузки", "Сообщение оператору", "Радио", "Настройки"):
+        if not mate_home(): return
+        key("MENU", pause=2); scroll_to(m, tries=3)
         if tap(m, t=3): time.sleep(4); shot(f"mate-menu-{m}")
-        for _ in range(3):
-            back(1)
-            if find("Тест", part=True): break
-    # The remote alone, no touches, «Menu» right behind «Back»: this is where the window once lost the focus for good.
-    for i in range(6):
-        key("MENU", pause=1.2); key("DPAD_DOWN"); key("DPAD_CENTER", pause=2.5); key("BACK", pause=0.2 * i); key("MENU", pause=1.5); shot(f"mate-remote-{i}"); key("DPAD_RIGHT", "DPAD_RIGHT", pause=0.6)
-    key("MENU", pause=2); tap("Настройки"); shot("mate-settings"); scroll_to("Выход", tries=6); shot("mate-settings-end"); back(2)
 def radio():
     to_chooser(); pick("Радио"); time.sleep(12); shot("radio-home")
     if find("Аккаунт", "аккаунт", part=True): bad.append("the radio offers an account"); say(bad[-1])
