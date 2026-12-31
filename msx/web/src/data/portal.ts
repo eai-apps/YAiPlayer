@@ -42,18 +42,20 @@ async function start(s: Source): Promise<Session> {
   throw last;
 }
 
-async function call(s: Source, params: any, again?: boolean): Promise<any> {
+/** soft: "false" is an answer of its own (a portal without that section), not a lost session. */
+async function call(s: Source, params: any, again?: boolean, soft?: boolean): Promise<any> {
   if (!sessions[s.id]) sessions[s.id] = start(s);
   var ses: Session;
   try { ses = await sessions[s.id]; } catch (e) { delete sessions[s.id]; throw e; }
   try {
     var r = await portalCall(ses.api, s.mac || "", ses.token, params);
+    if (soft && r.js === false) return null;
     if (r.js === null || r.js === false) throw new NetError("portal_refused");
     return r.js;
   } catch (e) {
     delete sessions[s.id];
     if (again || (e as any).netCode === "ticket") throw e;
-    return call(s, params, true);
+    return call(s, params, true, soft);
   }
 }
 export function reset(id: string): void { delete sessions[id]; }
@@ -108,10 +110,26 @@ export function pinEpisode(url: string, ep: number): string {
   var q = url.search(/[?#]/), path = q < 0 ? url : url.slice(0, q), cut = path.lastIndexOf("/") + 1;
   return path.slice(0, cut) + path.slice(cut).replace(/(s\d{1,3}[ ._-]?e)(\d{1,4})/i, function (_m, a, d) { var n = String(ep); while (n.length < d.length) n = "0" + n; return a + n; }) + (q < 0 ? "" : url.slice(q));
 }
+/** A channel command that is already the stream: a real host with any path but the portal's own «…/ch/<number>» (п.469). */
+export function directPlay(url: string): boolean {
+  var m = /^https?:\/\/([^\/?#]+)([^?#]*)(\?[^#]*)?/i.exec(url);
+  if (!m || /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(m[1].replace(/^.*@/, ""))) return false;
+  if ((m[3] && m[3].length > 1) || m[2].indexOf(".") >= 0) return true;
+  var parts = m[2].split("/").filter(Boolean), n = parts.length;
+  return n > 0 && !(n >= 2 && parts[n - 2].toLowerCase() === "ch" && /^\d/.test(parts[n - 1]));
+}
+/** Season and episode from a portal code, 1000000 + season * 1000 + episode; null for a plain number (п.444). */
+export function splitCode(code: number): { season: number; num: number } | null {
+  if (code <= 1000000 || code >= 2000000) return null;
+  var season = Math.floor((code - 1000000) / 1000), num = code % 1000;
+  return season >= 1 && num >= 1 ? { season: season, num: num } : null;
+}
 /** The address to play. A channel's ready address is used as it is; a film always asks the portal, which adds its short-lived token. */
 export async function link(s: Source, cmd: string, type: string, ep?: number): Promise<string> {
+  var media = /^media:([^:]+):(\d+):(.*)$/.exec(cmd);
+  if (media) return mediaLink(s, media[1], +media[2], media[3]);
   var plainUrl = strip(cmd), ready = /^https?:\/\//i.test(plainUrl) && !/localhost|127\.0\.0\.1/.test(plainUrl);
-  if (type === "itv" && ready && plainUrl.indexOf("?") > 0) return plainUrl;
+  if (type === "itv" && directPlay(plainUrl)) return plainUrl;
   var tree = /^tree:([^:]+):([^:]+):([^:]+)$/.exec(cmd);
   if (tree) {
     var f = await call(s, { type: "vod", action: "get_ordered_list", movie_id: tree[1], season_id: tree[2], episode_id: tree[3], p: 1 });
@@ -127,6 +145,16 @@ export async function link(s: Source, cmd: string, type: string, ep?: number): P
     throw e;
   }
 }
+/** An episode listed on the show's own film record: the portal answers only to /media/<id>.mpg with the episode code. */
+async function mediaLink(s: Source, movie: string, code: number, cmd: string): Promise<string> {
+  var direct = strip(cmd), plain = !splitCode(code);
+  var mint = async function (c: string): Promise<string> {
+    var got = complete(await create(s, "vod", c, code), direct);
+    return plain ? pinEpisode(got, code) : got;
+  };
+  try { return await mint("/media/" + movie + ".mpg"); }
+  catch (e) { if (!plain) throw e; return mint(cmd); }
+}
 /** A recorded programme. Its number comes from the portal's own day table; without one the old form of the address is tried. */
 export async function archive(s: Source, ch: string, p: Prog): Promise<string> {
   var id = p.id || "";
@@ -141,59 +169,103 @@ export async function archive(s: Source, ch: string, p: Prog): Promise<string> {
   catch (e) { return create(s, "tv_archive", old); }
 }
 
+/** Portals that list their shows among the films (п.444). */
+var inFilms: { [id: string]: boolean } = {};
+export function showsAmongFilms(id: string, yes: boolean): void { inFilms[id] = yes; }
+
 export async function vodGroups(s: Source, series: boolean): Promise<Group[]> {
   return groups(await call(s, { type: series ? "series" : "vod", action: "get_categories" }));
 }
-export async function vodPage(s: Source, series: boolean, group: string, page: number, search?: string): Promise<{ items: Vod[]; more: boolean }> {
-  var p: any = { type: series ? "series" : "vod", action: "get_ordered_list", category: group || "*", sortby: "added", p: page };
-  if (search) p.search = search;
-  var js = await call(s, p);
-  var rows: any[] = (js && js.data) || [];
-  var per = Number(js && js.max_page_items) || rows.length || 14;
-  return {
-    more: rows.length > 0 && page * per < Number((js && js.total_items) || 0),
-    items: rows.map(function (x: any): Vod {
-      return {
-        id: str(x.id), name: str(x.name), group: str(x.category_id || group), img: img(s, x.screenshot_uri || x.poster || x.cover), year: str(x.year).slice(0, 4), rating: str(x.rating_imdb || x.rating_kinopoisk),
-        plot: str(x.description), genre: str(x.genres_str), cast: str(x.actors), url: "", cmd: str(x.cmd), 
-        series: series || Number(x.is_series) > 0 || eps(x).length > 0 || TAG.test(str(x.name)), eps: eps(x)
-      };
-    })
+/** The series section, or null when the portal has none and answers "false". */
+export async function seriesGroups(s: Source): Promise<Group[] | null> {
+  var js = await call(s, { type: "series", action: "get_categories" }, false, true);
+  return Array.isArray(js) ? groups(js) : null;
+}
+/** Film categories whose first page is at least half shows. complete: every category answered. */
+export async function showGroups(s: Source): Promise<{ groups: Group[]; complete: boolean }> {
+  var all = await vodGroups(s, false), keep: boolean[] = [], next = 0, failed = 0, last: any = null;
+  var one = async function (): Promise<void> {
+    while (next < all.length) {
+      var i = next++;
+      try {
+        var js = await call(s, { type: "vod", action: "get_ordered_list", category: all[i].id, sortby: "added", p: 1 });
+        var rows: any[] = (js && js.data) || [];
+        keep[i] = rows.length > 0 && rows.filter(isShow).length * 2 >= rows.length;
+      } catch (e) { failed++; last = e; }
+    }
   };
+  await Promise.all([one(), one(), one()]);
+  if (all.length && failed === all.length) throw last;
+  return { groups: all.filter(function (_g, i) { return keep[i]; }), complete: !failed };
 }
 var TAG = /\[S(\d{1,3})(?:E\d{1,4})?\]/i;
+function flag(v: any): boolean { return v === true || Number(v) > 0 || v === "true"; }
 function eps(x: any): number[] { return (Array.isArray(x.series) ? x.series : []).map(Number).filter(function (n: number) { return n > 0; }); }
-async function pages(s: Source, p: any): Promise<any[]> {
+function isShow(x: any): boolean { return flag(x.is_series) || flag(x.has_seasons) || eps(x).length > 0 || TAG.test(str(x.name)); }
+
+export async function vodPage(s: Source, series: boolean, group: string, page: number, search?: string): Promise<{ items: Vod[]; more: boolean; page: number }> {
+  var film = !series || !!inFilms[s.id], shows = series && film;
+  for (var tries = 1; ; tries++, page++) {
+    var p: any = { type: film ? "vod" : "series", action: "get_ordered_list", category: group || "*", sortby: "added", p: page };
+    if (search) p.search = search;
+    var js = await call(s, p);
+    var rows: any[] = (js && js.data) || [];
+    var per = Number(js && js.max_page_items) || rows.length || 14;
+    var more = rows.length > 0 && page * per < Number((js && js.total_items) || 0);
+    var found = shows ? rows.filter(isShow) : rows;
+    // a page with films only would leave the grid with nothing to scroll to: look on
+    if (found.length || !more || tries >= 5) return {
+      more: more, page: page,
+      items: found.map(function (x: any): Vod {
+        return {
+          id: str(x.id), name: str(x.name), group: str(x.category_id || group), img: img(s, x.screenshot_uri || x.poster || x.cover), year: str(x.year).slice(0, 4), rating: str(x.rating_imdb || x.rating_kinopoisk),
+          plot: str(x.description), genre: str(x.genres_str), cast: str(x.actors), url: "", cmd: str(x.cmd),
+          series: series || isShow(x), eps: eps(x), film: film
+        };
+      })
+    };
+  }
+}
+async function pages(s: Source, p: any, soft?: boolean): Promise<any[]> {
   var out: any[] = [];
   for (var n = 1; n <= 8; n++) {
     p.p = n;
-    var js = await call(s, p), rows: any[] = (js && js.data) || [];
+    var js = await call(s, p, false, soft), rows: any[] = (js && js.data) || [];
     out = out.concat(rows);
     var per = Number(js && js.max_page_items) || rows.length;
     if (!rows.length || n * per >= Number((js && js.total_items) || 0)) break;
   }
   return out;
 }
+/** A portal that ignores movie_id answers with films: those are not seasons, nor episodes (п.447). */
+export function isSeasonRow(x: any, movie: string): boolean { return flag(x.is_season) || str(x.video_id) === movie || !!str(x.season_number).trim(); }
+export function isEpisodeRow(x: any, season: string): boolean { return flag(x.is_episode) || str(x.season_id) === season || !!str(x.series_number).trim(); }
+
 /** Seasons and episodes. Portals keep them in four different places; asked in the same order as the Android app does. */
 export async function episodes(s: Source, v: Vod): Promise<Episode[]> {
-  var rows: any[] = [], last: any = null, out: Episode[] = [];
-  try { rows = await pages(s, { type: "series", action: "get_ordered_list", movie_id: v.id }); } catch (e) { last = e; }
+  var rows: any[] = [], last: any = null, out: Episode[] = [], fromFilms = false;
+  if (!inFilms[s.id]) try { rows = await pages(s, { type: "series", action: "get_ordered_list", movie_id: v.id }, true); } catch (e) { last = e; }
   rows = rows.filter(function (x) { return eps(x).length; });
-  if (!rows.length && v.eps && v.eps.length) rows = [{ id: v.id, name: v.name, cmd: v.cmd, series: v.eps }];
+  if (!rows.length && v.eps && v.eps.length) { rows = [{ id: v.id, name: v.name, cmd: v.cmd, series: v.eps }]; fromFilms = !!v.film; }
   if (!rows.length) try {
     // a portal that ignores movie_id answers with its whole catalogue: only this show's rows count
     rows = (await pages(s, { type: "vod", action: "get_ordered_list", movie_id: v.id })).filter(function (x) { return eps(x).length && (str(x.id) === v.id || str(x.id).indexOf(v.id + ":") === 0); });
+    fromFilms = true;
   } catch (e) { last = e; }
   rows.forEach(function (x: any, i: number) {
     var n = parseInt(str(x.season_number) || (TAG.exec(str(x.name)) || [])[1] || (/(?:season|сезон|staffel)\s*(\d{1,3})|^\D*(\d{1,2})\D*$/i.exec(str(x.name)) || []).slice(1).filter(Boolean)[0] || String(i + 1), 10);
-    eps(x).forEach(function (e) { out.push({ id: str(x.id) + ":" + e, name: "", season: n || 1, num: e, url: "", cmd: str(x.cmd), ep: e }); });
+    var cmd = str(x.cmd), own = fromFilms && cmd.indexOf("://") > 0, movie = str(x.id).split(":")[0];
+    eps(x).forEach(function (e) {
+      var code = splitCode(e);
+      out.push({ id: str(x.id) + ":" + e, name: "", season: code ? code.season : n || 1, num: code ? code.num : e, url: "", cmd: own || code ? "media:" + movie + ":" + e + ":" + cmd : cmd, ep: e });
+    });
   });
   if (!out.length) try {
-    var seasons = (await pages(s, { type: "vod", action: "get_ordered_list", movie_id: v.id, season_id: 0, episode_id: 0 })).filter(function (x) { return x.season_number !== undefined || x.is_season; }).slice(0, 30);
+    var seasons = (await pages(s, { type: "vod", action: "get_ordered_list", movie_id: v.id, season_id: 0, episode_id: 0 })).filter(function (x) { return isSeasonRow(x, v.id); }).slice(0, 30);
     for (var i = 0; i < seasons.length; i++) {
-      var no = parseInt(seasons[i].season_number, 10) || i + 1;
-      (await pages(s, { type: "vod", action: "get_ordered_list", movie_id: v.id, season_id: seasons[i].id, episode_id: 0 })).forEach(function (x: any, k: number) {
-        out.push({ id: v.id + ":" + x.id, name: str(x.series_name || ""), season: no, num: parseInt(x.series_number, 10) || k + 1, url: "", cmd: "tree:" + v.id + ":" + seasons[i].id + ":" + x.id });
+      var no = parseInt(seasons[i].season_number, 10) || i + 1, sid = str(seasons[i].id);
+      (await pages(s, { type: "vod", action: "get_ordered_list", movie_id: v.id, season_id: seasons[i].id, episode_id: 0 })).filter(function (x) { return isEpisodeRow(x, sid); }).forEach(function (x: any, k: number) {
+        out.push({ id: v.id + ":" + x.id, name: str(x.series_name || ""), season: no, num: parseInt(x.series_number, 10) || k + 1, url: "", cmd: "tree:" + v.id + ":" + sid + ":" + x.id });
       });
     }
   } catch (e) { last = e; }

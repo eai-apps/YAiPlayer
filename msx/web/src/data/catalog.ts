@@ -17,11 +17,11 @@ export interface Channel {
 export interface Group { id: string; name: string }
 export interface Vod {
   id: string; name: string; group: string; img?: string; year?: string; rating?: string; plot?: string; url: string; cmd?: string;
-  genre?: string; cast?: string; series?: boolean; eps?: number[];
+  genre?: string; cast?: string; series?: boolean; eps?: number[]; film?: boolean;
 }
 export interface Episode { id: string; name: string; season: number; num: number; url: string; cmd?: string; ep?: number; plot?: string }
 export interface Catalog { channels: Channel[]; groups: Group[]; epgUrl: string; at: number }
-export interface VodList { groups: Group[]; items: Vod[]; paged?: boolean }
+export interface VodList { groups: Group[]; items: Vod[]; paged?: boolean; inFilms?: boolean; at?: number }
 
 var mem: { [k: string]: any } = {};
 
@@ -131,7 +131,10 @@ export async function vod(s: Source, series: boolean, fresh?: boolean): Promise<
   if (isDemo() && s.id === "demo") return mem[k] = demoVod(series);
   if (!fresh) {
     var saved = await dbGet(k);
-    if (saved && saved.items) { mem[k] = saved; return saved; }
+    if (saved && saved.items) {
+      if (saved.inFilms) { portal.showsAmongFilms(s.id, true); if (Date.now() - (saved.at || 0) > 86400000) stalkerShows(s).then(null, function () { /* the saved list stays */ }); }
+      mem[k] = saved; return saved;
+    }
   }
   var out: VodList = { groups: [], items: [] };
   if (s.type === "xtream") {
@@ -146,11 +149,23 @@ export async function vod(s: Source, series: boolean, fresh?: boolean): Promise<
       };
     });
   } else if (s.type === "stalker") {
-    out = { groups: await portal.vodGroups(s, series), items: [], paged: true };
+    if (series) return stalkerShows(s);
+    out = { groups: await portal.vodGroups(s, false), items: [], paged: true };
   }
   mem[k] = out;
   if (!out.paged) dbSet(k, out);
   return out;
+}
+
+/** The portal's series section; without one, the film categories that hold shows. Kept for a day: asking takes a while. */
+async function stalkerShows(s: Source): Promise<VodList> {
+  var k = "series:" + s.id, own = await portal.seriesGroups(s);
+  portal.showsAmongFilms(s.id, !own);
+  if (own) { dbDel(k); return mem[k] = { groups: own, items: [], paged: true }; }
+  var found = await portal.showGroups(s);
+  var out: VodList = { groups: found.groups, items: [], paged: true, inFilms: true, at: Date.now() };
+  if (found.complete) dbSet(k, out);
+  return mem[k] = out;
 }
 
 export async function details(s: Source, v: Vod): Promise<Vod> {

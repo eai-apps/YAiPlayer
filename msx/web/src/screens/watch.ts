@@ -7,6 +7,7 @@ import { current, focusFirst } from "../ui/nav";
 import { toast, field, keyboard, useKeys } from "../ui/layers";
 import { live, vod, details, episodes, Catalog, Channel, Vod, Group, Episode } from "../data/catalog";
 import * as portal from "../data/portal";
+import { label, sameShow, year } from "../data/titles";
 import { ask, look, loadGuide, nowNext, onEpg, Prog } from "../data/epg";
 import { schedule } from "../ui/schedule";
 import { pic, netText, getTicket } from "../data/net";
@@ -150,7 +151,8 @@ export function guideScreen(args: any, r: Route): FEl {
 function poster(v: Vod, id: string, ok: () => void, pos?: Recent | null): FEl {
   var bar = pos && pos.pos && pos.dur ? h("track", h("fill")) : null;
   if (bar) (bar.firstChild as HTMLElement).style.width = pos!.pos! / pos!.dur! * 100 + "%";
-  return f("poster", id, ok, art("po-a", pic(v.img), v.name), v.rating && parseFloat(v.rating) > 0 ? h("rate", v.rating.slice(0, 3)) : null, bar, h("po-t", v.name), h("dim small", v.year || ""));
+  var name = v.series ? label(v.name) : v.name;
+  return f("poster", id, ok, art("po-a", pic(v.img), name), v.rating && parseFloat(v.rating) > 0 ? h("rate", v.rating.slice(0, 3)) : null, bar, h("po-t", name), h("dim small", year(v.year)));
 }
 
 export function vodScreen(series: boolean) {
@@ -163,6 +165,7 @@ export function vodScreen(series: boolean) {
       await ready();
       if (src.type === "m3u" || src.type === "file") return empty("film", L("В этом плейлисте только каналы", "This playlist has channels only", "Diese Playlist enthält nur Kanäle"), L("Фильмы и сериалы бывают в плейлистах Xtream и Stalker.", "Movies and series come with Xtream and Stalker playlists.", "Filme und Serien gibt es bei Xtream und Stalker."), f("btn", "v-tv", function () { go("tv"); }, icon("tv"), L("Открыть каналы", "Open channels", "Kanäle öffnen")));
       var lib = await vod(src, series);
+      if (lib.inFilms && !lib.groups.length) return empty("film", L("Сериалов на портале не нашлось", "No series on this portal", "Keine Serien auf diesem Portal"), L("Портал держит их среди фильмов: попробуйте поиск.", "The portal keeps them among the films: try the search.", "Das Portal führt sie unter den Filmen: nutzen Sie die Suche."), f("btn", "v-find", function () { go("search"); }, icon("search"), L("Поиск", "Search", "Suche")));
       var keep = r.keep || (r.keep = { g: lib.paged ? (lib.groups[0] || { id: "*" }).id : "*", i: 0, items: null, page: 0, more: true });
       var inG = function (): Vod[] { return keep.g === "*" ? lib.items : lib.items.filter(function (v) { return v.group === keep.g; }); };
       var items: Vod[] = lib.paged ? keep.items || [] : inG(), busy = false;
@@ -177,7 +180,7 @@ export function vodScreen(series: boolean) {
         portal.vodPage(src, series, g, keep.page + 1).then(function (p) {
           busy = false;
           if (g !== keep.g) { page(); return; }
-          keep.page++; keep.more = p.more;
+          keep.page = p.page; keep.more = p.more;
           items = keep.items = items.concat(p.items);
           clear(note);
           if (!items.length) note.appendChild(h("dim", L("Здесь пусто", "Nothing here", "Hier ist nichts")));
@@ -191,7 +194,7 @@ export function vodScreen(series: boolean) {
         grid.set(items.length, item);
         clear(note); if (!items.length && !lib.paged) note.appendChild(h("dim", L("Здесь пусто", "Nothing here", "Hier ist nichts")));
         page();
-      }, [{ id: "*", name: L("Все", "All", "Alle") }]);
+      }, lib.inFilms ? [] : [{ id: "*", name: L("Все", "All", "Alle") }]); // "all" of a film catalogue is mostly films
       var el: any = h("cols v2", g.el, h("gridbox", grid.el, note));
       el._shown = function () { g.show((g as any).first); if (items.length) grid.show(keep.i, true); else { g.show((g as any).first, true); page(); } };
       return el;
@@ -209,7 +212,7 @@ export function titleScreen(args: any): FEl {
     var had = current() && body.contains(current()) ? current()!.getAttribute("data-fid") : null;
     clear(body);
     var r = recentOf(s.id, "MOVIE", v.id), fav = isFav(s.id, t, v.id, v.name), can = !v.series && r && r.pos && r.dur && r.pos > 30 && r.pos < r.dur * 0.95;
-    [h("h1", v.name), h("tags", [v.year, v.rating && parseFloat(v.rating) > 0 ? "★ " + v.rating.slice(0, 3) : "", v.genre].filter(Boolean).map(function (x) { return h("tag", x as string); })),
+    [h("h1", v.series ? label(v.name) : v.name), h("tags", [year(v.year), v.rating && parseFloat(v.rating) > 0 ? "★ " + v.rating.slice(0, 3) : "", v.genre].filter(Boolean).map(function (x) { return h("tag", x as string); })),
       h("txt big clamp", v.plot || L("Описания нет.", "No description.", "Keine Beschreibung.")), v.cast ? h("dim one", v.cast) : null,
       h("row", v.series ? null : f("btn pri", "t-play", function () { play(can ? undefined : 0); }, icon("play"), can ? L("Продолжить с ", "Resume at ", "Weiter ab ") + fmt(r!.pos!) : L("Смотреть", "Watch", "Ansehen")),
         can ? f("btn", "t-start", function () { play(0); }, icon("refresh"), L("Сначала", "From the start", "Von Anfang")) : null,
@@ -239,7 +242,7 @@ export function titleScreen(args: any): FEl {
         var bar = r && r.pos && r.dur ? h("track", h("fill")) : null;
         if (bar) (bar.firstChild as HTMLElement).style.width = r!.pos! / r!.dur! * 100 + "%";
         out.appendChild(f("line glass" + (last && last.rid === e.id ? " sel" : ""), "e-" + e.id, function () {
-          player.open({ src: s, t: "SERIES", rid: e.id, name: v.name + " · " + player.epName(e), url: e.url, cmd: e.cmd, ep: e.ep, img: v.img, live: false, eps: list });
+          player.open({ src: s, t: "SERIES", rid: e.id, name: label(v.name) + " · " + player.epName(e), url: e.url, cmd: e.cmd, ep: e.ep, img: v.img, live: false, eps: list });
         }, h("ep-n", String(e.num)), h("line-b", h("line-t", e.name || L("Серия ", "Episode ", "Folge ") + e.num), e.plot ? h("dim one", e.plot) : null, bar), icon(seen ? "check" : "play", "accent s")));
       });
     };
@@ -248,7 +251,7 @@ export function titleScreen(args: any): FEl {
     var c = current();
     if (!c || c.getAttribute("data-fid") === "t-fav") focusFirst(last ? "e-" + last.rid : "e-" + list.filter(function (e) { return e.season === cur; })[0].id);
   }
-  return shell(v.series ? "series" : "movies", "", h("sy ti" + (v.series ? " sr" : ""), h("ti-top", art("ti-a", pic(v.img), v.name), body), eps));
+  return shell(v.series ? "series" : "movies", "", h("sy ti" + (v.series ? " sr" : ""), h("ti-top", art("ti-a", pic(v.img), v.series ? label(v.name) : v.name), body), eps));
 }
 
 function openRecent(r: Recent): void {
@@ -256,7 +259,21 @@ function openRecent(r: Recent): void {
   if (!s) { toast(L("Этого плейлиста уже нет", "This playlist is gone", "Diese Playlist gibt es nicht mehr")); return; }
   if (r.t === "LIVE") { byName(s, r.rid, r.name); return; }
   if (s.type === "stalker" && !r.cmd) { toast(L("Откройте фильм из каталога", "Open it from the catalogue", "Bitte aus dem Katalog öffnen")); return; }
-  player.open({ src: s, t: r.t as any, rid: r.rid, name: r.name, url: r.url, cmd: r.cmd, ep: r.ep, img: r.img, live: false });
+  var play = function (rid: string, cmd?: string): void { player.open({ src: s, t: r.t as any, rid: rid, name: r.name, url: r.url, cmd: cmd, ep: r.ep, img: r.img, live: false }); };
+  var media = /^media:([^:]+):(\d+):(.*)$/.exec(r.cmd || "");
+  if (s.type !== "stalker" || !media) { play(r.rid, r.cmd); return; }
+  // the portal may have filed the show under a new number since (п.447): find it by its title
+  var show = r.name.split(" · ")[0];
+  findShow(s, show, media[1]).then(function (v) {
+    if (!v || v.id === media![1]) play(r.rid, r.cmd);
+    else play(v.id + ":" + media![2], "media:" + v.id + ":" + media![2] + ":" + (v.cmd || media![3]));
+  }, function () { play(r.rid, r.cmd); });
+}
+/** A show by its stored number, else by its title without the service tags. */
+async function findShow(s: Source, name: string, id?: string): Promise<Vod | undefined> {
+  await vod(s, true);
+  var items = (await portal.vodPage(s, true, "*", 1, label(name))).items;
+  return items.filter(function (i) { return i.id === id; })[0] || items.filter(function (i) { return sameShow(i.name, name); })[0];
 }
 function byName(s: Source, rid: string, name: string): void {
   live(s).then(function (cat) {
@@ -305,7 +322,8 @@ export function homeScreen(): FEl {
       rowOf(L("Продолжить просмотр", "Continue watching", "Weiterschauen"), cont.map(function (r, i) {
         var bar = r.pos && r.dur ? h("track", h("fill")) : null;
         if (bar) (bar.firstChild as HTMLElement).style.width = r.pos! / r.dur! * 100 + "%";
-        return f("tile glass", "r-" + i, function () { openRecent(r); }, art("tl-a", pic(r.img), r.name), h("tl-t", r.name), bar || h("dim small", r.t === "LIVE" ? L("Канал", "Channel", "Kanal") : ""));
+        var name = r.t === "SERIES" ? label(r.name) : r.name;
+        return f("tile glass", "r-" + i, function () { openRecent(r); }, art("tl-a", pic(r.img), name), h("tl-t", name), bar || h("dim small", r.t === "LIVE" ? L("Канал", "Channel", "Kanal") : ""));
       })),
       rowOf(L("Избранные каналы", "Favourite channels", "Lieblingskanäle"), favs.map(function (x, i) { return tile(x, i, "f-", favs); })),
       rowOf(L("Группы", "Groups", "Gruppen"), cat.groups.slice(0, 24).map(function (g, i) { return f("gtile glass a" + i % 6, "gr-" + i, function () { go("tv", { g: g.id }); }, h("", g.name)); })),
@@ -325,14 +343,14 @@ export function favScreen(): FEl {
     var s = srcs[x.src];
     if (x.t === "LIVE") { byName(s, x.rid, x.name); return; }
     vod(s, x.t === "SERIES").then(async function (lib) {
-      var v = lib.items.filter(function (i) { return i.id === x.rid || i.name === x.name; })[0];
-      if (!v && lib.paged) v = (await portal.vodPage(s, x.t === "SERIES", "*", 1, x.name)).items.filter(function (i) { return i.id === x.rid || i.name === x.name; })[0];
+      var v: Vod | undefined = lib.items.filter(function (i) { return i.id === x.rid || i.name === x.name; })[0];
+      if (!v && lib.paged) v = x.t === "SERIES" ? await findShow(s, x.name, x.rid) : (await portal.vodPage(s, false, "*", 1, x.name)).items.filter(function (i) { return i.id === x.rid || i.name === x.name; })[0];
       if (v) { S.sourceId = s.id; go("title", { v: v }); } else toast(L("Больше нет в каталоге", "No longer in the catalogue", "Nicht mehr im Katalog"));
     })["catch"](function (e) { toast(netText(e)); });
   };
   var part = function (t: string, name: string): Kid {
     var l = list.filter(function (x) { return x.t === t; });
-    return l.length ? [h("h3", name), h("fav-g", l.map(function (x, i) { return f("line glass", t + i, function () { open(x); }, art("ch-a", "", x.name), h("line-b", h("line-t", x.name), h("dim small", srcs[x.src].name)), icon("next", "dim s")); }))] : null;
+    return l.length ? [h("h3", name), h("fav-g", l.map(function (x, i) { return f("line glass", t + i, function () { open(x); }, art("ch-a", "", x.t === "SERIES" ? label(x.name) : x.name), h("line-b", h("line-t", x.t === "SERIES" ? label(x.name) : x.name), h("dim small", srcs[x.src].name)), icon("next", "dim s")); }))] : null;
   };
   return shell("favs", title, h("sy", part("LIVE", L("Каналы", "Channels", "Kanäle")), part("MOVIE", L("Фильмы", "Movies", "Filme")), part("SERIES", L("Сериалы", "Series", "Serien"))));
 }
@@ -350,10 +368,12 @@ export function searchScreen(args: any, r: Route): FEl {
     var my = ++turn, k = q.toLowerCase();
     if (k.length < 2) { hint(); return; }
     var has = function (x: { name: string }): boolean { return x.name.toLowerCase().indexOf(k) >= 0; };
-    ready().then(function () { return live(src); }).then(async function (cat) {
+    var lost: any = null;
+    ready().then(function () { return live(src); }).then(null, function (e) { lost = e; return null; }).then(async function (cat: Catalog | null) {
       if (my !== turn) return;
-      var ch = cat.channels.filter(has).slice(0, 60), any = ch.length;
+      var ch = cat ? cat.channels.filter(has).slice(0, 60) : [], any = ch.length;
       clear(out);
+      if (lost) out.appendChild(h("txt", netText(lost)));
       if (ch.length) add(L("Каналы", "Channels", "Kanäle"), h("fav-g", ch.map(function (c, i) { return chRow(src, c, "qc-" + i, function () { watch(src, c, ch); }); })));
       if (src.type === "xtream" || src.type === "stalker" || src.id === "demo") for (var n = 0; n < 2; n++) {
         try {
@@ -364,7 +384,7 @@ export function searchScreen(args: any, r: Route): FEl {
         } catch (e) { /* that part of the catalogue is unavailable */ }
       }
       if (!any && my === turn) out.appendChild(h("center", h("bubble", icon("search")), h("dim", L("Ничего не нашлось", "Nothing found", "Nichts gefunden"))));
-    }, function (e) { clear(out); out.appendChild(h("txt", netText(e))); });
+    });
   }
   function add(t: string, k: FEl): void { out.appendChild(h("h3", t)); out.appendChild(k); }
   fl.input.addEventListener("input", run);

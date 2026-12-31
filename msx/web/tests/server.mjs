@@ -77,7 +77,11 @@ const app = http.createServer((q, r) => {
     if (a === "get_profile") return send({ js: { id: "1" } });
     if (a === "get_genres") return send({ js: [{ id: "*", title: "All" }, { id: "5", title: "Новости" }] });
     if (a === "get_all_channels") return send({ js: { data: [{ id: "7", name: "Портал 7", number: "1", tv_genre_id: "5", cmd: "ffmpeg http://localhost/ch/7_", enable_tv_archive: 1, tv_archive_duration: 72 }] } });
-    if (a === "get_categories") return send({ js: [{ id: "*", title: "All" }, { id: "3", title: "Кино" }] });
+    // as the operator's portal: no series section, shows lie among the films, one record for all seasons
+    if (a === "get_categories" && u.searchParams.get("type") === "series") return send({ js: false });
+    if (a === "get_categories") return send({ js: [{ id: "*", title: "All" }, { id: "3", title: "Кино" }, { id: "4", title: "Сериалы" }] });
+    if (a === "get_ordered_list" && (u.searchParams.get("category") === "4" || u.searchParams.get("search") === "Король гольфа")) return send({ js: { data: [{ id: "77", name: "Король гольфа [09 из 10] [ua] [ru]", category_id: "4", has_seasons: 1, series: [1001001, 1001002, 1002001], year: "2026", cmd: "http://127.0.0.1:4180/show.mpg" }], total_items: 1, max_page_items: 14 } });
+    if (a === "create_link" && u.searchParams.get("cmd") === "/media/77.mpg") return send({ js: { cmd: u.searchParams.get("series") === "1002001" ? "ffmpeg http://127.0.0.1:4180/video.mp4" : "ffmpeg http://127.0.0.1:4180/video.mp4?e=1" } });
     if (a === "get_ordered_list") return send({ js: { data: [{ id: "55", name: "Фильм с портала", category_id: "3", cmd: "http://127.0.0.1:4180/once.mp4" }], total_items: 1, max_page_items: 14 } });
     if (a === "create_link" && u.searchParams.get("type") === "vod") { const k = String(Math.random()); once.add(k); return send({ js: { cmd: "?k=" + k } }); }
     if (a === "create_link" && u.searchParams.get("type") === "tv_archive") {

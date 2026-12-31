@@ -9,7 +9,8 @@ import { candidates, strip } from "../src/data/portal";
 import { normalize } from "../src/data/catalog";
 import { intent } from "../src/player/external";
 import { Cutter, lines, norm } from "../src/data/guide-cut";
-import { archDays, complete, pinEpisode } from "../src/data/portal";
+import { archDays, complete, pinEpisode, directPlay, splitCode, link, isSeasonRow, isEpisodeRow } from "../src/data/portal";
+import { label, sameShow } from "../src/data/titles";
 import { fromM3u } from "../src/data/catalog";
 // @ts-expect-error plain JS module
 import { onlyReports } from "../functions/api/v1/[[path]].js";
@@ -139,5 +140,30 @@ describe("account", () => {
     const first = report("a", "LG TV", 9000, cat, { at: 1500, map: { one: "1" } }, null, null)!;
     expect(first.data).toMatchObject({ withEpg: 1, noEpg: 1 });
     expect(first.data.newChannels).toBeUndefined();
+  });
+});
+
+describe("operator portal", () => {
+  it("plays a channel's own address, whatever its path (п.469)", async () => {
+    for (const u of ["http://192.0.2.1:80/discoverychannel/mpegts", "http://portal.example:80/user/key/3696", "http://host/live/1.ts", "http://host/play/live.php?stream=1"]) expect(directPlay(u), u).toBe(true);
+    for (const u of ["http://portal.example/ch/12345_", "http://portal.example/stalker_portal/ch/12345", "http://localhost/ch/7_", "http://127.0.0.1:80/a/mpegts", "http://portal.example/", "rtmp://h/a"]) expect(directPlay(u), u).toBe(false);
+    const s = { id: "p", type: "stalker" as const, name: "", url: "http://portal.example/c/" };
+    expect(await link(s, "ffmpeg http://192.0.2.1:80/discoverychannel/mpegts", "itv")).toBe("http://192.0.2.1:80/discoverychannel/mpegts");
+  });
+  it("reads season and episode from a code (п.444)", () => {
+    expect(splitCode(1002009)).toEqual({ season: 2, num: 9 });
+    expect(splitCode(12)).toBeNull(); expect(splitCode(1000000)).toBeNull(); expect(splitCode(2000001)).toBeNull();
+  });
+  it("takes no film for a season or an episode (п.447)", () => {
+    expect(isSeasonRow({ id: "5", season_number: "" }, "77")).toBe(false);
+    expect(isSeasonRow({ id: "5", video_id: "77" }, "77")).toBe(true);
+    expect(isEpisodeRow({ id: "5" }, "3")).toBe(false);
+    expect(isEpisodeRow({ id: "5", series_number: "2" }, "3")).toBe(true);
+  });
+  it("shows a title without service tags (п.461)", () => {
+    expect(label("Гарри Поттер [02 из 08] [ua] [ru]")).toBe("Гарри Поттер");
+    expect(label("Кино [4K] [EN] [ru]")).toBe("Кино [4K] [EN]");
+    expect(label("Король гольфа [S02] [05 из 06]")).toBe("Король гольфа");
+    expect(sameShow("Х [01 из 10]", "Х [02 из 10] [ua]")).toBe(true);
   });
 });

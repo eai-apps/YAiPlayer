@@ -72,7 +72,11 @@ test("sign in: playlists, favourites, portal and streams come through the relay"
   await id(page, "nav-tv").click(); await expect(id(page, "c-0")).toContainText("Портал 7");
   await id(page, "c-0").click(); await playing(page); await leave(page);
   await id(page, "nav-movies").click(); await expect(id(page, "v-0")).toContainText("Фильм с портала"); // its link opens only once
-  await id(page, "v-0").click(); await id(page, "t-play").click(); await playing(page);
+  await id(page, "v-0").click(); await id(page, "t-play").click(); await playing(page); await leave(page);
+  // shows found among the films: names without service tags, seasons out of the episode codes
+  await id(page, "nav-series").click(); await expect(id(page, "v-0")).toContainText("Король гольфа2026");
+  await id(page, "v-0").click(); await expect(id(page, "sn-2")).toBeVisible(); await expect(page.locator(".ti .h1")).toHaveText("Король гольфа");
+  await id(page, "sn-2").click(); await id(page, "e-77:1002001").click(); await playing(page);
 });
 
 test("a sub-profile left empty stays empty, and the TV reports what it loaded", async ({ page, request }) => {
