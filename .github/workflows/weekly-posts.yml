@@ -6,6 +6,7 @@ name: Weekly posts to Telegram
 #   Чт 12:00 — «Плейлист по QR-коду» (docs/posts/qr) · 16:00 — приставка
 #   Пт 11:30 — техподдержка · 16:00 — телефон
 #   Сб 12:40 — сайт (docs/posts/site) · 15:30 — компьютер Windows/macOS (docs/posts/desktop, заголовок меняется по неделям) · 18:30 — рекламный пост
+#   Ср ~16:00 — темы VIZO и Mate (docs/posts/themes, владелец 31.12)
 #   Вс ~22:00 — «установка по коду Downloader» (docs/posts/downloader); остальных витрин нет (ежедневные «А вы знали?» и радио идут своим расписанием, daily-posts.yml)
 # Если GitHub пропустил запуск — пост выходит при следующем в тот же день. Что вышло — state/weekly-done.json
 # в ветке bot-state. Тексты: docs/posts/<вид>/post.html, слайды — tools/brand/make_posts.py.
@@ -54,7 +55,7 @@ jobs:
           plan = {
               0: [(16, 0, "tv")],
               1: [(11, 30, "support"), (16, 0, "phone")],
-              2: [(18, 30, "ad")],
+              2: [(16, 0, "themes"), (18, 30, "ad")],  # themes: Wednesdays (owner 31.12)
               3: [(12, 0, "qr"), (16, 0, "tv")],
               4: [(11, 30, "support"), (16, 0, "phone")],
               5: [(12, 40, "site"), (15, 30, "desktop"), (18, 30, "ad")],
