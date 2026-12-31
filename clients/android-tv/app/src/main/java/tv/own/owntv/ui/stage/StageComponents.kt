@@ -932,7 +932,7 @@ fun StageStill(
             Text(title, style = stageText(titleSize, 700), color = stageTone(Color(0xFFE6EEEA), StageColors.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (line != null) {
-            Spacer(Modifier.height((if (lineSize >= 16) 4 else 3).mpx))
+            Spacer(Modifier.height((if (title == null) 10 else if (lineSize >= 16) 4 else 3).mpx))
             Text(line, style = stageText(lineSize, 400), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

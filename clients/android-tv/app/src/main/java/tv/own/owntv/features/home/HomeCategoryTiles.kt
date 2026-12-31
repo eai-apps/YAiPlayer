@@ -51,7 +51,7 @@ import tv.own.owntv.ui.theme.stageText
 
 /**
  * Owner 14.12 (п.214, п.222; 18.12, п.232–233): the channel categories on Home are cards of the same look as
- * «Продолжить просмотр» — a still with the category's name set large inside it (31.12, п.470: nothing under it) —
+ * «Продолжить просмотр» — a still with the category's name set large inside it (31.12, п.471: only the channel count under it) —
  * laid out as a grid across the whole width (five, more on a wider layout) that scrolls DOWN with the page, not as one row to the side. Only names and
  * numbers are drawn, so a 4,000-channel playlist no longer loads a logo and a programme for every card.
  * OK opens Live TV on the category, or — when [expandHere] is on (Settings → Home screen) — opens that
@@ -116,7 +116,7 @@ internal fun HomeCategoryTiles(
                     val name = ProviderTags.parse(rail.title).name.ifBlank { rail.title }
                     StageStill(
                         title = null,
-                        line = null,
+                        line = if (rail.count > 0) pluralStringResource(R.plurals.content_live_channel_count, rail.count, rail.count) else null,
                         onClick = {
                             if (expandHere) expanded = if (expanded == rail.categoryId) null else rail.categoryId
                             else onOpenCategory(rail.categoryId)

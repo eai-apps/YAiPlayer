@@ -845,7 +845,7 @@ private fun ChannelRail(
 
 /**
  * Owner 14.12 (п.214, п.222): the channel categories as cards like «Продолжить просмотр» — a 190 dp 16:9 still with the
- * name set large on a soft gradient. Owner 31.12 (п.470, parity with the TV): nothing under the tile, long words are not
+ * name set large on a soft gradient. Owner 31.12 (п.470, parity with the TV): only the channel count under the tile, long words are not
  * broken, and a wide screen (landscape, tablet) gets more than two across.
  */
 @Composable
@@ -918,6 +918,11 @@ private fun CategoryTiles(
                                 )
                             }
                         }
+                        if (rail.count > 0) Text(
+                            pluralStringResource(R.plurals.content_live_channel_count, rail.count, rail.count),
+                            style = stageText(11f, 500), color = palette.dim, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
                     }
                 }
                 repeat(columns - pair.size) { Spacer(Modifier.weight(1f)) }
