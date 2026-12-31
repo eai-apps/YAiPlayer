@@ -337,7 +337,8 @@ private struct MatchView: View {
             .toolbar { Button(store.t("sport_done")) { dismiss() } }
         }
         .task {
-            reminded = await UNUserNotificationCenter.current().pendingNotificationRequests().contains { $0.identifier == "match" + match.id }
+            let mark = "match" + self.match.id
+            reminded = await UNUserNotificationCenter.current().pendingNotificationRequests().contains { $0.identifier == mark }
             let index = store.index, match = match, guide = await store.guide(around: match.start)
             channels = await Task.detached(priority: .userInitiated) { Matches.channels(match, index: index, guide: guide) }.value
         }
