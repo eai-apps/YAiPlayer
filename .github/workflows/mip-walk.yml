@@ -28,16 +28,17 @@ jobs:
         with: { cache-read-only: false }
       - name: Texts of the operator edition
         run: python3 clients/owntv-core/tools/mip/brand_strings.py
-      - name: Build (x86_64, debug)
+      - name: Build (x86_64, release as shipped, throwaway key)
         working-directory: clients/${{ matrix.app }}
         run: |
           chmod +x gradlew
           for attempt in 1 2 3; do
-            ./gradlew :app:assembleX86_64Debug -Powntv.mip=true -Powntv.beta=true -Powntv.mipPanel=http://10.0.2.2:8099 -Powntv.corePath=${GITHUB_WORKSPACE}/clients/owntv-core --no-daemon > build.log 2>&1 && break
+            ./gradlew :app:assembleX86_64Release -Powntv.mip=true -Powntv.beta=true -Powntv.mipPanel=http://10.0.2.2:8099 -Powntv.corePath=${GITHUB_WORKSPACE}/clients/owntv-core --no-daemon > build.log 2>&1 && break
             grep -E "^e: |went wrong|429" -A4 build.log | head -40
             [ "$attempt" = 3 ] && exit 1; sleep 60
           done
-          cp "$(ls app/build/outputs/apk/x86_64/debug/*.apk | head -n1)" "$GITHUB_WORKSPACE/app.apk"
+          keytool -genkeypair -keystore /tmp/walk.jks -storepass walkwalk -alias walk -keyalg RSA -keysize 2048 -validity 30 -dname CN=walk 2>/dev/null
+          "$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)apksigner" sign --ks /tmp/walk.jks --ks-pass pass:walkwalk --out "$GITHUB_WORKSPACE/app.apk" "$(ls app/build/outputs/apk/x86_64/release/*.apk | head -n1)"
       - name: Test video
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null

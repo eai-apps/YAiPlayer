@@ -108,6 +108,7 @@ def theme(name):
     if not ok and (tap("Настройки", t=2) or tap("Ещё", t=2)): scroll_to("Тема оформления", part=True); ok = tap("Тема оформления", part=True)
     shot(f"theme-cards-for-{name}"); tap(name, part=True, last=True); time.sleep(6); shot(f"theme-{name}")
 def classic_walk():
+    if find("Что смотрим?"): return
     names = ["Каналы", "Прямой эфир", "Телепрограмма", "Телегид", "Фильмы", "Сериалы", "Избранное", "Поиск", "Спорт", "Загрузки", "Ещё"]
     if TV:
         key("DPAD_LEFT", "DPAD_LEFT"); time.sleep(1); shot("classic-rail")
@@ -156,6 +157,7 @@ def vizo_walk():
     for i in range(3): tap("Канал в тумане", "Туман", part=True, pause=1.5); shot(f"vizo-fog-{i}")
     back(1)
 def mate_walk():
+    if PKG not in sh("dumpsys activity activities | grep mResumedActivity") or find("Вход", "Что смотрим?"): bad.append("no Mate"); return
     shot("mate-home"); time.sleep(4); shot("mate-home-later"); play_from_list("mate")
     for i, name in enumerate(("categories", "menu", "settings")):
         key("DPAD_LEFT", pause=1.5); shot(f"mate-{name}")

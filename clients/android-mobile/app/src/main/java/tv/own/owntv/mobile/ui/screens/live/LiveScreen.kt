@@ -170,7 +170,10 @@ fun LiveScreen(
     // of opening a channel page.
     // Settings › Live TV › Live preview: off, a tap opens the channel full screen with no preview first.
     val settings = koinInject<SettingsRepository>()
-    val previewOn by settings.livePreviewEnabled.collectAsStateWithLifecycle(true)
+    val previewSetting by settings.livePreviewEnabled.collectAsStateWithLifecycle(true)
+    // miptv: the fog brings the preview with it, as on the television (else it is «on» and never seen on a phone).
+    val fogPreview = tv.own.owntv.mobile.BuildConfig.MIP && shellModes.fog
+    val previewOn = previewSetting || fogPreview
     val showPreview = playing != null
     val paneHasChannel = showPreview
     DisposableEffect(paneHasChannel) {
@@ -256,7 +259,7 @@ fun LiveScreen(
     // once loaded. With Live preview off it is only shown, not played — opening Live TV is not watching.
     LaunchedEffect(Unit) {
         val channel = vm.applyStartupSelection() ?: return@LaunchedEffect
-        if (settings.livePreviewEnabled.first()) tuner.preview(channel.id)
+        if (fogPreview || settings.livePreviewEnabled.first()) tuner.preview(channel.id)
         withTimeoutOrNull(STARTUP_ROW_WAIT_MS) {
             snapshotFlow { channels.itemSnapshotList.items.indexOfFirst { it.id == channel.id } }.first { it >= 0 }
         }?.let { if (gridView) gridState.scrollToItem(it) else listState.scrollToItem(it) }

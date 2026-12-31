@@ -117,7 +117,7 @@ class OwnTVMobileApp : Application(), androidx.work.Configuration.Provider {
             // Reports and diagnostics say miptv; no extra guide feeds are offered over the operator's own (owner 28.11).
             tv.own.owntv.core.CoreBuildInfo.appName = getString(tv.own.owntv.core.R.string.mip_app_name)
             tv.own.owntv.core.CoreBuildInfo.operatorEdition = true
-            if (BuildConfig.DEBUG && BuildConfig.MIP_PANEL.isNotBlank()) tv.own.owntv.core.mip.MipConfig.BASE = BuildConfig.MIP_PANEL
+            if (BuildConfig.MIP_PANEL.isNotBlank()) tv.own.owntv.core.mip.MipConfig.BASE = BuildConfig.MIP_PANEL
             CoreBuildInfo.releaseTag = if (BuildConfig.BETA) "mip-beta" else "mip-release"
         } else if (BuildConfig.BETA) CoreBuildInfo.releaseTag = "beta"
         CoreBuildInfo.livePreviewDefault = false
