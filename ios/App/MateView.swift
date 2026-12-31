@@ -59,12 +59,7 @@ struct MateShell: View {
 
     // MARK: Меню
 
-    private var sections: [(String, String, VizoRoute?)] {
-        let keys = ["vizo_guide": "guide", "vizo_movies": "movies", "vizo_series": "series", "vizo_sport": "sport", "vizo_downloads": "local", "vizo_remote": "remote", "mate_channels": "live"]
-        return Self.every.filter { !store.off.contains(keys[$0.1] ?? "") }
-    }
-
-    private static let every: [(String, String, VizoRoute?)] = [
+    private let sections: [(String, String, VizoRoute?)] = [
         ("magnifyingglass", "vizo_search", .search), ("tv", "mate_channels", nil), ("calendar", "vizo_guide", .guide), ("film", "vizo_movies", .movies),
         ("play.rectangle.on.rectangle", "vizo_series", .series), ("soccerball", "vizo_sport", .sport), ("arrow.down.circle", "vizo_downloads", .local),
         ("square.stack", "vizo_playlists", .playlists), ("appletvremote.gen4", "vizo_remote", .remote), ("person", "profile_own", .profile),

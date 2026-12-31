@@ -54,11 +54,11 @@ extension AppStore {
 
     private func loadActive(_ token: UUID) async {
         guard let source = activeSource, let profile = currentProfile?.id else { catalogReady = true; return }
-        let hidden = Set(hiddenGroups), order = source.groupOrder ?? [], edit = savedEdit(profile, source.id), off = off
+        let hidden = Set(hiddenGroups), order = source.groupOrder ?? [], edit = savedEdit(profile, source.id)
         let loaded = await Task.detached(priority: .userInitiated) { [catalog] in
             let channels = catalog.channels(source: source.id, profile: profile)
             let movies = catalog.movies(source: source.id, profile: profile)
-            return (channels, movies, CatalogIndex.build(channels: channels, movies: movies, hidden: hidden, order: order, edit: edit, off: off))
+            return (channels, movies, CatalogIndex.build(channels: channels, movies: movies, hidden: hidden, order: order, edit: edit))
         }.value
         guard token == generation else { return }
         channels = loaded.0
@@ -74,10 +74,10 @@ extension AppStore {
         indexing?.cancel()
         let token = generation, channels = channels, movies = movies
         let hidden = Set(hiddenGroups), order = activeSource?.groupOrder ?? []
-        let edit = currentProfile.flatMap { p in activeSourceID.map { savedEdit(p.id, $0) } } ?? PlaylistEdit(), off = off
+        let edit = currentProfile.flatMap { p in activeSourceID.map { savedEdit(p.id, $0) } } ?? PlaylistEdit()
         indexing = Task {
             let next = await Task.detached(priority: .userInitiated) {
-                CatalogIndex.build(channels: channels, movies: movies, hidden: hidden, order: order, edit: edit, off: off)
+                CatalogIndex.build(channels: channels, movies: movies, hidden: hidden, order: order, edit: edit)
             }.value
             guard !Task.isCancelled, token == generation else { return }
             index = next

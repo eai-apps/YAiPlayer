@@ -264,11 +264,11 @@ struct VizoMenu: View {
             row("heart", "vizo_favorites", .category(ChannelLists.favorites))
             if !store.index.films.isEmpty { row("film", "vizo_movies", .movies) }
             if !store.index.shows.isEmpty { row("play.rectangle.on.rectangle", "vizo_series", .series) }
-            if !store.off.contains("guide") { row("calendar", "vizo_guide", .guide) }
-            if !store.off.contains("sport") { row("soccerball", "vizo_sport", .sport) }
-            if !store.off.contains("multi") { row("square.grid.2x2", "multi", .multi) }
-            if !store.off.contains("local") { row("arrow.down.circle", "vizo_downloads", .local) }
-            if !store.off.contains("remote") { row("appletvremote.gen1", "vizo_remote", .remote) }
+            row("calendar", "vizo_guide", .guide)
+            row("soccerball", "vizo_sport", .sport)
+            row("square.grid.2x2", "multi", .multi)
+            row("arrow.down.circle", "vizo_downloads", .local)
+            row("appletvremote.gen1", "vizo_remote", .remote)
             Button { Task { await store.refreshActive() } } label: { GlassRow(symbol: "arrow.triangle.2.circlepath", title: store.t("vizo_sync"), value: store.loading ? "…" : nil) }
                 .disabled(store.loading || store.activeSource == nil)
         }

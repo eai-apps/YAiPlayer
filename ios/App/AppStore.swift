@@ -58,19 +58,6 @@ final class AppStore: ObservableObject {
     @Published var guideOffers = [String]()
     var pastAsked: [String: Date] = [:]
 
-    // MARK: Разделы, выключенные на сайте
-    /// live, movies, series, sport, guide, multi, local, remote. Последний ответ сервера помнится: без сети всё остаётся как было.
-    @Published private(set) var off = Set(UserDefaults.standard.stringArray(forKey: "sectionsOff") ?? [])
-
-    func loadSections() async {
-        guard let answer = try? await AccountAPI.object("GET", "/v1/config") else { return }
-        let next = Set(((answer["flags"] as? [String: Any])?["iosOff"] as? [String]) ?? [])
-        guard next != off else { return }
-        off = next
-        UserDefaults.standard.set(next.sorted(), forKey: "sectionsOff")
-        rebuildIndex()
-    }
-
     // MARK: Настройки
     @Published var wifiOnly = false
     /// Сколько прошедших дней хранить; 0 — сколько даёт провайдер.
