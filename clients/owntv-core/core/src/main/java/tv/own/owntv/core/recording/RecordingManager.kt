@@ -325,13 +325,13 @@ class RecordingManager(
         for (rule in rules) {
             val channel = channelDao.getById(rule.channelId) ?: continue
             val epgKey = rule.epgChannelId ?: channel.epgChannelId ?: continue
-            // No source filter: a series rule matches on the channel's guide, and that guide routinely
+            // Not only the channel's own playlist: a series rule matches on the channel's guide, and that guide routinely
             // arrives from a separate EPG feed rather than the playlist the channel came from. Pinning
             // it to the channel's own source made a rule miss showings that were sitting in the table.
-            val programmes = epgDao.programmesForChannel(
-                epgKey = epgKey,
-                from = now,
-                to = now + RULE_HORIZON_MS,
+            val programmes = tv.own.owntv.core.epg.GuideScope.current().of(
+                channel,
+                linked = !epgKey.equals(channel.epgChannelId?.trim(), ignoreCase = true),
+                rows = epgDao.programmesForChannel(epgKey = epgKey, from = now, to = now + RULE_HORIZON_MS),
             )
             val showings = RecordingRuleMatcher.showingsToSchedule(
                 titleKey = rule.titleKey,

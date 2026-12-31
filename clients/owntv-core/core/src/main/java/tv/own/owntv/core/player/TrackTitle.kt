@@ -81,7 +81,7 @@ object TrackTitle {
         var rest: String = title
         (KIND_WORDS.map { it.second } + LANGUAGE_WORDS.map { it.second }).forEach { rest = it.replace(rest, " ") }
         // A kind word's tail («форсированные» after «форсир») stays behind: drop any word it started.
-        return NOISE.replace(rest, " ").replace(Regex("\\s+"), " ").trim()
+        return NOISE.replace(rest, " ").replace(tv.own.owntv.core.util.Regexes.SPACES, " ").trim()
     }
 
     /**

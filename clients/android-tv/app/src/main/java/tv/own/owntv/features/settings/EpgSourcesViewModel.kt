@@ -33,7 +33,14 @@ class EpgSourcesViewModel(
     private val channelDao: tv.own.owntv.core.database.dao.ChannelDao,
     private val epgSyncScheduler: EpgSyncScheduler,
     private val liveEpgReader: LiveEpgReader,
+    private val companion: tv.own.owntv.core.companion.CompanionController,
 ) : ViewModel() {
+
+    // ---- Guide address typed on a phone: the LAN companion page sends it here. ----
+    val remoteState get() = companion.state
+    val remoteEpgConfigs get() = companion.epgConfigs
+    fun startRemoteEpg(port: Int) = companion.startForEpgSource(port)
+    fun stopRemoteEpg() = companion.stop()
 
     /** An existing playlist's EPG feed, offered as a one-tap "fill from playlist" option. */
     data class PlaylistEpg(val name: String, val url: String)

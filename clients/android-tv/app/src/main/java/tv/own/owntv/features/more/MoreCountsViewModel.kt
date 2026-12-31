@@ -209,7 +209,7 @@ class MoreCountsViewModel(
             val episode = progressDao.lastWatchedEpisodeId(pid, s.id)?.let { seriesDao.getEpisodeById(it) }
             val p = episode?.let { progressDao.get(pid, MediaType.EPISODE, it.id) }
             HistoryEntry(
-                MediaType.SERIES, s.id, s.name, s.backdropUrl ?: s.posterUrl, null, s.year ?: s.parsedYear, episode,
+                MediaType.SERIES, s.id, tv.own.owntv.core.content.SeasonRecordTitle.label(s.name), s.backdropUrl ?: s.posterUrl, null, s.year ?: s.parsedYear, episode,
                 seriesAt[s.id] ?: 0L, p?.positionMs ?: 0L, p?.durationMs ?: 0L,
             )
         }

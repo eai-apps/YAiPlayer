@@ -404,7 +404,7 @@ internal fun SeriesPage(
         EpisodeOptions(
             episode = ep,
             title = stringResource(R.string.content_episode_numbered, episodeNumber(ep.episodeNumber), titleOf(ep, epMeta)),
-            subtitle = HeadlineTitle.of(series.name) + stringResource(R.string.content_epg_bits_separator) +
+            subtitle = HeadlineTitle.of(tv.own.owntv.core.content.SeasonRecordTitle.label(series.name)) + stringResource(R.string.content_epg_bits_separator) +
                 if (ep.seasonNumber == 0) stringResource(R.string.content_season_specials) else stringResource(R.string.content_season, ep.seasonNumber),
             still = episodeStillUrl(epMeta, series),
             watched = ep.id in completedIds,
@@ -439,7 +439,7 @@ private fun SeriesHeader(series: SeriesEntity, page: DetailViewModel.TitlePage, 
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        val headline = HeadlineTitle.of(series.name)
+        val headline = HeadlineTitle.of(tv.own.owntv.core.content.SeasonRecordTitle.label(series.name))
         val headlineSize = headlineSizeFor(headline)
         Text(
             headline,

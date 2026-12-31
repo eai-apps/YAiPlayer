@@ -109,7 +109,8 @@ internal object CompanionHttpProtocol {
 
         // An edit may leave any field empty: it keeps the playlist's current value (CompanionSourceEdit).
         if (requireFields) when (type) {
-            SourceType.STALKER -> if (portalUrl.isBlank() || mac.isBlank()) return null
+            SourceType.STALKER -> // Without a MAC the TV makes one when it is saved (owner 26.12, п.354: the address alone is enough).
+            if (portalUrl.isBlank()) return null
             // One of the two is required, not both: a URL to fetch, or a file to save.
             SourceType.M3U -> if (server.isBlank() && playlistContent.isBlank()) return null
             SourceType.XTREAM, SourceType.LOCAL_BACKUP -> if (server.isBlank() || user.isBlank() || pass.isBlank()) return null

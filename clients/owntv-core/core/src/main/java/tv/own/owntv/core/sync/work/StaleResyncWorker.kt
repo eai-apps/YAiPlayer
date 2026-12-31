@@ -20,6 +20,7 @@ import tv.own.owntv.core.database.dao.EpgDao
 import tv.own.owntv.core.database.dao.ProfileDao
 import tv.own.owntv.core.epg.EpgSourceStore
 import tv.own.owntv.core.repository.SourceRepository
+import tv.own.owntv.core.repository.chosenOnly
 import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.core.sync.AutoRefresh
 import tv.own.owntv.core.sync.ImportFinalizer
@@ -62,31 +63,33 @@ class StaleResyncWorker(
         // Owner 27.11: «Ежедневное обновление» set to «offer» — no quiet morning catalogue refresh.
         val dailyOffer = settings.dailyRefreshOffer.first()
         val dailyGuide = settings.dailyRefreshGuide.first()
+        val dailyChannels = settings.dailyRefreshChannels.first()
+        val dailyHour = settings.dailyRefreshHour.first()
         val playlists = ArrayList<tv.own.owntv.core.sync.PlaylistInfo>()
+        val chosen = settings.defaultSourceId.first()
         for (profile in profiles) {
-            for (source in sourceRepository.observeSources(profile.id).first()) {
+            val own = sourceRepository.observeSources(profile.id).first()
+            val chosenIds = own.chosenOnly(chosen).map { it.id }.toSet()
+            for (source in own) {
                 if (!seenSourceIds.add(source.id)) continue
-                val due = !dailyOffer && tv.own.owntv.core.sync.WeeklySchedule.isCatalogDue(source.lastSyncAt, nowMs)
+                val due = !dailyOffer && dailyChannels && tv.own.owntv.core.sync.WeeklySchedule.isCatalogDue(source.lastSyncAt, nowMs, hour = dailyHour)
                 val counts = if (due) importFinalizer.contentCounts(source.id) else null
                 playlists += tv.own.owntv.core.sync.PlaylistInfo(
-                    source.id, profile.id == activeId, due,
+                    source.id, profile.id == activeId && source.id in chosenIds, due,
                     counts?.let { it.channels + it.movies + it.series } ?: 0, epgRepository.guideUrls(source),
                 )
             }
         }
         val allEpg = epgSourceStore.getAll()
+        val epgModes = settings.epgAutoRefresh.first()
         val firstBuiltinId = allEpg.firstOrNull { it.builtin }?.id
         val feeds = allEpg.filter { !it.builtin || it.id == firstBuiltinId }.map { src ->
             val due = tv.own.owntv.core.sync.WeeklySchedule.isGuideDue(src.lastSyncAt, nowMs) ||
-                (!dailyOffer && dailyGuide && !src.builtin && tv.own.owntv.core.sync.WeeklySchedule.isGuideDailyDue(src.lastSyncAt, nowMs))
-            tv.own.owntv.core.sync.GuideFeedInfo(src.id, src.url, src.builtin, due, if (due) epgDao.countForSources(listOf(src.id)) else 0)
+                (!dailyOffer && dailyGuide && !src.builtin && tv.own.owntv.core.sync.WeeklySchedule.isGuideDailyDue(src.lastSyncAt, nowMs, hour = dailyHour))
+            tv.own.owntv.core.sync.GuideFeedInfo(src.id, src.url, src.builtin, due, if (due) epgDao.countForSources(listOf(src.id)) else 0, byHand = src.id in epgModes)
         }
         val jobs = tv.own.owntv.core.sync.RefreshQueuePlanner.plan(playlists, feeds, includeOtherProfiles = false)
         Log.i(TAG, "stale resync queue=${jobs.size}")
-        // Owner 6.12: the window said «(вручную)» after a background refresh — this one is the app's own.
-        runCatching {
-            tv.own.owntv.core.sync.SyncTrigger.mark(applicationContext, jobs.filterIsInstance<tv.own.owntv.core.sync.RefreshJob.Catalog>().map { it.id }, manual = false)
-        }
         RefreshQueueScheduler.start(applicationContext, jobs)
 
         return Result.success()

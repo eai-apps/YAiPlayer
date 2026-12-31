@@ -3,7 +3,7 @@
     <string name="setup_background_image">Hintergrundbild</string>
     <string name="setup_background_image_description">Wähle ein Foto aus, das hinter der Benutzeroberfläche angezeigt werden soll, oder entferne es, um wieder einfarbige Flächen zu verwenden.</string>
     <string name="setup_from_device">Lokal</string>
-    <string name="setup_from_phone">Extern</string>
+    <string name="setup_from_phone">Per Smartphone (QR-Code)</string>
     <string name="setup_send_from_phone">Von einem anderen Gerät senden</string>
     <string name="setup_phone_background_description">Scannen Sie auf einem beliebigen Gerät mit Browser im selben WLAN – Smartphone, Computer oder ein anderer Fernseher – den QR-Code (oder öffnen Sie die URL), geben Sie diese PIN ein und senden Sie ein Foto. Es wird sofort zum Hintergrund.</string>
     <string name="setup_opening_server">Server wird gestartet…</string>
@@ -177,7 +177,7 @@
     <string name="companion_sync_stalker_hint">Was synchronisiert werden soll — Live ist standardmäßig auf Jetzt eingestellt; Filme/Serien auf Später (Stalker-VOD ist langsam).</string>
     <string name="companion_saved_page_title">YAiPlayer — Gesendet</string>
     <string name="companion_saved_heading">An deinen TV gesendet ✓</string>
-    <string name="companion_saved_source_body"><xliff:g id="name">%1$s</xliff:g> befindet sich jetzt auf dem Bildschirm „Quelle hinzufügen“ Ihres Fernsehers. Prüfen Sie dort die Angaben und drücken Sie auf der Fernbedienung „Importieren starten“.</string>
+    <string name="companion_saved_source_body"><xliff:g id="name">%1$s</xliff:g> befindet sich jetzt auf dem Bildschirm „Quelle hinzufügen“ Ihres Fernsehers. Prüfen Sie dort die Angaben und drücken Sie auf der Fernbedienung „Speichern“.</string>
     <string name="companion_saved_send_another">Weitere Quelle senden</string>
     <string name="companion_edit_page_title">YAiPlayer — Quelle bearbeiten</string>
     <string name="companion_edit_heading"><xliff:g id="name">%1$s</xliff:g> bearbeiten</string>

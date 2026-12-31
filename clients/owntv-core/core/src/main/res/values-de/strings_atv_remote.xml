@@ -143,4 +143,5 @@
     <string name="atv_screen_installed">Installiert. Starten Sie YAiPlayer auf der TV-Box.</string>
     <string name="atv_screen_install_failed">Installation fehlgeschlagen: %1$s</string>
     <string name="atv_screen_install_beta">Beta auf dem TV installieren</string>
+    <string name="atv_volume_fixed">Die Box meldet keine eigene Lautstärke. Reagieren die Tasten nicht, am Chromecast Einstellungen → Fernbedienungen und Zubehör → Tasten einrichten → Lautstärkeregelung öffnen und Chromecast-Lautstärke oder Auto (CEC) wählen.</string>
 </resources>

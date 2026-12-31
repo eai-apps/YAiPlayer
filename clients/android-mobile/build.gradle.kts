@@ -3,6 +3,7 @@
 // core library repository (ahXN00/OwnTV_Core); this repo holds the phone/tablet shell only.
 plugins {
     alias(libs.plugins.android.application) apply false
+    id("com.android.library") version "9.4.0" apply false
     // Kotlin comes from AGP 9's built-in Kotlin support. The Compose compiler plugin is pinned to
     // that Kotlin version, exactly as in the TV app and in core.
     alias(libs.plugins.compose.compiler) apply false

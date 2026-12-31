@@ -33,7 +33,7 @@ object AdultCategoryClassifier {
         if (categoryName.isNullOrBlank()) return false
         val raw = compact(categoryName.lowercase(Locale.ROOT))
         val withoutMarks = Normalizer.normalize(categoryName, Normalizer.Form.NFKD)
-            .replace(Regex("\\p{M}+"), "")
+            .replace(tv.own.owntv.core.util.Regexes.MARKS, "")
         val normalized = compact(withoutMarks.lowercase(Locale.ROOT))
         return listOf(raw, normalized).distinct().any { candidate ->
             val withoutSafePhrases = safeExceptions.fold(candidate) { value, exception ->
@@ -70,7 +70,7 @@ object AdultCategoryClassifier {
     }
 
     private fun compact(value: String): String = value
-            .replace(Regex("[^\\p{L}\\p{N}+]"), " ")
-            .replace(Regex("\\s+"), " ")
+            .replace(tv.own.owntv.core.util.Regexes.NON_WORD_PLUS, " ")
+            .replace(tv.own.owntv.core.util.Regexes.SPACES, " ")
             .trim()
 }

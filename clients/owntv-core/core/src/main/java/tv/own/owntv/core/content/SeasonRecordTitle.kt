@@ -9,11 +9,30 @@ package tv.own.owntv.core.content
  */
 object SeasonRecordTitle {
     private val TAG = Regex("""\s*\[[^\]]*]\s*""")
+    private val SERVICE_TAG = Regex("""\s*\[\s*(?:\d{1,4}(?:\s*-\s*\d{1,4})?\s*(?:из|із|з|of)\s*\d{1,4}|[a-z]{2})\s*]\s*""")
+    private val YEARS = 1900..2100
     private val SEASON = Regex("""\[S(\d{1,3})(?:E\d{1,4})?]""", RegexOption.IGNORE_CASE)
 
     fun isSeasonRecord(name: String?): Boolean = name != null && SEASON.containsMatchIn(name)
 
-    fun base(name: String): String = TAG.replace(name, " ").replace(Regex("\\s+"), " ").trim()
+    fun base(name: String): String = TAG.replace(name, " ").replace(tv.own.owntv.core.util.Regexes.SPACES, " ").trim()
+
+    /**
+     * What a series list shows (owner 31.12, п.461): the title without the panel's service tags — «Гарри Поттер
+     * [02 из 08] [ua] [ru]» is «Гарри Поттер». Only for showing: records are still matched by their full name.
+     * A tag that is not one of these («[4K]», «[EN]») stays, because it tells copies of one show apart.
+     */
+    fun label(name: String): String {
+        if (name.indexOf('[') < 0) return name
+        if (isSeasonRecord(name)) return base(name).ifEmpty { name }
+        return SERVICE_TAG.replace(name, " ").replace(tv.own.owntv.core.util.Regexes.SPACES, " ").trim().ifEmpty { name }
+    }
+
+    /** [label] with the year after it, unless the year is unknown or already part of the title. */
+    fun labelWithYear(name: String, year: Int?): String {
+        val shown = label(name)
+        return if (year == null || year !in YEARS || shown.contains(year.toString())) shown else "$shown ($year)"
+    }
 
     fun season(name: String?): Int? = name?.let { SEASON.find(it)?.groupValues?.get(1)?.toIntOrNull() }
 

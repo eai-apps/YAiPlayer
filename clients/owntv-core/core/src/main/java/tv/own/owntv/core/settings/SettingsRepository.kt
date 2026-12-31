@@ -341,6 +341,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         val FOCUS_HIGHLIGHT_WIDTH = intPreferencesKey("focus_highlight_width")
         val ACTIVE_PROFILE = longPreferencesKey("active_profile_id")
         val GUEST_PROFILE = longPreferencesKey("guest_profile_id")
+        val GUEST_EXTRA_PROFILES = stringSetPreferencesKey("guest_extra_profile_ids")
         val GUEST_HOOK_DISMISSED_AT = longPreferencesKey("guest_hook_dismissed_at")
         val HIDDEN_PROFILE_IDS = stringSetPreferencesKey("hidden_profile_ids")
         val PORTAL_BUILTIN_EPG_SOURCES = stringSetPreferencesKey("portal_builtin_epg_sources")
@@ -360,6 +361,9 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         val DAILY_REFRESH_OFFER = booleanPreferencesKey("daily_refresh_offer")
         /** Owner 6.12: true = the morning refresh takes the guide of the playlists too (default true since 6.37: channels and guide). */
         val DAILY_REFRESH_GUIDE = booleanPreferencesKey("daily_refresh_guide")
+        val DAILY_REFRESH_CHANNELS = booleanPreferencesKey("daily_refresh_channels")
+        val DAILY_REFRESH_HOUR = intPreferencesKey("daily_refresh_hour")
+        val SLEEP_AFTER_MINUTES = intPreferencesKey("sleep_after_minutes")
         val STALE_OFFERED_DAYS = stringPreferencesKey("stale_offered_days")
         val SYNC_HIDDEN_CATEGORIES = booleanPreferencesKey("sync_hidden_categories")
         val BACKGROUND_RESYNC_HOURS = intPreferencesKey("background_resync_hours")
@@ -498,7 +502,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         val CATCHUP_OFFSET_MIN = intPreferencesKey("catchup_offset_minutes")
         val EPG_OFFSET_MIN = intPreferencesKey("epg_offset_minutes")
         val GUIDE_DAYS_TO_KEEP = intPreferencesKey("guide_days_to_keep")
-        val GUIDE_PAST_DAYS = intPreferencesKey("guide_past_days")
+        val GUIDE_PAST_DAYS = intPreferencesKey("guide_past_days_2")
         val GUIDE_PAST_ASKED = booleanPreferencesKey("guide_past_asked")
         val SERVER_GUIDE_ENABLED = booleanPreferencesKey("server_guide_enabled")
         val ANIMATION_LEVEL = stringPreferencesKey("animation_level")
@@ -1394,7 +1398,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
 
     /** How a browse section's lists are ordered. RATING (highest provider rating first) applies to
      *  Movies/Series only; Live/EPG never select it. */
-    enum class SortMode { PLAYLIST, ALPHA, RATING, DATE_ADDED }
+    enum class SortMode { PLAYLIST, ALPHA, RATING, DATE_ADDED, ALPHA_DESC, WATCHED, NUMBER }
 
     /** All three browse sections (Live/Movies/Series) default to the playlist/provider's own order — the
      *  natural grouping a user expects right after a sync. A–Z is one tap away (toggleSort). */
@@ -2399,6 +2403,29 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         context.dataStore.edit { it[Keys.DAILY_REFRESH_GUIDE] = withGuide }
     }
 
+    /** Owner 25.12 (п.286): the daily refresh loads the channels (default), or the guide alone. */
+    val dailyRefreshChannels: Flow<Boolean> = prefsFlow { it[Keys.DAILY_REFRESH_CHANNELS] ?: true }
+
+    suspend fun setDailyRefreshChannels(withChannels: Boolean) {
+        context.dataStore.edit { it[Keys.DAILY_REFRESH_CHANNELS] = withChannels }
+    }
+
+    /** Owner 25.12 (п.287): from which hour (device time) the daily refresh is due. */
+    val dailyRefreshHour: Flow<Int> = prefsFlow {
+        (it[Keys.DAILY_REFRESH_HOUR] ?: tv.own.owntv.core.sync.WeeklySchedule.DEFAULT_HOUR).coerceIn(0, 23)
+    }
+
+    suspend fun setDailyRefreshHour(hour: Int) {
+        context.dataStore.edit { it[Keys.DAILY_REFRESH_HOUR] = hour.coerceIn(0, 23) }
+    }
+
+    /** Owner 25.12 (п.293): the sleep timer that starts by itself with every viewing, in minutes; 0 = off. */
+    val sleepAfterMinutes: Flow<Int> = prefsFlow { (it[Keys.SLEEP_AFTER_MINUTES] ?: 0).coerceAtLeast(0) }
+
+    suspend fun setSleepAfterMinutes(minutes: Int) {
+        context.dataStore.edit { it[Keys.SLEEP_AFTER_MINUTES] = minutes.coerceAtLeast(0) }
+    }
+
     /**
      * The local day (epoch day) the «обновить?» offer was last shown for [profileId]. Kept on disk, so a
      * restart of the app the same day does not ask again (owner 30.11: the window kept coming back).
@@ -2967,6 +2994,35 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         context.dataStore.edit { it[Keys.DEFAULT_SOURCE] = id }
     }
 
+    /** What was chosen in the playlist picker: null = nothing yet, -1 = «All playlists», else the playlist. */
+    val chosenSourceId: Flow<Long?> = context.dataStore.data.map { it[Keys.DEFAULT_SOURCE] }.distinctUntilChanged()
+
+    /** The chosen playlist is gone: nothing is chosen (which is not the same as «All playlists»). */
+    suspend fun clearDefaultSource() {
+        context.dataStore.edit { it.remove(Keys.DEFAULT_SOURCE) }
+    }
+
+    /**
+     * Once: before 25.12 deleting the chosen playlist was stored as «All playlists», so that value does not say the
+     * person picked it. From now on only a pick stores it.
+     */
+    suspend fun forgetOldAllPlaylistsOnce() {
+        val done = longPreferencesKey("all_playlists_by_hand_v1")
+        if (context.dataStore.data.first()[done] != null) return
+        context.dataStore.edit {
+            if (it[Keys.DEFAULT_SOURCE] == -1L) it.remove(Keys.DEFAULT_SOURCE)
+            it[done] = 1L
+        }
+    }
+
+    /** The playlist last shown in [profileId]: one choice is kept for the whole app, so each profile remembers its own. */
+    suspend fun lastSourceOf(profileId: Long): Long? = context.dataStore.data.first()[longPreferencesKey("default_source_profile_$profileId")]
+
+    suspend fun rememberSourceOf(profileId: Long, id: Long) {
+        val key = longPreferencesKey("default_source_profile_$profileId")
+        if (context.dataStore.data.first()[key] != id) context.dataStore.edit { it[key] = id }
+    }
+
     /** User-chosen download base folder; blank = app-specific storage. */
     val downloadRoot: Flow<String> = prefsFlow { it[Keys.DOWNLOAD_ROOT] ?: "" }
 
@@ -3322,6 +3378,21 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         context.dataStore.edit { it[Keys.GUEST_PROFILE] = id }
     }
 
+    /** Every guest profile of this device: the first one, then those made for further sources (п.445). */
+    val guestProfileIds: Flow<List<Long>> = prefsFlow { prefs ->
+        val first = prefs[Keys.GUEST_PROFILE] ?: -1L
+        if (first < 0L) emptyList()
+        else listOf(first) + prefs[Keys.GUEST_EXTRA_PROFILES].orEmpty().mapNotNull { it.toLongOrNull() }.filter { it != first }.sorted()
+    }
+
+    suspend fun addGuestProfileId(id: Long) {
+        context.dataStore.edit { it[Keys.GUEST_EXTRA_PROFILES] = it[Keys.GUEST_EXTRA_PROFILES].orEmpty() + id.toString() }
+    }
+
+    suspend fun removeGuestProfileId(id: Long) {
+        context.dataStore.edit { it[Keys.GUEST_EXTRA_PROFILES] = it[Keys.GUEST_EXTRA_PROFILES].orEmpty() - id.toString() }
+    }
+
     /** Last time the guest hook card on Home was dismissed; 0 = never dismissed. */
     val guestHookDismissedAt: Flow<Long> = prefsFlow { it[Keys.GUEST_HOOK_DISMISSED_AT] ?: 0L }
 
@@ -3383,8 +3454,13 @@ class SettingsRepository(private val context: Context, private val localeStore: 
     }
 
     /** Whether the active profile is the local guest profile. */
-    val isGuestActive: Flow<Boolean> = kotlinx.coroutines.flow.combine(activeProfileId, guestProfileId) { active, guest ->
-        active >= 0L && active == guest
+    val isGuestActive: Flow<Boolean> = kotlinx.coroutines.flow.combine(activeProfileId, guestProfileIds) { active, guests ->
+        active >= 0L && active in guests
+    }
+
+    /** A guest is in use and no further guest can be made. */
+    val isGuestFull: Flow<Boolean> = kotlinx.coroutines.flow.combine(activeProfileId, guestProfileIds) { active, guests ->
+        active in guests && guests.size >= tv.own.owntv.core.profile.GuestPolicy.MAX_GUESTS
     }
 
     // --- Global proxy (Approach 1 — one app-wide HTTP proxy) ---
@@ -3604,7 +3680,7 @@ class SettingsRepository(private val context: Context, private val localeStore: 
         Keys.LIVE_ENGINE, Keys.VOD_ENGINE, Keys.VOD_PREFER_EXO, Keys.HW_DECODING, Keys.SOFTWARE_DECODE_ABOVE_1080P, Keys.AUTO_FRAME_RATE, Keys.AUTO_FRAME_RATE_LIVE,
         Keys.AFR_PAUSE_SECS, Keys.AFR_MATCH_RESOLUTION,
         Keys.PREFER_SDR, Keys.SURROUND_MODE, Keys.SURROUND_SOUND, Keys.AUDIO_PASSTHROUGH,
-        Keys.TUNNELED_PLAYBACK, Keys.GUEST_PROFILE,
+        Keys.TUNNELED_PLAYBACK, Keys.GUEST_PROFILE, Keys.GUEST_EXTRA_PROFILES,
     ).map { it.name }.toSet()
 
     /** Whether a backup's settings block holds any of the [deviceSpecificSettings]. */

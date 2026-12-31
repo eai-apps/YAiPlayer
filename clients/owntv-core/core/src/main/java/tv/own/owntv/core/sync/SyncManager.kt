@@ -37,7 +37,7 @@ class SyncManager(
     xtream: XtreamClient,
     m3u: M3uParser,
     http: HttpClient,
-    bulkInsertHelper: BulkInsertHelper,
+    private val bulkInsertHelper: BulkInsertHelper,
     stalkerClient: tv.own.owntv.core.stalker.StalkerClient,
     stalkerAuth: tv.own.owntv.core.stalker.StalkerAuthManager,
     private val activityTracker: SyncActivityTracker,
@@ -132,11 +132,13 @@ class SyncManager(
                     // into a half-indexed table while the first restored it). That is now closed inside
                     // BulkInsertHelper itself — a joining sync registers as a writer and index restore
                     // waits for the last writer — so sources fetch/parse/insert fully in parallel here.
-                    when (source.type) {
-                        SourceType.XTREAM -> xtreamSyncer.sync(source, progress, stats, effective)
-                        SourceType.M3U -> m3uSyncer.sync(source, progress, stats)
-                        SourceType.LOCAL_BACKUP -> Unit
-                        SourceType.STALKER -> stalkerSyncer.sync(source, progress, stats, effective)
+                    repairingSearchIndex(stats) {
+                        when (source.type) {
+                            SourceType.XTREAM -> xtreamSyncer.sync(source, progress, stats, effective)
+                            SourceType.M3U -> m3uSyncer.sync(source, progress, stats)
+                            SourceType.LOCAL_BACKUP -> Unit
+                            SourceType.STALKER -> stalkerSyncer.sync(source, progress, stats, effective)
+                        }
                     }
                     // Stamp lastSyncAt only when this pass covered every enabled+constrained section.
                     // A staged partial pass leaves it null; the background remainder worker stamps via
@@ -173,6 +175,10 @@ class SyncManager(
             }
             val runStats = stats.build(result)
             lastSyncStats[source.id] = runStats
+            if (source.type == SourceType.STALKER) {
+                val failure = (result as? SyncResult.Failed)?.message?.replace(Regex("https?://\\S+"), "<url>")?.take(120)
+                tv.own.owntv.core.util.GuideTrace.add("catalog sync end: ${result !is SyncResult.Cancelled} $failure")
+            }
             Log.i(TAG, "sync end sourceId=${source.id} totalElapsedMs=${SystemClock.elapsedRealtime() - syncStartedAt}")
             logStats(runStats)
             val syncMs = SystemClock.elapsedRealtime() - syncStartedAt
@@ -185,6 +191,25 @@ class SyncManager(
             }
             result to runStats
         }
+
+    /**
+     * Run [pass]; when it met a damaged search index, repair the indexes and run it once more. A pass reports the
+     * damage either by throwing or, for a section it could do without, in its phase errors.
+     */
+    private suspend fun repairingSearchIndex(stats: SyncStatsCollector, pass: suspend () -> Unit) {
+        try {
+            pass()
+            if (stats.phaseErrors.values.none { isDamagedSearchIndex(it) }) return
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            if (!isDamagedSearchIndex(e.message)) throw e
+        }
+        tv.own.owntv.core.util.GuideTrace.add("search index damaged: repairing, then updating again")
+        bulkInsertHelper.repairSearchIndexes()
+        stats.phaseErrors.clear()
+        pass()
+    }
 
     /**
      * Finish a Stalker catalogue whose setup deliberately stopped after the first page of every
@@ -227,7 +252,12 @@ class SyncManager(
         }
     }
 
-    companion object {
+    internal companion object {
+        private val DAMAGED_INDEX = Regex("Error code: 267\\b")
+
+        /** SQLite 267 is SQLITE_CORRUPT_VTAB: the damage is in a virtual table, here a search index. */
+        fun isDamagedSearchIndex(message: String?): Boolean = message != null && DAMAGED_INDEX.containsMatchIn(message)
+
         private const val TAG = SyncSupport.TAG
     }
 }

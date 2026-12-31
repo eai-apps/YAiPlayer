@@ -348,6 +348,11 @@ class LiveViewModel(
     /** The order tool: Provider (the playlist's own) or A–Z, one tap between them as on the TV. */
     val sort: StateFlow<SettingsRepository.SortMode> = sortMode
 
+    /** Owner 13.12 (п.195): the Vizo sort menu picks the order directly. */
+    fun setSort(mode: SettingsRepository.SortMode) {
+        viewModelScope.launch { settings.setSortLive(mode) }
+    }
+
     fun toggleSort() {
         viewModelScope.launch {
             settings.setSortLive(
@@ -580,6 +585,17 @@ class LiveViewModel(
     }
 
     init {
+        // Owner 14.12 (п.214): a category tile on Home opens Live TV on that category (wins over the remembered one).
+        viewModelScope.launch {
+            tv.own.owntv.core.live.LiveCategoryRequest.pending.filterNotNull().collect {
+                val id = tv.own.owntv.core.live.LiveCategoryRequest.take() ?: return@collect
+                startupApplied = true
+                select(LiveKey.Folder(id))
+            }
+        }
+    }
+
+    init {
         // Owner 20.11: a guide download ended — the visible rows read the new guide at once.
         val tracker: tv.own.owntv.core.sync.EpgActivityTracker = org.koin.core.context.GlobalContext.get().get()
         viewModelScope.launch {
@@ -804,16 +820,7 @@ class LiveViewModel(
 
     /** Past programmes for a channel in a specific time window [fromMs..toMs], for "Yesterday on air". */
     suspend fun pastProgrammes(ch: ChannelEntity, fromMs: Long, toMs: Long): List<tv.own.owntv.core.database.entity.EpgProgrammeEntity> =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val epgKey = (custom.value.epgMatchResolver.epgIdFor(ch) ?: ch.epgChannelId)
-                ?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return@withContext emptyList()
-            val shift = tv.own.owntv.core.epg.EpgShift.minutesFor(custom.value, ch, settings.epgOffsetMinutes.first())
-            val atFrom = tv.own.owntv.core.epg.EpgShift.toStored(fromMs, shift)
-            val atTo = tv.own.owntv.core.epg.EpgShift.toStored(toMs, shift)
-            epgDao.programmesForChannel(epgKey, atFrom, atTo)
-                .map { tv.own.owntv.core.epg.EpgShift.apply(it, shift) }
-                .sortedBy { it.startMs }
-        }
+        epgReader.programmesBetween(ch, custom.value, settings.epgOffsetMinutes.first(), fromMs, toMs)
 
     private companion object {
         const val PAGE_SIZE = 60

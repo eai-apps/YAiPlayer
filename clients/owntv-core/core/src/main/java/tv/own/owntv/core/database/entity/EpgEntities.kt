@@ -128,7 +128,11 @@ data class EpgProgrammeLite(
     val stopMs: Long,
     val title: String,
     val categories: String?,
+    val sourceId: Long = 0,
 )
+
+/** What one guide holds of one guide id. */
+data class EpgGuideSpan(val sourceId: Long, val startMs: Long, val stopMs: Long)
 
 /** One programme's synopsis, read only for the programmes the title alone did not match. */
 data class EpgProgrammeText(val id: Long, val description: String?)

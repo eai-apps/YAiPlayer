@@ -47,6 +47,7 @@ class StreamUrlResolver(
     suspend fun resolve(source: SourceEntity, storedUrl: String, vod: Boolean = false, episode: Int? = null): String {
         if (source.type != SourceType.STALKER) return storedUrl
         StalkerClient.parseVodEpisodeRef(storedUrl)?.let { return resolveVodEpisode(source, it) }
+        StalkerClient.parseMediaEpisodeRef(storedUrl)?.let { return resolveMediaEpisode(source, it) }
         // Many portals embed the full playable URL right in the channel cmd — play it as-is. Only a
         // placeholder cmd (localhost / no query) needs create_link (which on the former kind blanks
         // the stream id → HTTP 405). Series episodes are the exception: the season cmd is shared by
@@ -141,6 +142,38 @@ class StreamUrlResolver(
                 session.apiBase, mac, session.token, creds.userAgent, ref.movieId, ref.seasonId, ref.episodeId,
             ) ?: throw java.io.IOException("Portal listed no file for episode ${ref.episodeId}")
             stalkerClient.createLink(session.apiBase, mac, session.token, creds.userAgent, cmd, type = "vod")
+        }
+    }
+
+    /**
+     * An episode listed on the show's own catalogue row: `create_link` for `/media/<movie>.mpg` with the
+     * episode code, as the STB does. A portal that refuses that and numbers its episodes plainly is
+     * asked the old way, with the row's cmd.
+     */
+    private suspend fun resolveMediaEpisode(source: SourceEntity, ref: StalkerClient.MediaEpisodeRef): String {
+        val mac = source.mac?.let { StalkerClient.canonicalizeMac(it) }
+            ?: throw java.io.IOException("Stalker source ${source.id} has no valid MAC")
+        val creds = source.stalkerCredentials(mac)
+        val direct = StalkerClient.stripCmdPrefix(ref.cmd)
+        val plain = StalkerClient.splitEpisodeCode(ref.code) == null
+        suspend fun mint(cmd: String): String {
+            val link = completeLink(
+                stalkerAuth.withAuthRetry(creds) { session ->
+                    stalkerClient.createLink(
+                        session.apiBase, mac, session.token, creds.userAgent, cmd, type = "vod", episode = ref.code,
+                    )
+                },
+                direct,
+            )
+            return if (plain) pinEpisodeInUrl(link, ref.code) else link
+        }
+        return try {
+            mint("/media/${ref.movieId}.mpg")
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!plain) throw e
+            mint(ref.cmd)
         }
     }
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="live_view_title">Вигляд</string>
+    <string name="live_view_list">Список</string>
+    <string name="live_view_tile">Плитка</string>
+    <string name="live_view_grid">Сітка</string>
+    <string name="live_view_poster">Плакат</string>
+    <string name="live_sort_desc">За спаданням (Я–А)</string>
+    <string name="live_sort_watched">Переглянуті зверху</string>
+    <string name="live_sort_none">Без сортування</string>
+    <string name="live_sort_asc">За зростанням (А–Я)</string>
+    <string name="live_sort_title">Сортування</string>
+    <string name="live_sort_number">За номером</string>
+</resources>

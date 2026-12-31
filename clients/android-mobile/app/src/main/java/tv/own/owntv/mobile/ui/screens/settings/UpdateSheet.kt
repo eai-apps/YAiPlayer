@@ -81,6 +81,23 @@ fun UpdateSheet(onDismiss: () -> Unit, checkOnOpen: Boolean = false) {
                         style = tv.own.owntv.mobile.ui.stage.stageText(13.5f, 500),
                         color = tv.own.owntv.mobile.ui.stage.LocalStagePalette.current.dim,
                     )
+                    // Owner 25.12 (п.321): what came with the installed version stays readable.
+                    val latest by manager.latest.collectAsStateWithLifecycle()
+                    latest?.notes?.takeIf { it.isNotBlank() }?.let { notes ->
+                        Spacer(Modifier.height(MobileDimens.GapSmall))
+                        Text(
+                            text = stringResource(R.string.update_whats_new),
+                            style = tv.own.owntv.mobile.ui.stage.stageText(14f, 700),
+                            color = tv.own.owntv.mobile.ui.stage.LocalStagePalette.current.text,
+                        )
+                        Spacer(Modifier.height(MobileDimens.GapSmall))
+                        Text(
+                            text = renderReleaseNotes(notes),
+                            style = tv.own.owntv.mobile.ui.stage.stageText(12f, 500),
+                            color = tv.own.owntv.mobile.ui.stage.LocalStagePalette.current.dim,
+                            modifier = Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp.dp - 300.dp).coerceIn(96.dp, 420.dp)).verticalScroll(rememberScrollState()),
+                        )
+                    }
                     Spacer(Modifier.height(MobileDimens.GapMedium))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         StageButton(

@@ -345,6 +345,7 @@ val verifyI18nLiterals = tasks.register<VerifyI18nLiterals>("verifyI18nLiterals"
 tasks.named("preBuild") { dependsOn(verifyI18nLiterals) }
 
 dependencies {
+    implementation(project(":vizo"))
     // The shared engine, from its own repository — https://github.com/ahXN00/OwnTV_Core. Set
     // owntv.corePath in ~/.gradle/gradle.properties to build against its source instead of the pin.
     implementation(libs.owntv.core)

@@ -105,6 +105,7 @@ internal fun OnNowCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     width: Dp = 336.mpx,
+    height: Dp = 132.mpx,
     oneLine: Boolean = false,
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -112,7 +113,7 @@ internal fun OnNowCard(
     StageSurface(
         onClick = onClick,
         radius = StageRadii.Row,
-        modifier = modifier.size(width, 132.mpx),
+        modifier = modifier.size(width, height),
         onLongClick = onLongClick,
         focusStyle = StageFocus.FX,
         idle = Modifier.background(StageColors.Ink.copy(alpha = 0.05f), RoundedCornerShape(StageRadii.Row)),

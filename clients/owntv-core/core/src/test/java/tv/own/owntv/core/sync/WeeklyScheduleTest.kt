@@ -43,4 +43,8 @@ class WeeklyScheduleTest {
     @Test fun guideDailyEveryMorning() = assertTrue(guideDaily(t(9, 20), t(10, 6, 5)))
     @Test fun guideDailyOnceADay() = assertFalse(guideDaily(t(10, 6, 5), t(10, 18)))
     @Test fun guideDailyNotBeforeSix() = assertFalse(guideDaily(t(9, 20), t(10, 5)))
+
+    // Owner 25.12 (п.287): the hour is chosen in the main menu's settings.
+    @Test fun ownHourNotYet() = assertFalse(WeeklySchedule.isCatalogDue(t(9, 21, 5), t(10, 20), zone, hour = 21))
+    @Test fun ownHourDue() = assertTrue(WeeklySchedule.isCatalogDue(t(9, 21, 5), t(10, 21, 5), zone, hour = 21))
 }

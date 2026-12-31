@@ -25,6 +25,7 @@ object DiagnosticLogExporter {
     private const val REDACTED = "*** (redacted)"
 
     private val URL_HOST = Regex("(?i)(https?://)(?:[^/\\s@]*@)?[^/\\s:?#]+(?::\\d+)?")
+    private val PATH_TOKEN = Regex("(?i)/(stream|iptv)/[A-Za-z0-9_-]{6,}/")
     private val MAC_ADDRESS = Regex("(?i)\\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\\b")
     private val AUTH_HEADER = Regex("(?i)\\b(authorization|cookie|set-cookie)\\s*[:=]\\s*[^\\r\\n]+")
     private val BEARER = Regex("(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]+")
@@ -55,6 +56,7 @@ object DiagnosticLogExporter {
         // and Stalker's mac=; the app's own URL redaction already knows these shapes.
         text = tv.own.owntv.core.network.HttpClient.redactUrl(text)
         // A provider's host identifies the account's panel as surely as the credentials do: keep scheme and path only.
+        text = text.replace(PATH_TOKEN, "/$1/***/")
         text = text.replace(URL_HOST, "$1***")
         text = text.replace(MAC_ADDRESS, "**:**:**:**:**:**")
         text = text.replace(AUTH_HEADER) { m -> "${m.groupValues[1]}: ***" }
@@ -91,7 +93,7 @@ object DiagnosticLogExporter {
         } else {
             sources.forEachIndexed { idx, s ->
                 appendLine("[Source #${idx + 1}]")
-                appendLine("  Name     : ${s.name}")
+                appendLine("  Name     : ${s.name} (id ${s.id})")
                 appendLine("  Type     : ${s.type}")
                 appendLine("  Address  : $REDACTED")
                 appendLine("  User     : $REDACTED")
@@ -181,5 +183,24 @@ object DiagnosticLogExporter {
         val content = buildReport(context, sources)
         file.writeText(content, Charsets.UTF_8)
         return file
+    }
+
+    /** The report as a file in the device's Downloads, for a file manager or a USB stick; returns its name. */
+    fun saveToDownloads(context: Context, sources: List<SourceEntity> = emptyList()): String {
+        val name = formatFilename()
+        val content = buildReport(context, sources).toByteArray(Charsets.UTF_8)
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val values = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name)
+                put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
+            }
+            val uri = context.contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw java.io.IOException("no Downloads on this device")
+            context.contentResolver.openOutputStream(uri).use { (it ?: throw java.io.IOException("Downloads refused the file")).write(content) }
+        } else {
+            val dir = context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: throw java.io.IOException("no storage")
+            File(dir, name).writeBytes(content)
+        }
+        return name
     }
 }

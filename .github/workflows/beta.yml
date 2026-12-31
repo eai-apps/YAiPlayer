@@ -16,6 +16,7 @@ on:
       - 'clients/android-tv/**'
       - 'clients/android-mobile/**'
       - 'clients/owntv-core/**'
+      - 'clients/shells/**'
       - '.github/workflows/beta.yml'
       - 'docs/BETA_NOTES.md'
   workflow_dispatch:

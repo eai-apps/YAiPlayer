@@ -507,6 +507,11 @@ fun ShellCluster(
     /** YAiPlayer: a one-tap "My sources" button (playlists, portals, EPG); null hides it. */
     onSources: (() -> Unit)? = null,
     subscriptionBadge: SubscriptionBadgeState? = null,
+    /** Owner 28.12 (п.417): refresh the playlist / portal in one tap; null hides it. */
+    onSync: (() -> Unit)? = null,
+    /** Owner 28.12 (п.418): the current source's mark, tapped to pick another; null hides it. */
+    sourceMark: PlaylistMark? = null,
+    onSource: () -> Unit = {},
     extra: @Composable RowScope.() -> Unit = {},
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -517,7 +522,14 @@ fun ShellCluster(
         onSources?.let {
             StagePill(onClick = it, icon = MobileIcons.Add, contentDescription = stringResource(R.string.setup_add_source))
         }
-        playlist?.let { pl ->
+        onSync?.let {
+            StagePill(onClick = it, icon = MobileIcons.Refresh, contentDescription = stringResource(R.string.header_sync))
+        }
+        sourceMark?.let {
+            StagePill(onClick = onSource, mark = it, trailingIcon = MobileIcons.KeyboardArrowDown, contentDescription = stringResource(R.string.header_source_title))
+        }
+        // With one source the layers pill had nothing to open, so it is drawn only when there is a choice.
+        playlist?.takeIf { it.switchable }?.let { pl ->
             if (pl.iconOnly) {
                 StagePill(onClick = onPlaylist, icon = MobileIcons.Layers, contentDescription = pl.label)
             } else {
@@ -591,8 +603,8 @@ data class ClusterPlaylist(val label: String, val mark: PlaylistMark?, val switc
 @Composable
 internal fun ShellAvatar(profile: ProfileEntity?, onClick: (() -> Unit)?, diameter: androidx.compose.ui.unit.Dp = 32.dp) {
     val settings: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
-    val guestId by settings.guestProfileId.collectAsStateWithLifecycle(initialValue = -1L)
-    val isGuest = profile != null && profile.id >= 0L && profile.id == guestId
+    val guestIds by settings.guestProfileIds.collectAsStateWithLifecycle(initialValue = emptyList())
+    val isGuest = profile != null && profile.id >= 0L && profile.id in guestIds
     val amber = Color(0xFFF59E0B)
     val interaction = remember { MutableInteractionSource() }
     val more = stringResource(R.string.common_nav_more)

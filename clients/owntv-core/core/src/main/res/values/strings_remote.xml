@@ -65,4 +65,11 @@
     <string name="remote_play">Play</string>
     <string name="remote_pause">Pause</string>
     <string name="remote_last_event">Last remote event</string>
+    <string name="web_remote_title">Web remote by QR</string>
+    <string name="web_remote_desc">A page on your phone, no app needed: remote keys, channels and their order, playlists (also a file from the phone), guide sources, settings.</string>
+    <string name="web_remote_body">Scan the code with a phone on the same Wi-Fi and type the PIN. The web remote works while the app is open.</string>
+    <string name="web_remote_keep">Close, keep it on</string>
+    <string name="web_remote_stop">Switch off</string>
+    <string name="web_remote_on">On</string>
+    <string name="web_remote_open">Open</string>
 </resources>

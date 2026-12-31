@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="header_source_title">Quelle</string>
+    <string name="header_source_subtitle">Jedes Unterprofil hat seine eigene Playlist oder sein Portal</string>
+    <string name="header_source_all">Alle Profile</string>
+    <string name="header_sync">Aktualisieren</string>
+</resources>

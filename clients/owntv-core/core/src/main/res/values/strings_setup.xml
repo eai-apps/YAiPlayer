@@ -7,7 +7,7 @@
     <!-- Translators: Button in the background-image chooser that selects an image stored on this TV/device. Contrasts with the Remote button, which receives an image from another device. -->
     <string name="setup_from_device">Local</string>
     <!-- Translators: Button label used in three places: (1) Add-source chooser card for the remote companion flow, (2) Import-backup chooser card for uploading from another device, (3) Background-image chooser button for the remote companion flow. Always means "use a phone, tablet or computer on the same Wi-Fi". Contrasts with Local/Manual. -->
-    <string name="setup_from_phone">Remote</string>
+    <string name="setup_from_phone">Add from phone (QR code)</string>
     <!-- Translators: Screen title for the remote-background dialog shown on the TV when sending a background image from another device. -->
     <string name="setup_send_from_phone">Send from another device</string>
     <!-- Translators: Description in the remote-background dialog explaining how to send an image from another device. -->
@@ -354,7 +354,7 @@
     <!-- Translators: Heading on the companion success page after sending a source. The checkmark is a visual indicator. -->
     <string name="companion_saved_heading">Sent to your TV \u2713</string>
     <!-- Translators: Body text on the companion success page when a source was sent. "name" is the source name entered by the user. -->
-    <string name="companion_saved_source_body"><xliff:g id="name">%1$s</xliff:g> is now on the TV\'s Add source screen. Check the details there and press Start Import on the remote.</string>
+    <string name="companion_saved_source_body"><xliff:g id="name">%1$s</xliff:g> is now on the TV\'s Add source screen. Check the details there and press Save on the remote.</string>
     <!-- Translators: Button on the companion success page to send another source. -->
     <string name="companion_saved_send_another">Send another source</string>
     <!-- Translators: Browser tab title of the companion page that edits one existing source. YAiPlayer is the app name. -->

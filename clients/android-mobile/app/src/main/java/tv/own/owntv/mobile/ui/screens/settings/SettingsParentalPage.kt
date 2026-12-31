@@ -30,13 +30,14 @@ import tv.own.owntv.mobile.ui.stage.StageSettingRow
  * «Сменить PIN». The work is [ParentalControl]'s, shared with the TV.
  */
 @Composable
-fun SettingsParentalPage(modifier: Modifier = Modifier) {
+fun SettingsParentalPage(modifier: Modifier = Modifier, forProfile: Long? = null) {
     val parental = koinInject<ParentalControl>()
     val settings = koinInject<SettingsRepository>()
     val sourceDao = koinInject<SourceDao>()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val profileId by settings.activeProfileId.collectAsStateWithLifecycle(initialValue = -1L)
+    val activeId by settings.activeProfileId.collectAsStateWithLifecycle(initialValue = -1L)
+    val profileId = forProfile ?: activeId
     var unlocked by remember { mutableStateOf(false) }
     var newPin by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<SourceEntity?>(null) }

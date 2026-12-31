@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,7 +57,8 @@ import tv.own.owntv.mobile.ui.stage.stageAccent
 @Composable
 fun FavoritesHubMobileScreen(
     scrollToTop: SharedFlow<String>,
-    onPlayChannel: (ChannelEntity) -> Unit,
+    /** The channel and the favourites to step through, in the order shown (п.423). */
+    onPlayChannel: (ChannelEntity, List<ChannelEntity>) -> Unit,
     onPlayCatchup: ((ChannelEntity, EpgProgrammeEntity) -> Unit)? = null,
     onOpenLive: () -> Unit,
     modifier: Modifier = Modifier,
@@ -85,7 +86,7 @@ fun FavoritesHubMobileScreen(
         state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
             FavoritesHubHeaderMobile(
@@ -94,23 +95,50 @@ fun FavoritesHubMobileScreen(
             )
         }
 
-        if (state.allFavorites.isNotEmpty()) {
-            item {
-                FavoritesHubChannelRowMobile(
-                    title = stringResource(R.string.favorites_hub_row_all),
-                    channels = state.allFavorites,
-                    onPlayChannel = onPlayChannel,
-                )
+        // Owner 28.12 (п.401): downward, as on the television, not sideways. By category; the «all» section only
+        // when there are no categories — with every card full width it would list each channel twice.
+        val sections = state.categoryRows.map { it.categoryName to it.channels }
+        val shown = (if (sections.isEmpty()) state.allFavorites else sections.flatMap { it.second }).map { it.channel }.distinctBy { it.id }
+        val play: (ChannelEntity) -> Unit = { onPlayChannel(it, shown) }
+        if (sections.isEmpty()) {
+            favoritesSection("all", null, state.allFavorites, play)
+        } else {
+            sections.forEachIndexed { index, (name, channels) ->
+                favoritesSection("cat$index", name, channels, play)
             }
         }
+    }
+}
 
-        itemsIndexed(items = state.categoryRows) { _, row ->
-            FavoritesHubChannelRowMobile(
-                title = row.categoryName,
-                channels = row.channels,
-                onPlayChannel = onPlayChannel,
-            )
-        }
+private fun LazyListScope.favoritesSection(
+    key: String,
+    title: String?,
+    channels: List<FavoriteChannelItem>,
+    onPlayChannel: (ChannelEntity) -> Unit,
+) {
+    item(key = "$key-title") {
+        FavoritesHubSectionTitleMobile(title ?: stringResource(R.string.favorites_hub_row_all), channels.size)
+    }
+    itemsIndexed(items = channels, key = { index, item -> "$key-${item.channel.id}-$index" }) { _, item ->
+        FavoritesHubChannelCardMobile(
+            item = item,
+            onClick = { onPlayChannel(item.channel) },
+            modifier = Modifier.padding(horizontal = 16.dp).fillMaxWidth(),
+            width = Dp.Unspecified,
+        )
+    }
+}
+
+@Composable
+private fun FavoritesHubSectionTitleMobile(title: String, count: Int) {
+    val palette = LocalStagePalette.current
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text = title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = palette.text)
+        Text(text = count.toString(), fontSize = 14.sp, color = palette.muted)
     }
 }
 
@@ -149,49 +177,6 @@ private fun FavoritesHubHeaderMobile(
                 },
                 fill = true,
             )
-        }
-    }
-}
-
-@Composable
-private fun FavoritesHubChannelRowMobile(
-    title: String,
-    channels: List<FavoriteChannelItem>,
-    onPlayChannel: (ChannelEntity) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val palette = LocalStagePalette.current
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = title,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.text,
-            )
-            Text(
-                text = channels.size.toString(),
-                fontSize = 14.sp,
-                color = palette.muted,
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-        ) {
-            itemsIndexed(channels, key = { index, item -> item.channel.id * 1000L + index }) { _, item ->
-                FavoritesHubChannelCardMobile(
-                    item = item,
-                    onClick = { onPlayChannel(item.channel) },
-                )
-            }
         }
     }
 }

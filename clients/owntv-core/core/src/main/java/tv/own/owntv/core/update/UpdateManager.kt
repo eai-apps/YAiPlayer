@@ -72,6 +72,10 @@ class UpdateManager(
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
 
+    private val _latest = MutableStateFlow<UpdateInfo?>(null)
+    /** The newest build a check has seen, installed or not: «Что нового» shows its notes when there is nothing to install. */
+    val latest: StateFlow<UpdateInfo?> = _latest.asStateFlow()
+
     private class CheckHttpException(val code: Int) : IOException()
     private class DownloadHttpException(val code: Int) : IOException()
     private class NoCompatibleApkException : IOException()
@@ -137,6 +141,7 @@ class UpdateManager(
                         .firstOrNull()
                         ?: throw NoCompatibleApkException()
                     val info = UpdateInfo(version, notes, apkUrl)
+                    _latest.value = info
                     settings.recordUpdateCheck(System.currentTimeMillis())
                     if (isNewer(version, currentVersion)) _state.value = State.Available(info)
                     else _state.value = State.UpToDate

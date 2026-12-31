@@ -175,7 +175,7 @@
     <string name="home_row_continue_movies_description">Фільми зі збереженою позицією</string>
     <string name="home_row_continue_series_description">Епізоди для продовження або наступні</string>
     <string name="home_row_live_categories">Категорії каналів</string>
-    <string name="home_row_live_categories_description">Окремий ряд для кожної категорії каналів: новини, кіно, спорт та інші</string>
+    <string name="home_row_live_categories_description">Плитки категорій каналів: новини, кіно, спорт та інші; плитка відкриває її канали</string>
     <string name="home_row_all_channels">Усі канали</string>
     <string name="home_row_all_channels_description">Перші канали ваших плейлистів</string>
     <string name="home_row_recent_movies">Нещодавно додані фільми</string>
@@ -612,9 +612,6 @@
     <string name="stale_refresh_title">Сьогодні новий день</string>
     <string name="stale_refresh_body">Сьогодні список каналів і телепрограма ще не оновлювалися: %1$s. Оновити зараз? Можливо, з\'явилися нові канали.</string>
     <string name="daily_refresh_title">Щоденне оновлення</string>
-    <string name="daily_refresh_auto">Автоматично щоранку: лише канали (з 6:00, у фоні)</string>
-    <string name="daily_refresh_auto_guide">Автоматично щоранку: канали й телепрограма (з 6:00, у фоні)</string>
-    <string name="daily_refresh_offer">Пропонувати раз на день («Оновити зараз?»)</string>
     <string name="sync_stamp_channels">Канали: %1$s</string>
     <string name="sync_stamp_guide">Телепрограма: %1$s</string>
     <string name="sync_stamp_portal">Канали й медіатека: %1$s</string>
@@ -624,4 +621,10 @@
     <string name="update_check_now">Перевірити оновлення</string>
     <string name="gate_phone_qr">Наведіть камеру — застосунок для телефона</string>
     <string name="sync_heavy_notice">Триває оновлення телепрограми та відеотеки (близько 5 хвилин). Краще не натискати кнопки.</string>
+    <string name="profiles_gate_menu_hint">Виберіть профіль — у меню можна увійти, приховати або видалити</string>
+    <string name="storage_used_title">Зайнято на пристрої</string>
+    <string name="storage_used_desc">Разом із завантаженою телепрограмою та картинками. Очищення видаляє лише телепрограму: канали, обране та історія залишаються.</string>
+    <string name="storage_clear_guide">Очистити телепрограму</string>
+    <string name="storage_clear_title">Очистити завантажену телепрограму?</string>
+    <string name="storage_clear_message">Телепрограма видалиться й завантажиться заново. Канали, обране та історія залишаться. Хід видалення покажеться у відсотках — зачекайте.</string>
 </resources>

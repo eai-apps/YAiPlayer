@@ -113,10 +113,10 @@
         <item quantity="other"><xliff:g id="count">%1$s</xliff:g> сериалов</item>
     </plurals>
     <plurals name="sync_count_epg">
-        <item quantity="one"><xliff:g id="count">%1$s</xliff:g> запись EPG</item>
-        <item quantity="few"><xliff:g id="count">%1$s</xliff:g> записи EPG</item>
-        <item quantity="many"><xliff:g id="count">%1$s</xliff:g> записей EPG</item>
-        <item quantity="other"><xliff:g id="count">%1$s</xliff:g> записей EPG</item>
+        <item quantity="one"><xliff:g id="count">%1$s</xliff:g> передача</item>
+        <item quantity="few"><xliff:g id="count">%1$s</xliff:g> передачи</item>
+        <item quantity="many"><xliff:g id="count">%1$s</xliff:g> передач</item>
+        <item quantity="other"><xliff:g id="count">%1$s</xliff:g> передач</item>
     </plurals>
     <plurals name="sync_status_more">
         <item quantity="one">+<xliff:g id="count">%1$d</xliff:g> синхронизация</item>

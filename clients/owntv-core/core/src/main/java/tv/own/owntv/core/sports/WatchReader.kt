@@ -27,6 +27,9 @@ import tv.own.owntv.core.sports.model.Match
  * Every channel returned is one the active profile may see (hidden channels and categories removed).
  */
 interface WatchData {
+    /** Whether [programme]'s guide is one [channel] reads: two playlists may use the same guide id. */
+    suspend fun mayShow(programme: EpgProgrammeLite, channel: ChannelEntity): Boolean = true
+
     /** Changes whenever a recompute is due: a guide write, a playlist sync, a manual guide match, a hide. */
     suspend fun fingerprint(): String
 
@@ -135,7 +138,7 @@ class WatchReader(private val data: WatchData) {
         for (k in keys) {
             val m = k.match
             val guide = confirmed[m.key].orEmpty().flatMap { p ->
-                channelsByKey[p.epgChannelId].orEmpty().map { WatchOption(it, WatchTier.GUIDE, p.title) }
+                channelsByKey[p.epgChannelId].orEmpty().filter { data.mayShow(p, it) }.map { WatchOption(it, WatchTier.GUIDE, p.title) }
             }
             val event = if (k.searchWords.isEmpty()) emptyList()
             else data.channelsNamingAny(k.searchWords).filter { WatchMatcher.isEventChannel(k, it.name) }
@@ -199,6 +202,10 @@ class RoomWatchData(
             cust.epgMatches.hashCode(), cust.hiddenItems.keys.hashCode(), cust.hiddenCategories.hashCode(),
         ).joinToString("|")
     }
+
+    override suspend fun mayShow(programme: EpgProgrammeLite, channel: ChannelEntity): Boolean =
+        tv.own.owntv.core.epg.GuideScope.current()
+            .tester(channel, linked = !programme.epgChannelId.equals(channel.epgChannelId?.trim(), ignoreCase = true))(programme.sourceId)
 
     override suspend fun programmes(from: Long, to: Long, minStop: Long): List<EpgProgrammeLite> =
         withContext(Dispatchers.IO) { epgDao.sportsProgrammes(from, to, minStop, MAX_PROGRAMMES) }

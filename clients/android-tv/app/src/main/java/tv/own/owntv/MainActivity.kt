@@ -27,6 +27,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.inject
 import org.koin.androidx.compose.koinViewModel
@@ -121,6 +123,7 @@ open class MainActivity : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+            tv.own.owntv.core.util.UserActivity.touched() // the guide's writes wait while buttons are pressed (п.336)
             val isPlayKey = event.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY || event.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
             val (consumed, resumePlayback) = tv.own.owntv.extras.screensaver.ScreensaverTvManager.onKeyEvent(event.keyCode, isPlayKey)
             if (consumed) {
@@ -144,6 +147,11 @@ open class MainActivity : ComponentActivity() {
         // engines free it.
         if (!isChangingConfigurations) { shellViewModel.relockCategories(); engines.onAppBackgrounded() }
         handOff.onActivityStopped()
+        // Owner 27.12 (п.377): off screen nothing loads by itself.
+        if (!isChangingConfigurations) {
+            tv.own.owntv.core.sync.GuideHold.foreground.value = false
+            org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.sync.AutoRefresh>().onAppBackground(applicationContext)
+        }
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
@@ -159,6 +167,7 @@ open class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        tv.own.owntv.core.sync.GuideHold.foreground.value = true
         // Paired with onStop: bring back what was freed while backgrounded (notably the TV screensaver, which
         // kicks in during a long pause) — a VOD restored paused at its position, and a live channel re-tuned
         // to the live edge — so Play resumes instead of sitting on a dead/empty stream. No-op on fresh launch.
@@ -370,7 +379,11 @@ open class MainActivity : ComponentActivity() {
                 gateRequired = gateRequired,
             )
             // Back from a user-requested switch returns to the shell (the cold-start gate exits the app).
-            BackHandler(enabled = switchProfileRequested && !addingProfile) {
+            // The main menu itself (Back from Vizo / Mate, or the first screen): Back asks to leave the app (п.284).
+            var askExit by remember { mutableStateOf(false) }
+            val menuShown = gateRequired && !authenticatedForActiveProfile && !addingProfile && profilesLoaded && loadedProfileId != null && loadedProfileId >= 0L
+            BackHandler(enabled = menuShown && (!switchProfileRequested || gateSession.openedAsMenu)) { askExit = true }
+            BackHandler(enabled = switchProfileRequested && !gateSession.openedAsMenu && !addingProfile) {
                 gateSession.cancelSwitchProfileRequest(loadedProfileId)
             }
             LaunchedEffect(profilesLoaded) {
@@ -446,6 +459,21 @@ open class MainActivity : ComponentActivity() {
                     // trigger the single documented Activity.recreate() across a script-family switch.
                     // Same-script switches apply instantly here. See docs/internationalization.md 0b.
                     tv.own.owntv.core.i18n.LocalizedContent(localeStore) {
+                    app.yai.shells.vizo.ShellModeHost(
+                        television = true,
+                        profileId = activeProfileId,
+                        guest = quickStartSettings.isGuestActive.collectAsStateWithLifecycle(false).value,
+                        previewSound = quickStartSettings.livePreviewAudio.collectAsStateWithLifecycle(true).value,
+                        onPreviewSound = { on -> lifecycleScope.launch { quickStartSettings.setLivePreviewAudio(on) } },
+                        // Owner 25.12 (п.318): the radio comes with an account; without signing in there is none.
+                        radio = tv.own.owntv.features.radio.RadioFeature.AVAILABLE && tv.own.owntv.features.profiles.accountSignedIn(),
+                        light = quickStartSettings.lightModeEnabled.collectAsStateWithLifecycle(false).value,
+                        palette = tv.own.owntv.features.shell.tvVizoPalette(),
+                        animate = animationLevel != tv.own.owntv.core.theme.AnimationLevel.OFF,
+                        updateContent = if (BuildConfig.SELF_UPDATE) @androidx.compose.runtime.Composable { dismiss ->
+                            tv.own.owntv.features.update.UpdateDialog(onDismiss = dismiss, checkOnOpen = true)
+                        } else null,
+                    ) {
                     Box(
                         modifier = Modifier.fillMaxSize()
                             // Solid base color first (fallback if no image / image fails to load).
@@ -504,6 +532,13 @@ open class MainActivity : ComponentActivity() {
                                 onAddProfile = { gateSession.startAddingProfile() },
                                 modifier = Modifier.fillMaxSize(),
                             )
+                            if (askExit) tv.own.owntv.features.shell.components.ExitDialog(
+                                onConfirm = {
+                                    tv.own.owntv.features.profiles.stopPlaybackForProfileGate(shellViewModel, engines)
+                                    finish()
+                                },
+                                onDismiss = { askExit = false },
+                            )
                             }
                             shellReady -> OwnTVShell(
                                 selectedSection = selectedSection,
@@ -545,6 +580,10 @@ open class MainActivity : ComponentActivity() {
                                     // authentication and raises the request.
                                     gateSession.requestSwitchProfile()
                                 },
+                                onMainMenu = {
+                                    tv.own.owntv.features.profiles.stopPlaybackForProfileGate(shellViewModel, engines)
+                                    gateSession.requestSwitchProfile(asMenu = true)
+                                },
                                 modifier = Modifier.fillMaxSize(),
                             )
                             // No unexpected combination of asynchronous state may fall through to
@@ -558,6 +597,7 @@ open class MainActivity : ComponentActivity() {
                         tv.own.owntv.extras.screensaver.ScreensaverOverlay()
                         tv.own.owntv.ui.BrandIntro(enabled = tv.own.owntv.BuildConfig.BETA || animationLevel != tv.own.owntv.core.theme.AnimationLevel.OFF)
                     }
+                    } // end ShellModeHost
                     } // end LocalizedContent
                 }
             }

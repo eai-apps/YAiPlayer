@@ -42,6 +42,7 @@ import tv.own.owntv.core.database.entity.ProfileEntity
 import tv.own.owntv.ui.components.OwnTVAvatar
 import tv.own.owntv.ui.components.OwnTVIcon
 import tv.own.owntv.ui.stage.StageConfirm
+import tv.own.owntv.ui.stage.stageBackground
 import tv.own.owntv.ui.stage.StagePopup
 import tv.own.owntv.ui.stage.StagePopupOption
 import tv.own.owntv.ui.theme.StageColors
@@ -59,6 +60,8 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
     val hiddenProfileIds by vm.hiddenProfileIds.collectAsStateWithLifecycle()
 
     val guestId by vm.guestProfileId.collectAsStateWithLifecycle()
+
+    val guestIds by vm.guestProfileIds.collectAsStateWithLifecycle()
     val guestName = stringResource(R.string.profiles_guest_name)
 
     // Main account (owner 13.11): its profiles live inside the account tile, next to Guest and Radio.
@@ -93,7 +96,18 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
     var pinForEnter by remember { mutableStateOf<ProfileEntity?>(null) }
     var pinForDelete by remember { mutableStateOf<ProfileEntity?>(null) }
     var pinError by remember { mutableStateOf(false) }
-    // Radio: a tile next to Guest; Back returns here.
+    // «Настройки» of the main menu (owner 25.12, п.285).
+    var showSettings by remember { mutableStateOf(false) }
+    if (showSettings) {
+        GateSettings(
+            profiles = profiles.filter { it.id == guestId || (it.id !in hiddenProfileIds && it.id !in emptyLocalIds) },
+            current = profiles.firstOrNull { it.id == lastProfileId },
+            guestId = guestId,
+            onBack = { showSettings = false },
+        )
+        return
+    }
+    // The radio from «Ваш аккаунт» (owner 25.12, п.316); Back returns there.
     var showRadio by remember { mutableStateOf(false) }
     if (showRadio) {
         tv.own.owntv.features.radio.RadioFeature.Screen(onBack = { showRadio = false })
@@ -101,6 +115,7 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
     }
     if (showAccount) {
         AccountScreen(
+            onRadio = if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) ({ showRadio = true }) else null,
             profiles = profiles,
             onEnter = { p ->
                 tv.own.owntv.core.settings.ResumeRequest.consume()
@@ -136,17 +151,32 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
         }
     }
 
+    // Owner 27.12 (п.377): no profile is open here, so no guide loads.
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        tv.own.owntv.core.sync.GuideHold.gate.value = true
+        onDispose { tv.own.owntv.core.sync.GuideHold.gate.value = false }
+    }
+
+    // Owner 27.12: entering as the guest with another theme than VIZO first says that VIZO is the easy one.
+    val modes = app.yai.shells.vizo.LocalShellModes.current
+    var guestHint by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun asGuest(enter: () -> Unit) {
+        if (modes.guestTheme(guestId) == app.yai.shells.vizo.ShellMode.VIZO) enter() else guestHint = enter
+    }
+
     fun choose(p: ProfileEntity) {
         tv.own.owntv.core.settings.ResumeRequest.consume() // a plain pick is not «Продолжить»
         lastFocusedId = p.id
         if (p.id == guestId && !guestGroupOpen && localProfiles.isNotEmpty()) {
             guestGroupOpen = true
         } else if (p.id == guestId) {
-            if (p.pinHash != null) {
-                pinError = false
-                pinForEnter = p
-            } else {
-                vm.switchTo(p) { onEnter(p.id) }
+            asGuest {
+                if (p.pinHash != null) {
+                    pinError = false
+                    pinForEnter = p
+                } else {
+                    vm.switchTo(p) { onEnter(p.id) }
+                }
             }
         } else {
             menuProfile = p
@@ -154,17 +184,26 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
     }
 
     Box(
-        modifier = modifier.fillMaxSize().background(tv.own.owntv.ui.theme.LocalStagePalette.current.page),
+        // Owner 27.12: not black, but the Classic theme's own page — the same wash and soft lights.
+        modifier = modifier.fillMaxSize()
+            .background(if (tv.own.owntv.ui.theme.LocalGlass.current.enabled) androidx.compose.ui.graphics.Color.Transparent else tv.own.owntv.ui.theme.LocalStagePalette.current.page)
+            .stageBackground(tv.own.owntv.ui.theme.stageAccent.accent),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             tv.own.owntv.ui.components.BrandLockup(markSize = 48)
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
             Text(
                 if (guestGroupOpen) guestName else stringResource(R.string.profiles_gate_title),
                 style = tv.own.owntv.ui.theme.stageText(54, 700), color = StageColors.Text,
             )
-            Spacer(Modifier.height(36.dp))
+            // Owner 9.12 (п.182): nobody knew a profile can be deleted — say where the menu is.
+            Spacer(Modifier.height(10.dp))
+            Text(
+                stringResource(tv.own.owntv.core.R.string.profiles_gate_menu_hint),
+                style = tv.own.owntv.ui.theme.stageText(22, 500), color = StageColors.Muted,
+            )
+            Spacer(Modifier.height(18.dp))
             if (guestGroupOpen) {
                 // Guest's own tile first, then the profiles made on this device; Back returns to «Кто смотрит?».
                 LazyRow(
@@ -182,7 +221,7 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                             )
                         }
                     } else {
-                        item { AddTile(onClick = { vm.enterGuest(guestName, onEnter) }, label = guestName, icon = OwnTVIcon.PERSON) }
+                        item { AddTile(onClick = { asGuest { vm.enterGuest(guestName, onEnter) } }, label = guestName, icon = OwnTVIcon.PERSON) }
                     }
                     items(localProfiles, key = { it.id }) { p ->
                         ProfileTile(
@@ -215,7 +254,7 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                     val requester = profileFocus.getOrPut(p.id) { FocusRequester() }
                     ProfileTile(
                         profile = p,
-                        isGuest = p.id == guestId,
+                        isGuest = p.id in guestIds,
                         modifier = Modifier.focusRequester(requester),
                         onClick = { choose(p) },
                     )
@@ -226,14 +265,18 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                 if (visibleProfiles.none { it.id == guestId }) {
                     item {
                         AddTile(
-                            onClick = { if (localProfiles.isNotEmpty()) guestGroupOpen = true else vm.enterGuest(guestName, onEnter) },
+                            onClick = { if (localProfiles.isNotEmpty()) guestGroupOpen = true else asGuest { vm.enterGuest(guestName, onEnter) } },
                             label = guestName,
                             icon = OwnTVIcon.PERSON,
                         )
                     }
                 }
-                if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) {
-                    item { AddTile(onClick = { showRadio = true }, label = tv.own.owntv.features.radio.RadioFeature.label(), icon = OwnTVIcon.EQ) }
+                item {
+                    AddTile(
+                        onClick = { showSettings = true },
+                        label = stringResource(tv.own.owntv.core.R.string.gate_settings),
+                        icon = OwnTVIcon.SETTINGS,
+                    )
                 }
                 // «Продолжить» (owner 15.11): the last profile, straight back into its last channel.
                 resumeProfile?.let { p ->
@@ -250,6 +293,12 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                     }
                 }
             }
+            // Owner 27.12: the themes as cards under the profiles.
+            Spacer(Modifier.height(14.dp))
+            val themePalette = tv.own.owntv.features.shell.tvVizoPalette()
+            Text(stringResource(app.yai.shells.vizo.R.string.shell_appearance), style = tv.own.owntv.ui.theme.stageText(26, 600), color = StageColors.Muted)
+            app.yai.shells.vizo.ThemeCards(modes, themePalette, modes.gateTheme(accountSession != null, guestId),
+                { modes.pickFromGate(it, guestId) }, Modifier.focusGroup())
         }
         GateVersionCorner(Modifier.align(Alignment.TopEnd).padding(top = 36.mpx, end = 48.mpx))
         GatePhoneQr(Modifier.align(Alignment.BottomStart).padding(start = 48.mpx, bottom = 36.mpx))
@@ -258,9 +307,15 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
             androidx.compose.foundation.Image(
                 painter = androidx.compose.ui.res.painterResource(tv.own.owntv.core.R.drawable.yai_beta_badge),
                 contentDescription = null,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 36.mpx).size(260.mpx),
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.mpx, bottom = 36.mpx).size(200.mpx),
             )
         }
+    }
+
+    guestHint?.let { enter ->
+        app.yai.shells.vizo.GuestThemeDialog(tv.own.owntv.features.shell.tvVizoPalette(), guestId,
+            onContinue = { guestHint = null; enter() },
+            onDismiss = { guestHint = null; returnFocusTrigger++ })
     }
 
     menuProfile?.let { p ->

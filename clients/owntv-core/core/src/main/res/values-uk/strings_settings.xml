@@ -1668,7 +1668,7 @@
         <item quantity="many"><xliff:g id="count">%1$d</xliff:g> файлів</item>
         <item quantity="other"><xliff:g id="count">%1$d</xliff:g> файлів</item>
     </plurals>
-    <string name="settings_line_add_from_phone">Заповніть форму в браузері на іншому пристрої</string>
+    <string name="settings_line_add_from_phone">Скануйте QR-код телефоном: посилання на плейлист, портал, адреса телепрограми або сам файл, без набору пультом</string>
     <string name="settings_add_type_here">Ввести тут</string>
     <string name="settings_line_add_type_here">Xtream, M3U або Stalker пультом</string>
     <string name="settings_help_add_from_phone">Відкрийте адресу або відскануйте код у браузері на будь-якому пристрої в тій самій мережі Wi-Fi — телефоні, компʼютері чи іншому телевізорі — заповніть там свій плейлист і надішліть сюди. Набагато швидше, ніж вводити URL пультом.</string>
@@ -1841,4 +1841,15 @@
     <string name="settings_epg_builtin_feed_extra_desc">Додатковий резерв для плейлистів: лише якщо власне EPG плейлиста і резерв 1 не дали програму каналу. Для порталу не використовується.</string>
     <string name="account_route_direct">Зв\'язок із сервером: напряму</string>
     <string name="account_route_relay">Зв\'язок із сервером: через ретранслятор (сервер %1$d) ✓</string>
+    <string name="home_category_tap">Натискання на категорію</string>
+    <string name="home_category_tap_open">Відкрити «Канали»</string>
+    <string name="home_category_tap_expand">Розгорнути тут</string>
+    <string name="settings_line_category_tap">Що робить натискання на плитку категорії на головній</string>
+    <string name="companion_epg_title">Адреса телепрограми з телефона</string>
+    <string name="companion_epg_description">Введіть адресу телепрограми (XMLTV) — телевізор додасть її до джерел EPG.</string>
+    <string name="companion_epg_name">Назва (необов’язково)</string>
+    <string name="companion_text_title">Введення з телефона</string>
+    <string name="companion_text_description">Вставте або надрукуйте адресу тут — вона одразу потрапить у поле на телевізорі.</string>
+    <string name="home_category_all_channels">Перейти в прямий ефір</string>
+    <string name="home_category_load_more">Завантажити ще</string>
 </resources>

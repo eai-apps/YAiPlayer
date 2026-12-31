@@ -1,5 +1,7 @@
 package tv.own.owntv.features.customize
 
+import tv.own.owntv.ui.paging.steadyKey
+import tv.own.owntv.ui.paging.at
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,7 +32,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
-import androidx.paging.compose.itemKey
 import org.koin.androidx.compose.koinViewModel
 import androidx.tv.material3.Text
 import tv.own.owntv.R
@@ -244,10 +245,10 @@ fun CustomizeItemsScreen(
                 ) {
                     items(
                         count = items.itemCount,
-                        key = items.itemKey { it.key },
+                        key = items.steadyKey { it.key },
                         contentType = items.itemContentType(),
                     ) { index ->
-                        val row = items[index] ?: return@items
+                        val row = items.at(index) ?: return@items
                         val inMoveRange = rangeAnchorKey != null && rangeMode == SpanSelector.Mode.MOVE
                         val inRenameRange = rangeAnchorKey != null && rangeMode == SpanSelector.Mode.RENAME
                         val isInSpan = row.key in rangeSelectedKeys || renaming?.key == row.key

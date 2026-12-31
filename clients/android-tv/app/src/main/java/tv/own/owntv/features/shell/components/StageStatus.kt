@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -105,7 +106,9 @@ fun StageStatusCluster(
                     modifier = Modifier.weight(1f, fill = false).focusProperties { canFocus = pillsFocusable },
                 )
             }
-            androidx.compose.foundation.layout.Column(Modifier.weight(1f, fill = false), horizontalAlignment = Alignment.End) {
+            // Owner 13.12 23:31 (п.208): the playlist pill stands on its own, well left of the clock; its stamp lines
+            // moved up beside the clock (below) so they no longer run into the pill or the picture under it.
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f, fill = false)) {
                 StagePill(
                     text = playlistLabel,
                     icon = OwnTVIcon.LAYERS,
@@ -119,12 +122,19 @@ fun StageStatusCluster(
                             if (playlistDownFocusRequester != null) down = playlistDownFocusRequester
                         },
                 )
-                stampLines.forEach {
-                    Text(it, style = stageText(13, 400), color = StageColors.Muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                }
             }
             if (subscriptionBadge != null && subscriptionBadge !is SubscriptionBadgeState.Unknown) {
                 StageSubscriptionBadge(subscriptionBadge)
+            }
+        }
+        if (stampLines.isNotEmpty()) {
+            androidx.compose.foundation.layout.Column(
+                Modifier.widthIn(max = 560.mpx).padding(top = 4.mpx),
+                horizontalAlignment = Alignment.End,
+            ) {
+                stampLines.forEach {
+                    Text(it, style = stageText(13, 400), color = StageColors.Muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
             }
         }
         StageClock(weatherInfo, weatherFahrenheit, clockColors)

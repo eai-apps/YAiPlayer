@@ -60,7 +60,16 @@ internal fun EpgRow(
         // Never the account's user name and password: an XMLTV address often carries both.
         tv.own.owntv.core.network.HttpClient.redactUrl(source.url)
     }
-    val status = epgSourceStatus(source, count, activeSync)
+    // Owner 14.12 (п.215): which playlist and profile use this guide, and since when it keeps programmes.
+    val usage by produceState<tv.own.owntv.core.repository.EpgRepository.SourceUsage?>(initialValue = null, source.id, source.lastSyncAt) {
+        value = runCatching {
+            org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.repository.EpgRepository>().sourceUsage(source)
+        }.getOrNull()
+    }
+    val usageLine = usage?.let { u -> epgUsageLine(u) }
+    val status = epgSourceStatus(source, count, activeSync).let { st ->
+        if (usageLine == null || activeSync != null) st else usageLine + stringResource(R.string.settings_sources_details_separator) + st
+    }
     val failed = source.lastError != null && activeSync == null
     val badge = when {
         deleting -> stringResource(R.string.settings_epg_sources_deleting)
@@ -152,6 +161,29 @@ private fun epgSourceStatus(
         } ?: stringResource(R.string.settings_epg_sources_status_synced)
         else -> stringResource(R.string.settings_epg_sources_not_synced)
     }
+}
+
+/** «Используется: kinozal (профиль: kinozal) • Хранится с 11 дек.» or «Не используется ни одним плейлистом». */
+@Composable
+private fun epgUsageLine(u: tv.own.owntv.core.repository.EpgRepository.SourceUsage): String {
+    // Plain context lookups: the per-playlist text is built inside joinToString, where no composable may run.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val sep = stringResource(R.string.settings_sources_details_separator)
+    val who = if (u.users.isEmpty()) ctx.getString(tv.own.owntv.core.R.string.settings_epg_unused)
+    else ctx.getString(
+        tv.own.owntv.core.R.string.settings_epg_used_by,
+        u.users.joinToString(", ") { (name, profiles) ->
+            if (profiles.isEmpty()) name
+            else ctx.getString(tv.own.owntv.core.R.string.settings_epg_used_by_profile, name, profiles.joinToString(", "))
+        },
+    )
+    val since = u.oldestStartMs?.let { at ->
+        ctx.getString(
+            tv.own.owntv.core.R.string.settings_epg_kept_since,
+            android.text.format.DateUtils.formatDateTime(ctx, at, android.text.format.DateUtils.FORMAT_SHOW_DATE),
+        )
+    }
+    return if (since != null) who + sep + since else who
 }
 
 /** Re-sync (Cancel while syncing), Edit, the [orderActions] and Delete for one guide's panel. */

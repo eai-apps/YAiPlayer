@@ -127,6 +127,47 @@ class SelectedEpisodePlaybackTest {
         assertEquals("http://h/S01E01-pack/ep.mkv?x=S01E01", r.pinEpisodeInUrl("http://h/S01E01-pack/ep.mkv?x=S01E01", 3))
     }
 
+    /** The operator's portal (30.12.2026): one record holds every season as codes, and create_link
+     *  answers only for `/media/<movie>.mpg` — a file address gets `nothing_to_play`. */
+    @Test fun episodeOfAMergedShowIsAskedByMovieIdAndCode() = runBlocking {
+        val asked = mutableListOf<Pair<String, Int?>>()
+        val client = object : StalkerClient(OkHttpClient()) {
+            override suspend fun createLink(apiBase: String, mac: String, token: String,
+                userAgent: String?, cmd: String, type: String, episode: Int?): String {
+                asked += cmd to episode
+                if ("://" in cmd) throw IOException("nothing_to_play")
+                return "http://files/s02/S02E09.mkv?token=abc"
+            }
+        }
+        val ref = StalkerClient.mediaEpisodeRef("25044", 1002009, "http://files/2025/Stick/s02/S02E09.mkv")
+        val played = resolver(client).resolveEpisode(source, episode(2, 9).copy(streamUrl = ref))
+        assertEquals("http://files/s02/S02E09.mkv?token=abc", played)
+        assertEquals(listOf<Pair<String, Int?>>("/media/25044.mpg" to 1002009), asked)
+    }
+
+    @Test fun flatShowFallsBackToTheRowCommandWhenMediaIsRefused() = runBlocking {
+        val asked = mutableListOf<String>()
+        val client = object : StalkerClient(OkHttpClient()) {
+            override suspend fun createLink(apiBase: String, mac: String, token: String,
+                userAgent: String?, cmd: String, type: String, episode: Int?): String {
+                asked += cmd
+                if (cmd.startsWith("/media/")) throw IOException("nothing_to_play")
+                return "http://files/show/S01E01.mkv?token=abc"
+            }
+        }
+        val ref = StalkerClient.mediaEpisodeRef("7", 3, "http://files/show/S01E01.mkv")
+        assertEquals("http://files/show/S01E03.mkv?token=abc",
+            resolver(client).resolveEpisode(source, episode(1, 3).copy(streamUrl = ref)))
+        assertEquals(listOf("/media/7.mpg", "http://files/show/S01E01.mkv"), asked)
+    }
+
+    @Test fun episodeCodeSplitsIntoSeasonAndEpisode() {
+        assertEquals(1 to 1, StalkerClient.splitEpisodeCode(1001001))
+        assertEquals(2 to 9, StalkerClient.splitEpisodeCode(1002009))
+        assertEquals(12 to 104, StalkerClient.splitEpisodeCode(1012104))
+        for (plain in listOf(0, 1, 19, 1000, 1000000)) assertNull(StalkerClient.splitEpisodeCode(plain))
+    }
+
     private fun resolver(client: StalkerClient): StreamUrlResolver {
         val auth = object : StalkerAuthManager(client) {
             override suspend fun <T> withAuthRetry(creds: StalkerCredentials,

@@ -1,5 +1,7 @@
 package tv.own.owntv.mobile.ui.screens.live
 
+import tv.own.owntv.mobile.ui.paging.steadyKey
+import tv.own.owntv.mobile.ui.paging.at
 import androidx.compose.foundation.layout.widthIn
 import tv.own.owntv.mobile.ui.screens.home.formatYear
 import tv.own.owntv.mobile.ui.player.CatchupOptions
@@ -22,6 +24,7 @@ import tv.own.owntv.mobile.ui.screens.home.timeLeftText
 import tv.own.owntv.mobile.ui.shell.ProvidePageCrumb
 import tv.own.owntv.mobile.ui.shell.PageCrumb
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
+import tv.own.owntv.mobile.ui.stage.overFog
 import tv.own.owntv.mobile.ui.stage.StageIcon
 import tv.own.owntv.mobile.ui.stage.StagePlaylistMark
 import tv.own.owntv.mobile.ui.stage.StageProgress
@@ -65,7 +68,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
-import androidx.paging.compose.itemKey
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -105,6 +107,10 @@ fun LiveScreen(
     onOpenPlayer: () -> Unit,
     modifier: Modifier = Modifier,
     vm: LiveViewModel = koinViewModel(),
+    /** Vizo: the page's own «back» to the categories. */
+    onBack: () -> Unit = {},
+    /** Vizo: the playlist, the guide or the portal anew. */
+    onResync: () -> Unit = {},
 ) {
     // Channels kept with "Add to Multiview" are spent by playing one. While any are waiting, a tap
     // plays rather than browses — see the tap handler below.
@@ -122,8 +128,20 @@ fun LiveScreen(
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val count by vm.count.collectAsStateWithLifecycle()
     val sort by vm.sort.collectAsStateWithLifecycle()
+    // Owner 13.12 (п.195/199): in the Vizo theme — a sort menu and a list / tile / grid / poster view (parity with the TV).
+    val vizoTheme = app.yai.shells.vizo.LocalShellModes.current.selected == app.yai.shells.vizo.ShellMode.VIZO
+    val shellModes = app.yai.shells.vizo.LocalShellModes.current
+    val viewMode = LiveViewMode.of(shellModes.liveView)
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val cellFocus = remember { HashMap<Int, androidx.compose.ui.focus.FocusRequester>() }
+    var vizoSearch by remember { mutableStateOf(false) }
+    var sortMenu by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val archiveOnly by vm.archiveOnly.collectAsStateWithLifecycle()
     val query by vm.query.collectAsStateWithLifecycle()
+    // Owner 28.12 (п.410): Vizo's favourites stand under their categories, whatever the view.
+    val favGrouped = vizoTheme && selected == LiveKey.Favorites && query.isBlank() && !archiveOnly &&
+        vm.liveView.collectAsStateWithLifecycle().value != SettingsRepository.LiveView.GUIDE
+    val gridView = vizoTheme && (viewMode != LiveViewMode.LIST || favGrouped)
     val providers by vm.providerNames.collectAsStateWithLifecycle()
 
     val listState = rememberLazyListState()
@@ -190,16 +208,16 @@ fun LiveScreen(
 
     // The guide is read for what is actually on screen. Watching the visible range rather than each
     // row means one batched query per scroll settle instead of one per row appearing.
-    LaunchedEffect(listState, channels) {
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.index } }
+    LaunchedEffect(listState, channels, gridView) {
+        snapshotFlow { if (gridView) gridState.layoutInfo.visibleItemsInfo.map { it.index } else listState.layoutInfo.visibleItemsInfo.map { it.index } }
             .distinctUntilChanged()
             .collect { indices ->
                 vm.loadNowPlaying(indices.mapNotNull { channels.peek(it) })
             }
     }
 
-    LaunchedEffect(listState, channels) {
-        snapshotFlow { listState.layoutInfo.visibleItemsInfo.map { it.index } }
+    LaunchedEffect(listState, channels, gridView) {
+        snapshotFlow { if (gridView) gridState.layoutInfo.visibleItemsInfo.map { it.index } else listState.layoutInfo.visibleItemsInfo.map { it.index } }
             .distinctUntilChanged()
             .collectLatest { indices ->
                 delay(400)
@@ -220,11 +238,18 @@ fun LiveScreen(
     val nowMs by rememberClockTick()
     // Each clock tick re-reads the rows whose programme has just ended.
     LaunchedEffect(nowMs) {
-        vm.loadNowPlaying(listState.layoutInfo.visibleItemsInfo.mapNotNull { channels.peek(it.index) })
+        vm.loadNowPlaying((if (gridView) gridState.layoutInfo.visibleItemsInfo.map { it.index } else listState.layoutInfo.visibleItemsInfo.map { it.index }).mapNotNull { if (it < channels.itemCount) channels.peek(it) else null })
     }
 
     // Changing category scrolls back to the top: the position of the old list means nothing in the new one.
-    LaunchedEffect(selected) { listState.scrollToItem(0) }
+    // Owner 28.12 (п.420): coming back from the player composes this page again — the place stays.
+    var scrolledFor by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(selected.toString()) }
+    LaunchedEffect(selected) {
+        if (scrolledFor != selected.toString()) {
+            scrolledFor = selected.toString()
+            listState.scrollToItem(0); gridState.scrollToItem(0)
+        }
+    }
 
     // "Start on: Last channel · Live TV": its category, the channel in the preview, its row scrolled to
     // once loaded. With Live preview off it is only shown, not played — opening Live TV is not watching.
@@ -233,7 +258,19 @@ fun LiveScreen(
         if (settings.livePreviewEnabled.first()) tuner.preview(channel.id)
         withTimeoutOrNull(STARTUP_ROW_WAIT_MS) {
             snapshotFlow { channels.itemSnapshotList.items.indexOfFirst { it.id == channel.id } }.first { it >= 0 }
-        }?.let { listState.scrollToItem(it) }
+        }?.let { if (gridView) gridState.scrollToItem(it) else listState.scrollToItem(it) }
+    }
+
+    // Owner 28.12 (п.420): back from the player, the list stands on the channel watched last (zapped to as well).
+    LaunchedEffect(Unit) {
+        val id = tuner.takeReturnTo() ?: return@LaunchedEffect
+        withTimeoutOrNull(STARTUP_ROW_WAIT_MS) {
+            snapshotFlow {
+                val visible = if (gridView) gridState.layoutInfo.visibleItemsInfo.map { it.index } else listState.layoutInfo.visibleItemsInfo.map { it.index }
+                val index = channels.itemSnapshotList.indexOfFirst { it?.id == id }
+                if (visible.isEmpty() || index < 0) null else index to (index in visible)
+            }.first { it != null }
+        }?.let { (index, shown) -> if (!shown) { if (gridView) gridState.scrollToItem(index) else listState.scrollToItem(index) } }
     }
 
     // The guide grid of Guide view reads through the TV Guide's own view model (its rows, its order).
@@ -242,6 +279,40 @@ fun LiveScreen(
     val listPane = @Composable {
     Column(Modifier.fillMaxSize()) {
         val current = playing
+        if (gridView) {
+            // Owner 24.12 (п.276–279, as on the TV): a category opens as a page of the Vizo home.
+            val sealed = categories.firstOrNull { it.key == selected }?.sealed == true
+            Box {
+                app.yai.shells.vizo.VizoChannelsHeader(
+                    title = ProviderTags.parse(categoryLabel).name,
+                    count = count.takeUnless { sealed }?.toString(),
+                    palette = tv.own.owntv.mobile.ui.nav.mobileVizoPalette(),
+                    television = false,
+                    backLabel = stringResource(app.yai.shells.vizo.R.string.vizo_back),
+                    onBack = onBack,
+                    actions = listOf(
+                        app.yai.shells.vizo.VizoHeaderAction(app.yai.shells.vizo.VizoIcon.SYNC, stringResource(app.yai.shells.vizo.R.string.vizo_sync), onClick = onResync),
+                        app.yai.shells.vizo.VizoHeaderAction(app.yai.shells.vizo.VizoIcon.SEARCH, stringResource(app.yai.shells.vizo.R.string.vizo_search), query.isNotBlank()) {
+                            if (vizoSearch) vm.setQuery("")
+                            vizoSearch = !vizoSearch
+                        },
+                        app.yai.shells.vizo.VizoHeaderAction(app.yai.shells.vizo.VizoIcon.SORT, stringResource(R.string.live_sort_title)) { sortMenu = true },
+                        app.yai.shells.vizo.VizoHeaderAction(app.yai.shells.vizo.VizoIcon.TILES, stringResource(viewMode.label)) { shellModes.nextLiveView() },
+                        app.yai.shells.vizo.VizoHeaderAction(app.yai.shells.vizo.VizoIcon.REWIND, stringResource(R.string.content_archive_only), archiveOnly) { vm.toggleArchiveOnly() },
+                        app.yai.shells.vizo.VizoHeaderAction(app.yai.shells.vizo.VizoIcon.GUIDE, stringResource(R.string.content_live_guide_view), guideView) { if (guideView) vm.showList() else vm.showGuide() },
+                    ),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    search = if (!guideView && (vizoSearch || query.isNotBlank())) ({
+                        StageSearchField(
+                            value = query, onValueChange = vm::setQuery,
+                            placeholder = stringResource(R.string.content_search_in, categoryLabel),
+                            inline = true, modifier = Modifier.fillMaxWidth(),
+                        )
+                    }) else null,
+                )
+                SortMenu(sortMenu, sort, { sortMenu = false }, vm::setSort)
+            }
+        }
         if (!twoPane && showPreview && current != null) {
             LivePreview(
                 tuner = tuner,
@@ -257,7 +328,7 @@ fun LiveScreen(
                 onShowList = vm::showList,
                 modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = TOOLS_TOP, bottom = 12.dp),
             )
-        } else {
+        } else if (!gridView) {
             // `.tools`: the search field takes the room, then the order tool (Provider / A–Z), then Guide view.
             Row(
                 Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = TOOLS_TOP, bottom = 12.dp),
@@ -271,13 +342,29 @@ fun LiveScreen(
                     inline = true,
                     modifier = Modifier.weight(1f),
                 )
-                StageTool(
-                    onClick = vm::toggleSort,
-                    icon = MobileIcons.Sort,
-                    label = stringResource(
-                        if (sort == SettingsRepository.SortMode.ALPHA) R.string.settings_sort_alpha else R.string.content_epg_sort_provider,
-                    ),
-                )
+                Box {
+                    StageTool(
+                        onClick = if (vizoTheme) ({ sortMenu = true }) else vm::toggleSort,
+                        icon = MobileIcons.Sort,
+                        label = stringResource(
+                            when (sort) {
+                                SettingsRepository.SortMode.ALPHA -> R.string.settings_sort_alpha
+                                SettingsRepository.SortMode.ALPHA_DESC -> R.string.live_sort_desc
+                                SettingsRepository.SortMode.WATCHED -> R.string.live_sort_watched
+                                SettingsRepository.SortMode.NUMBER -> R.string.live_sort_number
+                                else -> R.string.content_epg_sort_provider
+                            },
+                        ),
+                    )
+                    SortMenu(sortMenu, sort, { sortMenu = false }, vm::setSort)
+                }
+                if (vizoTheme) {
+                    StageTool(
+                        onClick = shellModes::nextLiveView,
+                        icon = MobileIcons.Guide,
+                        label = stringResource(viewMode.label),
+                    )
+                }
                 StageTool(
                     onClick = vm::toggleArchiveOnly,
                     icon = MobileIcons.History,
@@ -311,19 +398,89 @@ fun LiveScreen(
                 LiveGuideGrid(
                     guide = guideVm,
                     category = selected,
-                    onTune = { channel -> tuner.tune(channel.id) },
+                    onTune = { channel -> tuner.tune(channel.id, favourites = selected == LiveKey.Favorites) },
                     onOpenPlayer = openFullscreen,
                 )
+            } else if (gridView && channels.itemCount == 0 && channels.loadState.refresh is androidx.paging.LoadState.Loading) {
+                Box(Modifier.fillMaxSize()) // nothing is said while the list is still being read
             } else if (channels.itemCount == 0) {
-                EmptyChannels(query)
+                EmptyChannels(query, archiveOnly)
+            } else if (favGrouped) {
+                VizoFavoriteSections(favorites) { sections, byId ->
+                    app.yai.shells.vizo.VizoGroupedChannels(
+                        sections = sections,
+                        view = viewMode.page ?: app.yai.shells.vizo.VizoChannelView.TILE,
+                        single = viewMode == LiveViewMode.LIST,
+                        palette = tv.own.owntv.mobile.ui.nav.mobileVizoPalette(),
+                        television = false,
+                        onClick = { id ->
+                            byId[id]?.let { channel ->
+                                when {
+                                    multiviewPending -> { tuner.selectWithoutPlaying(channel); onOpenPlayer() }
+                                    channel.id == playing?.id -> { tuner.rescope(shown = sections.flatMap { s -> s.channels.mapNotNull { byId[it.first] } }); openFullscreen() }
+                                    // Previous/next go through the favourites in the order they are shown.
+                                    else -> { tuner.tune(channel.id, shown = sections.flatMap { s -> s.channels.mapNotNull { byId[it.first] } }); openFullscreen() }
+                                }
+                            }
+                        },
+                        onLongClick = { id -> menuFor = byId[id] },
+                        logo = { id, w, h ->
+                            Box(Modifier.size(w, h).clip(RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                                ChannelLogoImage(url = byId[id]?.displayLogoUrl, modifier = Modifier.fillMaxSize(), plateOn = LocalStagePalette.current.page,
+                                    fallback = { StageIcon(MobileIcons.LiveTv, 19.dp, LocalStagePalette.current.dim) })
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                    )
+                }
+            } else if (gridView) {
+                app.yai.shells.vizo.VizoChannelGrid(
+                    count = channels.itemCount,
+                    key = channels.steadyKey { it.id },
+                    channel = { index ->
+                        channels.at(index)?.let { ch ->
+                            val now = nowPlaying[ch.id]?.takeIf { it.stopMs > nowMs }
+                            app.yai.shells.vizo.VizoChannel(
+                                ProviderTags.parse(ch.name).name, now?.title,
+                                now?.let { (nowMs - it.startMs).toFloat() / (it.stopMs - it.startMs).coerceAtLeast(1) }, ch.id in favorites,
+                            )
+                        }
+                    },
+                    view = viewMode.page ?: app.yai.shells.vizo.VizoChannelView.TILE,
+                    palette = tv.own.owntv.mobile.ui.nav.mobileVizoPalette(),
+                    television = false,
+                    state = gridState,
+                    focusOf = { index -> cellFocus.getOrPut(index) { androidx.compose.ui.focus.FocusRequester() } },
+                    onFocus = {},
+                    onClick = { index ->
+                        channels.peekAt(index)?.let { channel ->
+                            when {
+                                multiviewPending -> { tuner.selectWithoutPlaying(channel); onOpenPlayer() }
+                                channel.id == playing?.id -> { tuner.rescope(favourites = selected == LiveKey.Favorites); openFullscreen() }
+                                // Owner 24.12 (п.265): a tile in Vizo opens the channel at once, no preview first.
+                                else -> { tuner.tune(channel.id, favourites = selected == LiveKey.Favorites); openFullscreen() }
+                            }
+                        }
+                    },
+                    onLongClick = { index -> menuFor = channels.peekAt(index) },
+                    onLeft = {},
+                    logo = { index, w, h ->
+                        Box(Modifier.size(w, h).clip(RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                            ChannelLogoImage(url = channels.peekAt(index)?.displayLogoUrl, modifier = Modifier.fillMaxSize(), plateOn = LocalStagePalette.current.page,
+                                fallback = { StageIcon(MobileIcons.LiveTv, 19.dp, LocalStagePalette.current.dim) })
+                        }
+                    },
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                    selected = { index -> showPreview && channels.peekAt(index)?.id == playing?.id },
+                )
             } else {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 6.dp),
                 ) {
-                    items(count = channels.itemCount, key = channels.itemKey { it.id }) { index ->
-                        val channel = channels[index]
+                    items(count = channels.itemCount, key = channels.steadyKey { it.id }) { index ->
+                        val channel = channels.at(index)
                         if (channel != null) {
                             LiveChannelRow(
                                 channel = channel,
@@ -349,9 +506,9 @@ fun LiveScreen(
                                             onOpenPlayer()
                                         }
                                         // The second tap on the playing channel is full screen.
-                                        channel.id == playing?.id -> openFullscreen()
-                                        !previewOn -> { tuner.tune(channel.id); openFullscreen() }
-                                        else -> tuner.preview(channel.id)
+                                        channel.id == playing?.id -> { tuner.rescope(favourites = selected == LiveKey.Favorites); openFullscreen() }
+                                        !previewOn -> { tuner.tune(channel.id, favourites = selected == LiveKey.Favorites); openFullscreen() }
+                                        else -> tuner.preview(channel.id, favourites = selected == LiveKey.Favorites)
                                     }
                                 },
                                 onLongClick = { menuFor = channel },
@@ -364,34 +521,46 @@ fun LiveScreen(
     }
     }
 
-    if (twoPane) {
-        TwoPane(
-            list = listPane,
-            detail = {
-                val current = playing
-                if (current == null) {
-                    SelectAChannel()
-                } else {
-                    // The video at 16:9 across the pane (210 dp sideways, 345 on a tablet), the programme
-                    // under it; a short screen scrolls the pane rather than cutting the programme off.
-                    LivePreview(
-                        tuner = tuner,
-                        channel = current,
-                        nowNext = playingNowNext,
-                        nowMs = nowMs,
-                        onFullscreen = openFullscreen,
-                        wide = true,
-                        tablet = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 600,
-                        modifier = Modifier.verticalScroll(rememberScrollState()).padding(top = TOOLS_TOP),
-                    )
-                }
-            },
-            // Half and half (list 390 of 791 dp).
-            listShare = 0.5f,
-            modifier = modifier,
+    // Owner 24.12 (п.250, parity with the TV): the playing channel in fog behind the list.
+    val fogSource = remember { app.yai.shells.vizo.FogSource() }
+    Box(modifier) {
+        if (shellModes.fog) app.yai.shells.vizo.VizoFog(
+            fogSource, LocalStagePalette.current.page, showPreview, Modifier.matchParentSize(),
         )
-    } else {
-        Box(modifier) { listPane() }
+        androidx.compose.runtime.CompositionLocalProvider(
+            app.yai.shells.vizo.LocalFogSource provides fogSource.takeIf { shellModes.fog },
+            LocalStagePalette provides LocalStagePalette.current.let { if (shellModes.fog) it.overFog() else it },
+        ) {
+            if (twoPane) {
+                TwoPane(
+                    list = listPane,
+                    detail = {
+                        val current = playing
+                        if (current == null) {
+                            SelectAChannel()
+                        } else {
+                            // The video at 16:9 across the pane (210 dp sideways, 345 on a tablet), the programme
+                            // under it; a short screen scrolls the pane rather than cutting the programme off.
+                            LivePreview(
+                                tuner = tuner,
+                                channel = current,
+                                nowNext = playingNowNext,
+                                nowMs = nowMs,
+                                onFullscreen = openFullscreen,
+                                wide = true,
+                                tablet = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 600,
+                                modifier = Modifier.verticalScroll(rememberScrollState()).padding(top = TOOLS_TOP),
+                            )
+                        }
+                    },
+                    // Half and half (list 390 of 791 dp).
+                    listShare = 0.5f,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                listPane()
+            }
+        }
     }
 
     menuFor?.let { channel ->
@@ -502,10 +671,11 @@ private fun SelectAChannel() {
 
 /** Nothing in the open category, or nothing matching the search — the TV's two sentences. */
 @Composable
-private fun EmptyChannels(query: String) {
+private fun EmptyChannels(query: String, archiveOnly: Boolean = false) {
     Box(Modifier.fillMaxSize().padding(MobileDimens.GapLarge), contentAlignment = Alignment.Center) {
         Text(
-            text = if (query.isNotBlank()) stringResource(R.string.content_no_channels_found, query.trim()) else stringResource(R.string.content_no_channels_here),
+            text = if (query.isNotBlank()) stringResource(R.string.content_no_channels_found, query.trim())
+                else if (archiveOnly) stringResource(app.yai.shells.vizo.R.string.vizo_no_archive) else stringResource(R.string.content_no_channels_here),
             style = stageText(13.5f, 500),
             color = LocalStagePalette.current.muted,
             textAlign = TextAlign.Center,
@@ -597,3 +767,51 @@ private val PREVIEW_TOP = 20.dp
 
 /** How long the start-up channel's row is waited for before the list is left where it is. */
 internal const val STARTUP_ROW_WAIT_MS = 3_000L
+
+/** The channel at [index], or null when the list has just become shorter. */
+private fun androidx.paging.compose.LazyPagingItems<ChannelEntity>.peekAt(index: Int): ChannelEntity? =
+    if (index in 0 until itemCount) peek(index) else null
+
+/** The order of the channels (Vizo). */
+@Composable
+private fun SortMenu(open: Boolean, sort: SettingsRepository.SortMode, onDismiss: () -> Unit, onPick: (SettingsRepository.SortMode) -> Unit) {
+    androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = onDismiss) {
+        listOf(
+            SettingsRepository.SortMode.PLAYLIST to R.string.live_sort_none,
+            SettingsRepository.SortMode.WATCHED to R.string.live_sort_watched,
+            SettingsRepository.SortMode.ALPHA to R.string.live_sort_asc,
+            SettingsRepository.SortMode.ALPHA_DESC to R.string.live_sort_desc,
+            SettingsRepository.SortMode.NUMBER to R.string.live_sort_number,
+        ).forEach { (m, label) ->
+            androidx.compose.material3.DropdownMenuItem(
+                text = { androidx.compose.material3.Text(stringResource(label) + if (m == sort) "  ✓" else "") },
+                onClick = { onPick(m); onDismiss() },
+            )
+        }
+    }
+}
+
+/** The favourites sorted into their categories, by the same rules as the favourites page. */
+@Composable
+private fun VizoFavoriteSections(
+    favorites: Set<Long>,
+    content: @Composable (List<app.yai.shells.vizo.VizoChannelSection>, Map<Long, ChannelEntity>) -> Unit,
+) {
+    val hub: tv.own.owntv.extras.favoriteshub.FavoritesHubViewModel = koinViewModel()
+    val state by hub.state.collectAsStateWithLifecycle()
+    val none = stringResource(app.yai.shells.vizo.R.string.vizo_no_category)
+    LaunchedEffect(favorites) { hub.refresh(none) }
+    val byId = state.allFavorites.associate { it.channel.id to it.channel }
+    val sections = state.categoryRows.map { row ->
+        app.yai.shells.vizo.VizoChannelSection(
+            ProviderTags.parse(row.categoryName.ifBlank { none }).name,
+            row.channels.map { item ->
+                item.channel.id to app.yai.shells.vizo.VizoChannel(
+                    ProviderTags.parse(item.channel.name).name, item.programme?.title,
+                    item.programme?.let { item.progress }, item.channel.id in favorites,
+                )
+            }.distinctBy { it.first },
+        )
+    }
+    content(sections, byId)
+}

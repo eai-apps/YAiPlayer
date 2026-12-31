@@ -51,6 +51,29 @@ internal fun profileSections(
     var deleting by remember { mutableStateOf<ProfileEntity?>(null) }
     var pinFor by remember { mutableStateOf<ProfileEntity?>(null) }
     val list = profiles.orEmpty()
+    // Owner 9.12 (п.184): how much the app keeps on the device, and a way to clear the downloaded guide.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val epg: tv.own.owntv.core.repository.EpgRepository = org.koin.compose.koinInject()
+    var clearingGuide by remember { mutableStateOf(false) }
+    var usedBytes by remember { mutableStateOf<Long?>(null) }
+    var storageTick by remember { mutableStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(storageTick) { usedBytes = tv.own.owntv.core.util.AppStorage.usedBytes(ctx) }
+    if (clearingGuide) {
+        StageConfirmSheet(
+            title = stringResource(tv.own.owntv.core.R.string.storage_clear_title),
+            text = stringResource(tv.own.owntv.core.R.string.storage_clear_message),
+            confirm = stringResource(tv.own.owntv.core.R.string.storage_clear_guide),
+            confirmIcon = MobileIcons.Delete,
+            danger = true,
+            onConfirm = {
+                clearingGuide = false
+                epg.clearAllGuidesInBackground(ctx)
+                // the size is read again a little later, when the deletion has had time to finish
+                storageTick++
+            },
+            onDismiss = { clearingGuide = false },
+        )
+    }
 
     // Switching here is the same authentication boundary as the launch chooser, so the session is told.
     fun switchTo(profile: ProfileEntity) = vm.switchTo(profile) { gateSession.unlock(profile.id) }
@@ -150,5 +173,9 @@ internal fun profileSections(
         "profile_add", MobileIcons.Add, stringResource(R.string.settings_profile_add), stringResource(R.string.settings_profile_add_line),
         SettingValue.Opens(null), onClick = { adding = true }, pinnable = false,
     )
-    return listOf(SettingSection(null, rows + add))
+    val storage = SettingItem(
+        "profile_storage", MobileIcons.Delete, stringResource(tv.own.owntv.core.R.string.storage_used_title), stringResource(tv.own.owntv.core.R.string.storage_used_desc),
+        SettingValue.Opens(usedBytes?.let { tv.own.owntv.core.util.AppStorage.format(ctx, it) }), onClick = { clearingGuide = true }, pinnable = false,
+    )
+    return listOf(SettingSection(null, rows + add), SettingSection(null, listOf(storage)))
 }

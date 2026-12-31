@@ -1,6 +1,7 @@
 package tv.own.owntv.features.shell
 
 import androidx.activity.compose.BackHandler
+import tv.own.owntv.core.settings.SettingsRepository.LiveView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -31,7 +33,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.focus.FocusRequester
+import app.yai.shells.vizo.VizoAction
+import app.yai.shells.vizo.LocalShellModes
+import app.yai.shells.vizo.ShellMode
+import app.yai.shells.vizo.VizoSource
+import tv.own.owntv.core.live.serialize
+import app.yai.shells.mate.MateHome
+import tv.own.owntv.features.shell.components.SettingsStart
+import tv.own.owntv.features.shell.components.ShellSettingsPage
+import tv.own.owntv.core.model.SourceType
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
@@ -66,6 +78,7 @@ import tv.own.owntv.features.epg.EpgScreen
 import tv.own.owntv.features.home.HomeScreen
 import tv.own.owntv.features.home.HomeViewModel
 import tv.own.owntv.features.live.LiveScreen
+import tv.own.owntv.features.live.OverFog
 import tv.own.owntv.features.live.LiveViewModel
 import tv.own.owntv.features.movies.MoviesScreen
 import tv.own.owntv.features.movies.MovieViewModel
@@ -137,6 +150,8 @@ fun OwnTVShell(
     isOffline: Boolean = false,
     onExitApp: () -> Unit,
     onSwitchProfile: () -> Unit,
+    /** Back from the home of Vizo / Mate. */
+    onMainMenu: () -> Unit = onSwitchProfile,
     modifier: Modifier = Modifier,
     // Called once the profile's start-up choice has been applied; the splash waits for it.
     onStartupSettled: () -> Unit = {},
@@ -146,17 +161,28 @@ fun OwnTVShell(
 
     val scope = rememberCoroutineScope()
     val sidebarFocus = remember { FocusRequester() }
+    val contentAreaFocus = remember { FocusRequester() }
+    val modes = LocalShellModes.current
+    val classicMode = modes.selected == ShellMode.CLASSIC
     // When focus was last sent to the rail on purpose: ◀ / ▶ from the content, or the app itself
     // ([focusRail]). A rail visit that follows neither does not open the floating rail (#7.1).
     var railKeyAt by remember { mutableLongStateOf(0L) }
     val focusRail = {
         railKeyAt = android.os.SystemClock.uptimeMillis()
-        runCatching { sidebarFocus.requestFocus() }
+        runCatching { (if (classicMode) sidebarFocus else contentAreaFocus).requestFocus() }
         Unit
     }
     val contentFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val contentLtr = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Ltr
     val homeFirstRowFocus = remember { FocusRequester() }
+    val vizoEnabled = modes.selected == ShellMode.VIZO
+    val mateEnabled = modes.selected == ShellMode.MATE
+    // Owner 23.12 (п.241): Vizo and Mate offer every section the profile has. Favourites and downloads always open.
+    val shellSections = visibleSections + setOf(MainSection.FAVORITES, MainSection.DOWNLOADS)
+    var shellSettingsPage by remember { mutableStateOf<ShellSettingsPage?>(null) }
+    // Vizo: the category whose menu was asked for on the home (hold OK); Live TV opens it.
+    var vizoEditCategory by remember { mutableStateOf<tv.own.owntv.core.live.LiveKey?>(null) }
+    var vizoSourceType by rememberSaveable { mutableStateOf<SourceType?>(null) }
     var focusedLayer by remember { mutableStateOf(ShellLayer.SIDEBAR) }
     var showExit by remember { mutableStateOf(false) }
     var showAvatarPicker by remember { mutableStateOf(false) }
@@ -223,7 +249,6 @@ fun OwnTVShell(
     val railCounts by railVm.counts.collectAsStateWithLifecycle()
     val railDetails by railVm.details.collectAsStateWithLifecycle()
     // Where ▶ out of the Stage rail returns to: the content, exactly as it was left.
-    val contentAreaFocus = remember { FocusRequester() }
     var homeEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
     // The guide's entry hook: the TV Guide, or Live TV in Guide view (null while Live TV shows its list).
     var guideEntry by remember { mutableStateOf<(() -> Boolean)?>(null) }
@@ -272,6 +297,14 @@ fun OwnTVShell(
     // up/down (CH+/CH-). Guide tunes start through LiveViewModel too (they set zapSource = LIVE_TV), so
     // there is exactly ONE zap path: liveVm's. The Guide keeps its own EpgViewModel only for the grid.
     val liveVm = org.koin.androidx.compose.koinViewModel<LiveViewModel>()
+    val configuredLiveView by liveVm.liveView.collectAsStateWithLifecycle()
+    var mateLiveView by rememberSaveable { mutableStateOf(LiveView.LIST) }
+    val shellLiveView = if (mateEnabled) mateLiveView else configuredLiveView
+    // Mate's channels are its home: Live TV opened from the search or a reminder is the same page, not a second one.
+    val mateAtHome = mateEnabled && (selectedSection == MainSection.HOME || (selectedSection == MainSection.LIVE_TV && shellLiveView != LiveView.GUIDE))
+    val setShellLiveView: (LiveView) -> Unit = { view ->
+        if (mateEnabled) mateLiveView = view else liveVm.setLiveView(view)
+    }
     // "Previous" from the system media controls on a live channel goes back a channel.
     DisposableEffect(playbackSession, liveVm) {
         playbackSession.livePrevious = { liveVm.previousChannel() }
@@ -521,7 +554,7 @@ fun OwnTVShell(
                 val ch = liveVm.lastWatchedLiveChannel()?.takeIf { liveVm.isVisibleToActiveProfile(it) }
                 val toGuide = startupMode == tv.own.owntv.core.settings.StartupMode.LAST_CHANNEL_GUIDE
                 if (ch != null && playerMode == PlayerMode.NONE) {
-                    if (!toGuide && resumeSettings.liveView.first() == tv.own.owntv.core.settings.SettingsRepository.LiveView.LIST) {
+                    if (!toGuide && resumeSettings.liveView.first() == LiveView.LIST) {
                         liveVm.revealChannel(ch)
                     } else {
                         val key = liveVm.railKeyOf(ch)
@@ -648,16 +681,17 @@ fun OwnTVShell(
         subtitleController.clear() // leaving the player drops the OpenSubtitles item context
         if (selectedSection != MainSection.LIVE_TV) liveVm.clearLiveOnExo()
         // Closing back into a guide: it focuses the channel that was playing (zapped-to included).
+        val returningToMateChannels = mateAtHome && zapSource == MainSection.LIVE_TV
         epgVm.playerClosed = selectedSection == MainSection.EPG ||
-            (selectedSection == MainSection.LIVE_TV && liveVm.liveView.value == tv.own.owntv.core.settings.SettingsRepository.LiveView.GUIDE)
+            (selectedSection == MainSection.LIVE_TV && shellLiveView == LiveView.GUIDE)
         restoreFocus = true
         // Over Live TV's list the screen itself puts the cursor back on the channel; sending it to the rail
         // first only made that restore fight the rail (owner 15.11: menu felt frozen after beta-22).
         val listRestores = (selectedSection == MainSection.LIVE_TV &&
-            liveVm.liveView.value != tv.own.owntv.core.settings.SettingsRepository.LiveView.GUIDE) ||
+            shellLiveView != LiveView.GUIDE) ||
             // Favourites put the cursor back on the played card themselves (owner 26.11).
             (selectedSection == MainSection.FAVORITES && favHubVm.lastPlayed != null)
-        if (!listRestores) focusRail()
+        if (!listRestores && !returningToMateChannels) focusRail()
         tv.own.owntv.core.CorePerf.log { "perf_tv_exit_end at=${android.os.SystemClock.elapsedRealtime()}" }
         Unit
     }
@@ -798,6 +832,7 @@ fun OwnTVShell(
                 scope.launch { liveVm.tuneRemoteChannel(title) }
             }
         }
+        remoteTvManager.onTuneChannel = { id -> scope.launch { liveVm.ensurePlayingByIdAsync(id) } }
         remoteTvManager.stateSupplier = {
             tv.own.owntv.extras.remote.RemoteState(
                 title = previewChannel?.name ?: dockedEngine.currentMeta.value.title?.takeIf { it.isNotBlank() },
@@ -875,6 +910,8 @@ fun OwnTVShell(
     val dailyAuto by homeSettings.backgroundResyncEnabled.collectAsStateWithLifecycle(false)
     val dailyOfferOnly by homeSettings.dailyRefreshOffer.collectAsStateWithLifecycle(false)
     val dailyWithGuide by homeSettings.dailyRefreshGuide.collectAsStateWithLifecycle(true)
+    val dailyWithChannels by homeSettings.dailyRefreshChannels.collectAsStateWithLifecycle(true)
+    val dailyHour by homeSettings.dailyRefreshHour.collectAsStateWithLifecycle(tv.own.owntv.core.sync.WeeklySchedule.DEFAULT_HOUR)
     val pastDays by homeSettings.guidePastDays.collectAsStateWithLifecycle(tv.own.owntv.core.settings.GuideRetention.PAST_DEFAULT_DAYS)
     val keepLine = androidx.compose.ui.res.stringResource(when (pastDays) {
         7 -> R.string.home_keep_7
@@ -882,7 +919,14 @@ fun OwnTVShell(
         tv.own.owntv.core.settings.GuideRetention.PAST_AS_PROVIDER -> R.string.home_keep_provider
         else -> R.string.home_keep_3
     })
-    val dailyLine = androidx.compose.ui.res.stringResource(if (dailyWithGuide) R.string.home_auto_daily_guide else R.string.home_auto_daily)
+    val dailyLine = androidx.compose.ui.res.stringResource(
+        when {
+            !dailyWithChannels -> tv.own.owntv.core.R.string.home_auto_daily_only_guide
+            dailyWithGuide -> R.string.home_auto_daily_guide
+            else -> R.string.home_auto_daily
+        },
+        dailyHour,
+    )
     val homeLines = if (activeSource != null) {
         stampLines + listOfNotNull(dailyLine.takeIf { dailyAuto && !dailyOfferOnly }, keepLine)
     } else stampLines
@@ -931,7 +975,7 @@ fun OwnTVShell(
         onSelectSection(section)
         // A shortcut may be fired by a control inside the destination being replaced (most notably
         // Settings). Once that screen leaves composition its focused node disappears, so hand focus
-        // to the persistent sidebar after the new destination has rendered.
+        // to the active mode after the new destination has rendered.
         scope.launch {
             withFrameNanos { }
             focusRail()
@@ -1053,6 +1097,10 @@ fun OwnTVShell(
         searchReturn = null
         onSelectSection(MainSection.SEARCH)
     }
+    LaunchedEffect(modes.selected) {
+        withFrameNanos { }
+        if (playerMode == PlayerMode.NONE && (classicMode || selectedSection != MainSection.HOME)) focusRail()
+    }
     LaunchedEffect(selectedSection) {
         if (selectedSection != MainSection.SEARCH && selectedSection != searchReturn) searchReturn = null
     }
@@ -1077,9 +1125,18 @@ fun OwnTVShell(
             // the first press: the fallback below simply moved focus to the rail and nothing else
             // happened. Handled here as well so the answer is the same whichever handler fires; a
             // sub-screen of Settings still wins, because its handler is composed deeper than this.
-            selectedSection == MainSection.SETTINGS -> { restoreFocus = true; onSelectSection(MainSection.MORE) }
+            selectedSection == MainSection.SETTINGS -> {
+                restoreFocus = true
+                onSelectSection(if (classicMode) MainSection.MORE else MainSection.HOME)
+            }
             // Reached from a Search result: Back returns to Search once, its query, tab and row kept.
             searchReturn == selectedSection && focusedLayer != ShellLayer.SIDEBAR -> returnToSearch()
+            !classicMode && selectedSection != MainSection.HOME && !mateAtHome -> {
+                restoreFocus = true
+                onSelectSection(MainSection.HOME)
+            }
+            // Owner 25.12 (п.284): Vizo and Mate go back to the main menu (profiles, guest, radio, settings); the app is left from there.
+            !classicMode -> { modes.mateLevel = 0; onMainMenu() }
             focusedLayer == ShellLayer.SIDEBAR -> showExit = true
             else -> focusRail()
         }
@@ -1303,7 +1360,6 @@ fun OwnTVShell(
             ) {
                 // Live TV's view (List / Guide), and how a guide — the TV Guide or Live TV's Guide view —
                 // starts a channel or an archive programme: through LiveViewModel, the one live path.
-                val liveView by liveVm.liveView.collectAsStateWithLifecycle()
                 val guidePlayChannel: (ChannelEntity, List<ChannelEntity>) -> Unit = { ch, _ ->
                     restoreFocus = false
                     scope.launch { resumeSettings.setLastWatchOrigin("live") }
@@ -1328,7 +1384,7 @@ fun OwnTVShell(
                             // edge (or beside a docked rail).
                             Modifier
                                 .padding(
-                                    start = if (navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) {
+                                    start = if (classicMode && navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) {
                                         tv.own.owntv.features.shell.components.railDockedReserve(navSize)
                                     } else 0.dp,
                                 )
@@ -1337,7 +1393,7 @@ fun OwnTVShell(
                                 // overlapped the content's left edge, which left Back as the only way out.
                                 .onKeyEvent { e ->
                                     val back = if (contentLtr) Key.DirectionLeft else Key.DirectionRight
-                                    if (e.key != back || e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                                    if (!classicMode || e.key != back || e.type != KeyEventType.KeyDown) return@onKeyEvent false
                                     if (!contentFocusManager.moveFocus(if (contentLtr) androidx.compose.ui.focus.FocusDirection.Left else androidx.compose.ui.focus.FocusDirection.Right)) {
                                         focusRail()
                                     }
@@ -1363,6 +1419,7 @@ fun OwnTVShell(
                             },
                             // The same paths Home uses, so the engine ladder, resume and Continue all apply.
                             onPlayChannel = { id -> scope.launch { if (liveVm.ensurePlayingByIdAsync(id)) openFullscreen(MainSection.LIVE_TV) } },
+                            onPlayFavorite = { id, favourites -> scope.launch { if (liveVm.ensurePlayingByIdAsync(id, favourites, tv.own.owntv.core.live.LiveKey.Favorites)) openFullscreen(MainSection.LIVE_TV) } },
                             onPlayMovie = { id, pos -> scope.launch { if (movieVm.playByIdAsync(id, pos) && !movieVm.externalPlayerOn.value) openFullscreen(MainSection.MOVIES) } },
                             onPlayEpisode = { seriesId, epId, pos -> scope.launch { if (seriesVm.playFromHomeAsync(seriesId, epId, pos) && !seriesVm.externalPlayerOn.value) openFullscreen(MainSection.SERIES) } },
                             onOpenSeries = { id -> seriesVm.openSeriesById(id); restoreFocus = true; onSelectSection(MainSection.SERIES) },
@@ -1376,7 +1433,7 @@ fun OwnTVShell(
                                 .focusGroup(),
                         )
 
-                        selectedSection == MainSection.SETTINGS -> tv.own.owntv.features.settings.lock.SettingsPinGate(onDismiss = { settingsStart = null; openEpgAdd = false; openSourcesAdd = false; restoreFocus = true; onSelectSection(shellVm.sectionToLeaveLockedSettings()) }) { SettingsScreen(
+                        selectedSection == MainSection.SETTINGS -> tv.own.owntv.features.settings.lock.SettingsPinGate(onDismiss = { settingsStart = null; openEpgAdd = false; openSourcesAdd = false; vizoSourceType = null; shellSettingsPage = null; restoreFocus = true; onSelectSection(if (classicMode) shellVm.sectionToLeaveLockedSettings() else MainSection.HOME) }) { SettingsScreen(
                             themeMode = themeMode,
                             uiZoomPercent = uiZoomPercent,
                             onSetZoom = onSetZoom,
@@ -1385,11 +1442,15 @@ fun OwnTVShell(
                             onOpenPlaylist = {},
                             // Settings is reached through More now, so Back out of its root goes
                             // back there rather than to the rail — one level out, not two.
-                            onBack = { restoreFocus = true; onSelectSection(MainSection.MORE) },
+                            onBack = { restoreFocus = true; onSelectSection(if (classicMode) MainSection.MORE else MainSection.HOME) },
                             openEpgAdd = openEpgAdd,
                             onEpgAddConsumed = { openEpgAdd = false },
                             openSourcesAdd = openSourcesAdd,
-                            onSourcesAddConsumed = { openSourcesAdd = false },
+                            openSourcesType = vizoSourceType,
+                            shellPage = shellSettingsPage,
+                            returnFromDirectPage = !classicMode,
+                            onShellPageConsumed = { shellSettingsPage = null },
+                            onSourcesAddConsumed = { openSourcesAdd = false; vizoSourceType = null },
                             start = settingsStart,
                             onStartConsumed = { settingsStart = null },
                             onOpenSportsTeam = { t ->
@@ -1402,66 +1463,193 @@ fun OwnTVShell(
                                 .focusGroup(),
                         ) }
 
-                        selectedSection == MainSection.HOME -> HomeScreen(
-                            vm = homeVm,
-                            // Skip the fullscreen player when the global external-player toggle is on
-                            // (mounting it spins up mpv even though playback went to the external app).
-                            onPlayMovie = { id, pos -> scope.launch { if (movieVm.playByIdAsync(id, pos) && !movieVm.externalPlayerOn.value) openFullscreen(MainSection.MOVIES) } },
-                            onPlayEpisode = { seriesId, epId, pos -> scope.launch { if (seriesVm.playFromHomeAsync(seriesId, epId, pos) && !seriesVm.externalPlayerOn.value) openFullscreen(MainSection.SERIES) } },
-                            onPlayChannel = { id, zap -> scope.launch { if (liveVm.ensurePlayingByIdAsync(id, zap)) openFullscreen(MainSection.LIVE_TV) } },
-                            onPlayCatchup = { ch, prog -> scope.launch { liveVm.playCatchupProgramme(ch, prog); openFullscreen(MainSection.LIVE_TV) } },
-                            onActivateTrending = { selected, onUnavailable ->
-                                scope.launch {
-                                    when (val current = homeVm.revalidateTrendingItem(selected)) {
-                                        is TrendingHomeItem.Movie -> {
-                                            val played = movieVm.playByIdAsync(current.movie.id)
-                                            if (!played) onUnavailable()
-                                            else if (!movieVm.externalPlayerOn.value) openFullscreen(MainSection.MOVIES)
-                                        }
-                                        is TrendingHomeItem.Series -> {
-                                            seriesVm.openSeries(current.series)
-                                            restoreFocus = true
-                                            onSelectSection(MainSection.SERIES)
-                                        }
-                                        null -> onUnavailable()
+                        selectedSection == MainSection.HOME && vizoEnabled -> TvVizoHome(
+                            live = liveVm,
+                            portalLibrary = playlists.filter { it.id == activePlaylistId }.ifEmpty { playlists }.any { it.type == SourceType.STALKER },
+                            hasSources = playlists.isNotEmpty(),
+                            canContinue = continueTarget != null,
+                            available = shellSections.mapNotNullTo(HashSet()) { section ->
+                                when (section) {
+                                    MainSection.MOVIES -> VizoAction.MOVIES
+                                    MainSection.SERIES -> VizoAction.SERIES
+                                    MainSection.FAVORITES -> VizoAction.FAVORITES
+                                    MainSection.SPORTS -> VizoAction.SPORTS
+                                    MainSection.DOWNLOADS -> VizoAction.DOWNLOADS
+                                    else -> null
+                                }
+                            }.apply {
+                                if (modes.radioShown) add(VizoAction.RADIO)
+                                add(VizoAction.REMOTE)
+                                if (playlists.isNotEmpty()) add(VizoAction.SYNC)
+                            },
+                            firstFocus = homeFirstRowFocus,
+                            onAppearance = modes::openAppearance,
+                            onCategory = { category ->
+                                liveVm.select(category)
+                                setShellLiveView(LiveView.LIST)
+                                openShortcutSection(MainSection.LIVE_TV)
+                            },
+                            onCategoryMenu = { category ->
+                                vizoEditCategory = category
+                                setShellLiveView(LiveView.LIST)
+                                openShortcutSection(MainSection.LIVE_TV)
+                            },
+                            onAction = { action ->
+                                when (action) {
+                                    VizoAction.CONTINUE -> continueLastWatched()
+                                    VizoAction.ACCOUNT -> onSwitchProfile()
+                                    VizoAction.REMOTE -> {
+                                        shellSettingsPage = ShellSettingsPage.REMOTE
+                                        openShortcutSection(MainSection.SETTINGS)
                                     }
+                                    VizoAction.SEARCH -> openShortcutSection(MainSection.SEARCH)
+                                    VizoAction.GUIDE -> openShortcutSection(MainSection.EPG)
+                                    VizoAction.PLAYLISTS, VizoAction.GUIDE_SOURCES -> {
+                                        shellSettingsPage = if (action == VizoAction.PLAYLISTS) {
+                                            ShellSettingsPage.SOURCES
+                                        } else ShellSettingsPage.GUIDE
+                                        openShortcutSection(MainSection.SETTINGS)
+                                    }
+                                    VizoAction.SETTINGS -> openShortcutSection(MainSection.SETTINGS)
+                                    VizoAction.MOVIES -> openShortcutSection(MainSection.MOVIES)
+                                    VizoAction.SERIES -> openShortcutSection(MainSection.SERIES)
+                                    VizoAction.FAVORITES -> openShortcutSection(MainSection.FAVORITES)
+                                    VizoAction.SPORTS -> openShortcutSection(MainSection.SPORTS)
+                                    VizoAction.DOWNLOADS -> openShortcutSection(MainSection.DOWNLOADS)
+                                    VizoAction.RADIO -> showRadio = true
+                                    VizoAction.SYNC -> showResync = true
                                 }
                             },
-                            onOpenMovie = { movie ->
-                                restoreFocus = false
-                                movieVm.revealMovie(movie)
-                                onSelectSection(MainSection.MOVIES)
+                            onAddSource = { type ->
+                                vizoSourceType = type
+                                openSourcesAdd = true
+                                openShortcutSection(MainSection.SETTINGS)
                             },
-                            onOpenSeries = { series ->
-                                seriesVm.openSeries(series)
-                                restoreFocus = true
-                                onSelectSection(MainSection.SERIES)
-                            },
-                            onOpenTrendingSearch = { query ->
-                                searchVm.setQuery(query)
-                                trendingSearchActive = true
-                                restoreTrendingSearchFocus = false
-                                onSelectSection(MainSection.SEARCH)
-                            },
-                            onChildFocused = { focusedLayer = ShellLayer.CONTENT },
-                            restoreFocus = restoreFocus,
-                            restoreTrendingSearchFocus = restoreTrendingSearchFocus,
-                            onRestored = {
-                                restoreFocus = false
-                                restoreTrendingSearchFocus = false
-                            },
-                            previewEnabled = playerMode == PlayerMode.NONE,
-                            firstRowFocusRequester = homeFirstRowFocus,
-                            // Beside the resting capsule; a docked rail already reserves its own width.
-                            onEntryHook = { homeEntry = it },
-                            onOpenMatch = { m ->
-                                sportsMatchRequests.pendingMatch.value = m to null
-                                onSelectSection(MainSection.SPORTS)
-                            },
-                            onAddSource = { openSourcesAdd = true; onSelectSection(MainSection.SETTINGS) },
-                            contentStart = if (navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) 64.mpx else 150.mpx,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxSize().onFocusChanged {
+                                if (it.hasFocus) focusedLayer = ShellLayer.CONTENT
+                            }.focusGroup(),
                         )
+
+                        mateAtHome -> {
+                            val mate = rememberTvMateShell(
+                                playlist = playlistLabel,
+                                profile = profileName.ifBlank { stringResource(R.string.common_own_tv_user) },
+                                source = activeSource,
+                                profileId = activeProfileId ?: -1L,
+                                sections = shellSections,
+                                canContinue = continueTarget != null,
+                                actions = TvMateActions(
+                                    open = openShortcutSection,
+                                    playlists = { showPlaylistPicker = true },
+                                    resume = { continueLastWatched() },
+                                    radio = { showRadio = true },
+                                    resync = { showResync = true },
+                                    profiles = onSwitchProfile,
+                                    settingsPage = { shellSettingsPage = it; openShortcutSection(MainSection.SETTINGS) },
+                                    settingsGroup = { settingsStart = SettingsStart(it.ordinal, search = false); openShortcutSection(MainSection.SETTINGS) },
+                                    addSource = { openSourcesAdd = true; openShortcutSection(MainSection.SETTINGS) },
+                                ),
+                            )
+                            MateHome(
+                                active = !browseHidden,
+                                palette = tvVizoPalette(),
+                                hasSources = playlists.isNotEmpty(),
+                                shell = mate,
+                                homeFocus = homeFirstRowFocus,
+                                onAddSource = { kind ->
+                                    vizoSourceType = when (kind) {
+                                        VizoSource.M3U -> SourceType.M3U
+                                        VizoSource.XTREAM -> SourceType.XTREAM
+                                        VizoSource.STALKER -> SourceType.STALKER
+                                    }
+                                    openSourcesAdd = true
+                                    openShortcutSection(MainSection.SETTINGS)
+                                },
+                                modifier = Modifier.fillMaxSize().onFocusChanged {
+                                    if (it.hasFocus) focusedLayer = ShellLayer.CONTENT
+                                }.focusGroup(),
+                            ) {
+                                OverFog { LiveScreen(
+                                    mate = mate,
+                                    onFullscreen = { openFullscreen(MainSection.LIVE_TV) },
+                                    onChildFocused = { focusedLayer = ShellLayer.CONTENT },
+                                    previewEnabled = playerMode == PlayerMode.NONE,
+                                    restoreFocus = restoreFocus && playerMode == PlayerMode.NONE && modes.mateLevel == 0,
+                                    onRestored = { restoreFocus = false },
+                                    onOpenGuide = { openShortcutSection(MainSection.EPG) },
+                                    modifier = Modifier.fillMaxSize(),
+                                ) }
+                            }
+                        }
+
+                        // Owner 13.12 23:31 (п.204): no «Настройки» button above Home — the theme lives in Settings.
+                        selectedSection == MainSection.HOME -> Column(Modifier.fillMaxSize()) {
+                            HomeScreen(
+                                vm = homeVm,
+                                // Skip the fullscreen player when the global external-player toggle is on
+                                // (mounting it spins up mpv even though playback went to the external app).
+                                onPlayMovie = { id, pos -> scope.launch { if (movieVm.playByIdAsync(id, pos) && !movieVm.externalPlayerOn.value) openFullscreen(MainSection.MOVIES) } },
+                                onPlayEpisode = { seriesId, epId, pos -> scope.launch { if (seriesVm.playFromHomeAsync(seriesId, epId, pos) && !seriesVm.externalPlayerOn.value) openFullscreen(MainSection.SERIES) } },
+                                onPlayChannel = { id, zap -> scope.launch { if (liveVm.ensurePlayingByIdAsync(id, zap)) openFullscreen(MainSection.LIVE_TV) } },
+                                onOpenLiveCategory = { catId ->
+                                    restoreFocus = false
+                                    tv.own.owntv.core.live.LiveCategoryRequest.request(catId)
+                                    onSelectSection(MainSection.LIVE_TV)
+                                },
+                                onPlayCatchup = { ch, prog -> scope.launch { liveVm.playCatchupProgramme(ch, prog); openFullscreen(MainSection.LIVE_TV) } },
+                                onActivateTrending = { selected, onUnavailable ->
+                                    scope.launch {
+                                        when (val current = homeVm.revalidateTrendingItem(selected)) {
+                                            is TrendingHomeItem.Movie -> {
+                                                val played = movieVm.playByIdAsync(current.movie.id)
+                                                if (!played) onUnavailable()
+                                                else if (!movieVm.externalPlayerOn.value) openFullscreen(MainSection.MOVIES)
+                                            }
+                                            is TrendingHomeItem.Series -> {
+                                                seriesVm.openSeries(current.series)
+                                                restoreFocus = true
+                                                onSelectSection(MainSection.SERIES)
+                                            }
+                                            null -> onUnavailable()
+                                        }
+                                    }
+                                },
+                                onOpenMovie = { movie ->
+                                    restoreFocus = false
+                                    movieVm.revealMovie(movie)
+                                    onSelectSection(MainSection.MOVIES)
+                                },
+                                onOpenSeries = { series ->
+                                    seriesVm.openSeries(series)
+                                    restoreFocus = true
+                                    onSelectSection(MainSection.SERIES)
+                                },
+                                onOpenTrendingSearch = { query ->
+                                    searchVm.setQuery(query)
+                                    trendingSearchActive = true
+                                    restoreTrendingSearchFocus = false
+                                    onSelectSection(MainSection.SEARCH)
+                                },
+                                onChildFocused = { focusedLayer = ShellLayer.CONTENT },
+                                restoreFocus = restoreFocus,
+                                restoreTrendingSearchFocus = restoreTrendingSearchFocus,
+                                onRestored = {
+                                    restoreFocus = false
+                                    restoreTrendingSearchFocus = false
+                                },
+                                previewEnabled = playerMode == PlayerMode.NONE,
+                                firstRowFocusRequester = homeFirstRowFocus,
+                                // Beside the resting capsule; a docked rail already reserves its own width.
+                                onEntryHook = { homeEntry = it },
+                                onOpenMatch = { m ->
+                                    sportsMatchRequests.pendingMatch.value = m to null
+                                    onSelectSection(MainSection.SPORTS)
+                                },
+                                onAddSource = { openSourcesAdd = true; onSelectSection(MainSection.SETTINGS) },
+                                contentStart = if (!classicMode) 24.mpx else if (navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) 64.mpx else 150.mpx,
+                                modifier = Modifier.weight(1f).fillMaxWidth(),
+                            )
+                        }
 
                         selectedSection == MainSection.SEARCH -> SearchScreen(
                             vm = searchVm,
@@ -1477,8 +1665,8 @@ fun OwnTVShell(
                             },
                             onGoToChannel = { ch ->
                                 restoreFocus = false
-                                if (liveView == tv.own.owntv.core.settings.SettingsRepository.LiveView.GUIDE) {
-                                    liveVm.setLiveView(tv.own.owntv.core.settings.SettingsRepository.LiveView.LIST)
+                                if (shellLiveView == LiveView.GUIDE) {
+                                    setShellLiveView(LiveView.LIST)
                                 }
                                 liveVm.revealChannel(ch)
                                 searchReturn = MainSection.LIVE_TV
@@ -1501,14 +1689,14 @@ fun OwnTVShell(
                             modifier = Modifier.fillMaxSize(),
                         )
 
-                        selectedSection == MainSection.LIVE_TV && liveView == tv.own.owntv.core.settings.SettingsRepository.LiveView.GUIDE -> EpgScreen(
+                        selectedSection == MainSection.LIVE_TV && shellLiveView == LiveView.GUIDE -> EpgScreen(
                             onPlayChannel = guidePlayChannel,
                             onPlayCatchup = guidePlayCatchup,
                             onAddEpg = { openEpgAdd = true; onSelectSection(MainSection.SETTINGS) },
                             previewEnabled = playerMode == PlayerMode.NONE,
                             liveMode = true,
                             onEntryHook = { guideEntry = it },
-                            onListView = { liveVm.setLiveView(tv.own.owntv.core.settings.SettingsRepository.LiveView.LIST) },
+                            onListView = { setShellLiveView(LiveView.LIST) },
                             restoreFocus = restoreFocus,
                             onRestored = { restoreFocus = false },
                             modifier = Modifier
@@ -1517,15 +1705,23 @@ fun OwnTVShell(
                                 .focusGroup(),
                         )
 
-                        selectedSection == MainSection.LIVE_TV -> LiveScreen(
+                        selectedSection == MainSection.LIVE_TV -> OverFog { LiveScreen(
                             onFullscreen = { openFullscreen() },
-                            onOpenGuide = { liveVm.setLiveView(tv.own.owntv.core.settings.SettingsRepository.LiveView.GUIDE) },
+                            onOpenGuide = { setShellLiveView(LiveView.GUIDE) },
+                            onCategoriesHome = if (vizoEnabled) ({
+                                modes.lastCategory = liveVm.selectedKey.value.serialize()
+                                restoreFocus = true
+                                onSelectSection(MainSection.HOME)
+                            }) else null,
+                            onResync = if (vizoEnabled && playlists.isNotEmpty()) ({ showResync = true }) else null,
+                            editCategory = vizoEditCategory,
+                            onEditConsumed = { vizoEditCategory = null },
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT },
                             previewEnabled = playerMode == PlayerMode.NONE,
                             restoreFocus = restoreFocus,
                             onRestored = { restoreFocus = false },
                             modifier = Modifier.fillMaxSize(),
-                        )
+                        ) }
 
                         selectedSection == MainSection.MOVIES -> MoviesScreen(
                             onFullscreen = { openFullscreen() },
@@ -1546,20 +1742,21 @@ fun OwnTVShell(
                         )
 
                         selectedSection == MainSection.DOWNLOADS -> DownloadsScreen(
+                            openRecordingsFirst = mateEnabled,
                             onFullscreen = { openFullscreen() },
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT },
                             onOpenGuide = { onSelectSection(MainSection.EPG) },
                             restoreFocus = restoreFocus,
                             onRestored = { restoreFocus = false },
                             onEntryHook = { downloadsEntry = it },
-                            contentStart = if (navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) 64.mpx else 150.mpx,
+                            contentStart = if (!classicMode) 24.mpx else if (navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) 64.mpx else 150.mpx,
                             modifier = Modifier.fillMaxSize(),
                         )
 
                         selectedSection == MainSection.FAVORITES -> tv.own.owntv.extras.favoriteshub.FavoritesHubTvScreen(
-                            onPlayChannel = { ch ->
+                            onPlayChannel = { ch, favourites ->
                                 scope.launch {
-                                    if (liveVm.ensurePlayingByIdAsync(ch.id)) {
+                                    if (liveVm.ensurePlayingByIdAsync(ch.id, favourites, tv.own.owntv.core.live.LiveKey.Favorites)) {
                                         // Owner 26.11: going to Live TV afterwards opened the list at its first
                                         // channel. Put Live TV on this channel's category with the cursor on it.
                                         if (liveVm.isVisibleToActiveProfile(ch)) {
@@ -1576,7 +1773,7 @@ fun OwnTVShell(
                             onEntryHook = { favoritesEntry = it },
                             restoreFocus = restoreFocus,
                             onRestored = { restoreFocus = false },
-                            contentStart = if (navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) 64.mpx else 150.mpx,
+                            contentStart = if (!classicMode) 24.mpx else if (navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) 64.mpx else 150.mpx,
                             modifier = Modifier.fillMaxSize(),
                         )
 
@@ -1586,7 +1783,7 @@ fun OwnTVShell(
                             onChildFocused = { focusedLayer = ShellLayer.CONTENT },
                             onEntryHook = { sportsEntry = it },
                             active = playerMode == PlayerMode.NONE,
-                            contentStart = if (navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) 64.mpx else 150.mpx,
+                            contentStart = if (!classicMode) 24.mpx else if (navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) 64.mpx else 150.mpx,
                             modifier = Modifier.fillMaxSize(),
                         )
 
@@ -1609,9 +1806,10 @@ fun OwnTVShell(
                 }
             }
           }
-            tv.own.owntv.features.shell.components.StageStatusCluster(
+            if (classicMode) tv.own.owntv.features.shell.components.StageStatusCluster(
                 stampLines = homeLines,
-                continuePill = continueTarget?.let { target ->
+                // Owner 18.12: on Home the same channel is already the first tile of «Продолжить просмотр» — no duplicate up here.
+                continuePill = continueTarget?.takeIf { selectedSection != MainSection.HOME }?.let { target ->
                     val live = target.kind == tv.own.owntv.features.home.ContinueKind.LIVE
                     tv.own.owntv.features.shell.components.ContinuePill(
                         icon = if (live) OwnTVIcon.LIVE_TV else OwnTVIcon.PLAY,
@@ -1642,7 +1840,7 @@ fun OwnTVShell(
                 subscriptionBadge = subscriptionBadge.takeIf { selectedSection == MainSection.HOME },
                 modifier = Modifier.align(Alignment.TopEnd).onFocusChanged { clusterFocused = it.hasFocus }.focusGroup(),
             )
-            tv.own.owntv.features.shell.components.StageRail(
+            if (classicMode) tv.own.owntv.features.shell.components.StageRail(
                 state = railState,
                 size = railSize,
                 length = navLength,
@@ -1660,7 +1858,7 @@ fun OwnTVShell(
                 selectedItemFocusRequester = sidebarFocus,
                 contentFocusRequester = contentAreaFocus,
                 enterContent = when (selectedSection) {
-                    MainSection.HOME -> homeEntry
+                    MainSection.HOME -> if (vizoEnabled) ({ homeFirstRowFocus.requestFocus() }) else homeEntry
                     MainSection.EPG, MainSection.LIVE_TV -> guideEntry
                     MainSection.MOVIES, MainSection.SERIES -> vodEntry
                     MainSection.DOWNLOADS -> downloadsEntry
@@ -1674,8 +1872,8 @@ fun OwnTVShell(
                 onNowPlaying = enterNowPlaying,
                 onResync = { showResync = true },
                 onManageCategories = { showCategories = true },
-                onRadio = if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) ({ showRadio = true }) else null,
-                radioLabel = if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) tv.own.owntv.features.radio.RadioFeature.label() else null,
+                onRadio = if (modes.radioShown) ({ showRadio = true }) else null,
+                radioLabel = if (modes.radioShown) tv.own.owntv.features.radio.RadioFeature.label() else null,
             )
           }
         }
@@ -1694,8 +1892,16 @@ fun OwnTVShell(
       // owner 12.11): visible while any catalog sync runs —
       // backgrounded first import, remainder worker, auto refresh — but never over fullscreen video.
       if (playerMode != PlayerMode.FULLSCREEN) {
-          tv.own.owntv.features.shell.components.SyncStatusPill(modifier = Modifier.align(Alignment.TopCenter))
-          tv.own.owntv.features.shell.components.SyncHeavyNotice(modifier = Modifier.align(Alignment.TopCenter))
+          // Owner's photo 25.12 (п.311): in Vizo and Mate the line was cut by the television's edge and lay under the
+          // notice. One column now, inside the part every television shows.
+          // Owner's photo 26.12 (п.349): in Classic it lay over the playlist's name and the days left; it goes under them.
+          androidx.compose.foundation.layout.Column(
+              Modifier.align(Alignment.TopCenter).padding(top = if (classicMode) 44.dp else 14.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+          ) {
+              tv.own.owntv.features.shell.components.SyncStatusPill()
+              tv.own.owntv.features.shell.components.SyncHeavyNotice()
+          }
       }
 
       // Player surface — hoisted so it persists across fullscreen <-> mini (same call site = the
@@ -1789,9 +1995,37 @@ fun OwnTVShell(
       val mpvParked = playerMode == PlayerMode.NONE && !liveOnExo && multiview == null && mpvSurfaceUsed
       if (multiview == null && (playerMode == PlayerMode.FULLSCREEN || playerMode == PlayerMode.MINI || exoParked || mpvParked)) {
         val isFull = playerMode == PlayerMode.FULLSCREEN
+        val guideChannel = previewChannel?.takeIf {
+            !classicMode && isFull && !inPip && zapSource == MainSection.LIVE_TV
+        }
+        var channelGuideVisible by remember(guideChannel != null, modes.selected) { mutableStateOf(vizoEnabled) }
+        val splitChannelGuide = guideChannel != null && channelGuideVisible
+        val vizoSplit = vizoEnabled && splitChannelGuide
+        var focusChannelGuide by remember { mutableStateOf(false) }
+        val channelGuideFocus = remember { FocusRequester() }
+        // Vizo's split screen (п.268–271): the picture, the panel under it and the programme are three places for the cursor.
+        val vizoPictureFocus = remember { FocusRequester() }
+        val vizoFullFocus = remember { FocusRequester() }
+        var hudControls by remember { mutableStateOf<tv.own.owntv.core.settings.RemoteShortcutAction?>(null) }
+        LaunchedEffect(vizoSplit) {
+            if (vizoSplit && !focusChannelGuide) repeat(20) {
+                androidx.compose.runtime.withFrameNanos { }
+                if (runCatching { vizoFullFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+            }
+        }
+        var channelGuideHasFocus by remember { mutableStateOf(false) }
+        LaunchedEffect(splitChannelGuide, focusChannelGuide) {
+            if (!splitChannelGuide) channelGuideHasFocus = false
+            if (splitChannelGuide && focusChannelGuide) {
+                androidx.compose.runtime.withFrameNanos { }
+                channelGuideFocus.requestFocus()
+                focusChannelGuide = false
+            }
+        }
         Box(
             modifier = if (exoParked || mpvParked) Modifier.offset(x = (-8000).dp).size(2.dp) else (if (isFull || inPip) {
-                Modifier.fillMaxSize().background(Color.Black)
+                val playerSize = if (splitChannelGuide) Modifier.fillMaxWidth(0.58f).fillMaxHeight(if (vizoSplit) VIZO_PICTURE_SHARE else 1f) else Modifier.fillMaxSize()
+                playerSize.background(Color.Black)
             } else {
                 // Dynamic docked size/position: a screen-width fraction at the chosen corner/edge, so it
                 // scales with the panel + UI zoom (never a fixed-size box).
@@ -1936,13 +2170,24 @@ fun OwnTVShell(
                     }
                 }
                 PlayerHud(
+                    mateLayout = mateEnabled,
                     player = if (liveOnExo) liveVm.previewEngine else mpvEngine, // HUD drives the active engine
                     onBack = exitPlayer,
                     onPip = dockPlayer, // PiP/dock works for live on either engine now
                     onAudioMode = toAudioMode,
                     // The channel-list overlay draws ABOVE the HUD; while it's open the HUD goes inert so
                     // its hide/error focus grabs can't yank D-pad focus off the overlay.
-                    inert = showChannelList || showHistoryList || showCategoryBrowser || showSubtitleSearch || showLocalSubPicker || showOtherChannels,
+                    inert = showChannelList || showHistoryList || showCategoryBrowser || showSubtitleSearch ||
+                        showLocalSubPicker || showOtherChannels || channelGuideHasFocus || splitChannelGuide,
+                    openControls = hudControls,
+                    onControlsOpened = { hudControls = null },
+                    onSplitFullScreen = if (vizoEnabled && splitChannelGuide) ({ channelGuideVisible = false }) else null,
+                    onOpenChannelGuide = if (guideChannel != null) {
+                        {
+                            channelGuideVisible = true
+                            focusChannelGuide = true
+                        }
+                    } else null,
                     onChannelUp = zap?.let { z -> { z(-1) } },
                     onChannelDown = zap?.let { z -> { z(1) } },
                     onOpenChannelList = if (isTunedLive && liveCanZap) { { showChannelList = true } } else null,
@@ -2236,6 +2481,69 @@ fun OwnTVShell(
             }
           }
         }
+        if (splitChannelGuide && guideChannel != null) {
+            // Vizo: ◀ from the programme lands on the picture; Back leaves the channel (the shell's own handler).
+            val leaveGuide: () -> Unit = {
+                if (mateEnabled) channelGuideVisible = false else runCatching { vizoPictureFocus.requestFocus() }
+            }
+            BackHandler(enabled = mateEnabled) { leaveGuide() }
+            // The player's own panel is asleep beside the split screen, so its channel and play keys are answered here.
+            val splitKeys = Modifier.onPreviewKeyEvent { e ->
+                val action: (() -> Unit)? = when (e.key) {
+                    Key.ChannelUp -> ({ liveVm.zap(tv.own.owntv.player.zapDirection(up = true, playerRemoteOptions)) })
+                    Key.ChannelDown -> ({ liveVm.zap(tv.own.owntv.player.zapDirection(up = false, playerRemoteOptions)) })
+                    Key.MediaNext -> ({ liveVm.zap(1) })
+                    Key.MediaPrevious -> ({ liveVm.zap(-1) })
+                    Key.MediaPlayPause -> (if (liveOnExo) liveVm.previewEngine else mpvEngine)::togglePlayPause
+                    else -> null
+                }
+                if (action == null) return@onPreviewKeyEvent false
+                if (e.type == KeyEventType.KeyDown) action()
+                true
+            }
+            if (vizoSplit) {
+                val fullScreen = { channelGuideVisible = false }
+                val rewinds = canRewindLive && !catchupActive
+                TvVizoPlayer(
+                    channel = guideChannel,
+                    live = liveVm,
+                    engine = if (liveOnExo) liveVm.previewEngine else mpvEngine,
+                    favorite = favActive,
+                    behindSec = { timeshiftOffsetState.value },
+                    actions = app.yai.shells.vizo.VizoPlayerActions(
+                        onPlayPause = { (if (liveOnExo) liveVm.previewEngine else mpvEngine).togglePlayPause() },
+                        onFullScreen = fullScreen,
+                        onFavorite = favToggle,
+                        // An archive programme is stepped through like a film.
+                        onBack = if (catchupActive) ({ mpvEngine.seekBy(-mpvEngine.seekStepMs.value) }) else if (rewinds) liveVm::rewindLive else null,
+                        onForward = if (catchupActive) ({ mpvEngine.seekBy(mpvEngine.seekStepMs.value) }) else if (rewinds && timeshifted) liveVm::forwardLive else null,
+                        onLive = if (timeshifted || catchupActive) liveVm::goToLive else null,
+                        onSubtitles = { hudControls = tv.own.owntv.core.settings.RemoteShortcutAction.OPEN_SUBTITLE_CONTROLS; fullScreen() },
+                        onSound = { hudControls = tv.own.owntv.core.settings.RemoteShortcutAction.OPEN_AUDIO_CONTROLS; fullScreen() },
+                    ),
+                    pictureFocus = vizoPictureFocus,
+                    fullScreenFocus = vizoFullFocus,
+                    onRight = { runCatching { channelGuideFocus.requestFocus() } },
+                    modifier = splitKeys.align(Alignment.CenterStart).fillMaxWidth(0.58f).fillMaxHeight().focusGroup(),
+                )
+            }
+            TvVizoSchedule(
+                channel = guideChannel,
+                live = liveVm,
+                onFullScreen = { channelGuideVisible = false },
+                modifier = splitKeys.align(Alignment.CenterEnd).fillMaxWidth(0.42f).fillMaxHeight()
+                    .onFocusChanged { channelGuideHasFocus = it.hasFocus }.focusGroup(),
+                firstFocus = channelGuideFocus,
+                // Vizo (п.338): the archive plays in the picture beside the list; OK on it once more is full screen.
+                onReplayStarted = if (vizoSplit) null else ({ channelGuideVisible = false }),
+                onLeave = leaveGuide,
+                hint = if (vizoEnabled) stringResource(
+                    if (guideChannel.catchup) app.yai.shells.vizo.R.string.vizo_split_hint_archive else app.yai.shells.vizo.R.string.vizo_split_hint,
+                ) else null,
+            )
+        }
+        // Owner 24.12 (п.247): no «Телепрограмма» button over a full-screen picture in Mate either — it only covered the
+        // picture. The programme opens with the HUD's own guide key, as in Vizo.
       }
 
     // Owner 26.11: a profile not opened for 2+ days — offer to refresh its playlists/portals and guides
@@ -2354,7 +2662,11 @@ fun OwnTVShell(
     }
     if (showRadio) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-            tv.own.owntv.features.radio.RadioFeature.Screen(onBack = { showRadio = false })
+            tv.own.owntv.features.radio.RadioFeature.Screen(onBack = {
+                showRadio = false
+                // Opened from a Vizo / Mate menu there is no rail to fall back to: hand the cursor to the menu again.
+                if (!classicMode) scope.launch { withFrameNanos { }; focusRail() }
+            })
         }
     }
     if (showCategories) {
@@ -2385,10 +2697,9 @@ fun OwnTVShell(
     // because this layer is on screen everywhere, the player included. Not on the Guide itself:
     // there the line beside the button, or the review window, already says it.
     val epgMatchToast = tv.own.owntv.ui.components.rememberInAppToast()
-    val shellLiveView by liveVm.liveView.collectAsStateWithLifecycle()
     val guideOnScreen = playerMode != PlayerMode.FULLSCREEN && multiview == null &&
         (selectedSection == MainSection.EPG ||
-            (selectedSection == MainSection.LIVE_TV && shellLiveView == tv.own.owntv.core.settings.SettingsRepository.LiveView.GUIDE))
+            (selectedSection == MainSection.LIVE_TV && shellLiveView == LiveView.GUIDE))
     val currentGuideOnScreen by rememberUpdatedState(guideOnScreen)
     var finishedMatch by remember { mutableStateOf<tv.own.owntv.features.epg.EpgMatchSummary?>(null) }
     LaunchedEffect(epgVm) {
@@ -2430,7 +2741,7 @@ fun OwnTVShell(
         val updateCheckOnStart by settingsRepo.updateCheckOnStart.collectAsStateWithLifecycle(initialValue = false)
         LaunchedEffect(updateCheckOnStart) {
             // Once per launch: a rebuilt shell must not bring the "latest version" card back.
-            if (updateCheckOnStart && !showStartupToast && !shellVm.startupUpdateCheckDone) {
+            if (tv.own.owntv.BuildConfig.SELF_UPDATE && updateCheckOnStart && !showStartupToast && !shellVm.startupUpdateCheckDone) {
                 kotlinx.coroutines.delay(5_000)
                 shellVm.startupUpdateCheckDone = true
                 showStartupToast = true
@@ -2438,7 +2749,6 @@ fun OwnTVShell(
             }
         }
         tv.own.owntv.features.update.SubscriptionExpiryHost(enabled = selectedSection != MainSection.SETTINGS && playerMode == PlayerMode.NONE)
-        if (tv.own.owntv.BuildConfig.SELF_UPDATE) tv.own.owntv.features.update.VersionGateHost()
         tv.own.owntv.features.update.GuideOfferHost(onShowNewChannels = { id ->
             // «Посмотреть» on «Новые каналы» (owner 16.11): Live TV on that category.
             liveVm.select(tv.own.owntv.core.live.LiveKey.Custom(id))

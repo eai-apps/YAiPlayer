@@ -176,6 +176,13 @@ class OwnTVMobileApp : Application(), androidx.work.Configuration.Provider {
         }
         // Sports: core decides from Auto rebuild whether the stored board is due ("on every app start", or
         // older than the chosen hours) — well after launch, so it never competes with the first screen.
+        // Owner 25.12 (п.332): a playlist and a portal are never mixed in one list by themselves.
+        runCatching {
+            val koin = GlobalContext.get()
+            tv.own.owntv.core.repository.ProfilePlaylists.keepApart(
+                appScope, koin.get<tv.own.owntv.core.settings.SettingsRepository>(), koin.get<tv.own.owntv.core.database.dao.SourceDao>(),
+            )
+        }
         // Main account (owner 13.11): changes go up and the account comes down by themselves.
         if (tv.own.owntv.core.account.AccountConfig.ENABLED) {
             runCatching { GlobalContext.get().get<tv.own.owntv.core.account.AccountService>().startAuto(appScope) }
@@ -184,6 +191,7 @@ class OwnTVMobileApp : Application(), androidx.work.Configuration.Provider {
                 val sourceDao = koin.get<tv.own.owntv.core.database.dao.SourceDao>()
                 koin.get<tv.own.owntv.core.sync.QuickActionsSync>().startGuideOnEnter(
                     appScope, koin.get<tv.own.owntv.core.settings.SettingsRepository>().activeProfileId, sourceDao::observeForProfile,
+                    koin.get<tv.own.owntv.core.settings.SettingsRepository>().defaultSourceId,
                 )
                 // «Защита от детей»: adult categories a sync added since are hidden/locked again on entry.
                 koin.get<tv.own.owntv.core.parental.ParentalControl>().startAutoApply(appScope)

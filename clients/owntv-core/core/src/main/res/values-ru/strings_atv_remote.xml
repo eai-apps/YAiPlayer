@@ -143,4 +143,5 @@
     <string name="atv_screen_installed">Установлено. Запустите YAiPlayer на приставке.</string>
     <string name="atv_screen_install_failed">Не получилось установить: %1$s</string>
     <string name="atv_screen_install_beta">Поставить бету на ТВ</string>
+    <string name="atv_volume_fixed">Приставка не сообщает свою громкость. Если кнопки не действуют, на Chromecast откройте Настройки → Пульты и аксессуары → Настройка кнопок пульта → Управление громкостью и выберите «Громкость Chromecast» или «Авто (CEC)».</string>
 </resources>

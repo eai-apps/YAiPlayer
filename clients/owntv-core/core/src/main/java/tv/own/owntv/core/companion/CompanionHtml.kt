@@ -18,9 +18,9 @@ internal object CompanionHtml {
     private const val CSS = """
       :root{
         color-scheme: dark;
-        --bg:#040E0B; --panel:#12191700; --card:#1B211F; --card-2:#252B29;
-        --line:#3F4945; --text:#DEE4E1; --muted:#BFC9C4;
-        --accent:#8CEE2B; --accent-ink:#123A06; --danger:#FFB4AB;
+        --bg:#040E0B; --panel:#12191700; --card:#0E1513; --card-2:#16201D;
+        --line:#26322E; --text:#E6EEEB; --muted:#A9B8B3;
+        --accent:#52DBC8; --accent-ink:#00201C; --danger:#FFB4AB;
       }
       @font-face{
         font-family:'Lora'; font-style:normal; font-weight:400 700;
@@ -31,8 +31,8 @@ internal object CompanionHtml {
         margin:0; color:var(--text);
         font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
         background:
-          radial-gradient(1200px 520px at 12% -12%, rgba(140,238,43,0.10) 0%, transparent 60%),
-          radial-gradient(900px 460px at 100% 0%, rgba(140,238,43,0.06) 0%, transparent 62%),
+          radial-gradient(1200px 520px at 12% -12%, rgba(82,219,200,0.14) 0%, transparent 60%),
+          radial-gradient(900px 460px at 100% 0%, rgba(124,92,255,0.10) 0%, transparent 62%),
           var(--bg);
         min-height:100vh;
       }
@@ -49,10 +49,10 @@ internal object CompanionHtml {
       p{line-height:1.55; color:var(--muted); margin:0 0 16px}
       form{display:grid; gap:14px}
       label{display:grid; gap:6px; font-size:14px; color:var(--text)}
-      input,select{border:1px solid var(--line); border-radius:12px; padding:13px 14px;
-        background:#0C1311; color:var(--text); font-size:16px; width:100%}
-      input:focus,select:focus{outline:none; border-color:var(--accent);
-        box-shadow:0 0 0 3px rgba(140,238,43,.20)}
+      input,select,textarea{border:1px solid var(--line); border-radius:12px; padding:13px 14px;
+        background:#0A1210; color:var(--text); font-size:16px; width:100%; font-family:inherit}
+      input:focus,select:focus,textarea:focus{outline:none; border-color:var(--accent);
+        box-shadow:0 0 0 3px rgba(82,219,200,.22)}
       .grid{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px}
       .checks{display:grid; gap:10px; grid-template-columns:repeat(2,minmax(0,1fr)); margin-top:2px}
       .check{display:flex; align-items:center; gap:9px; color:var(--muted)}
@@ -60,17 +60,25 @@ internal object CompanionHtml {
       .tabs{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:18px}
       .tab{border:1px solid var(--line); border-radius:12px; padding:12px 10px; background:var(--card-2);
         color:var(--muted); font-weight:600; font-size:15px; cursor:pointer; font-family:inherit}
-      .tab.active{border-color:var(--accent); background:#1E2E0C; color:#EAFFD0}
+      .tab.active{border-color:var(--accent); background:#0F2B27; color:#D7FFF8}
       .panel{display:none}
       .panel.active{display:grid; gap:14px}
-      button.go{border:0; border-radius:12px; padding:15px 16px; background:var(--accent);
-        color:var(--accent-ink); font-weight:700; font-size:16px; cursor:pointer; margin-top:4px}
+      button.go{border:0; border-radius:12px; padding:15px 16px; background:linear-gradient(135deg,#52DBC8,#7C5CFF);
+        color:#04110E; font-weight:700; font-size:16px; cursor:pointer; margin-top:4px}
       .pin{font-family:'Lora',Georgia,'Noto Sans',system-ui,sans-serif; font-size:34px; letter-spacing:12px; text-align:center;
         padding:16px; caret-color:var(--accent)}
       .err{color:var(--danger); font-size:14px; margin:0 0 12px}
       .hint{font-size:13px; color:var(--muted); margin-top:6px}
+      h1.big{font-size:34px; line-height:1.15; margin:26px 0 12px}
+      .lead{font-size:18px; line-height:1.5; margin:0 0 24px}
+      label.main{font-size:18px; font-weight:700}
+      label.main input{font-size:18px; font-weight:500; padding:18px 16px; margin-top:8px}
+      .panel.active .go{padding:18px 16px; font-size:18px; border-radius:14px}
+      .more{border-top:1px solid var(--line); padding-top:14px; margin-top:6px}
+      .more summary{cursor:pointer; color:var(--accent); font-weight:600; font-size:16px; padding:6px 0}
+      .rest{display:grid; gap:14px; padding-top:12px}
       a{color:var(--accent)}
-      @media (max-width:640px){.grid,.checks,.tabs{grid-template-columns:1fr}}
+      @media (max-width:640px){.grid,.checks{grid-template-columns:1fr} .tab{padding:12px 6px; font-size:14px}}
     """
 
     private const val LOGO_SVG =
@@ -131,6 +139,9 @@ internal object CompanionHtml {
         }
         val defaultPlaylistLabel = s(R.string.companion_default_playlist)
         val sendToTv = s(R.string.companion_send_to_tv)
+        val allFields = s(R.string.companion_all_fields)
+        val linkLead = s(R.string.companion_link_lead)
+        val playlistLink = s(R.string.companion_playlist_link)
 
         val editTitle = s(R.string.companion_edit_page_title)
         val editDescription = s(R.string.companion_edit_description)
@@ -208,89 +219,82 @@ internal object CompanionHtml {
         """.trimIndent())
     }
 
+    /**
+     * Owner 26.12 (п.354): the page a phone opens by the code. What is needed to watch comes first and alone — a link, or a
+     * portal's address — and a button to send it; every other field is one tap away under «All options».
+     */
     fun formPage(context: Context, pin: String): String {
         val c = Copy(context)
+        fun more(inner: String) = "<details class=\"more\"><summary>${c.allFields.h()}</summary><div class=\"rest\">$inner</div></details>"
+        val isDefault = """
+            <input type="hidden" name="isDefault" value="false">
+            <label class="check"><input type="checkbox" name="isDefault" value="true"> ${c.defaultPlaylistLabel.h()}</label>
+        """.trimIndent()
+        val agent = "<label>${c.userAgent.h()} <input name=\"userAgent\" placeholder=\"${c.optional.h()}\"></label>"
+        val guide = "<label>${c.epgUrl.h()} <input name=\"epgUrl\" placeholder=\"${c.optional.h()}\"></label>"
+        fun title(placeholder: String) = "<label>${c.name.h()} <input name=\"name\" placeholder=\"${placeholder.h()}\"></label>"
+        val plain = "autocapitalize=\"none\" autocorrect=\"off\" spellcheck=\"false\""
+        val portalMore = """
+            ${title(c.defaultPortal)}
+            <label>${context.getString(R.string.settings_username_optional).h()} <input name="user" autocomplete="username" $plain></label>
+            <label>${context.getString(R.string.settings_password_optional).h()} <input name="pass" type="password" autocomplete="current-password"></label>
+            <label>${context.getString(R.string.setup_stalker_serial_number_optional).h()} <input name="serialNumber" $plain></label>
+            <label>${context.getString(R.string.setup_stalker_device_id_optional).h()} <input name="deviceId" $plain></label>
+            <label>${context.getString(R.string.setup_stalker_device_id2_optional).h()} <input name="deviceId2" $plain></label>
+            <label>${context.getString(R.string.setup_stalker_signature_optional).h()} <input name="signature" $plain></label>
+            $agent
+            <p class="hint">${c.syncStalkerHint.h()}</p>
+            ${scopeSelect(c, "syncLive", c.live, "now")}
+            ${scopeSelect(c, "syncMovies", c.movies, "now")}
+            ${scopeSelect(c, "syncSeries", c.series, "now")}
+            ${autoRefreshSelect(c)}
+            $isDefault
+          """.trimIndent()
+        val loginMore = """
+            ${title(c.defaultIptv)}
+            $agent
+            $guide
+            <p class="hint">${c.syncXtreamHint.h()}</p>
+            ${scopeSelect(c, "syncLive", c.live)}
+            ${scopeSelect(c, "syncMovies", c.movies)}
+            ${scopeSelect(c, "syncSeries", c.series)}
+            ${autoRefreshSelect(c)}
+            $isDefault
+          """.trimIndent()
         return page(context, c.addTitle, """
-            <div class="card">
-              <h1>${c.addHeading.h()}</h1>
-              <p>${c.addDescription.h()}</p>
-              <div class="tabs">
-                <button type="button" class="tab active" data-k="xtream">${c.xtream.h()}</button>
-                <button type="button" class="tab" data-k="m3u">${c.m3u.h()}</button>
-                <button type="button" class="tab" data-k="stalker">${c.stalker.h()}</button>
-              </div>
-
-              <form class="panel active" data-k="xtream" method="post" action="/xtream?pin=$pin">
-                <input type="hidden" name="type" value="xtream">
-                <div class="grid">
-                  <label>${c.name.h()} <input name="name" placeholder="${c.defaultIptv.h()}"></label>
-                  ${autoRefreshSelect(c)}
-                </div>
-                <label>${c.serverUrl.h()} <input name="server" placeholder="${c.serverExample.h()}" required></label>
-                <div class="grid">
-                  <label>${c.username.h()} <input name="user" autocomplete="username" required></label>
-                  <label>${c.password.h()} <input name="pass" type="password" autocomplete="current-password" required></label>
-                </div>
-                <label>${c.userAgent.h()} <input name="userAgent" placeholder="${c.optional.h()}"></label>
-                <label>${c.epgUrl.h()} <input name="epgUrl" placeholder="${c.optional.h()}"></label>
-                <p class="hint">${c.syncXtreamHint.h()}</p>
-                <div class="grid">
-                  ${scopeSelect(c, "syncLive", c.live)}
-                  ${scopeSelect(c, "syncMovies", c.movies)}
-                  ${scopeSelect(c, "syncSeries", c.series)}
-                </div>
-                <input type="hidden" name="isDefault" value="false">
-                <label class="check"><input type="checkbox" name="isDefault" value="true"> ${c.defaultPlaylistLabel.h()}</label>
-                <button class="go" type="submit">${c.sendToTv.h()}</button>
-              </form>
-
-              <form class="panel" id="m3uForm" data-k="m3u" method="post" action="/m3u?pin=$pin">
-                <input type="hidden" name="type" value="m3u">
-                <div class="grid">
-                  <label>${c.name.h()} <input name="name" placeholder="${c.defaultPlaylist.h()}"></label>
-                  ${autoRefreshSelect(c)}
-                </div>
-                <label>${c.playlistUrl.h()} <input id="m3uUrl" name="server" placeholder="${c.playlistExample.h()}"></label>
-                <label>${c.playlistFile.h()} <input id="m3uFile" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl,text/plain"></label>
-                <label>${c.userAgent.h()} <input name="userAgent" placeholder="${c.optional.h()}"></label>
-                <label>${c.epgUrl.h()} <input name="epgUrl" placeholder="${c.optional.h()}"></label>
-                <input type="hidden" name="isDefault" value="false">
-                <label class="check"><input type="checkbox" name="isDefault" value="true"> ${c.defaultPlaylistLabel.h()}</label>
-                <button class="go" id="m3uSend" type="submit">${c.sendToTv.h()}</button>
-                <p id="m3uStatus" class="hint"></p>
-              </form>
-
-              <form class="panel" data-k="stalker" method="post" action="/stalker?pin=$pin">
-                <input type="hidden" name="type" value="stalker">
-                <div class="grid">
-                  <label>${c.name.h()} <input name="name" placeholder="${c.defaultPortal.h()}"></label>
-                  ${autoRefreshSelect(c)}
-                </div>
-                <label>${c.portalUrl.h()} <input name="portalUrl" placeholder="${c.portalExample.h()}" required></label>
-                <label>${context.getString(R.string.setup_mac_address).h()} <input name="mac" placeholder="${context.getString(R.string.setup_mac_example).h()}" required></label>
-                <div class="grid">
-                  <label>${context.getString(R.string.settings_username_optional).h()} <input name="user" autocomplete="username"></label>
-                  <label>${context.getString(R.string.settings_password_optional).h()} <input name="pass" type="password" autocomplete="current-password"></label>
-                </div>
-                <h3>${context.getString(R.string.setup_stalker_advanced_identity).h()}</h3>
-                <div class="grid">
-                  <label>${context.getString(R.string.setup_stalker_serial_number_optional).h()} <input name="serialNumber"></label>
-                  <label>${context.getString(R.string.setup_stalker_device_id_optional).h()} <input name="deviceId"></label>
-                  <label>${context.getString(R.string.setup_stalker_device_id2_optional).h()} <input name="deviceId2"></label>
-                  <label>${context.getString(R.string.setup_stalker_signature_optional).h()} <input name="signature"></label>
-                </div>
-                <label>${c.userAgent.h()} <input name="userAgent" placeholder="${c.optional.h()}"></label>
-                <p class="hint">${c.syncStalkerHint.h()}</p>
-                <div class="grid">
-                  ${scopeSelect(c, "syncLive", c.live, "now")}
-                  ${scopeSelect(c, "syncMovies", c.movies, "later")}
-                  ${scopeSelect(c, "syncSeries", c.series, "later")}
-                </div>
-                <input type="hidden" name="isDefault" value="false">
-                <label class="check"><input type="checkbox" name="isDefault" value="true"> ${c.defaultPlaylistLabel.h()}</label>
-                <button class="go" type="submit">${c.sendToTv.h()}</button>
-              </form>
+            <h1 class="big">${c.addHeading.h()}</h1>
+            <p class="lead">${c.linkLead.h()}</p>
+            <div class="tabs">
+              <button type="button" class="tab active" data-k="m3u">${c.m3u.h()}</button>
+              <button type="button" class="tab" data-k="stalker">${c.stalker.h()}</button>
+              <button type="button" class="tab" data-k="xtream">${c.xtream.h()}</button>
             </div>
+
+            <form class="panel active" id="m3uForm" data-k="m3u" method="post" action="/m3u?pin=$pin">
+              <input type="hidden" name="type" value="m3u">
+              <label class="main">${c.playlistLink.h()} <input id="m3uUrl" name="server" inputmode="url" $plain placeholder="${c.playlistExample.h()}"></label>
+              <button class="go" id="m3uSend" type="submit">${c.sendToTv.h()}</button>
+              <p id="m3uStatus" class="hint"></p>
+              <label>${c.playlistFile.h()} <input id="m3uFile" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl,text/plain"></label>
+              ${more(title(c.defaultPlaylist) + agent + guide + autoRefreshSelect(c) + isDefault)}
+            </form>
+
+            <form class="panel" data-k="stalker" method="post" action="/stalker?pin=$pin">
+              <input type="hidden" name="type" value="stalker">
+              <label class="main">${c.portalUrl.h()} <input name="portalUrl" inputmode="url" $plain placeholder="${c.portalExample.h()}" required></label>
+              <label class="main">${context.getString(R.string.setup_mac_address).h()} <input name="mac" $plain placeholder="${context.getString(R.string.setup_mac_example).h()}"></label>
+              <button class="go" type="submit">${c.sendToTv.h()}</button>
+              ${more(portalMore)}
+            </form>
+
+            <form class="panel" data-k="xtream" method="post" action="/xtream?pin=$pin">
+              <input type="hidden" name="type" value="xtream">
+              <label class="main">${c.serverUrl.h()} <input name="server" inputmode="url" $plain placeholder="${c.serverExample.h()}" required></label>
+              <label class="main">${c.username.h()} <input name="user" autocomplete="username" $plain required></label>
+              <label class="main">${c.password.h()} <input name="pass" type="password" autocomplete="current-password" required></label>
+              <button class="go" type="submit">${c.sendToTv.h()}</button>
+              ${more(loginMore)}
+            </form>
             <script>
               var tabs=document.querySelectorAll('.tab'), panels=document.querySelectorAll('.panel');
               tabs.forEach(function(t){t.addEventListener('click',function(){
@@ -539,6 +543,69 @@ internal object CompanionHtml {
               var k=document.getElementById('key'),u=document.getElementById('url'),b=document.getElementById('send'),s=document.getElementById('status');
               document.getElementById('f').addEventListener('submit',function(){
                 var body=new URLSearchParams({apiKey:(k.value||'').trim(),serverUrl:(u.value||'').trim()$credentialBody}).toString();
+                b.disabled=true;s.textContent=${sending.js()};
+                fetch('/serviceconfig?pin=$pin',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})
+                  .then(function(res){if(res.ok){return res.text().then(function(t){document.open();document.write(t);document.close();});}b.disabled=false;s.textContent=${failed.js()}.replace('__STATUS__',String(res.status));})
+                  .catch(function(){b.disabled=false;s.textContent=${unreachable.js()};});return false;
+              });
+            </script>
+        """.trimIndent())
+    }
+
+    /** One-line text page ([CompanionMode.TEXT_INPUT]): paste or type an address on the phone, it lands in the TV's field. */
+    fun textInputPage(context: Context, pin: String): String {
+        val title = context.getString(R.string.companion_text_title)
+        val description = context.getString(R.string.companion_text_description)
+        val send = context.getString(R.string.companion_send_to_tv)
+        val c = Copy(context)
+        val sending = c.sending
+        val failed = c.uploadFailed
+        val unreachable = c.couldNotReach
+        return page(context, title, """
+            <div class="card">
+              <h1>${title.h()}</h1><p>${description.h()}</p>
+              <form id="f" onsubmit="return false">
+                <label><textarea id="txt" rows="4" autocomplete="off" autocapitalize="off" spellcheck="false" required></textarea></label>
+                <button class="go" id="send" type="submit">${send.h()}</button>
+              </form><p id="status" class="hint"></p>
+            </div>
+            <script>
+              var t=document.getElementById('txt'),b=document.getElementById('send'),s=document.getElementById('status');
+              document.getElementById('f').addEventListener('submit',function(){
+                var body=new URLSearchParams({apiKey:'',serverUrl:(t.value||'').trim()}).toString();
+                b.disabled=true;s.textContent=${sending.js()};
+                fetch('/serviceconfig?pin=$pin',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})
+                  .then(function(res){if(res.ok){return res.text().then(function(x){document.open();document.write(x);document.close();});}b.disabled=false;s.textContent=${failed.js()}.replace('__STATUS__',String(res.status));})
+                  .catch(function(){b.disabled=false;s.textContent=${unreachable.js()};});return false;
+              });
+            </script>
+        """.trimIndent())
+    }
+
+    /** The guide-address page: a name (optional) and an XMLTV address, posted to `/serviceconfig` in [CompanionMode.EPG_SOURCE]. */
+    fun epgSourcePage(context: Context, pin: String): String {
+        val title = context.getString(R.string.companion_epg_title)
+        val description = context.getString(R.string.companion_epg_description)
+        val nameLabel = context.getString(R.string.companion_epg_name)
+        val urlLabel = context.getString(R.string.settings_epg_sources_url)
+        val send = context.getString(R.string.companion_send_to_tv)
+        val c = Copy(context)
+        val sending = c.sending
+        val failed = c.uploadFailed
+        val unreachable = c.couldNotReach
+        return page(context, title, """
+            <div class="card">
+              <h1>${title.h()}</h1><p>${description.h()}</p>
+              <form id="f" onsubmit="return false">
+                <label>${nameLabel.h()} <input id="name" type="text" autocomplete="off" maxlength="120"></label>
+                <label>${urlLabel.h()} <input id="url" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://" required></label>
+                <button class="go" id="send" type="submit">${send.h()}</button>
+              </form><p id="status" class="hint"></p>
+            </div>
+            <script>
+              var n=document.getElementById('name'),u=document.getElementById('url'),b=document.getElementById('send'),s=document.getElementById('status');
+              document.getElementById('f').addEventListener('submit',function(){
+                var body=new URLSearchParams({apiKey:'',serverUrl:(u.value||'').trim(),username:(n.value||'').trim()}).toString();
                 b.disabled=true;s.textContent=${sending.js()};
                 fetch('/serviceconfig?pin=$pin',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})
                   .then(function(res){if(res.ok){return res.text().then(function(t){document.open();document.write(t);document.close();});}b.disabled=false;s.textContent=${failed.js()}.replace('__STATUS__',String(res.status));})

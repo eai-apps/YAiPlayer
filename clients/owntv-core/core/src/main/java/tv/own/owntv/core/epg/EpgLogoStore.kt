@@ -34,6 +34,9 @@ import tv.own.owntv.core.settings.SettingsRepository
  * screen. Nothing is loaded while no feed has it on — cold start stays free of EPG queries.
  */
 object EpgLogoStore {
+    /** While a guide writes its channels, the tables are rebuilt once after it, not after every portion. */
+    private const val REBUILD_PAUSE_MS = 2_000L
+
     /** Normalized names that exist both as a national and a regional channel in the feeds. */
     private val AMBIGUOUS_NAMES = setOf("5 канал")
 
@@ -102,6 +105,7 @@ object EpgLogoStore {
         }
         scope.launch {
             epgDao.observeAllChannelIcons().collectLatest { rows ->
+                if (fallbackIds.isNotEmpty()) kotlinx.coroutines.delay(REBUILD_PAUSE_MS)
                 fallbackIds = withContext(Dispatchers.Default) {
                     val out = HashMap<String, String>(rows.size)
                     rows.forEach { out.putIfAbsent(it.epgChannelId.trim().lowercase(), it.iconUrl) }
@@ -111,6 +115,7 @@ object EpgLogoStore {
         }
         scope.launch {
             epgDao.observeAllChannelNameIcons().collectLatest { rows ->
+                if (fallbackNames.isNotEmpty()) kotlinx.coroutines.delay(REBUILD_PAUSE_MS)
                 fallbackNames = withContext(Dispatchers.Default) { buildNameIcons(rows) }
             }
         }
@@ -157,7 +162,7 @@ object EpgLogoStore {
     private fun isRegionalVariant(name: String): Boolean {
         // Judged on the RAW name: the guide normalizer drops country tags, so "5 канал Украина" normalizes to plain
         // "5 канал" and would pass for the national one.
-        val raw = name.lowercase().replace('ё', 'е').split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        val raw = name.lowercase().replace('ё', 'е').split(tv.own.owntv.core.util.Regexes.NON_WORD).filter { it.isNotEmpty() }
         return AMBIGUOUS_NAMES.any { ambiguous ->
             val base = ambiguous.split(' ')
             val at = raw.windowed(base.size).indexOf(base)
@@ -170,7 +175,7 @@ object EpgLogoStore {
         if (icons.isEmpty() && nameIcons.isEmpty()) return null
         if (isRegionalVariant(channel.name)) return null
         matches.epgIdFor(channel)?.let { id -> icons[id.trim().lowercase()]?.let { return it } }
-        val own = channel.epgChannelId
+        val own = channel.epgChannelId.takeUnless { GuideScope.isOwnNumber(channel) }
         if (!own.isNullOrBlank()) icons[own.trim().lowercase()]?.let { return it }
         return byNameIcon(channel)
     }
@@ -181,7 +186,7 @@ object EpgLogoStore {
         if (isRegionalVariant(channel.name)) return null
         if (fallbackIds.isEmpty() && fallbackNames.isEmpty()) return null
         matches.epgIdFor(channel)?.let { id -> fallbackIds[id.trim().lowercase()]?.let { return it } }
-        channel.epgChannelId?.takeIf { it.isNotBlank() }?.let { id -> fallbackIds[id.trim().lowercase()]?.let { return it } }
+        channel.epgChannelId?.takeIf { it.isNotBlank() && !GuideScope.isOwnNumber(channel) }?.let { id -> fallbackIds[id.trim().lowercase()]?.let { return it } }
         return fallbackNames[EpgMatcher.normalizeForEpg(channel.name)]
     }
 

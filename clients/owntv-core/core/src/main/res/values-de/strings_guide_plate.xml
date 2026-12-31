@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="guide_plate_channels">Kanäle werden aktualisiert…</string>
+    <string name="guide_plate_guide">Programmführer wird aktualisiert…</string>
+    <string name="guide_plate_guide_pct">Programmführer wird aktualisiert: %1$d%%</string>
+</resources>

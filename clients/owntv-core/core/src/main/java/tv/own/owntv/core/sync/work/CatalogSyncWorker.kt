@@ -67,7 +67,11 @@ class CatalogSyncWorker(
         // (WorkManager restarts it later if the wait outlives the job's time limit).
         if (reason == tv.own.owntv.core.sync.AutoRefresh.REASON && watchSession.watching.value.isNotEmpty()) {
             Log.i(TAG, "auto refresh waiting for playback to stop sourceId=$sourceId")
-            watchSession.awaitIdle()
+            // A portal's list steps aside for a channel being opened (п.343), so it need not wait for the whole evening:
+            // with a preview always on, the morning refresh never began (owner 26.12, п.347).
+            if (source.type == tv.own.owntv.core.model.SourceType.STALKER) {
+                kotlinx.coroutines.withTimeoutOrNull(PORTAL_WAIT_MS) { watchSession.awaitIdle() }
+            } else watchSession.awaitIdle()
         }
 
         val effective = contentTypes.effectiveFor(source)
@@ -83,7 +87,7 @@ class CatalogSyncWorker(
         if (!effective.hasAny) {
             progressPublisher.flush()
             Log.i(TAG, "Sync no-op empty effective sourceId=${source.id} reason=$reason")
-            enqueueRequestedGuide()
+            enqueueRequestedGuide(source.id)
             return Result.success()
         }
 
@@ -97,6 +101,8 @@ class CatalogSyncWorker(
         return when (result) {
             is SyncResult.Success -> {
                 val warningText = result.warnings.takeIf { it.isNotEmpty() }?.joinToString { it.phase }
+                // Said at the end, not at the press: the date stays the old one until the refresh is through (п.345).
+                tv.own.owntv.core.sync.SyncTrigger.mark(applicationContext, listOf(source.id), manual = reason.startsWith("manual"))
                 Log.i(TAG, "Sync succeeded for source ${source.id} (${source.name}) warnings=$warningText")
                 // Remainder of a staged initial sync: stamp lastSyncAt once priority+remainder together
                 // cover the enabled catalog (SyncManager alone won't — each pass is incomplete).
@@ -152,7 +158,7 @@ class CatalogSyncWorker(
                     catalogSyncScheduler.enqueueTrendingRefresh(source.id)
                     Log.i(TAG, "Trending refresh enqueued sourceId=${source.id}")
                 }
-                enqueueRequestedGuide()
+                enqueueRequestedGuide(source.id)
                 Result.success()
             }
             is SyncResult.Failed -> {
@@ -170,9 +176,21 @@ class CatalogSyncWorker(
         }
     }
 
-    private fun enqueueRequestedGuide() {
-        (inputData.getLongArray(KEY_AFTER_EPG_IDS) ?: longArrayOf()).distinct().forEach { id ->
-            epgSyncScheduler.enqueueSync(id, "manual_resync", policy = androidx.work.ExistingWorkPolicy.KEEP)
+    private suspend fun enqueueRequestedGuide(sourceId: Long) {
+        val requested = (inputData.getLongArray(KEY_AFTER_EPG_IDS) ?: longArrayOf()).distinct()
+        if (requested.isEmpty()) return
+        val ids = LinkedHashSet<Long>(requested)
+        // Owner 18.12 (п.235): the ids above were chosen BEFORE the sync, from the old guide address. The sync may have
+        // taken a new one from the playlist, so the guide(s) the source names NOW are loaded as well.
+        runCatching {
+            val fresh = sourceDao.getById(sourceId)
+            if (fresh != null) {
+                val store = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.epg.EpgSourceStore>()
+                epgRepository.guideUrls(fresh).forEach { url -> ids += store.ensure(fresh.name, url, fresh.userAgent).id }
+            }
+        }.onFailure { Log.w(TAG, "guide after sync: could not read the new address", it) }
+        ids.forEach { id ->
+            epgSyncScheduler.enqueueSync(id, "catalog_follow", policy = androidx.work.ExistingWorkPolicy.KEEP)
         }
     }
 
@@ -264,6 +282,7 @@ class CatalogSyncWorker(
         private const val PROGRESS_MIN_INTERVAL_MS = 750L
         private const val PROGRESS_ITEM_STEP = 1_000
         const val KEY_SOURCE_ID = "sourceId"
+        private const val PORTAL_WAIT_MS = 5 * 60_000L
         const val KEY_REASON = "reason"
         const val KEY_BASE_ITEM_COUNT = "baseItemCount"
         const val KEY_LIVE = "live"

@@ -18,6 +18,7 @@ import tv.own.owntv.R
 import tv.own.owntv.core.epg.EpgSource
 import tv.own.owntv.core.settings.EpgRefresh
 import tv.own.owntv.ui.components.OwnTVIcon
+import tv.own.owntv.ui.theme.mpx
 import tv.own.owntv.core.sync.work.EpgSyncState
 
 /**
@@ -46,6 +47,7 @@ fun EpgSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnA
 
     var editing by remember { mutableStateOf<EpgSource?>(null) }
     var adding by remember { mutableStateOf(startOnAdd) }
+    var remoteAdding by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf<EpgSource?>(null) }
     var confirmClearAll by remember { mutableStateOf(false) }
     val addFocus = remember { FocusRequester() }
@@ -110,6 +112,40 @@ fun EpgSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnA
         return
     }
 
+    if (remoteAdding) {
+        val remoteState by vm.remoteState.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { vm.startRemoteEpg(tv.own.owntv.core.companion.CompanionLink.DEFAULT_PORT) }
+        LaunchedEffect(Unit) {
+            vm.remoteEpgConfigs.collect { cfg ->
+                val url = cfg.serverUrl
+                if (url.isNotBlank()) {
+                    val host = runCatching { java.net.URI(url).host }.getOrNull().orEmpty()
+                    vm.add(cfg.username.ifBlank { host.ifBlank { url } }, url)
+                    remoteAdding = false
+                }
+            }
+        }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.stopRemoteEpg() } }
+        val restartRemote = { vm.startRemoteEpg(tv.own.owntv.core.companion.CompanionLink.DEFAULT_PORT) }
+        tv.own.owntv.ui.stage.StagePopup(
+            onDismiss = { remoteAdding = false },
+            title = stringResource(R.string.companion_epg_title),
+            body = stringResource(R.string.companion_epg_description),
+            width = 820.mpx,
+            buttons = {
+                when (remoteState) {
+                    is tv.own.owntv.core.companion.CompanionServerState.Failed,
+                    tv.own.owntv.core.companion.CompanionServerState.Locked ->
+                        tv.own.owntv.ui.stage.StageButton(stringResource(R.string.setup_try_again), onClick = restartRemote, height = 56.mpx, textSize = 19)
+                    else -> Unit
+                }
+                tv.own.owntv.ui.stage.StageButton(stringResource(R.string.common_cancel), onClick = { remoteAdding = false }, height = 56.mpx, textSize = 19)
+            },
+        ) {
+            tv.own.owntv.ui.components.StageCompanionStatus(remoteState)
+        }
+    }
+
     // The guides as rows; the focused one's Re-sync / Edit / Delete in the panel.
     val actionsFocus = remember { FocusRequester() }
     StageFullPage(
@@ -122,6 +158,10 @@ fun EpgSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnA
             tv.own.owntv.ui.stage.StageTool(
                 stringResource(R.string.content_epg_add), onClick = { adding = true },
                 icon = OwnTVIcon.ADD, boxed = true, modifier = Modifier.focusRequester(addFocus),
+            )
+            tv.own.owntv.ui.stage.StageTool(
+                stringResource(R.string.setup_from_phone), onClick = { remoteAdding = true },
+                icon = OwnTVIcon.PHONE, boxed = true,
             )
         },
     ) {

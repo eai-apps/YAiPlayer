@@ -49,6 +49,10 @@ fun PhoneRemoteSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier)
     val title = stringResource(tv.own.owntv.core.R.string.remote_title)
     val desc = stringResource(tv.own.owntv.core.R.string.remote_desc)
 
+    // Owner 24.12 (п.253): the web remote — no app on the phone, a page opened by QR.
+    var showWeb by remember { mutableStateOf(false) }
+    val webState by remember { WebRemote.get(context) }.state.collectAsStateWithLifecycle()
+    if (showWeb) WebRemoteDialog { showWeb = false }
     if (showCertificate && enabled) {
         tv.own.owntv.ui.stage.StagePopup(
             onDismiss = { showCertificate = false },
@@ -63,11 +67,20 @@ fun PhoneRemoteSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier)
     StageFullPage(
         parents = listOf(stringResource(R.string.settings_group_network)),
         title = title,
-        count = pluralStringResource(R.plurals.settings_setting_count, 3 + pairedDevices.size, 3 + pairedDevices.size),
+        count = pluralStringResource(R.plurals.settings_setting_count, 4 + pairedDevices.size, 4 + pairedDevices.size),
         onBack = onBack,
         modifier = modifier,
         rowsFocus = rowsFocus,
     ) {
+        val webTitle = stringResource(tv.own.owntv.core.R.string.web_remote_title)
+        val webDesc = stringResource(tv.own.owntv.core.R.string.web_remote_desc)
+        val webValue = SettingValue.Action(stringResource(
+            if (webState is tv.own.owntv.core.companion.CompanionServerState.Listening) tv.own.owntv.core.R.string.web_remote_on else tv.own.owntv.core.R.string.web_remote_open,
+        ))
+        StageSettingRow(
+            icon = OwnTVIcon.PHONE, title = webTitle, desc = webDesc, value = webValue, onClick = { showWeb = true },
+            help = settingHelp(null, webTitle, webDesc, webValue, pinnable = false),
+        )
         val enableTitle = stringResource(tv.own.owntv.core.R.string.remote_enable_switch)
         val enableDesc = stringResource(tv.own.owntv.core.R.string.remote_enable_switch_desc)
         val enableValue = SettingValue.Switch(enabled)

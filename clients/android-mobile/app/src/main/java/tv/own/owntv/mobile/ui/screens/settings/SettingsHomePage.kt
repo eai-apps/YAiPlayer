@@ -13,6 +13,7 @@ import org.koin.androidx.compose.koinViewModel
 import tv.own.owntv.core.model.HomeConfig
 import tv.own.owntv.core.model.HomeLiveRowMode
 import tv.own.owntv.core.model.HomeRow
+import tv.own.owntv.core.model.HomeCategoryTap
 import tv.own.owntv.core.model.HomeTrendingStyle
 import tv.own.owntv.core.trending.TrendingAvailability
 import tv.own.owntv.mobile.R
@@ -80,6 +81,20 @@ fun SettingsHomePage(
                         onSelect = { i -> editHome { it.copy(trendingStyle = styles[i]) } },
                     )
                 }
+            }
+        }
+
+        // Owner 18.12 (п.233, parity with the TV): a category tile opens Channels, or opens its channels right on Home.
+        settingsSection(R.string.home_category_tap)
+        settingsNote(R.string.settings_line_category_tap)
+        settingsGroup(key = "category_tap") {
+            val taps = HomeCategoryTap.entries
+            StageSettingRow(title = stringResource(R.string.home_category_tap)) {
+                StageSegmented(
+                    options = listOf(stringResource(R.string.home_category_tap_open), stringResource(R.string.home_category_tap_expand)),
+                    selected = taps.indexOf(home.categoryTap),
+                    onSelect = { i -> editHome { it.copy(categoryTap = taps[i]) } },
+                )
             }
         }
 

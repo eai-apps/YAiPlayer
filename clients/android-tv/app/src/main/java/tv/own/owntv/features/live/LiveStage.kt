@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -148,14 +149,15 @@ internal fun LiveStageRow(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
+    mateLayout: Boolean = false,
 ) {
     StageRow(
         onClick = onClick,
         onLongClick = onLongClick,
-        height = 84.mpx,
+        height = if (mateLayout) 108.mpx else 84.mpx,
         modifier = modifier.fillMaxWidth().onFocusChanged { if (it.hasFocus) onFocus() },
     ) { focused ->
-        if (showNumber) {
+        if (showNumber && !mateLayout) {
             Text(
                 channel.number?.toString().orEmpty(),
                 style = stageText(20, 600).copy(textAlign = TextAlign.End, fontFeatureSettings = Tabular),
@@ -164,9 +166,15 @@ internal fun LiveStageRow(
                 modifier = Modifier.width(50.mpx),
             )
         }
-        LivePlate(channel.displayLogoUrl, 76.mpx, 54.mpx, name = channel.name)
+        LivePlate(channel.displayLogoUrl, if (mateLayout) 84.mpx else 76.mpx, if (mateLayout) 84.mpx else 54.mpx, name = channel.name)
         Column(Modifier.weight(1f)) {
-            Text(name.name, style = stageText(22, 700), color = if (focused) StageColors.FxText else StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (mateLayout && showNumber) {
+                channel.number?.let {
+                    Text(it.toString(), style = stageText(17, 600), color = if (focused) StageColors.FxLine else StageColors.Muted,
+                        maxLines = 1)
+                }
+            }
+            Text(name.name, style = stageText(if (mateLayout) 26 else 22, 700), color = if (focused) StageColors.FxText else StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val title = now?.title ?: nowTitle
             if (title != null) {
                 val left = now?.let { timeLeftText(minutesLeft(it)) }
@@ -176,11 +184,11 @@ internal fun LiveStageRow(
                         append(title)
                         if (left != null) withStyle(SpanStyle(color = (if (focused) StageColors.FxLine else StageColors.Muted).copy(alpha = 0.6f))) { append(" · $left") }
                     },
-                    style = stageText(17, 400), color = if (focused) StageColors.FxLine else StageColors.Muted,
+                    style = stageText(if (mateLayout) 21 else 17, 400), color = if (focused) StageColors.FxLine else StageColors.Muted,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (now != null) {
+            if (now != null && !mateLayout) {
                 Spacer(Modifier.height(8.mpx))
                 StageProgress(progressOf(now), Modifier.width(300.mpx), flat = true)
             }
@@ -255,15 +263,25 @@ internal fun LiveStagePane(
     onOpenProgramme: (XtEpgEntry) -> Unit,
     onBackToList: () -> Unit,
     modifier: Modifier = Modifier,
+    mateLayout: Boolean = false,
+    /** Mate: the programme between the channels and the picture; the second value reports the line under the cursor. */
+    mateSchedule: @Composable (Modifier, (XtEpgEntry?) -> Unit) -> Unit = { _, _ -> },
+    /** Mate: the programme gives way when the panels slide in (п.359). */
+    mateFade: Modifier = Modifier,
+    /** Mate: what stands under the picture, for the programme on air or under the cursor. */
+    mateFooter: @Composable (XtEpgEntry?) -> Unit = {},
+    /** The fog reads the picture from a TextureView on every box (п.250). */
+    fog: Boolean = false,
 ) {
+    val onSurfaceView = tv.own.owntv.player.PreviewOnSurfaceView && !fog
     val previewState by previewEngine.state.collectAsStateWithLifecycle()
     val streamChips by previewEngine.streamChips.collectAsStateWithLifecycle()
     val playing = showVideo && previewState != tv.own.owntv.player.LivePreviewEngine.State.ERROR &&
         previewState != tv.own.owntv.player.LivePreviewEngine.State.IDLE
     val loading = showVideo && previewState == tv.own.owntv.player.LivePreviewEngine.State.LOADING
-    val videoR = 28.mpx
+    val videoR = if (mateLayout) 16.mpx else 28.mpx
     val videoShadow = tv.own.owntv.ui.theme.stageShadow(0.55f)
-    Column(modifier) {
+    val video: @Composable () -> Unit = {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -273,7 +291,7 @@ internal fun LiveStagePane(
                 }
                 .clip(RoundedCornerShape(videoR))
                 // A SurfaceView sits behind the window: an opaque black behind it would hide the picture.
-                .background(if (tv.own.owntv.player.PreviewOnSurfaceView && playing) Color.Transparent else Color.Black),
+                .background(if (onSurfaceView && playing) Color.Transparent else Color.Black),
             contentAlignment = Alignment.Center,
         ) {
             if (videoChannel != null) {
@@ -289,13 +307,15 @@ internal fun LiveStagePane(
             // collection on the main thread (~0.9 s, SurfaceView.releaseSurfaces). The pane comes and goes
             // on every channel opened and closed; a TextureView leaves without that. Full screen keeps the
             // SurfaceView (hardware video plane).
-            useTextureView = !tv.own.owntv.player.PreviewOnSurfaceView,
+            useTextureView = !onSurfaceView,
         )
             if (loading) OwnTVSpinner(sizeDp = 28)
-            // `.shade`: black 72% at the bottom, clear by 42% up — a video-sized gradient, one pass.
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.58f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))))
-            Box(Modifier.fillMaxSize().drawBehind { drawInnerRing(Color.White.copy(alpha = 0.08f), 1.mpx.toPx(), videoR.toPx()) })
-            if (videoChannel != null) {
+            if (!mateLayout) {
+                // `.shade`: black 72% at the bottom, clear by 42% up — a video-sized gradient, one pass.
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.58f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.72f))))
+                Box(Modifier.fillMaxSize().drawBehind { drawInnerRing(Color.White.copy(alpha = 0.08f), 1.mpx.toPx(), videoR.toPx()) })
+            }
+            if (!mateLayout && videoChannel != null) {
                 Box(Modifier.align(Alignment.TopStart).padding(start = 24.mpx, top = 22.mpx)) { StageLiveBadge(stringResource(R.string.player_live)) }
                 if (playing && streamChips.isNotEmpty()) {
                     Row(Modifier.align(Alignment.TopEnd).padding(end = 22.mpx, top = 22.mpx), horizontalArrangement = Arrangement.spacedBy(6.mpx)) {
@@ -324,13 +344,19 @@ internal fun LiveStagePane(
                 )
             }
         }
-        val now = nowNext?.now
-        val scheduleScroll = rememberScrollState()
-        LaunchedEffect(channel?.id) { scheduleScroll.scrollTo(0) }
+    }
+    val now = nowNext?.now
+    var inspectedProgramme by remember(channel?.id) { mutableStateOf<XtEpgEntry?>(null) }
+    // ◀ from what is next goes back to the channel it belongs to, not to whatever lies to the left.
+    val leaveSchedule = Modifier.onPreviewKeyEvent {
+        if (it.type == KeyEventType.KeyDown && it.key == Key.DirectionLeft) { onBackToList(); true } else false
+    }
+    val scheduleScroll = rememberScrollState()
+    LaunchedEffect(channel?.id) { scheduleScroll.scrollTo(0) }
+    val programmeList: @Composable (Modifier) -> Unit = { pane ->
         Column(
-            Modifier
+            pane
                 .fillMaxWidth()
-                .weight(1f, fill = false)
                 .clipToBounds()
                 .padding(start = 4.mpx, end = 4.mpx, top = 34.mpx)
                 .verticalScroll(scheduleScroll),
@@ -368,26 +394,50 @@ internal fun LiveStagePane(
                         .offset(x = (-12).mpx)
                         .focusGroup(),
                 ) {
-                    // ◀ from next goes back to the channel it belongs to, not to whatever lies to the left.
-                    LiveScheduleItem(
-                        next, accentTime = true, onClick = { onOpenProgramme(next) },
-                        modifier = Modifier.focusRequester(scheduleFocus).onPreviewKeyEvent { e ->
-                            if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft) { onBackToList(); true } else false
-                        },
-                    )
+                    LiveScheduleItem(next, accentTime = true, onClick = { onOpenProgramme(next) },
+                        modifier = Modifier.focusRequester(scheduleFocus).then(leaveSchedule))
                     // Up to ten more lines of the guide: the pane has room for what is coming after "next".
                     later.forEach { p ->
-                        LiveScheduleItem(
-                            p, accentTime = false, onClick = { onOpenProgramme(p) },
-                            modifier = Modifier.onPreviewKeyEvent { e ->
-                                if (e.type == KeyEventType.KeyDown && e.key == Key.DirectionLeft) { onBackToList(); true } else false
-                            },
-                        )
+                        LiveScheduleItem(p, accentTime = false, onClick = { onOpenProgramme(p) }, modifier = leaveSchedule)
                     }
                 }
             }
         }
     }
+    if (mateLayout) {
+        Row(modifier, horizontalArrangement = Arrangement.spacedBy(48.mpx)) {
+            Column(mateFade.weight(1f).fillMaxHeight()) {
+                val clock by androidx.compose.runtime.produceState(System.currentTimeMillis()) {
+                    while (true) {
+                        kotlinx.coroutines.delay(60_000L - value % 60_000L)
+                        value = System.currentTimeMillis()
+                    }
+                }
+                val time = rememberSystemTimeFormatter()
+                val date = tv.own.owntv.ui.format.rememberBestDateFormatter("EEEdMMM")
+                Row(Modifier.padding(start = 16.mpx, top = 16.mpx), horizontalArrangement = Arrangement.spacedBy(8.mpx)) {
+                    Text(time(clock), style = stageText(26, 700), color = StageColors.Text)
+                    Text(date(clock), style = stageText(25, 400), color = StageColors.Muted)
+                }
+                mateSchedule(
+                    Modifier.weight(1f).fillMaxWidth().padding(top = 14.mpx).onFocusChanged { if (!it.hasFocus) inspectedProgramme = null },
+                ) { inspectedProgramme = it }
+            }
+            Column(
+                Modifier.weight(432f / 362f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(18.mpx),
+            ) {
+                video()
+                mateFooter(inspectedProgramme ?: now)
+            }
+        }
+    } else {
+        Column(modifier) {
+            video()
+            programmeList(Modifier.weight(1f, fill = false))
+        }
+    }
+
 }
 
 /**
@@ -395,7 +445,12 @@ internal fun LiveStagePane(
  * time and full-colour title, later is muted. Focused = FILLED.
  */
 @Composable
-private fun LiveScheduleItem(p: XtEpgEntry, accentTime: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun LiveScheduleItem(
+    p: XtEpgEntry,
+    accentTime: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val formatTime = rememberSystemTimeFormatter()
     val a = stageAccent
     StageSurface(onClick = onClick, radius = 12.mpx, modifier = modifier) { focused ->

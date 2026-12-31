@@ -27,6 +27,7 @@ import org.koin.androidx.compose.koinViewModel
 import tv.own.owntv.R
 import tv.own.owntv.core.model.HeroKind
 import tv.own.owntv.core.model.HomeRow
+import tv.own.owntv.core.model.HomeCategoryTap
 import tv.own.owntv.core.model.HomeTrendingStyle
 import tv.own.owntv.core.trending.TrendingAvailability
 import tv.own.owntv.features.home.displayLabel
@@ -76,7 +77,26 @@ fun HomeSettingsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         rowsFocus = rowsFocus,
         handleBack = moving == null,
     ) {
-        StageSettingsHeading(stringResource(R.string.home_row_now_trending), null, first = true)
+        StageSettingsHeading(stringResource(R.string.home_category_tap), null, first = true)
+        // Owner 18.12 (п.233): a category tile either opens Channels or opens its channels right here on Home.
+        val tapTitle = stringResource(R.string.home_category_tap)
+        val tapValue = SettingValue.Segmented(
+            listOf(stringResource(R.string.home_category_tap_open), stringResource(R.string.home_category_tap_expand)),
+            if (config.categoryTap == HomeCategoryTap.OPEN_LIVE) 0 else 1,
+        )
+        StageSettingRow(
+            icon = OwnTVIcon.GRID,
+            title = tapTitle,
+            desc = stringResource(R.string.settings_line_category_tap),
+            value = tapValue,
+            onClick = {
+                vm.setCategoryTap(if (config.categoryTap == HomeCategoryTap.OPEN_LIVE) HomeCategoryTap.EXPAND_HERE else HomeCategoryTap.OPEN_LIVE)
+            },
+            onStep = { step -> vm.setCategoryTap(if (step < 0) HomeCategoryTap.OPEN_LIVE else HomeCategoryTap.EXPAND_HERE) },
+            help = settingHelp(null, tapTitle, stringResource(R.string.settings_line_category_tap), tapValue, choices = tapValue.options, pinnable = false),
+        )
+
+        StageSettingsHeading(stringResource(R.string.home_row_now_trending), null)
         val trendingTitle = stringResource(R.string.home_row_now_trending)
         val trendingValue = SettingValue.Switch(trendingEnabled)
         StageSettingRow(

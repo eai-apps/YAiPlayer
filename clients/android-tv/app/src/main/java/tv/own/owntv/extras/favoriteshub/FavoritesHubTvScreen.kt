@@ -63,7 +63,8 @@ import tv.own.owntv.ui.theme.stageText
 
 @Composable
 fun FavoritesHubTvScreen(
-    onPlayChannel: (ChannelEntity) -> Unit,
+    /** The channel and the favourites CH+/- are to step through, in the order shown (п.423). */
+    onPlayChannel: (ChannelEntity, List<ChannelEntity>) -> Unit,
     onPlayCatchup: ((ChannelEntity, EpgProgrammeEntity) -> Unit)? = null,
     onOpenLive: () -> Unit,
     onChildFocused: () -> Unit,
@@ -125,7 +126,12 @@ fun FavoritesHubTvScreen(
         }
         onRestored()
     }
-    val play: (Int, ChannelEntity) -> Unit = { row, ch -> vm.lastPlayed = row to ch.id; onPlayChannel(ch) }
+    val play: (Int, ChannelEntity) -> Unit = { row, ch ->
+        vm.lastPlayed = row to ch.id
+        val byCategory = state.categoryRows.flatMap { it.channels }
+        val shown = if (grid && byCategory.isNotEmpty()) byCategory else state.allFavorites
+        onPlayChannel(ch, shown.map { it.channel }.distinctBy { it.id })
+    }
 
     if (grid && (hasAll || state.categoryRows.isNotEmpty())) {
         FavoritesHubGridTv(

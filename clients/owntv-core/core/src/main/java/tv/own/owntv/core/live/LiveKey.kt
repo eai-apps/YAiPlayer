@@ -34,3 +34,17 @@ fun parseLiveKey(s: String): LiveKey? = when {
     s.startsWith("CUSTOM:") -> LiveKey.Custom(s.removePrefix("CUSTOM:"))
     else -> null
 }
+
+/**
+ * Owner 14.12 (п.214): a category tile on Home opens Live TV on that category. Home and Live TV keep separate
+ * view models (on the phone they live on different screens), so Home leaves the wish here and Live TV takes it.
+ */
+object LiveCategoryRequest {
+    private val _pending = kotlinx.coroutines.flow.MutableStateFlow<Long?>(null)
+    val pending: kotlinx.coroutines.flow.StateFlow<Long?> = _pending
+
+    fun request(categoryId: Long) { _pending.value = categoryId }
+
+    /** Returns the wished category once and forgets it. */
+    fun take(): Long? = _pending.value?.also { _pending.value = null }
+}

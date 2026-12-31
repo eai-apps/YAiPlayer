@@ -85,7 +85,7 @@ fun SettingsPlaylistsPage(
     val test by vm.sourceTest.collectAsStateWithLifecycle()
     val playlistRefresh = vm.settings.playlistAutoRefresh.pref(emptyMap())
     val nav = LocalSettingsNav.current
-    val isGuest by vm.settings.isGuestActive.collectAsStateWithLifecycle(initialValue = false)
+    val guestFull by vm.settings.isGuestFull.collectAsStateWithLifecycle(initialValue = false)
     var showLimitSheet by remember { mutableStateOf(false) }
 
     var menuSource by remember { mutableStateOf<SourceEntity?>(null) }
@@ -94,6 +94,8 @@ fun SettingsPlaylistsPage(
     var namesFor by remember { mutableStateOf<SourceEntity?>(null) }
     var epgShiftFor by remember { mutableStateOf<SourceEntity?>(null) }
     var confirmDelete by remember { mutableStateOf<SourceEntity?>(null) }
+    var confirmShare by remember { mutableStateOf(false) }
+    val sharedIds by androidx.compose.runtime.produceState(emptySet<Long>(), sources) { value = vm.sharedWithOtherProfiles() }
     // Set while the "this will stop playback and take a while" confirmation is on screen.
     var confirmRetest by remember { mutableStateOf<SourceEntity?>(null) }
 
@@ -102,19 +104,19 @@ fun SettingsPlaylistsPage(
         item(key = "add") {
             androidx.compose.foundation.layout.Row(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StageButton(onClick = {
-                    if (!tv.own.owntv.core.profile.GuestPolicy.canAddAnySource(isGuest, sources)) {
+                    if (!tv.own.owntv.core.profile.GuestPolicy.canAddAnySource(guestFull, sources)) {
                         showLimitSheet = true
                     } else {
                         nav(SettingsLeaf.ADD_SOURCE.route)
                     }
                 }, text = stringResource(R.string.settings_sources_add), icon = MobileIcons.Add, small = true)
                 StageButton(onClick = {
-                    if (!tv.own.owntv.core.profile.GuestPolicy.canAddAnySource(isGuest, sources)) {
+                    if (!tv.own.owntv.core.profile.GuestPolicy.canAddAnySource(guestFull, sources)) {
                         showLimitSheet = true
                     } else {
-                        vm.useOtherProfilesPlaylists()
+                        confirmShare = true
                     }
-                }, text = stringResource(R.string.settings_sources_use_other_profiles), icon = MobileIcons.Refresh, small = true)
+                }, text = stringResource(R.string.settings_sources_use_other_profiles), icon = MobileIcons.Layers, small = true)
             }
         }
         if (sources.isEmpty()) item(key = "empty") { PageNote(stringResource(R.string.settings_sources_empty)) }
@@ -189,6 +191,12 @@ fun SettingsPlaylistsPage(
                 minHeight = 48.dp,
                 onClick = { vm.setDefaultSource(if (source.id == defaultId) -1L else source.id) },
             ) { StageSwitch(source.id == defaultId) }
+            if (sources.size > 1 && sharedIds.any { it != source.id }) {
+                StageMenuItem(stringResource(tv.own.owntv.core.R.string.playlist_keep_only), onClick = { vm.keepOnlyInProfile(source); close() }, icon = MobileIcons.Check)
+            }
+            if (source.id in sharedIds) {
+                StageMenuItem(stringResource(tv.own.owntv.core.R.string.playlist_leave_profile), onClick = { vm.removeFromProfile(source); close() }, icon = MobileIcons.Close)
+            }
             StageMenuItem(stringResource(R.string.settings_sources_delete), onClick = { confirmDelete = source; close() }, icon = MobileIcons.Delete, danger = true)
         }
     }
@@ -249,6 +257,16 @@ fun SettingsPlaylistsPage(
             sourceId = source.id,
             sourceName = source.displayName(),
             onDismiss = { epgShiftFor = null },
+        )
+    }
+
+    if (confirmShare) {
+        StageConfirmSheet(
+            title = stringResource(tv.own.owntv.core.R.string.playlists_share_title),
+            text = stringResource(tv.own.owntv.core.R.string.playlists_share_text),
+            confirm = stringResource(tv.own.owntv.core.R.string.playlists_share_confirm),
+            onConfirm = { vm.useOtherProfilesPlaylists() },
+            onDismiss = { confirmShare = false },
         )
     }
 

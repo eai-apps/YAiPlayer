@@ -63,7 +63,7 @@ private enum class FavFilter { ALL, LIVE, MOVIES, SERIES }
  */
 @Composable
 fun FavoritesScreen(
-    onOpenChannel: (channelId: Long, openCatchup: Boolean) -> Unit,
+    onOpenChannel: (Long, List<tv.own.owntv.core.database.entity.ChannelEntity>) -> Unit,
     onOpenItem: (LibraryTab, Long) -> Unit,
     modifier: Modifier = Modifier,
     vm: MoreCountsViewModel = koinViewModel(),
@@ -77,9 +77,9 @@ fun FavoritesScreen(
     val showLive = (filter == FavFilter.ALL || filter == FavFilter.LIVE) && lists.live.isNotEmpty()
     val vod = when (filter) {
         FavFilter.ALL -> lists.movies.map { VodFav(MediaType.MOVIE, it.id, it.name, it.posterUrl, it.rating) } +
-            lists.series.map { VodFav(MediaType.SERIES, it.id, it.name, it.posterUrl, it.rating) }
+            lists.series.map { VodFav(MediaType.SERIES, it.id, tv.own.owntv.core.content.SeasonRecordTitle.label(it.name), it.posterUrl, it.rating) }
         FavFilter.MOVIES -> lists.movies.map { VodFav(MediaType.MOVIE, it.id, it.name, it.posterUrl, it.rating) }
-        FavFilter.SERIES -> lists.series.map { VodFav(MediaType.SERIES, it.id, it.name, it.posterUrl, it.rating) }
+        FavFilter.SERIES -> lists.series.map { VodFav(MediaType.SERIES, it.id, tv.own.owntv.core.content.SeasonRecordTitle.label(it.name), it.posterUrl, it.rating) }
         FavFilter.LIVE -> emptyList()
     }
 
@@ -116,7 +116,7 @@ fun FavoritesScreen(
                     nowMs = nowMs,
                     mark = null,
                     isFavorite = true,
-                    onClick = { onOpenChannel(ch.id, false) },
+                    onClick = { onOpenChannel(ch.id, lists.live) },
                     onLongClick = { menu = Triple(MediaType.LIVE, ch.id, ch.name) },
                 )
             }

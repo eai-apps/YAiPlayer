@@ -20,7 +20,7 @@ data class PlaylistMark(val text: String, val argb: Long) {
         fun of(name: String, index: Int): PlaylistMark = PlaylistMark(textOf(name), Palette[Math.floorMod(index, Palette.size)])
 
         internal fun textOf(name: String): String {
-            val words = name.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+            val words = name.split(tv.own.owntv.core.util.Regexes.NON_WORD).filter { it.isNotEmpty() }
             val kept = words.dropWhile { it.equals("IPTV", ignoreCase = true) || it.equals("TV", ignoreCase = true) }
                 .ifEmpty { words }
             val letters = kept.joinToString("").uppercase(Locale.ROOT)

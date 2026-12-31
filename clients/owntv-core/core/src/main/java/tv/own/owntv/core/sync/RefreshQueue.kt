@@ -24,6 +24,8 @@ data class GuideFeedInfo(
     /** Its own schedule or the stale catch-up asks for it now. */
     val due: Boolean,
     val baseProgrammes: Int,
+    /** Added on the EPG list by the person; false = registered by the app for a playlist (maybe one since deleted). */
+    val byHand: Boolean = true,
 )
 
 /** What [RefreshQueuePlanner] needs to know about a playlist or portal. */
@@ -38,9 +40,11 @@ data class PlaylistInfo(
 
 /**
  * The order automatic refreshes run in at start-up, instead of all at once:
+ * 0. the guide of an active portal already loaded: it needs nothing from the list, and the list may wait for hours
+ *    until playback stops (owner 26.12, п.345);
  * 1. the active profile's playlists and portals;
  * 2. the guides those playlists use;
- * 3. guide feeds no playlist claims (added by hand), one by one;
+ * 3. guide feeds no playlist claims, when added by hand (leftovers of deleted playlists are not loaded), one by one;
  * 4. the built-in guide, last.
  * Guides that belong only to playlists of other profiles are left for when that profile is opened (or for the
  * nightly refresh), so the user waits for none of them.
@@ -54,10 +58,13 @@ object RefreshQueuePlanner {
         val activeUrls = playlists.filter { it.active }.flatMap { it.guideUrls }.map(::key).toSet()
         val otherUrls = playlists.filterNot { it.active }.flatMap { it.guideUrls }.map(::key).toSet()
         val jobs = ArrayList<RefreshJob>()
+        val portalGuides = playlists.filter { it.active && (!it.due || it.baseItemCount > 0) }.flatMap { it.guideUrls }.map(::key)
+            .filter { it.startsWith("stalker://") }.toSet()
+        feeds.filter { it.due && !it.builtin && key(it.url) in portalGuides }.forEach { jobs += RefreshJob.Guide(it.id, it.baseProgrammes) }
         playlists.filter { it.active && it.due }.forEach { jobs += RefreshJob.Catalog(it.id, it.baseItemCount) }
         val due = feeds.filter { it.due }
         due.filter { !it.builtin && key(it.url) in activeUrls }.forEach { jobs += RefreshJob.Guide(it.id, it.baseProgrammes) }
-        due.filter { !it.builtin && key(it.url) !in activeUrls && key(it.url) !in otherUrls }
+        due.filter { !it.builtin && key(it.url) !in activeUrls && key(it.url) !in otherUrls && (it.byHand || activeUrls.isEmpty()) }
             .forEach { jobs += RefreshJob.Guide(it.id, it.baseProgrammes) }
         if (includeOtherProfiles) {
             playlists.filter { !it.active && it.due }.forEach { jobs += RefreshJob.Catalog(it.id, it.baseItemCount) }
@@ -68,7 +75,7 @@ object RefreshQueuePlanner {
         return jobs.distinctBy { (if (it is RefreshJob.Catalog) "c" else "g") + it.id }
     }
 
-    private fun key(url: String) = url.trim().trimEnd('/').lowercase()
+    internal fun key(url: String) = url.trim().trimEnd('/').lowercase()
 }
 
 /**

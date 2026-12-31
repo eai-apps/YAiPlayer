@@ -106,6 +106,8 @@ import tv.own.owntv.ui.theme.primary
 
 internal enum class TileTone { PRIMARY, SECONDARY, TERTIARY }
 
+enum class ShellSettingsPage { SOURCES, GUIDE, SHORTCUTS, REMOTE }
+
 private enum class SettingsTab { ROOT, LANGUAGE, SOURCES, EPG, BACKUP, LOCAL_SYNC, CUSTOMIZE, HOME, NETWORK, DNS, METADATA, OPEN_SUBTITLES, WEATHER, CH_NAV, PANEL_WIDTH, GUIDE_WIDTH, GLASS_EFFECT, CONTENT_MENUS, FONTS, BROWSING, SUBTITLE_STYLE, SPORTS, SCREENSAVER, REMOTE }
 
 @Composable
@@ -152,6 +154,10 @@ fun SettingsScreen(
     openEpgAdd: Boolean = false,
     onEpgAddConsumed: () -> Unit = {},
     openSourcesAdd: Boolean = false,
+    openSourcesType: tv.own.owntv.core.model.SourceType? = null,
+    shellPage: ShellSettingsPage? = null,
+    returnFromDirectPage: Boolean = false,
+    onShellPageConsumed: () -> Unit = {},
     onSourcesAddConsumed: () -> Unit = {},
     /** More › Settings: open at a root group, or with search open. */
     start: SettingsStart? = null,
@@ -167,6 +173,7 @@ fun SettingsScreen(
     var consumeEpgAdd by remember { mutableStateOf(false) }
     // Deep-link from the Home's "Add source" button: jump straight to Sources in add mode.
     var consumeSourcesAdd by remember { mutableStateOf(false) }
+    var consumeSourcesType by rememberSaveable { mutableStateOf<tv.own.owntv.core.model.SourceType?>(null) }
     var showZoom by remember { mutableStateOf(false) }
     var showAppIcon by remember { mutableStateOf(false) }
     var showPopupSize by remember { mutableStateOf(false) }
@@ -371,6 +378,7 @@ fun SettingsScreen(
     // stale. From the entries there is nothing to keep in step. ROOT gets one it never uses, which
     // is cheaper than a list that can be wrong.
     val rowFocus = remember { SettingsTab.entries.associateWith { FocusRequester() } }
+    val shellModes = app.yai.shells.vizo.LocalShellModes.current
     // Mini player is a popup on the Watching & recording page, not a screen of its own. The settings
     // search still lists it by name, so it needs a way to say "open that popup on arrival".
     var openMiniPlayer by rememberSaveable { mutableStateOf(false) }
@@ -396,23 +404,57 @@ fun SettingsScreen(
     // Opening a sub-screen the ordinary way cancels any pending Quick-shortcut return, or the Back
     // from it would aim at the shortcut instead of the row just used.
     val open: (SettingsTab) -> Unit = { lastTab = it; deepReturnKey = null; videoRowKey = null; tab = it }
-    LaunchedEffect(openEpgAdd) {
-        if (openEpgAdd) { consumeEpgAdd = true; open(SettingsTab.EPG); onEpgAddConsumed() }
+    var directTab by rememberSaveable { mutableStateOf<SettingsTab?>(null) }
+    val leaveTab: () -> Unit = {
+        val leavesSettings = returnFromDirectPage && tab == directTab && onBack != null
+        directTab = null
+        if (leavesSettings) onBack?.invoke() else tab = SettingsTab.ROOT
     }
-    LaunchedEffect(openSourcesAdd) {
-        if (openSourcesAdd) { consumeSourcesAdd = true; open(SettingsTab.SOURCES); onSourcesAddConsumed() }
+    LaunchedEffect(shellPage) {
+        val page = when (shellPage) {
+            ShellSettingsPage.SOURCES -> SettingsTab.SOURCES
+            ShellSettingsPage.GUIDE -> SettingsTab.EPG
+            ShellSettingsPage.SHORTCUTS -> SettingsTab.CH_NAV
+            ShellSettingsPage.REMOTE -> SettingsTab.REMOTE
+            null -> return@LaunchedEffect
+        }
+        directTab = page
+        open(page)
+        onShellPageConsumed()
+    }
+    LaunchedEffect(openEpgAdd) {
+        if (openEpgAdd) {
+            directTab = SettingsTab.EPG
+            consumeEpgAdd = true
+            open(SettingsTab.EPG)
+            onEpgAddConsumed()
+        }
+    }
+    LaunchedEffect(openSourcesAdd, openSourcesType) {
+        if (openSourcesAdd) {
+            directTab = SettingsTab.SOURCES
+            consumeSourcesAdd = true
+            consumeSourcesType = openSourcesType
+            open(SettingsTab.SOURCES)
+            onSourcesAddConsumed()
+        }
     }
 
     // Sub-screens sit below the status cluster (StageContentTop), 6 dp in from the edges.
     val sub = modifier.padding(start = 6.dp, end = 6.dp, bottom = 6.dp, top = StageContentTop)
     // A full page's search hands over to Settings search, keyboard up.
-    val openSearch: () -> Unit = { lastTab = null; searchQuery = ""; searchMode = true; searchFromMore = false; searchAutoEdit = true; tab = SettingsTab.ROOT }
+    val openSearch: () -> Unit = { directTab = null; lastTab = null; searchQuery = ""; searchMode = true; searchFromMore = false; searchAutoEdit = true; tab = SettingsTab.ROOT }
     if (tab != SettingsTab.ROOT) {
     CompositionLocalProvider(tv.own.owntv.features.settings.LocalSettingsSearch provides openSearch) {
     when (tab) {
         SettingsTab.LANGUAGE -> { LanguageSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
-        SettingsTab.SOURCES -> { ManageSourcesScreen(onBack = { tab = SettingsTab.ROOT; consumeSourcesAdd = false }, modifier = modifier, startOnAdd = consumeSourcesAdd) }
-        SettingsTab.EPG -> { tv.own.owntv.features.settings.EpgSourcesScreen(onBack = { tab = SettingsTab.ROOT; consumeEpgAdd = false }, modifier = modifier, startOnAdd = consumeEpgAdd) }
+        SettingsTab.SOURCES -> ManageSourcesScreen(
+            onBack = { consumeSourcesAdd = false; consumeSourcesType = null; leaveTab() },
+            modifier = modifier,
+            startOnAdd = consumeSourcesAdd || consumeSourcesType != null,
+            startSourceType = consumeSourcesType,
+        )
+        SettingsTab.EPG -> { tv.own.owntv.features.settings.EpgSourcesScreen(onBack = { consumeEpgAdd = false; leaveTab() }, modifier = modifier, startOnAdd = consumeEpgAdd) }
         SettingsTab.BACKUP -> { BackupScreen(onBack = { tab = SettingsTab.ROOT }, modifier = sub) }
         SettingsTab.LOCAL_SYNC -> { LocalSyncScreen(onBack = { tab = SettingsTab.ROOT }, modifier = sub) }
         SettingsTab.CUSTOMIZE -> { CustomizeScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
@@ -423,7 +465,7 @@ fun SettingsScreen(
         SettingsTab.METADATA -> { tv.own.owntv.features.settings.MetadataSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
         SettingsTab.OPEN_SUBTITLES -> { tv.own.owntv.features.settings.OpenSubtitlesAccountScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
         SettingsTab.WEATHER -> { tv.own.owntv.features.settings.WeatherSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
-        SettingsTab.CH_NAV -> { tv.own.owntv.features.settings.ChNavSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
+        SettingsTab.CH_NAV -> { tv.own.owntv.features.settings.ChNavSettingsScreen(onBack = leaveTab, modifier = modifier) }
         SettingsTab.CONTENT_MENUS -> { tv.own.owntv.features.settings.ContentMenuSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
             SettingsTab.PANEL_WIDTH -> { tv.own.owntv.features.settings.PanelWidthSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
             SettingsTab.GUIDE_WIDTH -> { tv.own.owntv.features.settings.GuideWidthSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
@@ -435,7 +477,7 @@ fun SettingsScreen(
                 current = fontCustomization, onSet = onSetFontCustomization, familyLabel = { fontFamilyLabel(it) },
                 onBack = { tab = SettingsTab.ROOT }, modifier = modifier,
             )
-            SettingsTab.REMOTE -> { tv.own.owntv.extras.remote.PhoneRemoteSettingsScreen(onBack = { tab = SettingsTab.ROOT }, modifier = modifier) }
+            SettingsTab.REMOTE -> { tv.own.owntv.extras.remote.PhoneRemoteSettingsScreen(onBack = leaveTab, modifier = modifier) }
             SettingsTab.ROOT -> Unit
     }
     }
@@ -563,6 +605,20 @@ fun SettingsScreen(
             onClick = { saveScroll(); dialogReturn = catchupSourcesRowFocus; showCatchupSources = true },
         ) else null,
         RootGroup("group_appearance", stringResource(R.string.settings_appearance_group), OwnTVIcon.PALETTE, stringResource(R.string.settings_group_summary_appearance)),
+        // Owner 13.12 23:31 (п.205): the shell theme (Classic / Vizo / Mate) is chosen in Settings.
+        RootRow(
+            "shell_theme", TileTone.PRIMARY, OwnTVIcon.THEME,
+            title = stringResource(app.yai.shells.vizo.R.string.shell_appearance),
+            chip = shellModes.selected.name.lowercase().replaceFirstChar { it.uppercase() },
+            onClick = { shellModes.openAppearance() },
+        ),
+        // Owner 24.12 (п.250): the playing channel behind the channel lists; Classic has its own switch, off at first (п.341).
+        RootRow(
+            "channel_fog", if (shellModes.fog) TileTone.PRIMARY else TileTone.SECONDARY, OwnTVIcon.LIVE_TV,
+            title = stringResource(app.yai.shells.vizo.R.string.shell_fog),
+            chip = stringResource(shellModes.fogLabel),
+            onClick = shellModes::nextFog,
+        ),
         RootRow(
             "theme", TileTone.PRIMARY, OwnTVIcon.THEME,
             title = stringResource(R.string.settings_theme), desc = stringResource(R.string.settings_theme_description),
@@ -757,6 +813,19 @@ fun SettingsScreen(
             chipTone = TileTone.PRIMARY,
             focus = rowFocus.getValue(SettingsTab.LANGUAGE),
             onClick = { open(SettingsTab.LANGUAGE) },
+        ),
+        // Owner 13.12 23:31 (п.206): backup and local sync left the short More menu and live here, in big Settings.
+        RootRow(
+            tabRowKey(SettingsTab.BACKUP), TileTone.SECONDARY, OwnTVIcon.DOWNLOADS,
+            title = stringResource(R.string.settings_backup_restore),
+            focus = rowFocus.getValue(SettingsTab.BACKUP),
+            onClick = { open(SettingsTab.BACKUP) },
+        ),
+        RootRow(
+            tabRowKey(SettingsTab.LOCAL_SYNC), TileTone.SECONDARY, OwnTVIcon.PHONE,
+            title = stringResource(R.string.local_sync_title),
+            focus = rowFocus.getValue(SettingsTab.LOCAL_SYNC),
+            onClick = { open(SettingsTab.LOCAL_SYNC) },
         ),
         RootRow(
             "app_icon", TileTone.SECONDARY, OwnTVIcon.PALETTE,
@@ -2446,6 +2515,7 @@ internal data class RootRow(
 @Composable
 private fun subScreenSearchEntries(open: (SettingsTab) -> Unit): List<SettingsSearchEntry> = listOf(
         SettingsSearchEntry(stringResource(R.string.settings_group_sources), stringResource(R.string.settings_epg_sources_auto_refresh_title), stringResource(R.string.settings_search_keywords_epg), OwnTVIcon.EPG, TileTone.SECONDARY) { open(SettingsTab.EPG) },
+        SettingsSearchEntry(stringResource(R.string.settings_group_layout), stringResource(R.string.home_category_tap), stringResource(R.string.settings_search_keywords_home), OwnTVIcon.GRID, TileTone.SECONDARY) { open(SettingsTab.HOME) },
         SettingsSearchEntry(stringResource(R.string.settings_group_layout), stringResource(R.string.home_row_now_trending), stringResource(R.string.settings_search_keywords_home), OwnTVIcon.HOME, TileTone.SECONDARY) { open(SettingsTab.HOME) },
         SettingsSearchEntry(stringResource(R.string.settings_group_layout), stringResource(R.string.home_trending_style), stringResource(R.string.settings_search_keywords_home), OwnTVIcon.HOME, TileTone.SECONDARY) { open(SettingsTab.HOME) },
         SettingsSearchEntry(stringResource(R.string.settings_group_layout), stringResource(R.string.settings_hero_preview), stringResource(R.string.settings_search_keywords_home), OwnTVIcon.HOME, TileTone.SECONDARY) { open(SettingsTab.HOME) },

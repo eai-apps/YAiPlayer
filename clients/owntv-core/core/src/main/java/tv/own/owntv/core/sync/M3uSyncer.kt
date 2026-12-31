@@ -56,6 +56,22 @@ internal class M3uSyncer(
     private val channelAdapter get() = support.channelAdapter
     private val movieAdapter get() = support.movieAdapter
     private val localFile = LocalPlaylistFile(context)
+    private val guidePrefs = context.getSharedPreferences("m3u_adopted_guide", android.content.Context.MODE_PRIVATE)
+
+    private suspend fun adoptPlaylistGuide(s: SourceEntity, advertisedRaw: String?) {
+        val advertised = advertisedRaw?.trim()?.takeIf { it.isNotBlank() } ?: return
+        val key = "src" + s.id
+        val remembered = guidePrefs.getString(key, null)
+        val current = s.epgUrl?.trim()?.takeIf { it.isNotBlank() }
+        val replace = current == null || (current != advertised && (remembered == null || remembered == current))
+        if (replace) {
+            if (current != null) Log.i(TAG, "playlist guide address changed sourceId=${s.id}: replacing the stored one")
+            sourceDao.update(s.copy(epgUrl = advertised))
+            guidePrefs.edit().putString(key, advertised).apply()
+        } else if (current == advertised && remembered != advertised) {
+            guidePrefs.edit().putString(key, advertised).apply()
+        }
+    }
 
     suspend fun sync(s: SourceEntity, progress: SyncCounters, stats: SyncStatsCollector) {
         val channelsStart = System.currentTimeMillis()
@@ -507,10 +523,12 @@ internal class M3uSyncer(
             }
             header
         }
-        // Persist the playlist's EPG url (url-tvg) for the EPG engine if the source didn't have one.
-        if (!header.urlTvg.isNullOrBlank() && s.epgUrl.isNullOrBlank()) {
-            sourceDao.update(s.copy(epgUrl = header.urlTvg))
-        }
+        // Persist the playlist's EPG url (url-tvg) for the EPG engine. Owner 18.12 (п.235): the operator changed the
+        // address, but the first one stayed stored forever (only a BLANK epgUrl was ever filled), so a full
+        // «sync all» kept loading the dead guide. Now the playlist's current address replaces the stored one when it
+        // was taken from the playlist before (remembered here), or when there is no record (older installs); an address
+        // the user typed in after we adopted one stays.
+        adoptPlaylistGuide(s, header.urlTvg)
         progress.update(SyncPhase.LIVE, processed)
         if (moviesProcessed > 0) progress.update(SyncPhase.MOVIES, moviesProcessed)
         if (seriesProcessed > 0) progress.update(SyncPhase.SERIES, seriesProcessed)

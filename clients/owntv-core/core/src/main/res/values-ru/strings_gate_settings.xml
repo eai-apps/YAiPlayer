@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings of the main menu (owner 25.12, п.285–297). -->
+    <string name="gate_settings">Настройки</string>
+    <string name="gate_settings_hint">Настройте заранее, до входа в плеер. Строки про плейлист — для профиля «%1$s».</string>
+    <string name="gate_group_look">Внешний вид</string>
+    <string name="gate_group_start">Запуск и просмотр</string>
+    <string name="gate_group_refresh">Обновление и телепрограмма</string>
+    <string name="gate_theme_profiles">Тема для каждого профиля</string>
+    <string name="gate_theme_profiles_hint">Профиль без своей темы открывается в общей.</string>
+    <string name="gate_theme_as_general">Как общая (%1$s)</string>
+    <string name="gate_theme_own_count">Своих: %1$d</string>
+    <string name="gate_fog">Туман за каналами</string>
+    <string name="gate_sleep">Таймер отключения</string>
+    <string name="gate_sleep_hint">Включается сам при каждом просмотре и останавливает его, когда время вышло.</string>
+    <string name="gate_sync">Синхронизация: обновить сейчас</string>
+    <string name="gate_guide_source">Откуда брать телепрограмму</string>
+    <string name="gate_guide_ahead">Телепрограмма вперёд</string>
+    <string name="gate_guide_past">Прошедшая телепрограмма</string>
+    <string name="gate_no_playlists">Плейлиста пока нет</string>
+    <string name="gate_which_profile">Для какого профиля?</string>
+    <string name="daily_mode_all">Каналы и телепрограмма</string>
+    <string name="daily_mode_channels">Только каналы</string>
+    <string name="daily_mode_guide">Только телепрограмма</string>
+    <string name="daily_mode_offer">Спрашивать раз в день</string>
+    <string name="daily_mode_off">Не обновлять самому</string>
+    <string name="daily_hour_title">Время обновления</string>
+    <string name="daily_hour_hint">С этого часа, в фоне. Если приставка была выключена, обновит, когда включите.</string>
+    <string name="daily_hour_value">%1$d:00</string>
+    <string name="home_auto_daily_only_guide">Телепрограмма обновляется каждый день в %1$d:00 — изменить в Настройках</string>
+    <!-- What each setting does (owner 25.12, п.300). -->
+    <string name="gate_about_theme">Как выглядит весь плеер. «Классика» — меню сбоку. VIZO — категории крупными стеклянными плитками. Mate — каналы, программа и картинка сразу. Каналы и настройки при смене темы остаются на месте.</string>
+    <string name="gate_about_profile_themes">У каждого профиля может быть своя тема: одному «Классика», другому VIZO. Профиль без своей темы откроется в общей, а гость — в VIZO.</string>
+    <string name="gate_about_fog">Идущий канал мягко виден за списком, как в тумане. «Без звука» — только живая картинка. «Со звуком» — вы ещё и слышите его, пока выбираете следующий. «Выключен» — обычный фон, так лучше для слабой приставки. В теме Classic выключен, пока не включите его сами.</string>
+    <string name="gate_about_light">Включён — без анимаций и тяжёлых эффектов: меню отвечает быстрее, приставка меньше греется. Включите, если меню подтормаживает. Выключен — все движения и подсветка, для быстрой приставки.</string>
+    <string name="gate_about_quick">Включена — приложение пропускает «Кто смотрит?» и сразу открывает последний профиль и его портал. Профиль с PIN-кодом всё равно спросит PIN. Выключена — профиль выбираете при каждом запуске.</string>
+    <string name="gate_about_sleep">Плеер сам остановит просмотр через выбранное время — удобно, если засыпаете под телевизор. Отсчёт идёт с начала каждого просмотра. Выключен — играет, пока сами не остановите.</string>
+    <string name="gate_about_parental">Прячет выбранные категории за PIN-код, чтобы дети их не открыли. Настраивается для каждого профиля отдельно.</string>
+    <string name="gate_about_sync">Загружает плейлист заново прямо сейчас: каналы, телепрограмму, фильмы и сериалы — всё сразу или только часть. Нажмите, если у провайдера что-то поменялось или пропали каналы.</string>
+    <string name="gate_about_daily">Раз в день плеер обновляется сам, в фоне. Выберите что: каналы и программу, только одно из них, сначала спрашивать или никогда. Если «никогда» — обновляйте сами строкой выше.</string>
+    <string name="gate_about_hour">С этого часа начинается ежедневное обновление. Выберите время, когда никто не смотрит. Если приставка была выключена, она обновится, когда вы её включите.</string>
+    <string name="gate_about_guide_source">Откуда берётся программа передач: от самого провайдера или из дополнительных источников. Смените, если у каналов нет программы или она неправильная.</string>
+    <string name="gate_about_ahead">На сколько дней вперёд загружать программу. Больше дней — видно дальше, но загрузка дольше и памяти занимает больше. Слабой приставке хватит 1–3 дней.</string>
+    <string name="gate_about_past">Сколько прошедших дней программы хранить. Они нужны для архива: по ним выбирают уже прошедшую передачу. Меньше дней — меньше занято памяти.</string>
+    <string name="gate_theme_default">По умолчанию (%1$s)</string>
+    <string name="gate_group_app">О приложении</string>
+    <string name="gate_about_app">Версия плеера, канал с новостями, поддержка и QR-коды, чтобы открыть их на телефоне.</string>
+    <string name="gate_about_update">Проверяет, вышла ли версия новее, и ставит её, когда вы согласитесь. Плейлисты и настройки сохраняются.</string>
+    <string name="gate_about_news">Что добавлено, изменено и исправлено в последней версии.</string>
+    <string name="gate_about_log">Если плеер вылетел или канал не играет, откройте журнал и отправьте его в поддержку: по QR-коду на телефон или файлом. Ссылок и паролей в нём нет.</string>
+    <string name="log_save_file">Сохранить в файл</string>
+    <string name="log_saved_file">Сохранено: Загрузки / %1$s</string>
+    <string name="log_by_qr">По QR-коду</string>
+    <string name="sync_stamp_guide_failed">Последняя попытка не удалась: %1$s</string>
+    <string name="companion_all_fields">Все параметры</string>
+    <string name="companion_link_lead">Вставьте ссылку, и она появится в плеере на телевизоре.</string>
+    <string name="companion_playlist_link">Ссылка на плейлист</string>
+    <string name="add_simple_m3u">Введите ссылку на плейлист, которую дал провайдер. Быстрее с телефона: «Ввести с телефона», наведите камеру на код, вставьте ссылку, и она появится здесь. Потом нажмите «Сохранить».</string>
+    <string name="add_simple_stalker">Адрес портала и MAC от провайдера. Если MAC не дали, оставьте пустым: приложение создаст его само. Есть логин и пароль — откройте «Все параметры».</string>
+    <string name="add_simple_xtream">Адрес сервера, логин и пароль от провайдера.</string>
+    <string name="add_simple_phone">Подключите телефон к той же домашней сети и наведите камеру на код. Вставьте ссылку на телефоне, и она появится здесь.</string>
+</resources>

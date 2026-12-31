@@ -150,12 +150,12 @@ object AccountCrypto {
 
     fun privateFromPkcs8(pkcs8: ByteArray): PrivateKey = KeyFactory.getInstance("EC").generatePrivate(PKCS8EncodedKeySpec(pkcs8))
 
-    private fun hkdf(ikm: ByteArray): ByteArray {
+    private fun hkdf(ikm: ByteArray, info: ByteArray = INFO): ByteArray {
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(ByteArray(32), "HmacSHA256")) // empty salt = HashLen zeros (RFC 5869)
         val prk = mac.doFinal(ikm)
         mac.init(SecretKeySpec(prk, "HmacSHA256"))
-        return mac.doFinal(INFO + byteArrayOf(1))
+        return mac.doFinal(info + byteArrayOf(1))
     }
 
     private fun shared(priv: PrivateKey, pub: PublicKey): ByteArray =
@@ -165,6 +165,17 @@ object AccountCrypto {
         val eph = newDeviceKeyPair()
         val key = hkdf(shared(eph.private, publicFromRaw(unb64u(devicePub))))
         return b64u(unb64u(publicRaw(eph.public)) + seal(key, dataKey))
+    }
+
+    /**
+     * A playlist's secret the Telegram bot sealed with the account's public key (record kind `inbox`, docs/SYNC_API.md §15):
+     * ephPub65 | iv12 | GCM(HKDF-SHA256(ECDH(eph, account key), salt ∅, "yai-inbox-v1"), UTF-8 JSON).
+     */
+    fun openInbox(dataKey: ByteArray, wrappedPrivateKey: String, sealed: String): String {
+        val priv = privateFromPkcs8(open(dataKey, unb64u(wrappedPrivateKey)))
+        val blob = unb64u(sealed)
+        val key = hkdf(shared(priv, publicFromRaw(blob.copyOfRange(0, 65))), "yai-inbox-v1".toByteArray())
+        return String(open(key, blob.copyOfRange(65, blob.size)), Charsets.UTF_8)
     }
 
     fun unwrapOnDevice(devicePrivate: PrivateKey, wrapped: String): ByteArray {
