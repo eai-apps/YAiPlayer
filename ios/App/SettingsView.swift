@@ -72,7 +72,7 @@ struct SettingsView: View {
                         }.buttonStyle(.plain).accessibilityIdentifier("settings-hub")
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: store.mode == "lite" ? 280 : 148), spacing: 10)], spacing: 12) {
-                        ForEach(items.filter { !store.off.contains($0.0) }.indices, id: \.self) { i in
+                        ForEach(items.indices.filter { !store.off.contains(items[$0].0) }, id: \.self) { i in
                             let item = items[i]
                             if (store.t(item.0) + " " + store.t("about_" + item.0)).matchesQuery(query) && (store.currentProfile != nil || !["sources","export","parental","guide"].contains(item.0)) { tile(item.0, item.1, i) }
                         }
