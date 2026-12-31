@@ -19,7 +19,7 @@ on:
       kind:
         description: "Что опубликовать сейчас (auto — по расписанию)"
         type: choice
-        options: [auto, tv, phone, site, desktop, ad, support, qr, downloader]
+        options: [auto, tv, phone, site, desktop, ad, support, qr, downloader, release50]
         default: auto
       send:
         description: "Отправить в канал (выключено — только проверка)"
