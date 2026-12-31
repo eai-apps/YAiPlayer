@@ -47,7 +47,8 @@ final class YAiUITests: XCTestCase {
         attach(app, name: "sport-channels")
         app.buttons["tab-home"].tap()
         app.buttons["home-settings"].tap()
-        reveal(app.buttons["settings-own_list"], in: app).tap()
+        clear(app.buttons["settings-own_list"], in: app)
+        app.buttons["settings-own_list"].tap()
         XCTAssertTrue(app.buttons["Показывать"].firstMatch.waitForExistence(timeout: 10), "Список категорий")
         attach(app, name: "own-list")
     }
@@ -336,8 +337,7 @@ final class YAiUITests: XCTestCase {
         app.buttons["home-settings"].tap()
         for key in ["quick", "start", "theme", "layout", "titles", "player", "audio", "guide", "language", "parental", "local", "export", "log", "about"] {
             let item = app.buttons["settings-" + key]
-            if !item.isHittable { app.swipeUp() }
-            XCTAssertTrue(item.waitForExistence(timeout: 8), key)
+            clear(item, in: app)
             item.tap()
             attach(app, name: "settings-" + key)
             if key == "theme" {
@@ -372,6 +372,8 @@ final class YAiUITests: XCTestCase {
             if key == "local" { XCTAssertTrue(app.buttons["local-import"].isEnabled) }
             app.navigationBars.buttons.firstMatch.tap()
         }
+        // Нижние вкладки в настройках есть только на телефоне.
+        guard app.buttons["settings-tab-guide"].exists else { return }
         app.buttons["settings-tab-guide"].tap()
         XCTAssertTrue(app.buttons["guide-prev"].waitForExistence(timeout: 10))
     }
@@ -381,6 +383,13 @@ final class YAiUITests: XCTestCase {
         for _ in 0..<7 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(element.exists, element.identifier)
         return element
+    }
+
+    /// Поднимает плитку над нижними вкладками: иначе касание достаётся вкладке.
+    private func clear(_ item: XCUIElement, in app: XCUIApplication) {
+        let floor = app.frame.height - 130
+        for _ in 0..<8 where !(item.exists && item.isHittable && item.frame.maxY < floor) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(item.exists, item.identifier)
     }
 
     private func toggleTwice(_ control: XCUIElement) {
@@ -817,10 +826,9 @@ final class YAiUITests: XCTestCase {
         attach(app, name: "mate-empty")
         let channel = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'live-' AND identifier CONTAINS '|'")).firstMatch
         openDemo(app, channel)
-        channel.tap()
-        Thread.sleep(forTimeInterval: 3)
+        // Первый канал уже выбран: справа его картинка и программа, просмотр открывает второе касание.
+        XCTAssertTrue(app.buttons["mate-watch"].waitForExistence(timeout: 20))
         attach(app, name: "mate-live")
-        XCTAssertTrue(app.buttons["mate-watch"].exists)
         app.buttons["mate-menu"].tap()
         attach(app, name: "mate-menu")
     }
