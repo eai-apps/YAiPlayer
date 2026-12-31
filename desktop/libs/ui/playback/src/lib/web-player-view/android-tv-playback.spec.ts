@@ -479,6 +479,14 @@ it('leaves malformed and credential-bearing URLs to the existing player', () => 
                 title: 'Synthetic episode',
                 requiresFreshStreamUrl: true,
             })
+        ).toBe(true);
+        expect(
+            playback.canOpen({
+                streamUrl: 'https://media.example.test/synthetic.m3u8',
+                title: 'Synthetic channel',
+                isLive: true,
+                requiresFreshStreamUrl: true,
+            })
         ).toBe(false);
     } finally {
         clear();

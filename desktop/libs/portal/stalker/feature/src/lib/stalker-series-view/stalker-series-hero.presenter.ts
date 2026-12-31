@@ -8,7 +8,10 @@ import {
     type CrossPortalSimilarItem,
     injectTranslationTick,
 } from '@iptvnator/services';
-import { youtubeEmbedUrl } from '@iptvnator/shared/interfaces';
+import {
+    showTitleLabel,
+    youtubeEmbedUrl,
+} from '@iptvnator/shared/interfaces';
 import {
     createSeriesHeroState,
     DETAIL_SIMILAR_SOURCE,
@@ -72,7 +75,10 @@ export class StalkerSeriesHeroPresenter {
     });
 
     readonly hero = createSeriesHeroState({
-        title: computed(() => this.info()?.name),
+        title: computed(() => {
+                const name = this.info()?.name;
+                return name ? showTitleLabel(name) : name;
+            }),
         sourceLabel: computed(() => this.stalkerStore.currentPlaylist()?.title),
         status: computed(() => this.info()?.tmdb_status),
         year: computed(() => {

@@ -199,7 +199,11 @@ export class AndroidTvPlayback {
             this.profile.canOpen() &&
             this.isShell &&
             !this.parentalLock?.enabled() &&
+            // A film's or an episode's link was minted by this very press and
+            // the page cannot read MKV, so the shell takes it as it is. Only a
+            // live link has to be renewed for the shell.
             (!playback.requiresFreshStreamUrl ||
+                playback.isLive !== true ||
                 (this.needsFreshLink(playback) &&
                     this.freshLive?.resolver()?.available() === true)) &&
             isAndroidNativePlayable(playback)
@@ -219,9 +223,10 @@ export class AndroidTvPlayback {
         const bridge = window?.TvShell;
         if (!window || !bridge || !this.canOpen(playback) || this.pending())
             return;
-        const resolver = playback.requiresFreshStreamUrl
-            ? this.freshLive?.resolver()
-            : null;
+        const resolver =
+            playback.requiresFreshStreamUrl && playback.isLive === true
+                ? this.freshLive?.resolver()
+                : null;
         const session = this.begin(
             surface,
             live,

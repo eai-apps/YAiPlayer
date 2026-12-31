@@ -16,7 +16,11 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslatePipe } from '@ngx-translate/core';
 import { applyChannelNameStrip } from '@iptvnator/shared/m3u-utils';
-import { EpgProgram, readProviderRating } from '@iptvnator/shared/interfaces';
+import {
+    EpgProgram,
+    readProviderRating,
+    showTitleLabel,
+} from '@iptvnator/shared/interfaces';
 import { getProgramTimeMs } from '@iptvnator/ui/epg';
 import {
     PortalWatchState,
@@ -206,8 +210,17 @@ export class GridListComponent {
             raw,
             this.isLiveGrid() && this.settingsStore.stripCountryPrefix?.()
         );
+        // A show's card carries its year and no service marks.
+        const series = item['series'] as unknown;
+        const show =
+            !this.isLiveGrid() &&
+            (this.type() === 'series' ||
+                (Array.isArray(series) && series.length > 0) ||
+                String(item.is_series) === '1');
         // Empty: the template shows the translated "Untitled" label.
-        return stripped;
+        return show && stripped
+            ? showTitleLabel(stripped, item['year'])
+            : stripped;
     };
 
     readonly skeletonRows = computed(() =>

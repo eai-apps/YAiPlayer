@@ -1,5 +1,9 @@
 import { DataService } from '@iptvnator/services';
 import {
+    parseStalkerMediaEpisodeRef,
+    resolveStalkerMediaEpisode,
+} from '../../stalker-media-episode';
+import {
     isStalkerStreamCredentialSafe,
     PlaylistMeta,
     StalkerPortalActions,
@@ -69,15 +73,54 @@ export async function fetchStalkerPlaybackLink(
     options: StalkerPlaybackLinkOptions
 ): Promise<string> {
     const { streamUrl } = await resolveStalkerPlaybackLink(deps, options);
-    return options.series !== undefined
+    // A referenced episode is already pinned by its own code.
+    return options.series !== undefined &&
+        !parseStalkerMediaEpisodeRef(options.cmd)
         ? pinStalkerEpisodeInUrl(streamUrl, options.series)
         : streamUrl;
 }
 
+/**
+ * A channel whose cmd is already a whole address (`http://host/name/mpegts`,
+ * `http://host/a/b/3696`) is played as it is when the portal mints no link,
+ * even on rows it marked for a temporary one (as the Android app does).
+ */
 export async function resolveStalkerPlaybackLink(
     deps: StalkerPlayerRequestDeps,
     options: StalkerPlaybackLinkOptions
 ): Promise<{ streamUrl: string; requiresFreshStreamUrl: boolean }> {
+    try {
+        return await requestStalkerPlaybackLink(deps, options);
+    } catch (error) {
+        const direct =
+            options.forcedContentType === 'itv' && options.series === undefined
+                ? directStalkerChannelUrl(options.cmd)
+                : null;
+        if (!direct) throw error;
+        console.warn('[stalker] no link for a channel, playing its address');
+        return { streamUrl: direct, requiresFreshStreamUrl: false };
+    }
+}
+
+async function requestStalkerPlaybackLink(
+    deps: StalkerPlayerRequestDeps,
+    options: StalkerPlaybackLinkOptions
+): Promise<{ streamUrl: string; requiresFreshStreamUrl: boolean }> {
+    const episode = parseStalkerMediaEpisodeRef(options.cmd);
+    if (episode) {
+        return resolveStalkerMediaEpisode(
+            episode,
+            (cmd) =>
+                resolveStalkerPlaybackLink(deps, {
+                    ...options,
+                    cmd,
+                    series: episode.code,
+                    forcedContentType: 'vod',
+                }),
+            pinStalkerEpisodeInUrl
+        );
+    }
+
     // An episode is selected server-side by the `series` parameter, so a
     // series request has no static answer even when the parent row is
     // unflagged — the static `cmd` addresses the series, not the episode.
@@ -224,6 +267,16 @@ export async function resolveStalkerPlaybackLink(
     }
 
     throw new Error('nothing_to_play');
+}
+
+export function directStalkerChannelUrl(cmd: string): string | null {
+    // The same rule as a row without temporary links: a whole http address on
+    // a real host; "…/ch/<n>" is the portal's placeholder.
+    const url = resolveStalkerStaticPlaybackUrl(
+        { use_http_tmp_link: '0', use_load_balancing: '0' },
+        cmd
+    );
+    return url && !/\/ch\/\d+_?$/.test(new URL(url).pathname) ? url : null;
 }
 
 export async function fetchStalkerMovieFileId(
@@ -376,7 +429,10 @@ export async function resolveStalkerVodLinkWithFallbacks(
     for (const attempt of attempts) {
         try {
             const result = await resolveStalkerPlaybackLink(deps, attempt);
-            if (options.series !== undefined) {
+            if (
+                options.series !== undefined &&
+                !parseStalkerMediaEpisodeRef(attempt.cmd)
+            ) {
                 return {
                     ...result,
                     streamUrl: pinStalkerEpisodeInUrl(

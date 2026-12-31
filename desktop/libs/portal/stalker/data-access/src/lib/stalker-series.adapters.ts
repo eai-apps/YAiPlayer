@@ -1,4 +1,11 @@
 import {
+    splitCodedSeasons,
+    splitStalkerEpisodeCode,
+    stalkerSeasonEpisode,
+    toEpisodeNumber,
+    toSeriesNumbers,
+} from './stalker-media-episode';
+import {
     XtreamSerieEpisode,
     resolveEnrichmentSeasonNumber,
 } from '@iptvnator/shared/interfaces';
@@ -37,6 +44,8 @@ export interface VodSeriesSeasonVm {
 }
 
 export interface StalkerSeriesSeasonVm {
+    /** Film-catalogue row the season's episodes belong to. */
+    movieId?: string;
     id: string;
     name: string;
     cmd?: string;
@@ -100,31 +109,11 @@ function generateRegularEpisodeId(seed: string, episodeNum: number): number {
     return hashString(`${seed}_ep_${episodeNum}`);
 }
 
-function toEpisodeNumber(value: unknown): number {
-    if (typeof value === 'number') {
-        return Number.isFinite(value) ? value : 0;
-    }
-    if (typeof value === 'string') {
-        const parsed = Number(value);
-        return Number.isFinite(parsed) ? parsed : 0;
-    }
-    return 0;
-}
-
 function toNonEmptyString(value: unknown, fallback: string): string {
     if (typeof value === 'string' && value.trim() !== '') {
         return value;
     }
     return fallback;
-}
-
-function toSeriesNumbers(values: unknown[] | undefined): number[] {
-    if (!Array.isArray(values)) {
-        return [];
-    }
-    return values
-        .map((value) => toEpisodeNumber(value))
-        .filter((value) => value > 0);
 }
 
 export function isVodSeriesItem(
@@ -177,23 +166,27 @@ export function mapRegularSeriesSeasons(
         (season) => season.series.length > 0
     );
     if (grouped && grouped.length > 0) {
-        return grouped.map((season) => ({
-            id: season.id,
-            name: season.name || `S${season.seasonNumber}`,
-            cmd: season.cmd,
-            series: season.series,
-            seasonNumber: season.seasonNumber,
-        }));
+        return splitCodedSeasons(
+            grouped.map((season) => ({
+                id: season.id,
+                name: season.name || `S${season.seasonNumber}`,
+                cmd: season.cmd,
+                series: season.series,
+                seasonNumber: season.seasonNumber,
+                movieId: season.id,
+            }))
+        );
     }
     if (vodWithSeries?.series && vodWithSeries.series.length > 0) {
-        return [
+        return splitCodedSeasons([
             {
                 id: String(vodWithSeries.id),
                 name: vodWithSeries.info?.name || 'Episodes',
                 cmd: vodWithSeries.cmd,
                 series: toSeriesNumbers(vodWithSeries.series),
+                movieId: String(vodWithSeries.id),
             },
-        ];
+        ]);
     }
 
     return (serialSeasons ?? []).map((season) => ({
@@ -311,22 +304,24 @@ export function mapRegularSeriesEpisodes(
     const seasonUnknown =
         activityMode === 'embedded' &&
         seasons.length === 1 &&
+        !seasons[0].series?.some((code) => splitStalkerEpisodeCode(code)) &&
         providerTitles.some(hasSeasonRangeInTitle);
 
     seasons.forEach((season, index) => {
         const seasonKey = String(
             season.seasonNumber ??
-            resolveEnrichmentSeasonNumber({
-                rawTitle,
-                providerSeasonNumber: index + 1,
-                providerSeasonCount: seasons.length,
-            })
+                resolveEnrichmentSeasonNumber({
+                    rawTitle,
+                    providerSeasonNumber: index + 1,
+                    providerSeasonCount: seasons.length,
+                })
         );
-        mapped[seasonKey] = (season.series ?? []).map((episodeNum) => {
-            const trackingId = generateRegularEpisodeId(
-                String(season.cmd ?? ''),
-                episodeNum
+        mapped[seasonKey] = (season.series ?? []).map((code) => {
+            const { episodeNum, command, trackingSeed } = stalkerSeasonEpisode(
+                season,
+                code
             );
+            const trackingId = generateRegularEpisodeId(trackingSeed, code);
 
             return {
                 ...createBaseEpisode(
@@ -349,14 +344,14 @@ export function mapRegularSeriesEpisodes(
                               kind: 'episode',
                               mode: activityMode,
                               seriesId: String(parentSeriesId),
-                              id: String(episodeNum),
+                              id: String(code),
                               seasonKey: String(season.id),
                               episodeNumber: episodeNum,
                           },
                       }
                     : {}),
                 ...(seasonUnknown ? { seasonUnknown: true } : {}),
-                originalCmd: season.cmd,
+                originalCmd: command,
             } as StalkerMappedEpisode;
         });
     });

@@ -193,17 +193,28 @@ export class Library {
    * @returns {Promise<PerType<Category[]>>}
    */
   async loadCategories({ force = false, signal } = {}) {
+    // A portal whose channel list fails still shows its films and series.
+    const portal = Boolean(this.api.showsInFilms);
+    let failed = null;
     const times = await Promise.all(TYPES.map(async (type) => {
-      const key = `${this.scope}cats:${type}`;
+      const key = `${this.scope}${portal ? 'cats2' : 'cats'}:${type}`;
       if (!force) {
         const cached = await cacheEntry(key, TTL.categories);
         if (cached) { this.categories[type] = cached.value; return cached.at; }
       }
-      const cats = await this.api.categories(type, { signal });
+      let cats;
+      try { cats = await this.api.categories(type, { signal }); } catch (err) {
+        if (!portal || type !== 'live' || err?.name === 'AbortError' || err?.kind === 'auth') throw err;
+        console.warn('[iptv] the portal channel groups failed', err);
+        failed = err;
+        this.categories[type] = [];
+        return Date.now();
+      }
       this.categories[type] = cats;
       if (!this.api.partial?.(type)) await cachePut(key, cats);
       return Date.now();
     }));
+    if (failed && !this.categories.movie.length && !this.categories.series.length) throw failed;
     this.categoriesAt = Math.min(...times);
     for (const type of TYPES) this.groups[type] = buildGroups(this.categories[type]);
     this.sortGroups();
@@ -554,14 +565,30 @@ export class Library {
    * @returns {Promise<any>} the series' details and episodes, see seriesInfo() in js/api.js
    */
   async seriesEpisodes(seriesId) {
-    const key = `series:v2:${seriesId}`;
+    const key = `series:v3:${seriesId}`;
     if (this.details.has(key)) return this.details.get(key);
     return this.share(key, async () => {
       let info = await cacheGet(this.scope + key, TTL.seriesInfo);
-      if (!info) { info = await this.api.seriesInfo(seriesId); await cachePut(this.scope + key, info); }
+      if (!info) {
+        info = await this.api.seriesInfo(seriesId, { item: await this.seriesItem(seriesId) });
+        await cachePut(this.scope + key, info);
+      }
       this.details.set(key, info);
       return info;
     });
+  }
+
+  /**
+   * The series' row in the lists, for a source that reads its episodes from it (a portal whose shows are
+   * film rows). The whole list is asked for only when such a source has no list holding the row.
+   * @param {string} seriesId
+   */
+  async seriesItem(seriesId) {
+    const find = (list) => list?.find((it) => String(it.id) === String(seriesId));
+    let item = find(this.full.series);
+    for (const [key, list] of this.byCategory) if (!item && key.startsWith('series:')) item = find(list);
+    if (item || !(await this.api.showsInFilms?.())) return item;
+    return find(await this.ensureFull('series'));
   }
 
   /**

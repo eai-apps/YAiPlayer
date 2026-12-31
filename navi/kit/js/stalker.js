@@ -36,7 +36,7 @@ import { providerRating } from './rating.js';
 import { api as ext } from './browser.js';
 
 const REQUEST_MS = 20000;
-const USER_AGENT = 'Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG200 stbapp ver: 2 rev: 250 Safari/533.3';
+const USER_AGENT = 'Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG200 stbapp ver: 4 rev: 2721 Safari/533.3';
 const X_USER_AGENT = 'Model: MAG250; Link: WiFi';
 // A list of a whole type is read this many pages at a time.
 const PAGE_WORKERS = 6;
@@ -99,6 +99,52 @@ export const cmdIsDirect = (cmd) => {
   const address = cmdAddress(cmd);
   return Boolean(address) && !/^https?:\/\/localhost[:/]/i.test(address);
 };
+
+/**
+ * Whether a film-catalogue row is a show: flagged, or listing its episodes.
+ * A portal without a series section keeps its shows among the films, one row
+ * to a show, and the box asks for an episode whenever the list is not empty.
+ */
+export const isShow = (v) => String(v?.is_series) === '1' || String(v?.has_seasons) === '1'
+  || (Array.isArray(v?.series) && v.series.length > 0);
+
+/** Season and episode from a portal's code, 1000000 + season × 1000 + episode; null for a plain number. */
+export function splitEpisodeCode(value) {
+  const code = Number(value);
+  if (!(code > 1000000 && code < 2000000)) return null;
+  const season = Math.floor((code - 1000000) / 1000);
+  const episode = code % 1000;
+  return season >= 1 && episode >= 1 ? { season, episode } : null;
+}
+
+/** The episodes of a show that is one film-catalogue row. */
+export function filmShowEpisodes(showId, show, logo = null) {
+  const out = [];
+  for (const part of Array.isArray(show?.series) ? show.series : []) {
+    const coded = splitEpisodeCode(part);
+    const number = coded ? coded.episode : Number(part) || 0;
+    out.push({
+      id: `${showId}:${part}`,
+      k: 3,
+      n: t('api.episode', { number }),
+      season: coded ? coded.season : 1,
+      episode: number,
+      ext: '',
+      logo,
+      plot: '',
+      durationSec: 0,
+      airDate: '',
+      video: null,
+      audio: null,
+      bitrate: 0,
+      direct: null,
+      cmd: String(show.cmd || ''),
+      part: String(part),
+      media: String(showId),
+    });
+  }
+  return out.sort((a, b) => a.season - b.season || a.episode - b.episode);
+}
 
 /** A 31-bit hash, for the session rule's id. */
 function ruleId(text) {
@@ -227,8 +273,28 @@ export function stalkerMovie(v, categoryId, origin) {
   };
 }
 
+/**
+ * get_profile's question for an account with a box of its own (serial, device ids, signature): the one the TV app asks
+ * (StalkerClient.kt). Null for an account with the MAC alone.
+ * @param {{ serial?: string, deviceId?: string, deviceId2?: string, signature?: string }} config
+ * @param {string} [stbType] the model, said only when the portal answers that the box does not fit
+ */
+export function boxProfile(config, stbType) {
+  const box = { sn: config.serial, device_id: config.deviceId, device_id2: config.deviceId2, signature: config.signature };
+  const given = Object.fromEntries(Object.entries(box).filter(([, value]) => value));
+  if (!Object.keys(given).length) return null;
+  return { type: 'stb', action: 'get_profile', hd: '1', auth_second_step: '1', ...given, ...(stbType ? { stb_type: stbType } : {}) };
+}
+
+/** "Гарри Поттер [02 из 08] [ua] [ru]", 2026 → "Гарри Поттер (2026)". */
+export function showLabel(name, year) {
+  const clean = String(name).replace(/\[\s*(?:\d+\s*из\s*\d+|ua|uk|ru|s\d{1,3})\s*\]/gi, ' ').replace(/\s+/g, ' ').trim() || String(name);
+  const y = /^\s*((?:19|20)\d{2})/.exec(String(year || ''))?.[1];
+  return y && !clean.includes(y) ? `${clean} (${y})` : clean;
+}
+
 export class StalkerSource {
-  /** @param {{ url: string, mac: string }} config */
+  /** @param {{ url: string, mac: string, username?: string, password?: string, serial?: string, deviceId?: string, deviceId2?: string, signature?: string }} config */
   constructor(config) {
     this.config = config;
     this.portal = normalizePortal(config.url);
@@ -273,15 +339,23 @@ export class StalkerSource {
     }
     if (!hello) throw new ApiError(reached ? 'format' : 'network', t(reached ? 'stalker.noportal' : 'api.unreachable'));
     this.token = hello.token;
-    const profile = await this.call({
+    const { username, password, deviceId, deviceId2 } = this.config;
+    if (username) {
+      // A portal may refuse the login yet know the MAC: get_profile has the last word.
+      await this.call({ type: 'stb', action: 'do_auth', login: username, password: password || '', device_id: deviceId || '', device_id2: deviceId2 || '' }, { signal, retry: false })
+        .catch((err) => { if (err?.name === 'AbortError') throw err; });
+    }
+    const own = boxProfile(this.config);
+    const profile = await this.call(own || {
       type: 'stb', action: 'get_profile', hd: '1', ver: 'ImageDescription: 0.2.18-r23-250; PORTAL version: 5.6.2; API Version: JS API version: 343',
       num_banks: '2', sn: '', stb_type: 'MAG250', image_version: '218', video_out: 'hdmi', device_id: '', device_id2: '',
       signature: '', auth_second_step: '1', hw_version: '1.7-BD-00', not_valid_token: '0', client_type: 'STB',
       hw_version_2: '', timestamp: String(Math.floor(Date.now() / 1000)), api_signature: '262', prehash: '',
       metrics: JSON.stringify({ mac: this.mac, sn: '', type: 'STB', model: 'MAG250', uid: '', random: hello.random || '' }),
     }, { signal, retry: false });
-    const p = profile?.js;
-    if (!p || p.blocked === '1' || p.status === 1 || (typeof p === 'object' && !Array.isArray(p) && !p.id && !p.mac && p.status != null && Number(p.status) !== 0)) {
+    let p = profile?.js;
+    if (own && p && !p.id && (p.msg || p.block_msg)) p = (await this.call(boxProfile(this.config, 'MAG200'), { signal, retry: false }))?.js;
+    if (!p || (own && !p.id && (p.msg || p.block_msg)) || p.blocked === '1' || p.status === 1 || (typeof p === 'object' && !Array.isArray(p) && !p.id && !p.mac && p.status != null && Number(p.status) !== 0)) {
       throw new ApiError('auth', t('stalker.rejected'));
     }
     return p;
@@ -364,6 +438,7 @@ export class StalkerSource {
    * @param {import('./api.js').RequestOptions} [options]
    */
   async categories(type, { signal } = {}) {
+    if (type === 'series' && await this.showsInFilms({ signal })) return this.categories('movie', { signal });
     const params = type === 'live' ? { type: 'itv', action: 'get_genres' }
       : { type: type === 'movie' ? 'vod' : 'series', action: 'get_categories' };
     let rows;
@@ -377,6 +452,20 @@ export class StalkerSource {
       .map((c) => ({ id: String(c.id), name: String(c.title || c.name || '') || t('categories.unnamed') }));
   }
 
+  /** Whether the portal has no series section, and its shows are in the film catalogue. Asked once. */
+  showsInFilms({ signal } = {}) {
+    if (!this.filmShows) {
+      this.filmShows = this.call({ type: 'series', action: 'get_categories' }, { signal })
+        .then((answer) => !rowsOf(answer?.js).some((c) => c && c.id != null && String(c.id) !== '*'))
+        .catch((err) => {
+          // A broken connection proves nothing; an answer that is no list does.
+          if (err?.name === 'AbortError' || (err instanceof ApiError && err.kind === 'network')) { this.filmShows = null; throw err; }
+          return true;
+        });
+    }
+    return this.filmShows;
+  }
+
   /**
    * @param {string} type
    * @param {string|null} categoryId
@@ -384,21 +473,23 @@ export class StalkerSource {
    */
   async streams(type, categoryId, { signal, onProgress } = {}) {
     if (type === 'live') return this.channels(categoryId, { signal, onProgress });
-    const kind = type === 'movie' ? 'vod' : 'series';
+    const fromFilms = type === 'series' && await this.showsInFilms({ signal });
+    const kind = type === 'movie' || fromFilms ? 'vod' : 'series';
     const rows = await this.pages({ type: kind, action: 'get_ordered_list', category: categoryId || '*', sortby: 'added' }, { signal, onProgress });
     const out = [];
     for (const v of rows) {
       if (!v || v.id == null) continue;
       if (type === 'movie') {
-        if (String(v.is_series) === '1') continue;
+        if (isShow(v)) continue;
         const item = stalkerMovie(v, categoryId ?? v.category_id, this.origin);
         this.meta.set(`1:${item.id}`, v);
         out.push(item);
       } else {
+        if (fromFilms && !isShow(v)) continue;
         const item = {
           id: String(v.id),
           k: 2,
-          n: spaced(v.name),
+          n: showLabel(spaced(v.name), v.year),
           logo: pictureOf(v.screenshot_uri || v.cover_big, this.origin),
           cats: [String(categoryId ?? v.category_id ?? '')],
           plot: String(v.description || ''),
@@ -407,6 +498,8 @@ export class StalkerSource {
           ratingScale: 10,
           year: releaseYear(String(v.year || ''), v.name),
           num: 0,
+          // Kept with the item: the portal cannot be asked for one film row by its id.
+          ...(fromFilms ? { show: { series: v.series, cmd: String(v.cmd || '') } } : {}),
         };
         this.meta.set(`2:${item.id}`, v);
         out.push(item);
@@ -470,8 +563,22 @@ export class StalkerSource {
    * @param {string|number} seriesId
    * @param {import('./api.js').RequestOptions} [options]
    */
-  async seriesInfo(seriesId, { signal } = {}) {
+  async seriesInfo(seriesId, { signal, item } = {}) {
     const row = this.meta.get(`2:${seriesId}`) || {};
+    const about = {
+      plot: String(row.description || item?.plot || ''),
+      cast: String(row.actors || ''),
+      director: String(row.director || ''),
+      genre: String(row.genres_str || item?.genre || ''),
+      releaseDate: String(row.year || item?.year || ''),
+      cover: pictureOf(row.screenshot_uri, this.origin) || item?.logo || null,
+      rating: providerRating({ rating: row.rating_imdb }),
+      ratingScale: 10,
+    };
+    if (await this.showsInFilms({ signal })) {
+      const show = item?.show || (row.series ? row : null);
+      return { ...about, episodes: filmShowEpisodes(seriesId, show, about.cover) };
+    }
     const seasons = await this.pages({ type: 'series', action: 'get_ordered_list', movie_id: String(seriesId), season_id: '0', episode_id: '0' }, { signal });
     const episodes = [];
     seasons.forEach((season, index) => {
@@ -499,17 +606,7 @@ export class StalkerSource {
       }
     });
     episodes.sort((a, b) => a.season - b.season || a.episode - b.episode);
-    return {
-      plot: String(row.description || ''),
-      cast: String(row.actors || ''),
-      director: String(row.director || ''),
-      genre: String(row.genres_str || ''),
-      releaseDate: String(row.year || ''),
-      cover: pictureOf(row.screenshot_uri, this.origin),
-      rating: providerRating({ rating: row.rating_imdb }),
-      ratingScale: 10,
-      episodes,
-    };
+    return { ...about, episodes };
   }
 
   async vodInfo(vodId) {
@@ -572,13 +669,22 @@ export class StalkerSource {
     const cmd = item.cmd || '';
     if (!cmd) throw new ApiError('format', t('stalker.nolink'));
     const live = item.k === 0;
+    const ask = async (what) => cmdAddress((await this.call({
+      type: live ? 'itv' : 'vod', action: 'create_link', cmd: what, series: live ? '' : String(item.part || ''),
+      forced_storage: 'undefined', disable_ad: '0', download: '0',
+    }, { signal }))?.js?.cmd);
     let address = null;
+    // An episode of a show that is one film row: the portal mints its link for
+    // /media/<show>.mpg and the episode code; the row's own cmd is one episode's file.
+    if (item.media) {
+      try { address = await ask(`/media/${item.media}.mpg`); } catch (err) {
+        if (err?.name === 'AbortError' || splitEpisodeCode(item.part)) throw err;
+      }
+      if (address) return address;
+      if (splitEpisodeCode(item.part)) throw new ApiError('format', t('stalker.nolink'));
+    }
     try {
-      const data = await this.call({
-        type: live ? 'itv' : 'vod', action: 'create_link', cmd, series: live ? '' : String(item.part || ''),
-        forced_storage: 'undefined', disable_ad: '0', download: '0',
-      }, { signal });
-      address = cmdAddress(data?.js?.cmd);
+      address = await ask(cmd);
     } catch (err) {
       if (err?.name === 'AbortError' || !cmdIsDirect(cmd)) throw err;
     }
