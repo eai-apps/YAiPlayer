@@ -64,7 +64,8 @@ android {
         buildConfigField("boolean", "SELF_UPDATE", (!playStore).toString())
         buildConfigField("boolean", "BETA", beta.toString())
         buildConfigField("boolean", "MIP", mip.toString())
-        manifestPlaceholders["appLabel"] = if (mip) (if (beta) "miptv Beta" else "miptv") else if (beta) "YAiPlayer Beta" else "@string/app_name"
+        buildConfigField("String", "MIP_PANEL", "\"${providers.gradleProperty("owntv.mipPanel").orNull.orEmpty()}\"")
+        manifestPlaceholders["appLabel"] = if (mip) (if (beta) "MIP Player Beta" else "MIP Player") else if (beta) "YAiPlayer Beta" else "@string/app_name"
         // Beta build: one launcher icon and banner with BETA in graffiti for every colour (owner 23.11,
         // tools/brand/make_beta_icon.py); the normal build keeps each colour's own.
         for (colour in listOf("eggshell", "petrol", "sunflower", "cobalt", "tomato", "board", "olive", "olive_cream", "pixel")) {
@@ -150,7 +151,7 @@ android {
     }
     // miptv: the YAiPlayer name, GitHub and Telegram are taken out of every text (tools/mip/brand_strings.py writes src/mip/res
     // before the build; the `standard` flavour's resources win over main's). Other builds never see this folder.
-    if (mip) sourceSets.getByName("standard").res.srcDir("src/mip/res")
+    if (mip) for (flavor in listOf("standard", "x86_64")) sourceSets.getByName(flavor).res.srcDir("src/mip/res")
 
     // ONE build: the radio is part of the player. For a Google Play build later, add -Powntv.playStore=true:
     // the radio code, its strings and its player library are left out, self-update and its install permission
@@ -398,6 +399,8 @@ val verifyI18nLiterals = tasks.register<VerifyI18nLiterals>("verifyI18nLiterals"
 tasks.named("preBuild") { dependsOn(verifyI18nLiterals) }
 
 dependencies {
+    implementation(project(":vizo"))
+    implementation(project(":mate"))
     // The shared data/settings/sync module. It lives in its own repository now — see
     // https://github.com/ahXN00/OwnTV_Core. Set owntv.corePath in ~/.gradle/gradle.properties to
     // build against its source instead of this pinned version.

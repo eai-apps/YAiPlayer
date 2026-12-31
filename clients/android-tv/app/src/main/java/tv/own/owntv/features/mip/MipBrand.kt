@@ -103,13 +103,13 @@ fun MipMark(size: Dp, modifier: Modifier = Modifier) {
     Canvas(modifier.size(size)) { drawMipTv(1f, 0f, 1f, 1f) }
 }
 
-/** «miptv» in lowercase, «mip» white and «tv» warm. */
+/** «MIP» white and «Player» warm. */
 @Composable
 fun MipWordmark(fontSize: Int, modifier: Modifier = Modifier) {
     val name = stringResource(tv.own.owntv.core.R.string.mip_app_name)
     Row(modifier) {
         name.forEachIndexed { i, c ->
-            BasicText(c.toString(), style = TextStyle(color = if (i < name.length - 2) NameWhite else NameWarm, fontSize = fontSize.sp, fontFamily = MipFont, fontWeight = FontWeight.Bold))
+            BasicText(c.toString(), style = TextStyle(color = if (i < 3) NameWhite else NameWarm, fontSize = fontSize.sp, fontFamily = MipFont, fontWeight = FontWeight.Bold))
         }
     }
 }
@@ -147,7 +147,7 @@ fun MipBrandIntro(enabled: Boolean, beta: Boolean, modifier: Modifier = Modifier
     val play = remember { Animatable(0f) }
     val ring = remember { Animatable(0f) }
     val fade = remember { Animatable(1f) }
-    val letters = remember { List(5) { Animatable(0f) } }
+    val letters = remember { List(name.length) { Animatable(0f) } }
     LaunchedEffect(Unit) {
         MipIntroState.played = true
         coroutineScope {
@@ -159,7 +159,7 @@ fun MipBrandIntro(enabled: Boolean, beta: Boolean, modifier: Modifier = Modifier
             }
             launch { delay(1500); play.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)) }
             launch { delay(1500); ring.animateTo(1f, tween(1100, easing = LinearEasing)) }
-            letters.forEachIndexed { i, a -> launch { delay(1650L + i * 120L); a.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) } }
+            letters.forEachIndexed { i, a -> launch { delay(1650L + i * 60L); a.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) } }
         }
         delay(800)
         fade.animateTo(0f, tween(450, easing = LinearEasing))
@@ -189,7 +189,7 @@ fun MipBrandIntro(enabled: Boolean, beta: Boolean, modifier: Modifier = Modifier
                             scaleX = s; scaleY = s
                             translationY = (1f - p) * 14.dp.toPx()
                         },
-                        style = TextStyle(color = if (i < name.length - 2) NameWhite else NameWarm, fontSize = 64.sp, fontFamily = MipFont, fontWeight = FontWeight.Bold),
+                        style = TextStyle(color = if (i < 3) NameWhite else NameWarm, fontSize = 52.sp, fontFamily = MipFont, fontWeight = FontWeight.Bold),
                     )
                 }
             }
@@ -197,7 +197,7 @@ fun MipBrandIntro(enabled: Boolean, beta: Boolean, modifier: Modifier = Modifier
                 Spacer(Modifier.height(14.dp))
                 BasicText(
                     betaTag,
-                    modifier = Modifier.background(Color(0xFFFFC83D), androidx.compose.foundation.shape.RoundedCornerShape(50)).graphicsLayer { alpha = letters[4].value }.padding(horizontal = 18.dp, vertical = 4.dp),
+                    modifier = Modifier.background(Color(0xFFFFC83D), androidx.compose.foundation.shape.RoundedCornerShape(50)).graphicsLayer { alpha = letters.last().value }.padding(horizontal = 18.dp, vertical = 4.dp),
                     style = TextStyle(color = Color(0xFF1B1147), fontSize = 20.sp, fontFamily = MipFont, fontWeight = FontWeight.Bold),
                 )
             }

@@ -92,6 +92,8 @@ fun Onboarding(firstRun: Boolean, onDone: (Long?) -> Unit, onCancel: () -> Unit,
     var existing by remember { mutableStateOf<List<SourceEntity>>(emptyList()) }
     // Where "Try Again" returns to when an import fails (new source vs. linking existing).
     var importOrigin by remember { mutableStateOf(Step.ADD_SOURCE) }
+    // «Ввести с телефона» was opened from the form with this type picked: Back returns to it.
+    var phoneFromForm by remember { mutableStateOf<tv.own.owntv.core.model.SourceType?>(null) }
     // The playlist being imported, for "Importing <name>"; null when linking existing playlists.
     var importName by remember { mutableStateOf<String?>(null) }
     // Where Back from the backup-restore picker returns to (first-run choice vs. add-content step).
@@ -166,7 +168,7 @@ fun Onboarding(firstRun: Boolean, onDone: (Long?) -> Unit, onCancel: () -> Unit,
             )
             Step.ADD_CONTENT -> AddContentStep(
                 hasExisting = existing.isNotEmpty(),
-                onPhone = { step = Step.ADD_SOURCE_REMOTE },
+                onPhone = { phoneFromForm = null; step = Step.ADD_SOURCE_REMOTE },
                 onType = { step = Step.ADD_SOURCE },
                 onExisting = { step = Step.EXISTING },
                 onImport = { backupOrigin = Step.ADD_CONTENT; step = Step.IMPORT_BACKUP_CHOOSER },
@@ -179,7 +181,7 @@ fun Onboarding(firstRun: Boolean, onDone: (Long?) -> Unit, onCancel: () -> Unit,
                 onStopListener = { vm.stopRemoteListener() },
                 // A remote submission hands off to the pre-filled form (the user presses Start Import).
                 onPayloadReceived = { step = Step.ADD_SOURCE },
-                onBack = { vm.stopRemoteListener(); step = Step.ADD_CONTENT },
+                onBack = { vm.stopRemoteListener(); step = if (phoneFromForm != null) Step.ADD_SOURCE else Step.ADD_CONTENT },
             )
             Step.ADD_SOURCE -> AddSourceScreen(
                 onStartXtream = { name, server, user, pass, ua, ref, epg, refresh, live, movies, series, _, preferHls ->
@@ -208,7 +210,9 @@ fun Onboarding(firstRun: Boolean, onDone: (Long?) -> Unit, onCancel: () -> Unit,
                 // Submissions from the phone page land here pre-filled (type + fields).
                 remotePayload = vm.remotePayload,
                 onRemotePayloadConsumed = { vm.consumeRemotePayload() },
-                onBack = { step = Step.ADD_CONTENT },
+                onBack = { phoneFromForm = null; step = Step.ADD_CONTENT },
+                initialType = phoneFromForm,
+                onFromPhone = { type -> phoneFromForm = type; step = Step.ADD_SOURCE_REMOTE },
                 showDefaultToggle = false, // first playlist in setup: nothing to be "default" over yet
             )
             Step.IMPORTING -> ImportProgressStep(

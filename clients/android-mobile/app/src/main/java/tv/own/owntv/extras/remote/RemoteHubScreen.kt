@@ -1,24 +1,13 @@
 // Copyright (C) 2026 YAiPlayer authors. Original code, written for YAiPlayer.
 package tv.own.owntv.extras.remote
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import tv.own.owntv.core.R
 import tv.own.owntv.extras.atvremote.SystemRemoteScreen
-import tv.own.owntv.mobile.ui.stage.StageSegmented
 import tv.own.owntv.mobile.ui.stage.stageBackground
 
 /**
@@ -27,7 +16,6 @@ import tv.own.owntv.mobile.ui.stage.stageBackground
  */
 @Composable
 fun RemoteHubScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    var mode by rememberSaveable { mutableIntStateOf(0) }
     var showSpeedUp by rememberSaveable { mutableStateOf(false) }
     var screenHost by rememberSaveable { mutableStateOf<String?>(null) }
     var showScreen by rememberSaveable { mutableStateOf(false) }
@@ -41,28 +29,13 @@ fun RemoteHubScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         tv.own.owntv.extras.tvoptimizer.TvScreenPeekScreen(host = screenHost, onBack = { showScreen = false })
         return
     }
-    val options = listOf(stringResource(R.string.atv_mode_system), stringResource(R.string.atv_mode_player))
-    val switcher: @Composable () -> Unit = {
-        StageSegmented(
-            options = options,
-            selected = mode,
-            onSelect = { mode = it },
-            fill = true,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-        )
-    }
-    if (mode == 0) {
-        SystemRemoteScreen(
-            onBack = onBack,
-            modifier = modifier.stageBackground(),
-            header = switcher,
-            onSpeedUp = { showSpeedUp = true },
-            onScreen = { host -> screenHost = host; showScreen = true },
-        )
-    } else {
-        Column(modifier.fillMaxSize().stageBackground()) {
-            Box(Modifier.statusBarsPadding().padding(horizontal = 16.dp)) { switcher() }
-            RemoteScreen(onBack = onBack, modifier = Modifier.weight(1f))
-        }
-    }
+    // Owner 9.12 (п.186): the «Только плеер» remote is postponed (its TLS key never worked on Android 10+). The menu
+    // keeps only the whole-box remote; [RemoteScreen] stays in the code for when the player-only mode returns.
+    SystemRemoteScreen(
+        onBack = onBack,
+        modifier = modifier.stageBackground(),
+        header = {},
+        onSpeedUp = { showSpeedUp = true },
+        onScreen = { host -> screenHost = host; showScreen = true },
+    )
 }

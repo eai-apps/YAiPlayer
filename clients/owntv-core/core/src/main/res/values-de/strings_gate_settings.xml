@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Settings of the main menu (owner 25.12, п.285–297). -->
+    <string name="gate_settings">Einstellungen</string>
+    <string name="gate_settings_hint">Vor dem Start einrichten. Die Playlist-Zeilen gelten für das Profil „%1$s“.</string>
+    <string name="gate_group_look">Aussehen</string>
+    <string name="gate_group_start">Start und Wiedergabe</string>
+    <string name="gate_group_refresh">Aktualisierung und Programm</string>
+    <string name="gate_theme_profiles">Design je Profil</string>
+    <string name="gate_theme_profiles_hint">Ein Profil ohne eigenes Design nutzt das allgemeine.</string>
+    <string name="gate_theme_as_general">Wie allgemein (%1$s)</string>
+    <string name="gate_theme_own_count">Eigene: %1$d</string>
+    <string name="gate_fog">Nebel hinter den Sendern</string>
+    <string name="gate_sleep">Abschalttimer</string>
+    <string name="gate_sleep_hint">Startet bei jeder Wiedergabe von selbst und stoppt sie nach Ablauf.</string>
+    <string name="gate_sync">Jetzt aktualisieren</string>
+    <string name="gate_guide_source">Quelle des Programms</string>
+    <string name="gate_guide_ahead">Programm im Voraus</string>
+    <string name="gate_guide_past">Vergangenes Programm</string>
+    <string name="gate_no_playlists">Noch keine Playlist</string>
+    <string name="gate_which_profile">Für welches Profil?</string>
+    <string name="daily_mode_all">Sender und Programm</string>
+    <string name="daily_mode_channels">Nur Sender</string>
+    <string name="daily_mode_guide">Nur Programm</string>
+    <string name="daily_mode_offer">Einmal täglich fragen</string>
+    <string name="daily_mode_off">Nicht automatisch</string>
+    <string name="daily_hour_title">Uhrzeit</string>
+    <string name="daily_hour_hint">Ab dieser Stunde im Hintergrund. War das Gerät aus, wird beim Einschalten nachgeholt.</string>
+    <string name="daily_hour_value">%1$d:00</string>
+    <string name="home_auto_daily_only_guide">Das Programm wird täglich um %1$d:00 Uhr aktualisiert — in den Einstellungen änderbar</string>
+    <!-- What each setting does (owner 25.12, п.300). -->
+    <string name="gate_about_theme">So sieht der ganze Player aus. Klassisch hat das Menü an der Seite. VIZO zeigt die Kategorien als große Glaskacheln. Mate zeigt Sender, Programm und Bild zugleich. Sender und Einstellungen bleiben gleich.</string>
+    <string name="gate_about_profile_themes">Jedes Profil kann ein eigenes Design haben: eines Klassisch, ein anderes VIZO. Ein Profil ohne eigenes Design öffnet im allgemeinen, der Gast in VIZO.</string>
+    <string name="gate_about_fog">Der laufende Sender ist weich hinter der Liste zu sehen, wie im Nebel. Ohne Ton — nur das bewegte Bild. Mit Ton — Sie hören ihn auch, während Sie den nächsten wählen. Aus — einfacher Hintergrund, besser für schwache Boxen. Im Design Classic ist er aus, bis Sie ihn einschalten.</string>
+    <string name="gate_about_light">Ein — keine Animationen und schweren Effekte: Das Menü reagiert schneller, das Gerät wird weniger warm. Einschalten, wenn das Menü ruckelt. Aus — alle Bewegungen und Lichter, für schnelle Geräte.</string>
+    <string name="gate_about_quick">Ein — die App überspringt «Wer schaut?» und öffnet sofort das zuletzt genutzte Profil mit seinem Portal. Ein Profil mit PIN fragt weiterhin danach. Aus — Sie wählen das Profil bei jedem Start.</string>
+    <string name="gate_about_sleep">Der Player stoppt nach der gewählten Zeit von selbst — praktisch, wenn Sie vor dem Fernseher einschlafen. Gezählt wird ab Beginn jeder Wiedergabe. Aus — er läuft, bis Sie ihn stoppen.</string>
+    <string name="gate_about_parental">Versteckt gewählte Kategorien hinter einer PIN, damit Kinder sie nicht öffnen. Für jedes Profil einzeln.</string>
+    <string name="gate_about_sync">Lädt die Playlist jetzt neu: Sender, Programm, Filme und Serien — alles oder nur einen Teil. Nützlich, wenn beim Anbieter etwas geändert wurde oder Sender fehlen.</string>
+    <string name="gate_about_daily">Einmal am Tag aktualisiert sich der Player selbst im Hintergrund. Wählen Sie was: Sender und Programm, nur eines davon, erst fragen oder nie. Bei «nie» aktualisieren Sie über die Zeile darüber.</string>
+    <string name="gate_about_hour">Ab dieser Stunde beginnt die tägliche Aktualisierung. Wählen Sie eine Zeit, zu der niemand schaut. War das Gerät aus, aktualisiert es sich beim Einschalten.</string>
+    <string name="gate_about_guide_source">Woher das Programm kommt: vom Anbieter selbst oder aus zusätzlichen Quellen. Ändern Sie es, wenn Sendern das Programm fehlt oder es falsch ist.</string>
+    <string name="gate_about_ahead">Für wie viele Tage im Voraus das Programm geladen wird. Mehr Tage — weiter voraus, aber längeres Laden und mehr Speicher. Für schwache Boxen genügen 1–3 Tage.</string>
+    <string name="gate_about_past">Wie viele vergangene Tage des Programms behalten werden. Sie werden für das Archiv gebraucht, um eine schon gelaufene Sendung zu wählen. Weniger Tage — weniger Speicher.</string>
+    <string name="gate_theme_default">Standard (%1$s)</string>
+    <string name="gate_group_app">Über die App</string>
+    <string name="gate_about_app">Version des Players, Nachrichtenkanal, Support und QR-Codes, um sie auf dem Handy zu öffnen.</string>
+    <string name="gate_about_update">Prüft, ob es eine neuere Version gibt, und installiert sie nach Ihrer Zustimmung. Playlists und Einstellungen bleiben.</string>
+    <string name="gate_about_news">Was in der neuesten Version neu, geändert und behoben ist.</string>
+    <string name="gate_about_log">Wenn der Player abstürzt oder ein Sender nicht läuft, öffnen Sie das Protokoll und senden es an den Support: per QR-Code aufs Handy oder als Datei. Links und Passwörter stehen nicht darin.</string>
+    <string name="log_save_file">Als Datei speichern</string>
+    <string name="log_saved_file">Gespeichert: Downloads / %1$s</string>
+    <string name="log_by_qr">Per QR-Code</string>
+    <string name="sync_stamp_guide_failed">Letzter Versuch fehlgeschlagen: %1$s</string>
+    <string name="companion_all_fields">Alle Optionen</string>
+    <string name="companion_link_lead">Fügen Sie den Link ein, er erscheint im Player auf dem Fernseher.</string>
+    <string name="companion_playlist_link">Playlist-Link</string>
+    <string name="add_simple_m3u">Geben Sie den Playlist-Link Ihres Anbieters ein. Schneller geht es mit dem Handy: «Mit dem Handy eingeben», Code scannen, Link einfügen, schon steht er hier. Dann «Speichern».</string>
+    <string name="add_simple_stalker">Portal-Adresse und MAC von Ihrem Anbieter. Ohne MAC bleibt das Feld leer: Die App erstellt eine. Login und Passwort finden Sie unter «Alle Optionen».</string>
+    <string name="add_simple_xtream">Server-Adresse, Login und Passwort von Ihrem Anbieter.</string>
+    <string name="add_simple_phone">Verbinden Sie das Handy mit demselben Heimnetz und richten Sie die Kamera auf den Code. Fügen Sie den Link auf dem Handy ein, er erscheint hier.</string>
+</resources>

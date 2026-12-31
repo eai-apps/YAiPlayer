@@ -108,7 +108,22 @@ fun UpdateDialog(onDismiss: () -> Unit, checkOnOpen: Boolean = false) {
                 Spacer(Modifier.width(16.mpx))
                 Text(stringResource(R.string.update_checking), style = body, color = StageColors.Muted)
             }
-            UpdateManager.State.UpToDate -> Text(stringResource(R.string.update_latest, manager.currentVersion), style = body, color = StageColors.Muted)
+            UpdateManager.State.UpToDate -> {
+                Text(stringResource(R.string.update_latest, manager.currentVersion), style = body, color = StageColors.Muted)
+                // Owner 25.12 (п.321): what came with the installed version stays readable.
+                val latest by manager.latest.collectAsStateWithLifecycle()
+                latest?.notes?.takeIf { it.isNotBlank() }?.let { notes ->
+                    Text(
+                        stringResource(R.string.update_whats_new).uppercase(),
+                        style = stageText(14, 800, 0.12.em), color = StageColors.Dim, modifier = Modifier.padding(top = 22.mpx, bottom = 10.mpx),
+                    )
+                    Text(
+                        renderReleaseNotes(notes, headingColor = StageColors.Text),
+                        style = stageText(17, 400).copy(lineHeight = (17 * 1.5f).mpxSp), color = StageColors.Muted,
+                        modifier = Modifier.weight(1f, fill = false).verticalScroll(notesScroll),
+                    )
+                }
+            }
             is UpdateManager.State.Available -> {
                 Text(stringResource(R.string.update_available_version, tv.own.owntv.core.update.UpdateManager.shown(s.info.version), tv.own.owntv.core.update.UpdateManager.shown(manager.currentVersion)), style = stageText(19, 600), color = StageColors.Text)
                 if (s.info.notes.isNotBlank()) {

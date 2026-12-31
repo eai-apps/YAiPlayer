@@ -65,4 +65,11 @@
     <string name="remote_play">Воспроизвести</string>
     <string name="remote_pause">Пауза</string>
     <string name="remote_last_event">Последнее событие пульта</string>
+    <string name="web_remote_title">Веб-пульт по QR</string>
+    <string name="web_remote_desc">Страница на телефоне, без установки: кнопки пульта, каналы и их порядок, плейлисты (и файлом с телефона), источники телегида, настройки.</string>
+    <string name="web_remote_body">Наведите камеру телефона на код (телефон — в той же сети Wi-Fi) и введите PIN. Веб-пульт работает, пока открыто приложение.</string>
+    <string name="web_remote_keep">Закрыть, пульт включён</string>
+    <string name="web_remote_stop">Выключить пульт</string>
+    <string name="web_remote_on">Включён</string>
+    <string name="web_remote_open">Открыть</string>
 </resources>

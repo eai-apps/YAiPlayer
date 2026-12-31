@@ -83,6 +83,17 @@ enum class StageFocus { FX, FILLED, PRIMARY, POSTER }
 @Composable
 fun Modifier.stageFocusLook(style: StageFocus, radius: Dp): Modifier =
     stageFocusDecor(style, radius, stageAccent, LocalStagePalette.current)
+        .stageNeon(app.yai.shells.vizo.LocalShellNeon.current, radius, stageAccent)
+
+/** Vizo / Mate (owner 23.12, п.242): a wider neon light and a glass sheen on whatever has the focus. */
+private fun Modifier.stageNeon(on: Boolean, radius: Dp, a: StageAccent): Modifier = if (!on) this else drawBehind {
+    val r = radius.toPx()
+    drawBoxShadow(a.accent.copy(alpha = 0.42f), 26.mpx.toPx(), r)
+    drawRoundRect(
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.20f), Color.Transparent), endY = size.height * 0.5f),
+        cornerRadius = CornerRadius(r),
+    )
+}
 
 private fun Modifier.stageFocusDecor(style: StageFocus, radius: Dp, a: StageAccent, palette: StagePalette) = drawBehind {
     val r = radius.toPx()
@@ -164,10 +175,11 @@ fun StageSurface(
     val interaction = remember { MutableInteractionSource() }
     val focused = interaction.collectIsFocusedAsState().value || highlighted
     val palette = LocalStagePalette.current
+    val neon = app.yai.shells.vizo.LocalShellNeon.current
     Box(
         modifier = modifier
             .stageLift(focused, focusStyle)
-            .then(if (focused) Modifier.stageFocusDecor(focusStyle, radius, accent, palette) else idle)
+            .then(if (focused) Modifier.stageFocusDecor(focusStyle, radius, accent, palette).stageNeon(neon, radius, accent) else idle)
             .stageClickable(interaction, enabled, onClick, onLongClick),
         contentAlignment = contentAlignment,
     ) { content(focused) }
@@ -864,11 +876,11 @@ fun StagePoster(
  * Home's Keep watching card (`.pc` with a 16:9 `.img`): the still, a 6 px accent progress bar along its
  * bottom on black 50%, then the title in 700 and a muted line ("S1 · E2 · 31 min left"). Focus is the
  * POSTER treatment, as on any `.pc`. [titleSize] / [lineSize] differ between the hero (20 / 16) and the
- * rows (19 / 15).
+ * rows (19 / 15). A null [title] draws the still alone (a card whose name is already in its artwork).
  */
 @Composable
 fun StageStill(
-    title: String,
+    title: String?,
     line: String?,
     onClick: () -> Unit,
     width: Dp,
@@ -915,10 +927,12 @@ fun StageStill(
                 }
             }
         }
-        Spacer(Modifier.height(12.mpx))
-        Text(title, style = stageText(titleSize, 700), color = stageTone(Color(0xFFE6EEEA), StageColors.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (title != null) {
+            Spacer(Modifier.height(12.mpx))
+            Text(title, style = stageText(titleSize, 700), color = stageTone(Color(0xFFE6EEEA), StageColors.Text), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         if (line != null) {
-            Spacer(Modifier.height((if (lineSize >= 16) 4 else 3).mpx))
+            Spacer(Modifier.height((if (title == null) 10 else if (lineSize >= 16) 4 else 3).mpx))
             Text(line, style = stageText(lineSize, 400), color = StageColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

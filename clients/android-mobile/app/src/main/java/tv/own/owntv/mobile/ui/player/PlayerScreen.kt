@@ -716,7 +716,7 @@ fun PlayerScreen(
             }
         }
 
-        // The guide / channel update — small, at the top, only with the controls up (YAiPlayer п.194/201).
+        // Owner 13.12 23:31 (п.201): the guide / channel update — small, at the top, only with the controls up.
         if (!inPip && controlsVisible) GuideUpdatePlate(modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
 
         PlayerControls(

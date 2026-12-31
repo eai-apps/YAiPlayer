@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- miptv (operator edition): login with the panel's login and password. See docs/MIP_PLAYER.md. -->
 <resources>
-    <string name="mip_app_name">miptv</string>
+    <string name="mip_app_name">MIP Player</string>
     <string name="mip_beta_tag" translatable="false">BETA</string>
     <string name="mip_profile_name">MIP</string>
     <string name="mip_source_playlist">Playlist</string>
@@ -43,8 +43,8 @@
     <string name="mip_videoclub">Video club</string>
     <string name="mip_choose_title">What are we watching?</string>
     <string name="mip_logout">Sign out</string>
-    <string name="mip_logout_desc">Leave miptv on this device</string>
-    <string name="mip_logout_q">Sign out of miptv?</string>
+    <string name="mip_logout_desc">Leave MIP Player on this device</string>
+    <string name="mip_logout_q">Sign out of MIP Player?</string>
     <string name="mip_logout_keep">Sign out (keep channels, guide and login)</string>
     <string name="mip_logout_forget">Sign out and forget login and password</string>
     <string name="mip_log_send">Send to operator</string>

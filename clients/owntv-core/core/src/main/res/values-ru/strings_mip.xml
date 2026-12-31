@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- miptv (operator edition): вход по логину и паролю из панели. См. docs/MIP_PLAYER.md. -->
 <resources>
-    <string name="mip_app_name">miptv</string>
+    <string name="mip_app_name">MIP Player</string>
     <string name="mip_profile_name">MIP</string>
     <string name="mip_source_playlist">Плейлист</string>
     <string name="mip_source_portal">Сталкер-портал</string>
@@ -42,8 +42,8 @@
     <string name="mip_videoclub">Видеоклуб</string>
     <string name="mip_choose_title">Что смотрим?</string>
     <string name="mip_logout">Выход</string>
-    <string name="mip_logout_desc">Выйти из miptv на этом устройстве</string>
-    <string name="mip_logout_q">Выйти из miptv?</string>
+    <string name="mip_logout_desc">Выйти из MIP Player на этом устройстве</string>
+    <string name="mip_logout_q">Выйти из MIP Player?</string>
     <string name="mip_logout_keep">Выйти (каналы, телепрограмма и логин сохранятся)</string>
     <string name="mip_logout_forget">Выйти и забыть логин и пароль</string>
     <string name="mip_log_send">Отправить оператору</string>

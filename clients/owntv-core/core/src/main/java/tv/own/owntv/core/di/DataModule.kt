@@ -106,6 +106,8 @@ val dataModule = module {
     single { tv.own.owntv.core.customize.LockedNotificationTitles(get(), get(), get(), get(), get(), get()) }
     single { tv.own.owntv.core.epg.EpgSourceStore(androidContext()) }
     single { tv.own.owntv.core.epg.GuideOffer(get(), get(), get(), get()) }
+    // sourceDao, epgSourceStore, settings, epgRepository — whose guide a channel may show.
+    single(createdAtStart = true) { tv.own.owntv.core.epg.GuideScopes(get(), get(), get(), get()) }
     single { tv.own.owntv.extras.epg.PlaylistEpgShiftStore(androidContext()) }
     single { tv.own.owntv.core.player.ForceMpvStore(androidContext(), get()) }
     // Per-channel "watched without a picture" memory, for the mobile audio-only mode.
@@ -421,6 +423,7 @@ val dataModule = module {
     // context, okHttpClient — in-app updates from GitHub Releases
     single { UpdateManager(androidContext(), get(), get()) }
     single { CatalogSyncScheduler(androidContext()) }
+    single { tv.own.owntv.core.repository.SourceDeleter(get(), get(), get(), get()) }
     // Main account (owner 13.11): login + profiles inside, synced with the account server (yai-cloud).
     single { tv.own.owntv.core.account.AccountStore(androidContext()) }
     single { tv.own.owntv.core.account.AccountApi(get<OkHttpClient>()) }
@@ -429,6 +432,11 @@ val dataModule = module {
             api = get(), store = get(), profileDao = get(), sourceDao = get(), sources = get(), profiles = get(), catalog = get(),
             favorites = tv.own.owntv.core.account.AccountFavorites(androidContext(), get(), get()), favoriteDao = get(),
             settings = get(),
+            watched = tv.own.owntv.core.account.AccountWatched(androidContext(), get()),
+            settingsSync = tv.own.owntv.core.account.AccountSettingsSync(androidContext(), get()),
+            historyDao = get(),
+            playlistEdits = tv.own.owntv.core.account.AccountPlaylistEdits(androidContext(), get(), get()),
+            reports = tv.own.owntv.core.account.AccountSourceReports(androidContext(), get(), get()),
         )
     }
     // miptv (operator edition): login + password from the panel are the only way in (docs/MIP_PLAYER.md).

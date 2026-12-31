@@ -49,6 +49,15 @@ class ProfilesViewModel(
 
     fun verifyPin(profile: ProfileEntity, pin: String): Boolean = manager.verifyPin(profile, pin)
 
+    /** Every guest of this device (п.445: one to a source). */
+    val guestProfileIds: StateFlow<List<Long>> = settings.guestProfileIds
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        // A guest left with two sources by an earlier version is taken apart, one source to a guest.
+        viewModelScope.launch { runCatching { tv.own.owntv.core.profile.GuestSlots.separate() } }
+    }
+
     /** The guest profile id, -1 until one has been made. */
     val guestProfileId: StateFlow<Long> = settings.guestProfileId
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), -1L)

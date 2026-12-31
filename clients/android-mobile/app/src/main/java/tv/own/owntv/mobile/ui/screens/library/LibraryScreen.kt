@@ -1,5 +1,7 @@
 package tv.own.owntv.mobile.ui.screens.library
 
+import tv.own.owntv.mobile.ui.paging.steadyKey
+import tv.own.owntv.mobile.ui.paging.at
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -50,7 +52,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
-import androidx.paging.compose.itemKey
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -276,8 +277,8 @@ fun LibraryScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 8.dp),
             ) {
-                items(count = items.itemCount, key = items.itemKey { it.id }) { index ->
-                    items[index]?.let { item ->
+                items(count = items.itemCount, key = items.steadyKey { it.id }) { index ->
+                    items.at(index)?.let { item ->
                         VodListRow(
                             item = if (movies) item else item.copy(
                                 name = tv.own.owntv.core.content.SeasonRecordTitle.label(item.name),
@@ -305,8 +306,8 @@ fun LibraryScreen(
                     .fillMaxSize()
                     .pinchToResize(columns) { vm.setGridColumns(it) },
             ) {
-                items(count = items.itemCount, key = items.itemKey { it.id }) { index ->
-                    items[index]?.let { item ->
+                items(count = items.itemCount, key = items.steadyKey { it.id }) { index ->
+                    items.at(index)?.let { item ->
                         StagePoster(
                             imageUrl = item.posterUrl,
                             title = if (movies) item.name else tv.own.owntv.core.content.SeasonRecordTitle.labelWithYear(item.name, item.year),
@@ -556,6 +557,9 @@ private fun SettingsRepository.SortMode.labelRes() = when (this) {
     SettingsRepository.SortMode.ALPHA -> R.string.settings_sort_alpha
     SettingsRepository.SortMode.RATING -> R.string.settings_sort_rating
     SettingsRepository.SortMode.DATE_ADDED -> R.string.settings_sort_date_added
+    SettingsRepository.SortMode.ALPHA_DESC -> R.string.live_sort_desc
+    SettingsRepository.SortMode.WATCHED -> R.string.live_sort_watched
+    SettingsRepository.SortMode.NUMBER -> R.string.live_sort_number
 }
 
 private fun SettingsRepository.VodViewMode.labelRes() = when (this) {

@@ -19,11 +19,30 @@ fun PortalResyncSheet(
     source: SourceEntity?,
     onSelectOption: (PortalResyncOption) -> Unit,
     onDismiss: () -> Unit,
+    /** The main menu's settings: straight to «which guide», and nothing is deleted from there. */
+    startOnGuide: Boolean = false,
+    manage: Boolean = true,
 ) {
     val options = PortalResyncOption.availableFor(source)
     val title = stringResource(R.string.portal_resync_submenu_title)
     val subtitle = source?.name ?: stringResource(R.string.content_all_playlists)
 
+    // Owner 9.12 (п.181): «Удалить плейлист» right in this menu — people did not find it in Settings.
+    var confirmDelete by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val deleteScope = androidx.compose.runtime.rememberCoroutineScope()
+    val sourceDeleter: tv.own.owntv.core.repository.SourceDeleter = org.koin.compose.koinInject()
+    if (confirmDelete && source != null) {
+        tv.own.owntv.mobile.ui.screens.settings.StageConfirmSheet(
+            title = stringResource(tv.own.owntv.core.R.string.settings_sources_delete_title, source.name),
+            text = stringResource(tv.own.owntv.core.R.string.settings_sources_delete_message),
+            confirm = stringResource(R.string.common_delete),
+            confirmIcon = MobileIcons.Delete,
+            danger = true,
+            onConfirm = { deleteScope.launch { sourceDeleter.delete(source) }; confirmDelete = false; onDismiss() },
+            onDismiss = { confirmDelete = false },
+        )
+        return
+    }
     var confirmClear by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     if (confirmClear) {
         val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -70,7 +89,7 @@ fun PortalResyncSheet(
         }
         return
     }
-    var guideMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var guideMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(startOnGuide) }
     if (guideMenu) {
         val gTitle = stringResource(tv.own.owntv.core.R.string.guide_choice_title)
         MobileBottomSheet(onDismissRequest = onDismiss, title = gTitle) {
@@ -107,7 +126,7 @@ fun PortalResyncSheet(
                 icon = if (serverGuide) MobileIcons.Check else MobileIcons.Guide,
             )
             }
-            StageMenuItem(
+            if (manage) StageMenuItem(
                 label = stringResource(tv.own.owntv.core.R.string.guide_clear_all),
                 onClick = { guideMenu = false; confirmClear = true },
                 icon = MobileIcons.Delete,
@@ -115,9 +134,60 @@ fun PortalResyncSheet(
         }
         return
     }
+    // Owner 26.12 (п.346): «Ежедневное обновление» and its hour, as on TV; the phone had them only in the main menu.
+    val dailyFlow = androidx.compose.runtime.remember(settingsRepo) { tv.own.owntv.core.sync.DailyRefresh.observe(settingsRepo) }
+    val daily by dailyFlow.collectAsState(initial = tv.own.owntv.core.sync.DailyRefresh.ALL)
+    val dailyHour by settingsRepo.dailyRefreshHour.collectAsState(initial = tv.own.owntv.core.sync.WeeklySchedule.DEFAULT_HOUR)
+    val hourText = stringResource(tv.own.owntv.core.R.string.daily_hour_value, dailyHour)
+    val hasHour = daily != tv.own.owntv.core.sync.DailyRefresh.OFF && daily != tv.own.owntv.core.sync.DailyRefresh.OFFER
+    var dailyMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var hourMenu by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    if (hourMenu) {
+        val hTitle = stringResource(tv.own.owntv.core.R.string.daily_hour_title)
+        MobileBottomSheet(onDismissRequest = onDismiss, title = hTitle) {
+            StageSheetHeader(title = hTitle, subtitle = stringResource(tv.own.owntv.core.R.string.daily_hour_hint))
+            (tv.own.owntv.core.sync.DailyRefresh.HOURS + dailyHour).distinct().sorted().forEach { hour ->
+                StageMenuItem(
+                    label = stringResource(tv.own.owntv.core.R.string.daily_hour_value, hour),
+                    onClick = { pastScope.launch { settingsRepo.setDailyRefreshHour(hour) }; hourMenu = false },
+                    icon = if (hour == dailyHour) MobileIcons.Check else MobileIcons.Refresh,
+                )
+            }
+        }
+        return
+    }
+    if (dailyMenu) {
+        val dTitle = stringResource(tv.own.owntv.core.R.string.daily_refresh_title)
+        MobileBottomSheet(onDismissRequest = onDismiss, title = dTitle) {
+            StageSheetHeader(title = dTitle, subtitle = subtitle)
+            tv.own.owntv.core.sync.DailyRefresh.entries.forEach { mode ->
+                StageMenuItem(
+                    label = stringResource(mode.label),
+                    onClick = { pastScope.launch { tv.own.owntv.core.sync.DailyRefresh.set(settingsRepo, mode) }; dailyMenu = false },
+                    icon = if (mode == daily) MobileIcons.Check else MobileIcons.Refresh,
+                )
+            }
+            if (hasHour) StageMenuItem(
+                label = stringResource(tv.own.owntv.core.R.string.daily_hour_title) + ": " + hourText,
+                onClick = { hourMenu = true },
+                icon = MobileIcons.Refresh,
+            )
+        }
+        return
+    }
+    // As on TV (п.144, 345): when the channels and the guide came last, and why the last try failed.
+    val sheetContext = androidx.compose.ui.platform.LocalContext.current
+    val refresh: tv.own.owntv.core.sync.AutoRefresh = org.koin.compose.koinInject()
+    val stampLines by androidx.compose.runtime.produceState(emptyList<String>(), source?.id) {
+        value = source?.let { src ->
+            runCatching {
+                tv.own.owntv.core.sync.SyncStamps.lines(sheetContext, refresh.stampsOf(src), src.type == tv.own.owntv.core.model.SourceType.STALKER, withError = true)
+            }.getOrNull()
+        }.orEmpty()
+    }
     MobileBottomSheet(onDismissRequest = onDismiss, title = title) {
-        StageSheetHeader(title = title, subtitle = subtitle)
-        options.forEach { option ->
+        StageSheetHeader(title = title, subtitle = (listOf(subtitle) + stampLines).joinToString("\n"))
+        options.filter { manage || it != PortalResyncOption.CLEAR_GUIDE }.forEach { option ->
             val icon = when (option) {
                 PortalResyncOption.ALL -> MobileIcons.Refresh
                 PortalResyncOption.CHANNELS_ONLY -> MobileIcons.LiveTv
@@ -136,6 +206,18 @@ fun PortalResyncSheet(
                     onDismiss()
                 },
                 icon = icon,
+            )
+        }
+        StageMenuItem(
+            label = stringResource(tv.own.owntv.core.R.string.daily_refresh_title) + if (hasHour) " · $hourText" else "",
+            onClick = { dailyMenu = true },
+            icon = MobileIcons.Refresh,
+        )
+        if (source != null && manage && !tv.own.owntv.core.CoreBuildInfo.operatorEdition) {
+            StageMenuItem(
+                label = stringResource(tv.own.owntv.core.R.string.portal_resync_delete),
+                onClick = { confirmDelete = true },
+                icon = MobileIcons.Delete,
             )
         }
         if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) {

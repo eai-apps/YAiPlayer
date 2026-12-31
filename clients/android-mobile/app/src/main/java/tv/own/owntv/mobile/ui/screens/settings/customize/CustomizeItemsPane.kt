@@ -1,5 +1,7 @@
 package tv.own.owntv.mobile.ui.screens.settings.customize
 
+import tv.own.owntv.mobile.ui.paging.steadyKey
+import tv.own.owntv.mobile.ui.paging.at
 import tv.own.owntv.mobile.ui.components.MobileIcons
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +19,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
-import androidx.paging.compose.itemKey
 import tv.own.owntv.core.customize.SpanSelector
 import tv.own.owntv.core.model.MediaType
 import tv.own.owntv.mobile.R
@@ -98,9 +99,9 @@ fun CustomizeItemsPane(
         }
         items(
             count = items.itemCount,
-            key = items.itemKey { it.key },
+            key = items.steadyKey { it.key },
         ) { index ->
-            val row = items[index] ?: return@items
+            val row = items.at(index) ?: return@items
             // A Stage row: a tick while it is in a span, the span itself drawn as the current rows.
             val inSpan = row.key in selectedKeys
             tv.own.owntv.mobile.ui.stage.StageSettingRow(

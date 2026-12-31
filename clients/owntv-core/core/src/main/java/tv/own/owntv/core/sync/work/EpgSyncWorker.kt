@@ -43,15 +43,38 @@ class EpgSyncWorker(
 
     // Owner 17.11: one load at a time for the whole app (see SyncGate).
     // Owner 30.11: a portal's guide has its own line, so it does not wait behind a playlist's XML.
-    // miptv: a playlist's own guide must never queue behind a portal's ten-minute guide write either
-    // (the manual «refresh» then looked dead): it runs beside it, outside the shared gate.
     override suspend fun doWork(): Result {
         val portal = tv.own.owntv.core.repository.EpgRepository.stalkerSourceIdOf(
             store.getAll().firstOrNull { it.id == inputData.getLong(KEY_SOURCE_ID, Long.MIN_VALUE) }?.url.orEmpty(),
         ) != null
-        if (portal) return tv.own.owntv.core.sync.SyncGate.portalGuide { doWorkGated() }
-        if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) return doWorkGated()
-        return tv.own.owntv.core.sync.SyncGate.heavy { doWorkGated() }
+        if (portal) return tv.own.owntv.core.sync.SyncGate.portalGuide { doWorkWhileOpen() }
+        // miptv: a playlist's own guide must never queue behind a portal's ten-minute guide write
+        // (the manual «refresh» then looked dead): it runs beside it, outside the shared gate.
+        if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) return doWorkWhileOpen()
+        return tv.own.owntv.core.sync.SyncGate.heavy { doWorkWhileOpen() }
+    }
+
+    // Owner 27.12 (п.377): only while the playlist that uses the guide is open and the app is on screen.
+    private suspend fun doWorkWhileOpen(): Result {
+        val sourceId = inputData.getLong(KEY_SOURCE_ID, Long.MIN_VALUE)
+        val reason = inputData.getString(KEY_REASON) ?: "unknown"
+        if (sourceId == Long.MIN_VALUE) return Result.failure()
+        val hold = tv.own.owntv.core.sync.GuideHold
+        val koin = org.koin.core.context.GlobalContext.get()
+        val settings = koin.get<tv.own.owntv.core.settings.SettingsRepository>()
+        suspend fun open(): Boolean = runCatching {
+            koin.get<tv.own.owntv.core.sync.AutoRefresh>().stillWanted(tv.own.owntv.core.sync.RefreshJob.Guide(sourceId, 0))
+        }.getOrDefault(true)
+
+        fun keepForLater(what: String): Result {
+            hold.remember(applicationContext, sourceId, reason)
+            tv.own.owntv.core.util.GuideTrace.add("guide: $what, waits until it is open again")
+            return Result.success()
+        }
+        if (!hold.mayStart(hold.isManual(reason), hold.foreground.value, hold.gate.value, open())) return keepForLater("not started")
+        hold.forget(applicationContext, sourceId)
+        return hold.runWhileOpen(settings.activeProfileId, settings.defaultSourceId, { open() }) { doWorkGated() }
+            ?: keepForLater("stopped")
     }
 
     private suspend fun doWorkGated(): Result {
@@ -64,21 +87,24 @@ class EpgSyncWorker(
             Log.i(TAG, "Skipping stale EPG sync sourceId=$sourceId reason=$reason")
             return Result.success()
         }
+        // Owner's photo 25.12 (п.324): the line said «… · 11 · 203 канала» — an old name of the playlist.
+        val shownName = epgRepository.shownName(source.url, source.name)
 
-        // It used to wait until playback stopped: whoever opened a channel right after switching the box on had no fresh
-        // guide all evening, and the job hung in the queue. It runs under playback now (YAiPlayer п.193) — on background
-        // threads, with a pause after every write (EpgRepository.writeProgrammes).
+        // Owner 13.12 (п.193): the morning guide refresh used to wait until playback stopped, so a person who
+        // opened a channel right after switching the box on never got the guide updated, and the queued job hung
+        // in the pill afterwards. It now runs under playback too (the progress plate in the player shows it, п.194).
         if (reason == tv.own.owntv.core.sync.AutoRefresh.REASON && watchSession.watching.value.isNotEmpty()) {
             Log.i(TAG, "auto refresh runs under playback sourceId=$sourceId")
         }
         val baseProgrammes = inputData.getInt(KEY_BASE_PROGRAMMES, 0)
-        val progress = ProgressPublisher(baseProgrammes, source.id, source.name) { channels, programmes ->
+        val progress = ProgressPublisher(baseProgrammes, source.id, shownName) { channels, programmes ->
             activityTracker.progress(source.id, channels, programmes)
         }
+        var stored = false
         val startedAt = SystemClock.elapsedRealtime()
         Log.i(TAG, "Starting EPG sync sourceId=${source.id} reason=$reason")
         if (source.url.startsWith("stalker://")) tv.own.owntv.core.util.GuideTrace.add("guide: started ($reason)")
-        activityTracker.started(source.id, source.name)
+        activityTracker.started(source.id, shownName)
         // Best effort, always: Android 12 and later refuse a foreground service started from the
         // background in some states, and a guide that syncs the old way is what shipped until now.
         // Losing the promotion must never lose the sync with it.
@@ -108,6 +134,14 @@ class EpgSyncWorker(
                     source.id, source.url, source.userAgent,
                     onProgress = { channels, count -> progress.publish(channels, count) },
                     onFraction = { activityTracker.fraction(source.id, it) },
+                    // Owner 26.12 (п.345: «в сталкере не обновляется телепрограмма даже принудительно»): the date was written
+                    // only after the archive days of 40 channels and the tidying, minutes later. Anything that broke in
+                    // between left the guide «not updated», and the next refresh began again from nothing.
+                    onStored = {
+                        stored = true
+                        store.setSynced(source.id, System.currentTimeMillis(), null)
+                        tv.own.owntv.core.util.GuideTrace.add("guide: in, date written")
+                    },
                 )
             } catch (e: tv.own.owntv.core.repository.EpgRepository.NoProgrammesInWindowException) {
                 // The built-in feeds are filtered to channels a playlist links by id; a portal has none.
@@ -119,12 +153,13 @@ class EpgSyncWorker(
             if (source.url.startsWith("stalker://")) tv.own.owntv.core.util.GuideTrace.add("guide: stored $programmes programmes")
             store.setSynced(source.id, System.currentTimeMillis(), null)
             if (!inputData.getBoolean(KEY_IN_QUEUE, false)) tv.own.owntv.core.sync.BuiltinGuide.fromKoin().onPlaylistImported()
+            val auto = reason == tv.own.owntv.core.sync.AutoRefresh.REASON || inputData.getBoolean(KEY_IN_QUEUE, false)
             // A playlist's own guide is in: if channels still lack a programme, offer additional source 1 (owner 13.11).
-            if (!source.url.startsWith("stalker://")) runCatching { tv.own.owntv.core.epg.GuideOffer.fromKoin().afterPlaylistGuide() }
+            if (!source.url.startsWith("stalker://")) runCatching { tv.own.owntv.core.epg.GuideOffer.fromKoin().afterPlaylistGuide(auto) }
             // A portal's own guide is in (owner 16.11): say how many channels got a programme, then offer
             // additional source 1 (and after it source 2) for the channels still without one.
             tv.own.owntv.core.repository.EpgRepository.stalkerSourceIdOf(source.url)?.let { portalId ->
-                runCatching { tv.own.owntv.core.epg.GuideOffer.fromKoin().afterPortalGuide(portalId) }
+                runCatching { tv.own.owntv.core.epg.GuideOffer.fromKoin().afterPortalGuide(portalId, auto) }
             }
             // A series rule is a standing instruction about programmes that do not exist in the
             // database until the guide mentioning them is fetched — so this is the moment "record
@@ -139,6 +174,7 @@ class EpgSyncWorker(
             return Result.success()
         } catch (c: CancellationException) {
             Log.i(TAG, "EPG sync cancelled sourceId=${source.id} reason=$reason")
+            if (source.url.startsWith("stalker://")) tv.own.owntv.core.util.GuideTrace.add("guide: stopped before the end")
             throw c
         } catch (e: Exception) {
             val online = connectivity.isOnlineNow()
@@ -146,7 +182,8 @@ class EpgSyncWorker(
             // storing a translated sentence would freeze the language active during the background run.
             // The English comparison needles remain in ErrorMessages.kt and are stable protocol keys.
             val rawMessage = e.message
-            if (source.url.startsWith("stalker://")) tv.own.owntv.core.util.GuideTrace.add("guide: failed (${e.javaClass.simpleName})")
+            if (source.url.startsWith("stalker://")) tv.own.owntv.core.util.GuideTrace.add("guide: failed (${tv.own.owntv.core.util.GuideTrace.why(e)})")
+            if (stored) return Result.success() // the guide is in; only the extras after it failed
             // Record the failure WITHOUT updating lastSyncAt — staleness-based auto-refresh treats
             // lastSyncAt as the last *successful* sync, so a failed attempt must leave it untouched
             // (otherwise a flaky network would falsely reset the threshold and stop retries).

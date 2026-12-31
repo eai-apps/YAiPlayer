@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -249,3 +250,7 @@ fun stageText(size: Number, weight: Int, letterSpacing: TextUnit = TextUnit.Unsp
     fontWeight = FontWeight(weight),
     letterSpacing = letterSpacing,
 )
+
+/** Over the fog (owner 24.12, п.252) the quiet greys sink into the picture, so they move most of the way to the text colour. */
+fun StagePalette.overFog(): StagePalette =
+    copy(muted = lerp(muted, text, 0.6f), dim = lerp(dim, text, 0.55f), body = lerp(body, text, 0.6f))

@@ -24,8 +24,8 @@
     <string name="mip_videoclub">Videotéka</string>
     <string name="mip_choose_title">Co budeme sledovat?</string>
     <string name="mip_logout">Odhlásit</string>
-    <string name="mip_logout_desc">Odhlásit se z miptv na tomto zařízení</string>
-    <string name="mip_logout_q">Odhlásit se z miptv?</string>
+    <string name="mip_logout_desc">Odhlásit se z MIP Player na tomto zařízení</string>
+    <string name="mip_logout_q">Odhlásit se z MIP Player?</string>
     <string name="mip_logout_keep">Odhlásit (kanály, program a přihlášení zůstanou)</string>
     <string name="mip_logout_forget">Odhlásit a zapomenout login a heslo</string>
     <string name="mip_log_send">Odeslat provozovateli</string>

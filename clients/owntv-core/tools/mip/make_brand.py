@@ -40,8 +40,9 @@ def render(svg: str, w: int, h: int, out: Path) -> None:
 
 
 def wordmark(x, y, size, anchor="middle"):
-    return (f'<text x="{x}" y="{y}" text-anchor="{anchor}" font-family="Unbounded" font-weight="700" font-size="{size}" letter-spacing="-1">'
-            f'<tspan fill="#FFFFFF">mip</tspan><tspan fill="url(#acc)">tv</tspan></text>')
+    """The name in two lines: «MIP» over «Player» (owner 31.12: the name is MIP Player everywhere)."""
+    line = f'text-anchor="{anchor}" font-family="Unbounded" font-weight="700" font-size="{size}" letter-spacing="-1"'
+    return f'<text x="{x}" y="{y - size * 0.62}" {line} fill="#FFFFFF">MIP</text><text x="{x}" y="{y + size * 0.42}" {line} fill="url(#acc)">Player</text>'
 
 
 DEFS = ('<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A1A6E"/><stop offset="1" stop-color="#0B0D18"/></linearGradient>'
@@ -63,10 +64,10 @@ def icon_svg(beta: bool) -> str:
 
 
 def banner_svg(beta: bool) -> str:
-    # 640x360 TV banner: the mark on the left, «miptv» in lowercase on the right
-    body = f'<g transform="translate(70 80) scale(2.0)">{mark_inner()}</g>' + wordmark(280, 222, 86, "start")
+    # 640x360 TV banner: the mark on the left, the name on the right
+    body = f'<g transform="translate(70 80) scale(2.0)">{mark_inner()}</g>' + wordmark(290, 196, 74, "start")
     if beta:
-        body += beta_pill(456, 290, 150, 44)
+        body += beta_pill(384, 290, 150, 44)
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360">{DEFS}<rect width="640" height="360" fill="url(#bg)"/>{body}</svg>'
 
 
@@ -77,7 +78,7 @@ def splash_svg() -> str:
 
 def logo_svg() -> str:
     """Wide logo (mark + name) for the login screens and the site: transparent background."""
-    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 220">{DEFS}<g transform="translate(20 20) scale(1.8)">{mark_inner()}</g>{wordmark(230, 140, 92, "start")}</svg>'
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 220">{DEFS}<g transform="translate(20 20) scale(1.8)">{mark_inner()}</g>{wordmark(230, 122, 84, "start")}</svg>'
 
 
 def main() -> int:

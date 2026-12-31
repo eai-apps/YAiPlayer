@@ -63,7 +63,7 @@ private enum class FavFilter { ALL, LIVE, MOVIES, SERIES }
  */
 @Composable
 fun FavoritesScreen(
-    onOpenChannel: (channelId: Long, openCatchup: Boolean) -> Unit,
+    onOpenChannel: (Long, List<tv.own.owntv.core.database.entity.ChannelEntity>) -> Unit,
     onOpenItem: (LibraryTab, Long) -> Unit,
     modifier: Modifier = Modifier,
     vm: MoreCountsViewModel = koinViewModel(),
@@ -116,7 +116,7 @@ fun FavoritesScreen(
                     nowMs = nowMs,
                     mark = null,
                     isFavorite = true,
-                    onClick = { onOpenChannel(ch.id, false) },
+                    onClick = { onOpenChannel(ch.id, lists.live) },
                     onLongClick = { menu = Triple(MediaType.LIVE, ch.id, ch.name) },
                 )
             }

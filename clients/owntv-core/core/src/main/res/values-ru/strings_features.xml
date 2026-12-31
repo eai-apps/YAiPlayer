@@ -612,8 +612,6 @@
     <string name="stale_refresh_title">Сегодня новый день</string>
     <string name="stale_refresh_body">Сегодня список каналов и телепрограмма ещё не обновлялись: %1$s. Обновить сейчас? Возможно, появились новые каналы.</string>
     <string name="daily_refresh_title">Ежедневное обновление</string>
-    <string name="daily_refresh_auto">Автоматически каждое утро (с 6:00, в фоне)</string>
-    <string name="daily_refresh_offer">Предлагать раз в день («Обновить сейчас?»)</string>
     <string name="sync_stamp_channels">Каналы: %1$s</string>
     <string name="sync_stamp_guide">Телепрограмма: %1$s</string>
     <string name="sync_stamp_portal">Каналы и медиатека: %1$s</string>
@@ -623,4 +621,10 @@
     <string name="update_check_now">Проверить обновление</string>
     <string name="gate_phone_qr">Наведите камеру — приложение для телефона</string>
     <string name="sync_heavy_notice">Идёт обновление телепрограммы и видеотеки (около 5 минут). Лучше не нажимать кнопки.</string>
+    <string name="profiles_gate_menu_hint">Выберите профиль — в меню можно войти, скрыть или удалить</string>
+    <string name="storage_used_title">Занято на устройстве</string>
+    <string name="storage_used_desc">Вместе с загруженной телепрограммой и картинками. Очистка удаляет только телепрограмму: каналы, избранное и история остаются.</string>
+    <string name="storage_clear_guide">Очистить телепрограмму</string>
+    <string name="storage_clear_title">Очистить загруженную телепрограмму?</string>
+    <string name="storage_clear_message">Телепрограмма удалится и загрузится заново. Каналы, избранное и история останутся. Ход удаления покажется в процентах — подождите.</string>
 </resources>

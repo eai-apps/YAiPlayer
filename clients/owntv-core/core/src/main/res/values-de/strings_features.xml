@@ -564,8 +564,6 @@
     <string name="stale_refresh_title">Ein neuer Tag</string>
     <string name="stale_refresh_body">Senderliste und TV-Programm wurden heute noch nicht aktualisiert: %1$s. Jetzt aktualisieren? Vielleicht sind neue Sender dazugekommen.</string>
     <string name="daily_refresh_title">Tägliche Aktualisierung</string>
-    <string name="daily_refresh_auto">Automatisch jeden Morgen (ab 6:00, im Hintergrund)</string>
-    <string name="daily_refresh_offer">Einmal täglich anbieten («Jetzt aktualisieren?»)</string>
     <string name="sync_stamp_channels">Kanäle: %1$s</string>
     <string name="sync_stamp_guide">TV-Programm: %1$s</string>
     <string name="sync_stamp_portal">Kanäle und Mediathek: %1$s</string>
@@ -575,4 +573,10 @@
     <string name="update_check_now">Nach Updates suchen</string>
     <string name="gate_phone_qr">Scannen und die Handy-App laden</string>
     <string name="sync_heavy_notice">Programm und Mediathek werden aktualisiert (etwa 5 Minuten). Besser keine Tasten drücken.</string>
+    <string name="profiles_gate_menu_hint">Profil wählen — im Menü: öffnen, ausblenden oder löschen</string>
+    <string name="storage_used_title">Belegt auf dem Gerät</string>
+    <string name="storage_used_desc">Inklusive heruntergeladenem Programm und Bildern. Beim Löschen verschwindet nur das Programm: Sender, Favoriten und Verlauf bleiben.</string>
+    <string name="storage_clear_guide">Programm löschen</string>
+    <string name="storage_clear_title">Heruntergeladenes Programm löschen?</string>
+    <string name="storage_clear_message">Das Programm wird entfernt und neu geladen. Sender, Favoriten und Verlauf bleiben. Der Fortschritt erscheint in Prozent — bitte warten.</string>
 </resources>

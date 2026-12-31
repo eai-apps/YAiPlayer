@@ -162,4 +162,10 @@ class DiagnosticLogExporterTest {
         assertFalse(masked.contains("00:1A:79:AB:CD:EF"))
         assertFalse(masked.contains("abc.def.ghi"))
     }
+
+    @Test
+    fun `maskSensitiveText masks the token inside a stream path`() {
+        val out = DiagnosticLogExporter.maskSensitiveText("path=/stream/A4ED8SU/channel/132.m3u8")
+        org.junit.Assert.assertEquals("path=/stream/***/channel/132.m3u8", out)
+    }
 }

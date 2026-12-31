@@ -4,6 +4,7 @@ package tv.own.owntv.core.account
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import tv.own.owntv.core.PerfJournal
 import tv.own.owntv.core.backup.UserDataResolver
 import tv.own.owntv.core.database.dao.FavoriteDao
 import tv.own.owntv.core.database.dao.UserDataExportRow
@@ -25,19 +26,24 @@ class AccountFavorites(
 ) {
     private val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
 
-    /** What was last agreed for one record: server rev, the local list's fingerprint, the item keys. */
-    private data class State(val rev: Int, val localFp: String, val keys: Set<String>)
+    /** What was last agreed for one record: server rev, the agreed list's fingerprint, its keys and items
+     *  ([items] is null in a state written before the items were kept). */
+    private data class State(val rev: Int, val localFp: String, val keys: Set<String>, val items: List<JSONObject>?)
 
     private fun state(id: String): State? = prefs.getString(id, null)?.let { s ->
         runCatching {
             val o = JSONObject(s)
             val k = o.optJSONArray("k") ?: JSONArray()
-            State(o.optInt("rev"), o.optString("fp"), (0 until k.length()).map { k.getString(it) }.toSet())
+            val i = o.optJSONArray("i")
+            State(o.optInt("rev"), o.optString("fp"), (0 until k.length()).map { k.getString(it) }.toSet(),
+                i?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } })
         }.getOrNull()
     }
 
     private fun save(id: String, st: State) {
-        prefs.edit().putString(id, JSONObject().put("rev", st.rev).put("fp", st.localFp).put("k", JSONArray(st.keys.toList())).toString()).apply()
+        val o = JSONObject().put("rev", st.rev).put("fp", st.localFp).put("k", JSONArray(st.keys.toList()))
+        st.items?.let { o.put("i", JSONArray(it)) }
+        prefs.edit().putString(id, o.toString()).apply()
     }
 
     fun clear() = prefs.edit().clear().apply()
@@ -72,7 +78,7 @@ class AccountFavorites(
         val id = record.getString("id")
         val rev = record.optInt("rev")
         val old = state(id)
-        if (old != null && old.rev == rev) return
+        if (old != null && old.rev == rev && old.items != null) return
         val items = record.optJSONObject("data")?.optJSONArray("items") ?: JSONArray()
         val incoming = (0 until items.length()).map { items.getJSONObject(it) }
         val keys = incoming.map { key(it) }.toSet()
@@ -100,17 +106,30 @@ class AccountFavorites(
             }
             resolver.applyTombstones(gone)
         }
-        save(id, State(rev, fingerprint(localItems(profileLid, sourceLid)), keys))
+        // Owner 27.12 (п.381): the agreement is the SERVER's list, not what this device now holds — otherwise the
+        // device's own marks looked already agreed and never went up.
+        save(id, State(rev, fingerprint(incoming), keys, incoming))
+        PerfJournal.add("account_fav apply source=$sourceLid server=${incoming.size} added=${add.length()} removed=${removed.size} " +
+            "here=${localItems(profileLid, sourceLid).size}")
     }
 
-    /** Device → server: a change for one profile + source when the local list moved since we last agreed. */
+    /**
+     * Device → server: a change for one profile + source when the list moved since we last agreed. An agreed item
+     * that is not among this device's favorites stays in the list unless it was removed here: its channel may not be
+     * loaded yet, or the playlist is being refreshed (п.381).
+     */
     suspend fun change(profileSid: String, profileLid: Long, sourceRid: String, sourceLid: Long): Pair<String, JSONObject>? {
         val id = recordId(profileSid, sourceRid)
-        val items = localItems(profileLid, sourceLid)
-        val fp = fingerprint(items)
+        val local = localItems(profileLid, sourceLid)
         val old = state(id)
+        val kept = FavMerge.missing(local, old?.items.orEmpty(), ::key).filter {
+            resolver.favoriteStillWanted(profileLid, JSONObject(it.toString()).put("src", sourceLid))
+        }
+        val items = (local + kept).sortedByDescending { it.optLong("at") }.take(MAX_ITEMS)
+        val fp = fingerprint(items)
         if (old != null && old.localFp == fp) return null
         if (old == null && items.isEmpty()) return null
+        PerfJournal.add("account_fav push source=$sourceLid here=${local.size} kept=${kept.size} agreed=${old?.items?.size ?: 0}")
         val c = JSONObject().put("id", id).put("profileId", profileSid).put("kind", "favorite").put("baseRev", old?.rev ?: 0)
             .put("data", JSONObject().put("source", sourceRid).put("items", JSONArray(items)))
         return id to c
@@ -120,7 +139,7 @@ class AccountFavorites(
     fun accepted(id: String, rev: Int, change: JSONObject) {
         val items = change.getJSONObject("data").getJSONArray("items")
         val list = (0 until items.length()).map { items.getJSONObject(it) }
-        save(id, State(rev, fingerprint(list), list.map { key(it) }.toSet()))
+        save(id, State(rev, fingerprint(list), list.map { key(it) }.toSet(), list))
     }
 
     private companion object { const val MAX_ITEMS = 400 }

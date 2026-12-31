@@ -124,6 +124,7 @@ open class MainActivity : ComponentActivity() {
 
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         if (event.action == android.view.KeyEvent.ACTION_DOWN) {
+            tv.own.owntv.core.util.UserActivity.touched() // the guide's writes wait while buttons are pressed (п.336)
             val isPlayKey = event.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY || event.keyCode == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
             val (consumed, resumePlayback) = tv.own.owntv.extras.screensaver.ScreensaverTvManager.onKeyEvent(event.keyCode, isPlayKey)
             if (consumed) {
@@ -147,6 +148,11 @@ open class MainActivity : ComponentActivity() {
         // engines free it.
         if (!isChangingConfigurations) { shellViewModel.relockCategories(); engines.onAppBackgrounded() }
         handOff.onActivityStopped()
+        // Owner 27.12 (п.377): off screen nothing loads by itself.
+        if (!isChangingConfigurations) {
+            tv.own.owntv.core.sync.GuideHold.foreground.value = false
+            org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.sync.AutoRefresh>().onAppBackground(applicationContext)
+        }
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
 
@@ -162,6 +168,7 @@ open class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        tv.own.owntv.core.sync.GuideHold.foreground.value = true
         // Paired with onStop: bring back what was freed while backgrounded (notably the TV screensaver, which
         // kicks in during a long pause) — a VOD restored paused at its position, and a live channel re-tuned
         // to the live edge — so Play resumes instead of sitting on a dead/empty stream. No-op on fresh launch.
@@ -373,8 +380,13 @@ open class MainActivity : ComponentActivity() {
                 gateRequired = gateRequired,
             )
             // Back from a user-requested switch returns to the shell (the cold-start gate exits the app).
+            // The main menu itself (Back from Vizo / Mate, or the first screen): Back asks to leave the app (п.284).
+            var askExit by remember { mutableStateOf(false) }
+            val menuShown = gateRequired && !authenticatedForActiveProfile && !addingProfile && profilesLoaded && loadedProfileId != null && loadedProfileId >= 0L
+            // miptv: «Что смотрим?» has no question of its own, Back there leaves the app as before.
+            BackHandler(enabled = !tv.own.owntv.BuildConfig.MIP && menuShown && (!switchProfileRequested || gateSession.openedAsMenu)) { askExit = true }
             // miptv: on «Что смотрим?» Back leaves the app (owner 28.11), it does not return into the program.
-            BackHandler(enabled = switchProfileRequested && !addingProfile && !tv.own.owntv.core.CoreBuildInfo.operatorEdition) {
+            BackHandler(enabled = switchProfileRequested && !gateSession.openedAsMenu && !addingProfile && !tv.own.owntv.core.CoreBuildInfo.operatorEdition) {
                 gateSession.cancelSwitchProfileRequest(loadedProfileId)
             }
             LaunchedEffect(profilesLoaded) {
@@ -450,6 +462,24 @@ open class MainActivity : ComponentActivity() {
                     // trigger the single documented Activity.recreate() across a script-family switch.
                     // Same-script switches apply instantly here. See docs/internationalization.md 0b.
                     tv.own.owntv.core.i18n.LocalizedContent(localeStore) {
+                    val mipMark: (@androidx.compose.runtime.Composable (Modifier) -> Unit)? =
+                        if (BuildConfig.MIP) { m -> tv.own.owntv.features.mip.MipMark(androidx.compose.ui.unit.Dp(38f), m) } else null
+                    CompositionLocalProvider(app.yai.shells.vizo.LocalShellMark provides mipMark) {
+                    app.yai.shells.vizo.ShellModeHost(
+                        television = true,
+                        profileId = activeProfileId,
+                        guest = !BuildConfig.MIP && quickStartSettings.isGuestActive.collectAsStateWithLifecycle(false).value,
+                        previewSound = quickStartSettings.livePreviewAudio.collectAsStateWithLifecycle(true).value,
+                        onPreviewSound = { on -> lifecycleScope.launch { quickStartSettings.setLivePreviewAudio(on) } },
+                        // Owner 25.12 (п.318): the radio comes with an account; without signing in there is none.
+                        radio = tv.own.owntv.features.radio.RadioFeature.AVAILABLE && (BuildConfig.MIP || tv.own.owntv.features.profiles.accountSignedIn()), // miptv has no account
+                        light = quickStartSettings.lightModeEnabled.collectAsStateWithLifecycle(false).value,
+                        palette = tv.own.owntv.features.shell.tvVizoPalette(),
+                        animate = animationLevel != tv.own.owntv.core.theme.AnimationLevel.OFF,
+                        updateContent = if (BuildConfig.SELF_UPDATE) @androidx.compose.runtime.Composable { dismiss ->
+                            tv.own.owntv.features.update.UpdateDialog(onDismiss = dismiss, checkOnOpen = true)
+                        } else null,
+                    ) {
                     Box(
                         modifier = Modifier.fillMaxSize()
                             // Solid base color first (fallback if no image / image fails to load).
@@ -543,6 +573,13 @@ open class MainActivity : ComponentActivity() {
                                 onAddProfile = { gateSession.startAddingProfile() },
                                 modifier = Modifier.fillMaxSize(),
                             )
+                            if (askExit) tv.own.owntv.features.shell.components.ExitDialog(
+                                onConfirm = {
+                                    tv.own.owntv.features.profiles.stopPlaybackForProfileGate(shellViewModel, engines)
+                                    finish()
+                                },
+                                onDismiss = { askExit = false },
+                            )
                             }
                             shellReady -> OwnTVShell(
                                 selectedSection = selectedSection,
@@ -583,6 +620,10 @@ open class MainActivity : ComponentActivity() {
                                     // profile. miptv (owner 28.11): its own «Что смотрим?», never back to the sign-in screen.
                                     gateSession.requestSwitchProfile()
                                 },
+                                onMainMenu = {
+                                    tv.own.owntv.features.profiles.stopPlaybackForProfileGate(shellViewModel, engines)
+                                    gateSession.requestSwitchProfile(asMenu = true)
+                                },
                                 modifier = Modifier.fillMaxSize(),
                             )
                             // No unexpected combination of asynchronous state may fall through to
@@ -596,6 +637,8 @@ open class MainActivity : ComponentActivity() {
                         tv.own.owntv.extras.screensaver.ScreensaverOverlay()
                         tv.own.owntv.ui.BrandIntro(enabled = tv.own.owntv.BuildConfig.BETA || animationLevel != tv.own.owntv.core.theme.AnimationLevel.OFF)
                     }
+                    } // end ShellModeHost
+                    } // end the logo of the themes
                     } // end LocalizedContent
                 }
             }

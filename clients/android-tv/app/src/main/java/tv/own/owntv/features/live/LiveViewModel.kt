@@ -283,6 +283,11 @@ class LiveViewModel(
     val sortMode: StateFlow<SettingsRepository.SortMode> = settings.sortLive
         .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsRepository.SortMode.PLAYLIST)
 
+    /** Owner 13.12 (п.195): the Vizo sort menu picks the order directly. */
+    fun setSort(mode: SettingsRepository.SortMode) {
+        viewModelScope.launch { settings.setSortLive(mode) }
+    }
+
     fun toggleSort() {
         viewModelScope.launch {
             settings.setSortLive(
@@ -292,7 +297,11 @@ class LiveViewModel(
         }
     }
 
-    private val livePreviewAudio: StateFlow<Boolean> = settings.livePreviewAudio
+    /** Owner 25.12 (п.301): the channel plays only as fog behind the list, and nobody asked for its sound yet. */
+    private val fogQuiet = MutableStateFlow(false)
+    fun setFogQuiet(quiet: Boolean) { fogQuiet.value = quiet }
+
+    private val livePreviewAudio: StateFlow<Boolean> = combine(settings.livePreviewAudio, fogQuiet) { on, quiet -> on && !quiet }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     /** Settings → "Channel numbers": shows the provider number in the lists and the player, and enables
@@ -1439,6 +1448,10 @@ class LiveViewModel(
             key = key,
             categoryId = (key as? LiveKey.Folder)?.id,
         )
+        // Owner 30.12 (п.423): the paged list may hold only part of the favourites; CH+/- go through all of them.
+        if (key == LiveKey.Favorites) {
+            zapList.armForKey(key, null, { channelsInRail(key).takeIf { it.size > list.size } ?: list }, {})
+        }
         ensurePlaying(channel)
     }
 
@@ -1775,13 +1788,13 @@ class LiveViewModel(
     /** Open a channel from a caller-owned rail (for example Home favorites), preserving that rail as the
      *  playback browse/zap context instead of replacing it with provider-category metadata. A channel in
      *  a locked category, or one that is gone, does not open: false. */
-    suspend fun ensurePlayingByIdAsync(channelId: Long, zapChannels: List<ChannelEntity> = emptyList()): Boolean {
+    suspend fun ensurePlayingByIdAsync(channelId: Long, zapChannels: List<ChannelEntity> = emptyList(), zapKey: LiveKey? = null): Boolean {
         val channel = channelDao.getById(channelId)?.takeUnless { customize.sealsCategory(settings.activeProfileId.first(), it.categoryId) } ?: return false
         if (zapChannels.isEmpty()) {
             // A single Home "continue watching" tile has no browse rail of its own.
             zapList.armFor(channel)
         } else {
-            zapList.armFromBrowse(zapChannels, title = null, key = null, categoryId = null)
+            zapList.armFromBrowse(zapChannels, title = null, key = zapKey, categoryId = null)
         }
         ensurePlaying(channel)
         return true
@@ -1890,7 +1903,10 @@ class LiveViewModel(
 
     /** The archive programme on screen, for [continueAfterCatchup] to find the one after it. Null
      *  whenever the picture is not a fixed catch-up programme. */
-    private var playingCatchupProgramme: tv.own.owntv.core.database.entity.EpgProgrammeEntity? = null
+    private val _replayed = MutableStateFlow<tv.own.owntv.core.database.entity.EpgProgrammeEntity?>(null)
+
+    /** The archive programme on screen; meaningful only while [catchupActive]. */
+    val replayed: StateFlow<tv.own.owntv.core.database.entity.EpgProgrammeEntity?> = _replayed.asStateFlow()
 
     /** Replay a past programme from the channel's archive (seekable, like the Guide's "Watch from start"). */
     fun playCatchupProgramme(ch: ChannelEntity, programme: tv.own.owntv.core.database.entity.EpgProgrammeEntity) {
@@ -1911,7 +1927,7 @@ class LiveViewModel(
             tuned(ch)
             clearTimeshift()                 // a fixed programme replaces any live rewind in progress
             _catchupActive.value = true      // HUD: VOD engine toggle, not the live compatibility toggle
-            playingCatchupProgramme = programme // …and the anchor auto-play continues from
+            _replayed.value = programme // …and the anchor auto-play continues from
             releaseForArchive() // catch-up is a VOD-style archive on mpv, not the live ExoPlayer channel
             // isLive=false → seekable archive; isArchive → mid-GOP tolerant (hardware first, software rescue).
             // Keyed on the channel's archive, not the time-specific URL; a Stalker archive gets a
@@ -1948,7 +1964,7 @@ class LiveViewModel(
     private fun continueAfterCatchup() {
         if (!_catchupActive.value) return
         val ch = _previewChannel.value ?: return
-        val ended = playingCatchupProgramme ?: return
+        val ended = _replayed.value ?: return
         viewModelScope.launch {
             val next = epgReader.programmeAfter(ch, ended.stopMs, custom.value, epgOffset.value, ctx.value.sourceIds)
             when (CatchupContinue.decide(next?.startMs, next?.stopMs, System.currentTimeMillis())) {
@@ -1969,7 +1985,7 @@ class LiveViewModel(
      * the player's own recovery. The rule is core's [CatchupContinue.liveAfterStall].
      */
     private fun liveAfterStall() {
-        val programmeStop = if (_catchupActive.value) playingCatchupProgramme?.stopMs else null
+        val programmeStop = if (_catchupActive.value) _replayed.value?.stopMs else null
         val rewound = timeshift.offsetSec.value != null
         if (programmeStop == null && !rewound) return
         val watching = if (rewound) timeshift.watchingWallMs.value else null
@@ -2151,6 +2167,9 @@ class LiveViewModel(
             }
         }
     }
+
+    /** The preview stops, but the channel stays the current one (the tile views have no preview window). */
+    fun silencePreview() = live.stop()
 
     fun stopPreview() {
         live.stop() // both engines, every watcher and the give-up alarm, and the reconnect link

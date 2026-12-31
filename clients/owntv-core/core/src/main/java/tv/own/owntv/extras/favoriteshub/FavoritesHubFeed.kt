@@ -104,6 +104,7 @@ class FavoritesHubFeed(
             }
 
             val programmesByChannelId = HashMap<Long, EpgProgrammeEntity>()
+            val scope = tv.own.owntv.core.epg.GuideScope.current()
             for ((shift, group) in keyed.groupBy { it.third }) {
                 val shiftedNow = EpgShift.toStored(nowMs, shift)
                 val channelByEpgKey = group.groupBy({ it.second }, { it.first })
@@ -111,9 +112,9 @@ class FavoritesHubFeed(
                 for (chunk in keys.chunked(200)) {
                     val programmes = epgDao.programmesOnAirForChannels(chunk, shiftedNow)
                     val shifted = if (shift == 0) programmes else programmes.map { EpgShift.apply(it, shift) }
-                    for (p in shifted) {
-                        channelByEpgKey[p.epgChannelId]?.forEach { ch ->
-                            programmesByChannelId[ch.id] = p
+                    for ((key, rows) in shifted.groupBy { it.epgChannelId }) {
+                        channelByEpgKey[key]?.forEach { ch ->
+                            scope.of(ch, liveCustom, rows).lastOrNull()?.let { programmesByChannelId[ch.id] = it }
                         }
                     }
                 }

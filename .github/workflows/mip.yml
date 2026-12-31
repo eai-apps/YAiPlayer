@@ -22,6 +22,8 @@ on:
       - 'clients/android-tv/**'
       - 'clients/android-mobile/**'
       - 'clients/owntv-core/**'
+      - 'clients/shells/**'
+      - 'clients/radio-shared/**'
       - '.github/workflows/mip.yml'
       - 'docs/MIP_NOTES.md'
       - 'docs/MIP_RELEASE_NOTES.md'

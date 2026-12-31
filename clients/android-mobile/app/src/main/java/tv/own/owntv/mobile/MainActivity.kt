@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collectLatest
@@ -53,6 +54,12 @@ import tv.own.owntv.mobile.ui.theme.MobileTheme
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 open class MainActivity : FragmentActivity() {
+
+    /** Every touch, a drag included: the guide's writes wait while the lists are being moved (п.336). */
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        tv.own.owntv.core.util.UserActivity.touched()
+        return super.dispatchTouchEvent(event)
+    }
 
     private val tuner: LiveTuner by inject()
     private val pip: PipController by inject()
@@ -170,7 +177,26 @@ open class MainActivity : FragmentActivity() {
                             // Width, not device type: a phone in landscape and a tablet in split-screen
                             // are the same problem, and the configuration re-reads itself on every
                             // rotation and resize.
-                            MobileShell(windowWidthDp = LocalConfiguration.current.screenWidthDp)
+                            val mipMark: (@androidx.compose.runtime.Composable (androidx.compose.ui.Modifier) -> Unit)? =
+                                if (BuildConfig.MIP) { m -> tv.own.owntv.mobile.ui.mip.MipMark(androidx.compose.ui.unit.Dp(34f), m) } else null
+                            androidx.compose.runtime.CompositionLocalProvider(app.yai.shells.vizo.LocalShellMark provides mipMark) {
+                            app.yai.shells.vizo.ShellModeHost(
+                                television = false,
+                                profileId = settings.activeProfileId.collectAsStateWithLifecycle(null as Long?).value,
+                                guest = !BuildConfig.MIP && settings.isGuestActive.collectAsStateWithLifecycle(false).value,
+                                previewSound = settings.livePreviewAudio.collectAsStateWithLifecycle(true).value,
+                                onPreviewSound = { on -> lifecycleScope.launch { settings.setLivePreviewAudio(on) } },
+                                // Owner 25.12 (п.318): the radio comes with an account; without signing in there is none.
+                                radio = tv.own.owntv.extras.radio.RadioFeature.AVAILABLE && (BuildConfig.MIP || tv.own.owntv.mobile.ui.profiles.accountSignedIn()), // miptv has no account
+                                light = settings.lightModeEnabled.collectAsStateWithLifecycle(false).value,
+                                palette = tv.own.owntv.mobile.ui.nav.mobileVizoPalette(),
+                                updateContent = if (BuildConfig.SELF_UPDATE) @androidx.compose.runtime.Composable { dismiss ->
+                                    tv.own.owntv.mobile.ui.screens.settings.UpdateSheet(onDismiss = dismiss, checkOnOpen = true)
+                                } else null,
+                            ) {
+                                MobileShell(windowWidthDp = LocalConfiguration.current.screenWidthDp)
+                            }
+                            }
                         }
                         // The launch animation, over the app while it loads (once per cold start).
                         tv.own.owntv.mobile.ui.BrandIntro(enabled = true)
@@ -288,6 +314,7 @@ open class MainActivity : FragmentActivity() {
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return
+        tv.own.owntv.core.sync.GuideHold.foreground.value = false
         // Off screen: the automatic refresh queue stops (it drained the battery); onStart picks it up again.
         autoRefresh.onAppBackground(applicationContext)
         // The relock first: it reads what is playing before anything below pauses or drops it.
@@ -341,6 +368,7 @@ open class MainActivity : FragmentActivity() {
 
     override fun onStart() {
         super.onStart()
+        tv.own.owntv.core.sync.GuideHold.foreground.value = true
         // Back in the foreground: interval refreshes only; core throttles a quick in-and-out.
         lifecycleScope.launch { autoRefresh.check(includeStartup = false) }
         // Not before the relock check is done: what it found sealed must not come back first.

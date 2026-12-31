@@ -3,6 +3,8 @@
 package tv.own.owntv.features.movies
 
 import tv.own.owntv.core.mip.reportLater
+import tv.own.owntv.ui.paging.steadyKey
+import tv.own.owntv.ui.paging.at
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.PaddingValues
@@ -89,7 +91,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemContentType
-import androidx.paging.compose.itemKey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -630,8 +631,8 @@ fun MoviesScreen(
                                 contentPadding = PaddingValues(start = fx(84), end = fx(64), top = 14.mpx, bottom = glowRoom),
                                 modifier = Modifier.fillMaxWidth().weight(1f),
                             ) {
-                                items(count = movies.itemCount, key = movies.itemKey { it.id }, contentType = movies.itemContentType { "movie" }) { index ->
-                                    val movie = movies[index] ?: return@items
+                                items(count = movies.itemCount, key = movies.steadyKey { it.id }, contentType = movies.itemContentType { "movie" }) { index ->
+                                    val movie = movies.at(index) ?: return@items
                                     val prog = movieProgress[movie.id]
                                     val done = prog?.let { vm.isMovieCompleted(it) } == true
                                     StagePoster(
@@ -748,8 +749,8 @@ fun MoviesScreen(
                             contentPadding = PaddingValues(start = glowRoom, end = glowRoom, bottom = 16.mpx),
                             modifier = Modifier.fillMaxWidth().weight(1f).then(glowWide),
                         ) {
-                            items(count = movies.itemCount, key = movies.itemKey { it.id }, contentType = movies.itemContentType { "movie" }) { index ->
-                                val movie = movies[index] ?: return@items
+                            items(count = movies.itemCount, key = movies.steadyKey { it.id }, contentType = movies.itemContentType { "movie" }) { index ->
+                                val movie = movies.at(index) ?: return@items
                                 val prog = movieProgress[movie.id]
                                 val done = prog?.let { vm.isMovieCompleted(it) } == true
                                 val displayTitle = movie.canonicalTitle.ifBlank { movie.name }
@@ -802,8 +803,8 @@ fun MoviesScreen(
                             contentPadding = PaddingValues(start = glowRoom, end = glowRoom, top = 12.mpx, bottom = 24.mpx),
                             modifier = Modifier.fillMaxWidth().weight(1f).then(glowWide),
                         ) {
-                            items(count = movies.itemCount, key = movies.itemKey { it.id }, contentType = movies.itemContentType { "movie" }) { index ->
-                                val movie = movies[index] ?: return@items
+                            items(count = movies.itemCount, key = movies.steadyKey { it.id }, contentType = movies.itemContentType { "movie" }) { index ->
+                                val movie = movies.at(index) ?: return@items
                                 val prog = movieProgress[movie.id]
                                 val done = prog?.let { vm.isMovieCompleted(it) } == true
                                 StagePoster(

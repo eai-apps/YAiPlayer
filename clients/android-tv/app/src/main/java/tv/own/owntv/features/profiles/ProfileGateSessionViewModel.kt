@@ -47,10 +47,15 @@ class ProfileGateSessionViewModel : ViewModel() {
     var switchProfileRequested by mutableStateOf(false)
         private set
 
+    /** The chooser was opened as the main menu (Back from Vizo / Mate): Back there leaves the app, not the menu. */
+    var openedAsMenu by mutableStateOf(false)
+        private set
+
     /** Record successful authentication for exactly [profileId], then close any pending switch gate. */
     fun authenticateProfile(profileId: Long?) {
         authenticatedProfileId = profileId?.takeIf { it >= 0L }
         switchProfileRequested = false
+        openedAsMenu = false
     }
 
     /** Clear authentication before a profile is deleted or otherwise replaced. */
@@ -74,7 +79,9 @@ class ProfileGateSessionViewModel : ViewModel() {
         // null means the asynchronous active-id stream has not emitted yet. Do not turn a
         // configuration recreation's transient null into a needless PIN prompt.
         if (activeProfileId != null && authenticatedProfileId != null && authenticatedProfileId != activeProfileId) {
-            authenticatedProfileId = null
+            val from = authenticatedProfileId ?: return
+            // From a guest to the guest just made for a new playlist (п.445) nothing is asked again.
+            authenticatedProfileId = activeProfileId.takeIf { tv.own.owntv.core.profile.GuestSlots.takeHandOver(from, it) }
         }
     }
 
@@ -106,7 +113,8 @@ class ProfileGateSessionViewModel : ViewModel() {
      * profile. Playback stop is the caller's responsibility (it owns the player engines); this only
      * owns session state.
      */
-    fun requestSwitchProfile() {
+    fun requestSwitchProfile(asMenu: Boolean = false) {
+        openedAsMenu = asMenu
         // A forced chooser is a new authentication boundary. If the user backs out, the caller
         // explicitly restores the unchanged active profile id via cancelSwitchProfileRequest().
         authenticatedProfileId = null

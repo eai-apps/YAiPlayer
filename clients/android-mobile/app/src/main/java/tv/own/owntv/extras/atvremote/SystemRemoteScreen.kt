@@ -540,7 +540,8 @@ private fun RemoteBody(
         if (voiceMissing) Text(stringResource(R.string.atv_voice_missing), style = stageText(12f, 600), color = palette.danger)
         volume?.let { (level, max, muted) ->
             Text(
-                if (muted) stringResource(R.string.atv_muted) else stringResource(R.string.atv_volume_level, level, max),
+                if (max <= 0) stringResource(R.string.atv_volume_fixed)
+                else if (muted) stringResource(R.string.atv_muted) else stringResource(R.string.atv_volume_level, level, max),
                 style = stageText(12f, 500),
                 color = palette.muted,
             )

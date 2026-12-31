@@ -39,7 +39,8 @@ class RefreshQueueWorker(
             return Result.success()
         }
         tracker.update(index + 1, jobs.size)
-        val name = when (job) {
+        val wanted = runCatching { org.koin.core.context.GlobalContext.get().get<AutoRefresh>().stillWanted(job) }.getOrDefault(true)
+        val name = if (!wanted) null else when (job) {
             is RefreshJob.Catalog -> {
                 val source = sourceDao.getById(job.id)
                 if (source != null) {

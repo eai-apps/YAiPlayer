@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="header_source_title">Источник</string>
+    <string name="header_source_subtitle">У каждого подпрофиля свой плейлист или портал</string>
+    <string name="header_source_all">Все профили</string>
+    <string name="header_sync">Обновить</string>
+</resources>

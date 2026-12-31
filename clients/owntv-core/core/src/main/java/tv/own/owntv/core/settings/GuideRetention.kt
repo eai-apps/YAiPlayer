@@ -18,10 +18,11 @@ object GuideRetention {
     val PRESET_DAYS = listOf(1, 2, 3, 5, 7, 10, 14)
 
     /**
-     * How many PAST days of the guide the box keeps (owner 3.12: it took 1–1,5 GB). 3 by default;
-     * [PAST_AS_PROVIDER] keeps what the provider's archive replays (up to 14 days), the rest 3 days.
+     * How many PAST days of the guide the box keeps. Owner 28.12 (п.419): by default as far as the
+     * provider's archive replays (up to 14 days), channels without archive 3 days; 3 / 7 / 14 can be chosen.
      */
     const val PAST_AS_PROVIDER = 0
-    const val PAST_DEFAULT_DAYS = 3
+    /** miptv: three days — the subscriber cannot choose it, and the base on a small box must not grow. */
+    val PAST_DEFAULT_DAYS: Int get() = if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) 3 else PAST_AS_PROVIDER
     val PAST_CHOICES = listOf(3, PAST_AS_PROVIDER, 7, 14)
 }

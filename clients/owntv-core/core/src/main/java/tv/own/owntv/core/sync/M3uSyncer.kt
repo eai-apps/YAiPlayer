@@ -56,6 +56,22 @@ internal class M3uSyncer(
     private val channelAdapter get() = support.channelAdapter
     private val movieAdapter get() = support.movieAdapter
     private val localFile = LocalPlaylistFile(context)
+    private val guidePrefs = context.getSharedPreferences("m3u_adopted_guide", android.content.Context.MODE_PRIVATE)
+
+    private suspend fun adoptPlaylistGuide(s: SourceEntity, advertisedRaw: String?) {
+        val advertised = advertisedRaw?.trim()?.takeIf { it.isNotBlank() } ?: return
+        val key = "src" + s.id
+        val remembered = guidePrefs.getString(key, null)
+        val current = s.epgUrl?.trim()?.takeIf { it.isNotBlank() }
+        val replace = current == null || (current != advertised && (remembered == null || remembered == current))
+        if (replace) {
+            if (current != null) Log.i(TAG, "playlist guide address changed sourceId=${s.id}: replacing the stored one")
+            sourceDao.update(s.copy(epgUrl = advertised))
+            guidePrefs.edit().putString(key, advertised).apply()
+        } else if (current == advertised && remembered != advertised) {
+            guidePrefs.edit().putString(key, advertised).apply()
+        }
+    }
 
     suspend fun sync(s: SourceEntity, progress: SyncCounters, stats: SyncStatsCollector) {
         val channelsStart = System.currentTimeMillis()
@@ -508,9 +524,11 @@ internal class M3uSyncer(
             header
         }
         // Persist the playlist's EPG url (url-tvg) for the EPG engine if the source didn't have one.
-        if (!header.urlTvg.isNullOrBlank() && s.epgUrl.isNullOrBlank()) {
+        if (!tv.own.owntv.core.CoreBuildInfo.operatorEdition) {
+            adoptPlaylistGuide(s, header.urlTvg)
+        } else if (!header.urlTvg.isNullOrBlank() && s.epgUrl.isNullOrBlank()) {
             sourceDao.update(s.copy(epgUrl = header.urlTvg))
-        } else if (tv.own.owntv.core.CoreBuildInfo.operatorEdition && !header.urlTvg.isNullOrBlank()) {
+        } else if (!header.urlTvg.isNullOrBlank()) {
             // miptv (owner 28.11, 96я57): the panel gives the playlist only its own cinema-hall guide (a few dozen channels),
             // which used to hide the playlist's full guide (url-tvg) — the Home cards had no programme. Both are kept:
             // the playlist's own guide first (it covers the channels), the panel's after it.

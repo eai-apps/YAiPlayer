@@ -109,6 +109,7 @@ fun AddSourceScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     initial: SourceEntity? = null,
+    initialType: SourceType? = null,
     initialAutoRefresh: PlaylistRefresh = PlaylistRefresh.NEW_SOURCE_DEFAULT,
     initialIsDefault: Boolean = false,
     showDefaultToggle: Boolean = true,
@@ -138,14 +139,21 @@ fun AddSourceScreen(
     ) -> Unit)? = null,
     syncStats: tv.own.owntv.core.setup.SyncProgressStats? = null,
     onOpenLive: (() -> Unit)? = null,
+    /** «Ввести с телефона»: the host opens the QR page; what is sent there comes back through [remotePayload]. */
+    onFromPhone: ((SourceType) -> Unit)? = null,
 ) {
     val editing = initial != null
+    // Owner 26.12 (п.351–355): a new source starts as one address in big letters; the whole form is one row further.
+    val startsSimple = initial == null || initial.id == 0L
+    var simple by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(startsSimple) }
+    var arrived by remember { mutableStateOf(false) }
     var kind by remember {
         mutableStateOf(
-            when (initial?.type) {
+            when (initial?.type ?: initialType) {
                 SourceType.M3U -> SourceKind.M3U
                 SourceType.STALKER -> SourceKind.STALKER
-                else -> SourceKind.XTREAM
+                SourceType.XTREAM -> SourceKind.XTREAM
+                else -> SourceKind.M3U
             },
         )
     }
@@ -197,7 +205,7 @@ fun AddSourceScreen(
     var showManualDaysPicker by remember { mutableStateOf(false) }
     val firstFocus = remember { FocusRequester() }
     val startImportFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
+    LaunchedEffect(simple) { if (!simple) runCatching { firstFocus.requestFocus() } }
 
     // Profile-wide "hide new categories on sync" default. Written straight to
     // DataStore — no callback signature change — so it lands on the ACTIVE profile at add time. The row
@@ -206,7 +214,7 @@ fun AddSourceScreen(
     val settings: SettingsRepository = koinInject()
     val profileDao: ProfileDao = koinInject()
     val sourceDao: tv.own.owntv.core.database.dao.SourceDao = koinInject()
-    val isGuest by settings.isGuestActive.collectAsStateWithLifecycle(initialValue = false)
+    val guestFull by settings.isGuestFull.collectAsStateWithLifecycle(initialValue = false)
     val activeProfileId by settings.activeProfileId.collectAsStateWithLifecycle(initialValue = -1L)
     val sources by sourceDao.observeForProfile(activeProfileId).collectAsStateWithLifecycle(initialValue = emptyList())
     var showLimitPopup by remember { mutableStateOf(false) }
@@ -436,6 +444,7 @@ fun AddSourceScreen(
                     kind = SourceKind.XTREAM
                 }
             }
+            arrived = true
             onRemotePayloadConsumed() // one-shot: don't re-fill a later, unrelated Manual add
             runCatching { kotlinx.coroutines.delay(150); startImportFocus.requestFocus() }
         }
@@ -476,7 +485,7 @@ fun AddSourceScreen(
                 SourceKind.M3U -> tv.own.owntv.core.model.SourceType.M3U
                 SourceKind.STALKER -> tv.own.owntv.core.model.SourceType.STALKER
             }
-            if (tv.own.owntv.core.profile.GuestPolicy.isLimitReached(isGuest, sources, targetType)) {
+            if (tv.own.owntv.core.profile.GuestPolicy.isLimitReached(guestFull, sources, targetType)) {
                 showLimitPopup = true
                 return@submit
             }
@@ -519,6 +528,8 @@ fun AddSourceScreen(
     val changeKeys = listOf(ok to stringResource(R.string.settings_key_change), back to parent)
     val switchKeys = listOf(ok to stringResource(R.string.settings_key_switch), back to parent)
 
+    var phoneInput by remember { mutableStateOf<Pair<String, (String) -> Unit>?>(null) }
+
     @Composable
     fun field(
         label: String,
@@ -531,13 +542,22 @@ fun AddSourceScreen(
         modifier: Modifier = Modifier,
         required: Boolean = false,
         error: String? = null,
+        fromPhone: Boolean = false,
     ) = StageFieldRow(
         icon = OwnTVIcon.PENCIL,
         label = label,
         badge = if (required) stringResource(R.string.setup_badge_required) else null,
         value = value,
         onValueChange = onChange,
-        help = SettingHelp(label, listOfNotNull(if (required) stringResource(R.string.setup_badge_required) else null, about, fieldHelp).joinToString(" "), extra = submitButton),
+        help = SettingHelp(
+            label, listOfNotNull(if (required) stringResource(R.string.setup_badge_required) else null, about, fieldHelp).joinToString(" "),
+            extra = if (!fromPhone) submitButton else {
+                {
+                    submitButton()
+                    StageActionColumn(listOf(StageAction(OwnTVIcon.PHONE, stringResource(R.string.setup_from_phone), { phoneInput = label to onChange })), back = null)
+                }
+            },
+        ),
         placeholder = placeholder,
         password = password,
         keyboardType = keyboardType,
@@ -547,12 +567,69 @@ fun AddSourceScreen(
         error = error,
     )
 
+    phoneInput?.let { (label, apply) ->
+        RemoteTextDialog(fieldLabel = label, onText = { apply(it.trim()); phoneInput = null }, onDismiss = { phoneInput = null })
+    }
+
     Box(modifier.fillMaxSize()) {
-    StageFullPage(
+    if (simple) {
+        val kinds = listOfNotNull(SourceKind.M3U, SourceKind.STALKER.takeIf { onStartStalker != null }, SourceKind.XTREAM)
+        val ime = tv.own.owntv.ui.components.LocalTvImeWatcher.current
+        val stats = syncStats
+        app.yai.shells.vizo.VizoAddSource(
+            palette = tv.own.owntv.features.shell.tvVizoPalette(),
+            // A failed import keeps its type: what was typed belongs to it.
+            kinds = (if (editing) listOf(kind) else kinds).map {
+                stringResource(when (it) {
+                    SourceKind.M3U -> app.yai.shells.vizo.R.string.vizo_m3u
+                    SourceKind.STALKER -> app.yai.shells.vizo.R.string.vizo_stalker
+                    SourceKind.XTREAM -> app.yai.shells.vizo.R.string.vizo_xtream
+                })
+            },
+            kind = if (editing) 0 else kinds.indexOf(kind).coerceAtLeast(0),
+            onKind = { if (!editing) kind = kinds[it] },
+            fields = when (kind) {
+                SourceKind.M3U -> listOf(
+                    app.yai.shells.vizo.VizoField(stringResource(tv.own.owntv.core.R.string.companion_playlist_link), m3uUrl, "http://", address = true) { m3uUrl = it.trim() },
+                )
+                SourceKind.STALKER -> listOf(
+                    app.yai.shells.vizo.VizoField(stringResource(R.string.setup_portal_url), portalUrl, "http://", address = true) { portalUrl = it.trim() },
+                    app.yai.shells.vizo.VizoField(stringResource(R.string.setup_mac_address), mac, stringResource(R.string.setup_mac_example)) { mac = it.trim() },
+                )
+                SourceKind.XTREAM -> listOf(
+                    app.yai.shells.vizo.VizoField(stringResource(R.string.setup_server_url), server, "http://", address = true) { server = it.trim() },
+                    app.yai.shells.vizo.VizoField(stringResource(R.string.setup_username), username) { username = it.trim() },
+                    app.yai.shells.vizo.VizoField(stringResource(R.string.setup_password), password, secret = true) { password = it },
+                )
+            },
+            help = stringResource(when (kind) {
+                SourceKind.M3U -> tv.own.owntv.core.R.string.add_simple_m3u
+                SourceKind.STALKER -> tv.own.owntv.core.R.string.add_simple_stalker
+                SourceKind.XTREAM -> tv.own.owntv.core.R.string.add_simple_xtream
+            }),
+            canSave = canStart,
+            onSave = { submit() },
+            onPhone = onFromPhone?.let { open ->
+                {
+                    open(when (kind) {
+                        SourceKind.M3U -> SourceType.M3U
+                        SourceKind.STALKER -> SourceType.STALKER
+                        SourceKind.XTREAM -> SourceType.XTREAM
+                    })
+                }
+            },
+            onFile = if (kind == SourceKind.M3U) ({ showFileBrowser = true }) else null,
+            onAll = { simple = false },
+            onBack = onBack,
+            arrived = arrived,
+            onTyping = { on -> if (on) ime?.onImeRequested() else ime?.onImeDismissed() },
+            status = if (stats != null && (stats.isRunning || stats.isSuccess || stats.isFailed)) ({ SyncProgressPanel(stats = stats, onOpenLive = onOpenLive) }) else null,
+        )
+    } else StageFullPage(
         parents = listOf(parent),
         title = pageTitle,
         count = "",
-        onBack = onBack,
+        onBack = { if (startsSimple) simple = true else onBack() },
         rowsFocus = firstFocus,
         settingsRoot = false,
         panelTop = {
@@ -603,7 +680,7 @@ fun AddSourceScreen(
 
         when (kind) {
             SourceKind.XTREAM -> {
-                field(stringResource(R.string.setup_server_url), server, { server = it }, placeholder = stringResource(R.string.setup_server_example), keyboardType = KeyboardType.Uri)
+                field(stringResource(R.string.setup_server_url), server, { server = it }, placeholder = stringResource(R.string.setup_server_example), keyboardType = KeyboardType.Uri, fromPhone = true)
                 field(stringResource(R.string.setup_username), username, { username = it })
                 field(stringResource(if (editing) R.string.setup_password_keep else R.string.setup_password), password, { password = it }, password = true)
             }
@@ -612,6 +689,7 @@ fun AddSourceScreen(
                     stringResource(R.string.setup_playlist_url_local_file), m3uUrl, { m3uUrl = it },
                     placeholder = stringResource(R.string.setup_playlist_example), keyboardType = KeyboardType.Uri,
                     about = stringResource(R.string.settings_help_playlist_url),
+                    fromPhone = true,
                 )
                 val picked = remember(m3uUrl) { if (m3uUrl.startsWith("/")) java.io.File(m3uUrl).name else null }
                 val fileTitle = stringResource(R.string.settings_choose_local_file)
@@ -649,6 +727,7 @@ fun AddSourceScreen(
                     placeholder = stringResource(R.string.setup_portal_example),
                     keyboardType = KeyboardType.Uri,
                     required = true,
+                    fromPhone = true,
                 )
                 field(
                     stringResource(R.string.setup_mac_address),
@@ -818,6 +897,7 @@ fun AddSourceScreen(
                             keyboardType = KeyboardType.Uri,
                             about = errorText,
                             error = errorText,
+                            fromPhone = true,
                         )
                     }
                     StageSurface(

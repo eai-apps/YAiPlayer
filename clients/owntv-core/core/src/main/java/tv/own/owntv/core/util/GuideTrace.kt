@@ -19,6 +19,12 @@ object GuideTrace {
         }
     }
 
+    /** What went wrong, short and without any address: a message may name the portal's host. */
+    fun why(e: Throwable): String =
+        e.javaClass.simpleName + " " + ADDRESS.replace(e.message.orEmpty(), "…").take(50)
+
+    private val ADDRESS = Regex("[^ ]+[.:/][^ ]+")
+
     /** Replace the line of the same [key] (a running counter) instead of piling up one line per update. */
     fun put(key: String, message: String) {
         synchronized(lock) {

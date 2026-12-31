@@ -543,9 +543,9 @@ private fun RailProfile(open: Boolean, namesAlpha: () -> Float, name: String, li
     val a = stageAccent
     val initial = name.trim().take(1).uppercase().ifEmpty { "?" }
     val settings: tv.own.owntv.core.settings.SettingsRepository = org.koin.compose.koinInject()
-    val guestId by settings.guestProfileId.collectAsStateWithLifecycle(initialValue = -1L)
+    val guestIds by settings.guestProfileIds.collectAsStateWithLifecycle(initialValue = emptyList())
     val activeProfileId by settings.activeProfileId.collectAsStateWithLifecycle(initialValue = -1L)
-    val isGuest = activeProfileId >= 0L && activeProfileId == guestId
+    val isGuest = activeProfileId >= 0L && activeProfileId in guestIds
     val amber = Color(0xFFF59E0B)
     StageSurface(
         onClick = onSwitchProfile,

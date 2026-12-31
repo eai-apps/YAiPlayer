@@ -24,8 +24,8 @@
     <string name="mip_videoclub">Відеоклуб</string>
     <string name="mip_choose_title">Що дивимось?</string>
     <string name="mip_logout">Вихід</string>
-    <string name="mip_logout_desc">Вийти з miptv на цьому пристрої</string>
-    <string name="mip_logout_q">Вийти з miptv?</string>
+    <string name="mip_logout_desc">Вийти з MIP Player на цьому пристрої</string>
+    <string name="mip_logout_q">Вийти з MIP Player?</string>
     <string name="mip_logout_keep">Вийти (канали, телепрограма й логін збережуться)</string>
     <string name="mip_logout_forget">Вийти й забути логін і пароль</string>
     <string name="mip_log_send">Надіслати оператору</string>

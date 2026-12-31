@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""Clicks through MIP Player on an emulator (owner 31.12: every menu point, on the television and the phone, before a beta).
+usage: mip_walk.py tv|phone <package> <folder for pictures>. Talks to tools/ci/mip_panel.py on the host. A crash or a freeze fails."""
+import os, re, subprocess, sys, time
+import uiautomator2 as u2
+KIND, PKG, OUT = sys.argv[1:4]
+TV = KIND == "tv"
+os.makedirs(OUT, exist_ok=True)
+notes, bad, n = [], [], [0]
+def sh(c, t=60): return subprocess.run(["adb", "shell", c], capture_output=True, text=True, timeout=t).stdout
+d = u2.connect(); d.settings["wait_timeout"] = 1; d.jsonrpc.setConfigurator({"waitForIdleTimeout": 0, "waitForSelectorTimeout": 0})
+def say(s): print(time.strftime("%H:%M:%S"), s, flush=True); notes.append(s)
+def nodes():
+    x = d.dump_hierarchy(); out = []
+    for m in re.finditer(r"<node [^>]*>", x):
+        t = m[0]; g = lambda k: (re.search(rf' {k}="([^"]*)"', t) or [0, ""])[1]
+        b = list(map(int, re.findall(r"\d+", g("bounds"))))
+        if len(b) == 4 and b[2] > b[0] and b[3] > b[1]: out.append((g("text") or g("content-desc"), b, g("focused") == "true", g("class")))
+    return out
+def texts(): return [t for t, *_ in nodes() if t]
+def alive(where):
+    log = subprocess.run(["adb", "logcat", "-d", "-b", "crash"], capture_output=True, text=True).stdout
+    if "FATAL EXCEPTION" in log and PKG in log:
+        bad.append(f"CRASH at {where}"); say(bad[-1]); print(log[:6000], flush=True); subprocess.run(["adb", "logcat", "-b", "crash", "-c"]); sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(12); return False
+    anr = [t for t in texts() if "не отвечает" in t or "isn't responding" in t]
+    if anr: bad.append(f"FREEZE at {where}: {anr[0]}"); say(bad[-1]); tap("Подождать", "Wait")
+    return True
+def shot(name):
+    n[0] += 1; f = f"{OUT}/{KIND}-{n[0]:03d}-{name}.png"
+    try: d.screenshot(f)
+    except Exception as e: say(f"no picture {name}: {e}")
+    try: print("   ", " | ".join(texts())[:900], flush=True)
+    except Exception as e: say(f"no texts {name}: {e}")
+    alive(name)
+def find(*labels, last=False, part=False):
+    ns = nodes()
+    for l in labels:
+        hit = [x for x in ns if x[0] == l] or [x for x in ns if part and l.lower() in x[0].lower()]
+        if hit: return hit[-1 if last else 0]
+def wait(*labels, t=30, part=False):
+    end = time.time() + t
+    while time.time() < end:
+        x = find(*labels, part=part)
+        if x: return x
+        time.sleep(1)
+    say(f"NOT SEEN: {labels}"); return None
+def tap(*labels, t=6, part=False, last=False, pause=2.5, long=False):
+    end = time.time() + t
+    while True:
+        x = find(*labels, part=part, last=last)
+        if x or time.time() > end: break
+        time.sleep(0.7)
+    if not x: say(f"MISS: {labels}"); return False
+    b = x[1]; cx, cy = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+    if long: d.long_click(cx, cy, 1.0)
+    else: d.click(cx, cy)
+    time.sleep(pause); return True
+def key(*ks, pause=0.6):
+    for k in ks: sh(f"input keyevent {k}"); time.sleep(pause)
+def back(k=1): key(*["BACK"] * k, pause=1.5)
+def scroll_to(*labels, tries=8, part=False):
+    for _ in range(tries):
+        if find(*labels, part=part): return True
+        if TV: key(*["DPAD_DOWN"] * 5, pause=0.15); time.sleep(0.5)
+        else: d.swipe(0.5, 0.75, 0.5, 0.35, 0.3); time.sleep(0.8)
+    return False
+def step(f):
+    try: f()
+    except Exception as e: say(f"STEP {f.__name__} broke: {type(e).__name__} {e}"); shot(f"broken-{f.__name__}")
+
+def login():
+    sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(3); shot("intro"); wait("Вход", t=60); shot("login")
+    if TV:
+        tap("Логин", part=True); sh("input text demo"); shot("login-field"); tap("ОК", "OK"); tap("Пароль", part=True, last=True); sh("input text wrong"); tap("ОК", "OK")
+        tap("Войти"); time.sleep(4); shot("login-wrong")
+        tap("Пароль", part=True, last=True); sh("input text demo"); tap("ОК", "OK"); tap("Войти")
+    else:
+        fields = [x for x in nodes() if "EditText" in x[3]]
+        for x, v in zip(fields, ("demo", "demo")):
+            b = x[1]; d.click((b[0] + b[2]) // 2, (b[1] + b[3]) // 2); time.sleep(1); sh(f"input text {v}"); time.sleep(0.5)
+        shot("login-field"); key("BACK"); tap("Войти")
+    wait("Что смотрим?", t=60); time.sleep(2); shot("chooser")
+def dismiss():
+    for _ in range(4):
+        if not tap("Понятно", "Закрыть", "Позже", "Не сейчас", "OK", "ОК", "Хорошо", t=1, pause=1): return
+def enter(what):
+    wait("Что смотрим?", t=20); tap(what); time.sleep(15); shot(f"enter-{what}"); dismiss(); time.sleep(3); shot(f"home-{what}")
+def to_chooser():
+    for _ in range(9):
+        if find("Что смотрим?") and find("Плейлист") and find("Радио"): return True
+        if TV and find("Выйти?", "Выход из приложения", part=True): key("BACK")
+        key("BACK", pause=1.8)
+        if not PKG in sh("dumpsys activity activities | grep mResumedActivity"): sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(8)
+    say("could not reach the chooser"); return False
+def theme(name):
+    ok = tap("Тема оформления", part=True) if find("Тема оформления", part=True) else False
+    if not ok and (tap("Настройки", t=2) or tap("Ещё", t=2)): scroll_to("Тема оформления", part=True); ok = tap("Тема оформления", part=True)
+    shot(f"theme-cards-for-{name}"); tap(name, part=True, last=True); time.sleep(6); shot(f"theme-{name}")
+def classic_walk():
+    names = ["Каналы", "Прямой эфир", "Телепрограмма", "Телегид", "Фильмы", "Сериалы", "Избранное", "Поиск", "Спорт", "Загрузки", "Ещё"]
+    if TV:
+        key("DPAD_LEFT", "DPAD_LEFT"); time.sleep(1); shot("classic-rail")
+        for i in range(8):
+            key("DPAD_LEFT", "DPAD_LEFT", "DPAD_DOWN", "DPAD_CENTER"); time.sleep(5); shot(f"classic-section-{i + 1}")
+    else:
+        for m in names:
+            if find(m): tap(m); time.sleep(3); shot(f"classic-{m}")
+def play_from_list(tag):
+    x = find("Тест", "Портал Н", "Портал К", part=True)
+    if not x: say(f"no channel to play in {tag}"); return
+    tap(x[0]); time.sleep(6); shot(f"{tag}-preview"); time.sleep(4); shot(f"{tag}-preview-later")
+    if TV: key("DPAD_CENTER"); time.sleep(7); shot(f"{tag}-fullscreen"); key("DPAD_UP"); time.sleep(5); shot(f"{tag}-zapped"); key("DPAD_CENTER", pause=2); shot(f"{tag}-controls"); back(2); time.sleep(2); shot(f"{tag}-back")
+    else: time.sleep(3); d.click(0.5, 0.2); time.sleep(1); shot(f"{tag}-player"); back(1); shot(f"{tag}-back")
+def vizo_walk():
+    shot("vizo-home")
+    for page in ("Меню", "Настройки"):
+        if not tap(page): continue
+        shot(f"vizo-{page}")
+        for want in (("Добавить источник", "Плейлисты", "Войти в аккаунт / Гость") if page == "Настройки" else ()):
+            if find(want): bad.append(f"VIZO still offers «{want}»"); say(bad[-1])
+        if page == "Настройки" and not scroll_to("Выход"): say("no «Выход» in Vizo settings")
+        if page == "Меню":
+            scroll_to("Сообщение оператору"); tap("Сообщение оператору"); shot("vizo-message"); back(1)
+        back(1); time.sleep(1)
+        if not find("Все каналы"): back(1)
+    for m in ("Избранное", "Фильмы", "Сериалы", "Телепрограмма", "Спорт", "Записи и загрузки", "Пульт управления", "Обновить каналы и программу"):
+        if not find("Все каналы"): back(1); time.sleep(1)
+        tap("Меню"); 
+        if scroll_to(m, tries=3): tap(m, last=True); time.sleep(5); shot(f"vizo-menu-{m}")
+        for _ in range(3):
+            if find("Все каналы"): break
+            back(1)
+    for m in ("Источники телепрограммы", "Все настройки"):
+        tap("Настройки"); scroll_to(m, tries=3); tap(m); time.sleep(4); shot(f"vizo-settings-{m}")
+        for _ in range(3):
+            if find("Все каналы"): break
+            back(1)
+    tap("Все каналы"); time.sleep(5); shot("vizo-channels"); play_from_list("vizo")
+    for _ in range(4):
+        if find("Все каналы") and find("Настройки"): break
+        back(1)
+    for view in range(3):
+        tap("Настройки"); tap("Вид каналов", part=True, pause=1); shot(f"vizo-view-{view}"); back(1); tap("Все каналы"); time.sleep(4); shot(f"vizo-channels-view-{view}")
+        for _ in range(3):
+            if find("Все каналы") and find("Настройки"): break
+            back(1)
+    tap("Настройки")
+    for i in range(3): tap("Канал в тумане", "Туман", part=True, pause=1.5); shot(f"vizo-fog-{i}")
+    back(1)
+def mate_walk():
+    shot("mate-home"); time.sleep(4); shot("mate-home-later"); play_from_list("mate")
+    for i, name in enumerate(("categories", "menu", "settings")):
+        key("DPAD_LEFT", pause=1.5); shot(f"mate-{name}")
+    key("DPAD_RIGHT", "DPAD_RIGHT", "DPAD_RIGHT", pause=1); key("MENU", pause=2); shot("mate-menu-key")
+    if find("Добавить источник"): bad.append("Mate still offers «Добавить источник»")
+    for m in ("Поиск", "Телепрограмма", "Фильмы", "Сериалы", "Избранное", "Записи и загрузки", "Сообщение оператору", "Радио", "Настройки"):
+        key("MENU", pause=2)
+        if tap(m, t=3): time.sleep(4); shot(f"mate-menu-{m}")
+        for _ in range(3):
+            back(1)
+            if find("Тест", part=True): break
+    key("MENU", pause=2); tap("Настройки"); shot("mate-settings"); scroll_to("Выход", tries=6); shot("mate-settings-end"); back(2)
+def radio():
+    to_chooser(); tap("Радио"); time.sleep(12); shot("radio-home")
+    if find("Аккаунт", "аккаунт", part=True): bad.append("the radio offers an account"); say(bad[-1])
+    if TV: key("DPAD_DOWN", "DPAD_DOWN", pause=1); shot("radio-down"); key(*["DPAD_DOWN"] * 8, pause=0.5); shot("radio-lower"); key(*["DPAD_UP"] * 14, pause=0.3)
+    else: d.swipe(0.5, 0.8, 0.5, 0.3, 0.3); time.sleep(2); shot("radio-lower"); d.swipe(0.5, 0.3, 0.5, 0.8, 0.3)
+    for m in ("Все страны", "Моя страна", "Мне повезёт"):
+        if tap(m, part=True, t=4): time.sleep(10); shot(f"radio-{m}"); back(1); time.sleep(2)
+    shot("radio-after"); back(2)
+def videoclub():
+    to_chooser(); tap("Видеоклуб"); time.sleep(20); dismiss(); shot("videoclub")
+    if tap("Проверочный фильм", part=True, t=20): time.sleep(4); shot("film"); 
+    back(1)
+def portal():
+    to_chooser(); enter("Сталкер-портал"); time.sleep(20); shot("portal-later")
+def finish():
+    to_chooser(); tap("Сообщение оператору"); shot("message"); back(1); to_chooser(); tap("Выход"); shot("logout-question"); tap("Выйти (каналы", part=True); time.sleep(4); shot("after-logout")
+
+step(login); step(lambda: enter("Плейлист")); step(classic_walk); step(to_chooser); step(lambda: enter("Плейлист"))
+step(lambda: theme("Vizo")); step(vizo_walk)
+if TV: step(lambda: theme("Mate")); step(mate_walk)
+step(portal); step(videoclub); step(radio); step(finish)
+open(f"{OUT}/{KIND}-notes.txt", "w").write("\n".join(notes + ["", "PROBLEMS:"] + bad))
+print("PROBLEMS:", bad); sys.exit(1 if bad else 0)

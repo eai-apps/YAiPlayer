@@ -40,6 +40,11 @@ import androidx.compose.foundation.layout.widthIn
 import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.mobile.ui.stage.StagePill
 import androidx.compose.foundation.layout.Column
+import app.yai.shells.vizo.LocalShellModes
+import app.yai.shells.vizo.ShellMode
+import app.yai.shells.vizo.VizoButton
+import app.yai.shells.vizo.R as ShellR
+import tv.own.owntv.mobile.ui.nav.mobileVizoPalette
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -219,7 +224,9 @@ fun MobileShell(
     // With no chooser needed (one profile, no PIN) the person using the app has entered as that profile;
     // so adding a second profile keeps them in rather than throwing them to "Who's watching?".
     LaunchedEffect(gateRequired, activeId) { if (!gateRequired) gateSession.unlock(activeId) }
-    if (!shellMayCompose(
+    // Owner 25.12 (п.284, as on the TV): Back from the home of Vizo opens the main menu; Back there leaves the app.
+    var mainMenu by remember { mutableStateOf(false) }
+    if (mainMenu || !shellMayCompose(
             profiles = loadedProfiles,
             activeProfileId = activeId,
             authenticatedProfileId = gateSession.unlockedProfileId,
@@ -231,6 +238,7 @@ fun MobileShell(
             tv.own.owntv.mobile.ui.mip.MipChooser(
                 onEnter = { id, pick ->
                     if (pick == tv.own.owntv.mobile.ui.mip.MipPick.VIDEOCLUB) mipOpenMovies = true
+                    mainMenu = false
                     gateSession.unlock(id)
                 },
                 modifier = modifier,
@@ -239,7 +247,7 @@ fun MobileShell(
         }
         ProfileGate(
             profiles = loadedProfiles,
-            onEntered = { gateSession.unlock(it.id) },
+            onEntered = { mainMenu = false; gateSession.unlock(it.id) },
             modifier = modifier,
             vm = profilesViewModel,
         )
@@ -276,9 +284,17 @@ fun MobileShell(
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    val vizoMode = LocalShellModes.current.selected == ShellMode.VIZO
+    val menuTuner: tv.own.owntv.mobile.ui.screens.live.LiveTuner = koinInject()
+    val menuVodTuner: tv.own.owntv.mobile.ui.screens.library.VodTuner = koinInject()
+    androidx.activity.compose.BackHandler(enabled = vizoMode && backStackEntry?.destination?.route == MobileDestination.HOME.route) {
+        // As on the television: nothing of the session plays on behind the main menu.
+        menuTuner.stop(); menuVodTuner.stop()
+        mainMenu = true
+    }
 
     // 600dp is Material's compact/medium boundary: below it a rail would eat the content.
-    val useRail = windowWidthDp >= 600
+    val useRail = !vizoMode && windowWidthDp >= 600
     // A phone held sideways (409 dp tall) gets the compact rail and the one-line header.
     val compactRail = LocalConfiguration.current.screenHeightDp < 600
     val destinations =
@@ -404,6 +420,7 @@ fun MobileShell(
     val activePlaylistId by shellViewModel.activePlaylistId.collectAsStateWithLifecycle()
     var playlistSheet by remember { mutableStateOf(false) }
     val isGuest by settings.isGuestActive.collectAsStateWithLifecycle(initialValue = false)
+    val guestFull by settings.isGuestFull.collectAsStateWithLifecycle(initialValue = false)
     var showGuestLimitSheet by remember { mutableStateOf(false) }
 
     val chrome = remember { ShellChromeState() }
@@ -465,8 +482,13 @@ fun MobileShell(
     var updateSheetOpen by remember { mutableStateOf(false) }
     // Radio (RadioFeature.AVAILABLE is false only in a Play-store build, -Powntv.playStore=true).
     var radioOpen by remember { mutableStateOf(false) }
+    val shellModes = app.yai.shells.vizo.LocalShellModes.current
+    val radioShown = shellModes.radioShown
+    var resyncOpen by remember { mutableStateOf(false) }
+    val vizoPlaylists by shellViewModel.playlists.collectAsStateWithLifecycle()
+    val vizoPlaylistId by shellViewModel.activePlaylistId.collectAsStateWithLifecycle()
     LaunchedEffect(updateCheckOnStart) {
-        if (updateCheckOnStart && !updateChecked) {
+        if (tv.own.owntv.mobile.BuildConfig.SELF_UPDATE && updateCheckOnStart && !updateChecked) {
             updateChecked = true
             delay(5_000)
             updateManager.check()
@@ -483,7 +505,6 @@ fun MobileShell(
         }
     }
     tv.own.owntv.mobile.ui.screens.settings.SubscriptionExpiryHost(enabled = !fullscreen && !updateSheetOpen)
-    if (tv.own.owntv.mobile.BuildConfig.SELF_UPDATE) tv.own.owntv.mobile.ui.screens.settings.VersionGateHost()
     tv.own.owntv.mobile.ui.screens.settings.GuideOfferHost(onShowNewChannels = { navController.navigateToTab(MobileDestination.LIVE) })
 
     val lightScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -515,6 +536,66 @@ fun MobileShell(
                 },
             )
         }
+    }
+    // Owner 28.12 (п.418): the sub-profiles offered in the header — the account's own when inside one.
+    var sourceSheet by remember { mutableStateOf(false) }
+    var sourcePin by remember { mutableStateOf<tv.own.owntv.core.database.entity.ProfileEntity?>(null) }
+    val accountService: tv.own.owntv.core.account.AccountService? =
+        if (tv.own.owntv.core.account.AccountConfig.ENABLED) koinInject() else null
+    val accountSession = accountService?.session?.collectAsStateWithLifecycle()?.value
+    val guestId by profilesViewModel.guestProfileId.collectAsStateWithLifecycle()
+    val hiddenIds by profilesViewModel.hiddenProfileIds.collectAsStateWithLifecycle()
+    val guestIds by profilesViewModel.guestProfileIds.collectAsStateWithLifecycle()
+    val switchProfiles = remember(loadedProfiles, accountSession, guestId, guestIds, hiddenIds, activeId) {
+        val account = accountService?.accountProfileIds().orEmpty()
+        loadedProfiles.orEmpty().filter { p ->
+            p.id == activeId || ((p.id != guestId || activeId in guestIds) && p.id !in hiddenIds && (activeId !in account || p.id in account))
+        }
+    }
+    fun switchSource(profile: tv.own.owntv.core.database.entity.ProfileEntity) {
+        // Nothing of the old source plays on under the new one.
+        menuTuner.stop(); menuVodTuner.stop()
+        profilesViewModel.switchTo(profile) { gateSession.unlock(profile.id) }
+    }
+    if (sourceSheet) {
+        ProfileSwitchSheet(
+            profiles = switchProfiles,
+            activeId = activeId ?: -1L,
+            onPick = { sourceSheet = false; if (it.pinHash != null) sourcePin = it else switchSource(it) },
+            onAll = { sourceSheet = false; choosingProfile = true },
+            onDismiss = { sourceSheet = false },
+        )
+    }
+    sourcePin?.let { locked ->
+        tv.own.owntv.mobile.ui.profiles.ProfilePinSheet(
+            profileName = locked.name,
+            onSubmit = { pin ->
+                profilesViewModel.verifyPin(locked, pin).also { if (it) { sourcePin = null; switchSource(locked) } }
+            },
+            onDismiss = { sourcePin = null },
+        )
+    }
+    // Owner 25.12 (п.314): Vizo's refresh button — the playlist, the guide or the portal anew.
+    if (resyncOpen) {
+        val quickActions: tv.own.owntv.core.sync.QuickActionsSync = koinInject()
+        val targets = vizoPlaylists.filter { it.id == vizoPlaylistId }.ifEmpty { vizoPlaylists }
+        tv.own.owntv.extras.portal.PortalResyncSheet(
+            source = targets.firstOrNull(),
+            onSelectOption = { option ->
+                targets.forEach { source ->
+                    when (option) {
+                        tv.own.owntv.extras.portal.PortalResyncOption.ALL -> quickActions.refreshAll(source)
+                        tv.own.owntv.extras.portal.PortalResyncOption.CHANNELS_ONLY -> quickActions.refreshChannelsOnly(source)
+                        tv.own.owntv.extras.portal.PortalResyncOption.EPG_ONLY -> quickActions.refreshEpg(source)
+                        tv.own.owntv.extras.portal.PortalResyncOption.CHANNELS_AND_EPG -> quickActions.refreshChannelsAndEpg(source)
+                        tv.own.owntv.extras.portal.PortalResyncOption.VOD_ONLY -> quickActions.refreshVod(source)
+                        tv.own.owntv.extras.portal.PortalResyncOption.CLEAR_GUIDE -> Unit // handled inside the menu
+                    }
+                }
+                resyncOpen = false
+            },
+            onDismiss = { resyncOpen = false },
+        )
     }
     if (radioOpen && tv.own.owntv.extras.radio.RadioFeature.AVAILABLE) {
         androidx.compose.ui.window.Dialog(
@@ -642,7 +723,19 @@ fun MobileShell(
             fullscreen = fullscreen,
             startInset = railRoom,
             header = {
-                StagePageHeader(
+                if (vizoMode) {
+                    // The channel page (tiles, grid, posters) carries its own «back» in its header.
+                    val ownHeader = currentRoute == MobileDestination.LIVE.route && LocalShellModes.current.liveView != "list"
+                    if (currentRoute != MobileDestination.HOME.route && !ownHeader) {
+                        VizoButton(
+                            stringResource(ShellR.string.vizo_back),
+                            mobileVizoPalette(),
+                            { navController.popBackStack() },
+                            Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                            icon = app.yai.shells.vizo.VizoIcon.BACK,
+                        )
+                    }
+                } else StagePageHeader(
                     title = titleRes?.let { stringResource(it) },
                     backLabel = backLabel,
                     onBack = { navController.popBackStack() },
@@ -660,6 +753,11 @@ fun MobileShell(
                     ShellCluster(
                         playlist = clusterPlaylist,
                         profile = activeProfile,
+                        onSync = if (playlists.isNotEmpty() && !(onHome && vizoMode)) ({ resyncOpen = true }) else null,
+                        sourceMark = activeProfile?.takeIf { mipService == null && (!isGuest || switchProfiles.count { p -> p.id in guestIds } > 1) && switchProfiles.size > 1 }?.let { current ->
+                            tv.own.owntv.core.ui.stage.PlaylistMark.of(current.name, switchProfiles.indexOfFirst { it.id == current.id }.coerceAtLeast(0))
+                        },
+                        onSource = { sourceSheet = true },
                         // The TV Guide has Search among its own tools, so the cluster leaves it out; a
                         // title page has none either.
                         showSearch = headerRoute != SEARCH_ROUTE_PATTERN && headerRoute != MobileDestination.GUIDE.route &&
@@ -667,8 +765,8 @@ fun MobileShell(
                         onPlaylist = { if (playlists.size > 1) playlistSheet = true },
                         onSearch = { navController.navigate(SEARCH_ROUTE) { launchSingleTop = true } },
                         onAvatar = { navController.navigate(MobileDestination.MORE.route) { launchSingleTop = true } },
-                        onSources = if (onHome) ({
-                            if (!tv.own.owntv.core.profile.GuestPolicy.canAddAnySource(isGuest, playlists)) {
+                        onSources = if (onHome && mipService == null) ({
+                            if (!tv.own.owntv.core.profile.GuestPolicy.canAddAnySource(guestFull, playlists)) {
                                 showGuestLimitSheet = true
                             } else {
                                 navController.navigate(setupRoute(SetupEntry.FORM)) { launchSingleTop = true }
@@ -690,10 +788,10 @@ fun MobileShell(
                             // It appears only when there is a receiver to send to; which way round it is
                             // drawn follows the app's own theme, not the phone's night mode.
                             CastRouteButton(light = onSurfaceLight)
-                            if (tv.own.owntv.extras.radio.RadioFeature.AVAILABLE) {
-                                StagePill(onClick = { radioOpen = true }, icon = MobileIcons.MusicNote, contentDescription = tv.own.owntv.extras.radio.RadioFeature.label())
+                            // Owner 28.12 (п.399): the theme one tap away, as on the television.
+                            if (onHome) {
+                                StagePill(onClick = shellModes::openAppearance, icon = MobileIcons.Palette, contentDescription = stringResource(ShellR.string.shell_appearance))
                             }
-                            StagePill(onClick = { navController.navigate(MoreLeaf.REMOTE.route) { launchSingleTop = true } }, icon = MobileIcons.Tv, contentDescription = stringResource(tv.own.owntv.core.R.string.remote_title))
                         },
                     )
                 }
@@ -702,7 +800,7 @@ fun MobileShell(
                 Column(
                     Modifier
                         .fillMaxWidth()
-                        .padding(start = 14.dp, end = 14.dp, bottom = maxOf(18.dp, navBottom)),
+                        .padding(start = 14.dp, end = 14.dp, bottom = if (vizoMode && !dockedMini) navBottom else maxOf(18.dp, navBottom)),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (dockedMini) {
@@ -723,7 +821,7 @@ fun MobileShell(
                             programmeStopMs = if (live != null) nowNext?.now?.stopMs else null,
                         )
                     }
-                    if (!useRail) {
+                    if (!vizoMode && !useRail) {
                         StageNavBar(
                             destinations = destinations,
                             current = current,
@@ -749,6 +847,24 @@ fun MobileShell(
                             navController = navController,
                             scrollToTop = shellViewModel.scrollToTop,
                             onSwitchProfile = { choosingProfile = true },
+                            vizoSections = remember(destinations, radioShown) {
+                                buildSet {
+                                    add(app.yai.shells.vizo.VizoAction.REMOTE)
+                                    add(app.yai.shells.vizo.VizoAction.FAVORITES)
+                                    add(app.yai.shells.vizo.VizoAction.DOWNLOADS)
+                                    if (radioShown) add(app.yai.shells.vizo.VizoAction.RADIO)
+                                    add(app.yai.shells.vizo.VizoAction.SYNC)
+                                    val shown = destinations.flatMapTo(HashSet()) { it.sections }
+                                    if (tv.own.owntv.core.nav.MainSection.MOVIES in shown) add(app.yai.shells.vizo.VizoAction.MOVIES)
+                                    if (tv.own.owntv.core.nav.MainSection.SERIES in shown) add(app.yai.shells.vizo.VizoAction.SERIES)
+                                    if (tv.own.owntv.core.nav.MainSection.SPORTS in shown) add(app.yai.shells.vizo.VizoAction.SPORTS)
+                                }
+                            },
+                            onRadio = { radioOpen = true },
+                            onResync = { resyncOpen = true },
+                            portalLibrary = vizoPlaylists.filter { it.id == vizoPlaylistId }.ifEmpty { vizoPlaylists }
+                                .any { it.type == tv.own.owntv.core.model.SourceType.STALKER },
+                            hasSources = vizoPlaylists.isNotEmpty(),
                         )
                     }
                     // Low over the page, under the mini player: a sync running while the user browses is

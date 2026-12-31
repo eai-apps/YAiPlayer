@@ -1,0 +1,78 @@
+name: MIP Player walk-through
+# Owner 31.12: before a beta of the operator edition every menu point is opened on an emulator, television and phone,
+# with a pretend panel and portal (tools/ci/mip_panel.py). Publishes no app. Pictures: the branch `ci-shots-mip`.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['work/mip**']
+concurrency:
+  group: mip-walk-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: write
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: android-tv, kind: tv, pkg: com.mlist.miptv.tv.beta }
+          - { app: android-mobile, kind: phone, pkg: com.mlist.miptv.mobile.beta }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '25' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - name: Texts of the operator edition
+        run: python3 clients/owntv-core/tools/mip/brand_strings.py
+      - name: Build (x86_64, debug)
+        working-directory: clients/${{ matrix.app }}
+        run: |
+          chmod +x gradlew
+          for attempt in 1 2 3; do
+            ./gradlew :app:assembleX86_64Debug -Powntv.mip=true -Powntv.beta=true -Powntv.mipPanel=http://10.0.2.2:8099 -Powntv.corePath=${GITHUB_WORKSPACE}/clients/owntv-core --no-daemon > build.log 2>&1 && break
+            grep -E "^e: |went wrong|429" -A4 build.log | head -40
+            [ "$attempt" = 3 ] && exit 1; sleep 60
+          done
+          cp "$(ls app/build/outputs/apk/x86_64/debug/*.apk | head -n1)" "$GITHUB_WORKSPACE/app.apk"
+      - name: Test video
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=854x480:rate=25 -f lavfi -i sine=frequency=330 -t 600 -c:v libx264 -preset ultrafast -b:v 600k -g 50 -pix_fmt yuv420p -c:a aac -b:a 64k video.ts
+          ffmpeg -loglevel error -i video.ts -c copy -bsf:a aac_adtstoasc -movflags +faststart video.mp4
+          pip install -q uiautomator2
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Walk
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          arch: x86_64
+          target: default
+          profile: ${{ matrix.kind == 'tv' && 'tv_1080p' || 'pixel_3a' }}
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          script: bash tools/ci/mip_walk.sh ${{ matrix.kind }} ${{ matrix.pkg }} out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: walk-${{ matrix.kind }}, path: out }
+  pictures:
+    needs: walk
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: Pictures to ci-shots-mip
+        run: |
+          cd out; sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick >/dev/null
+          for f in *.png; do convert "$f" -resize 960x960 -quality 80 "${f%.png}.jpg" && rm "$f"; done
+          git init -q; git checkout -q -b ci-shots-mip; git config user.name ci; git config user.email ci@users.noreply.github.com
+          git add .; git commit -qm "Walk $GITHUB_SHA"
+          git push -f -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-shots-mip

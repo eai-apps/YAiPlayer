@@ -11,6 +11,8 @@ import tv.own.owntv.core.database.entity.ProfileSourceCrossRef
 import tv.own.owntv.core.database.entity.SourceEntity
 import tv.own.owntv.core.model.HlsSupport
 
+data class NameAdded(val name: String, val addedAt: Long?)
+
 @Dao
 interface SourceDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -27,6 +29,31 @@ interface SourceDao {
 
     @Query("SELECT * FROM sources ORDER BY createdAt ASC")
     fun observeAll(): Flow<List<SourceEntity>>
+
+    // For the source's report to the account (п.407).
+    @Query("SELECT COUNT(*) FROM channels WHERE sourceId = :id")
+    suspend fun channelCount(id: Long): Int
+
+    @Query("SELECT COUNT(*) FROM movies WHERE sourceId = :id")
+    suspend fun movieCount(id: Long): Int
+
+    @Query("SELECT COUNT(*) FROM series WHERE sourceId = :id")
+    suspend fun seriesCount(id: Long): Int
+
+    @Query(
+        "SELECT COUNT(*) FROM channels c WHERE c.sourceId = :id AND c.epgChannelId IS NOT NULL AND " +
+            "EXISTS(SELECT 1 FROM epg_programmes p WHERE p.epgChannelId = LOWER(TRIM(c.epgChannelId)))",
+    )
+    suspend fun channelsWithGuide(id: Long): Int
+
+    @Query("SELECT name FROM channels WHERE sourceId = :id")
+    suspend fun channelNames(id: Long): List<String>
+
+    @Query("SELECT name, addedAt FROM movies WHERE sourceId = :id")
+    suspend fun movieNames(id: Long): List<NameAdded>
+
+    @Query("SELECT name, addedAt FROM series WHERE sourceId = :id")
+    suspend fun seriesNames(id: Long): List<NameAdded>
 
     @Query("UPDATE sources SET lastSyncAt = :timestamp WHERE id = :id")
     suspend fun markSynced(id: Long, timestamp: Long)
@@ -115,6 +142,10 @@ interface SourceDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun link(ref: ProfileSourceCrossRef)
+
+    /** Takes a source out of ONE profile; the source itself and its other profiles stay. */
+    @Query("DELETE FROM profile_source WHERE profileId = :profileId AND sourceId = :sourceId")
+    suspend fun unlink(profileId: Long, sourceId: Long)
 
     @Query(
         "SELECT s.* FROM sources s " +

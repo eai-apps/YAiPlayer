@@ -24,8 +24,8 @@
     <string name="mip_videoclub">Videothek</string>
     <string name="mip_choose_title">Was schauen wir?</string>
     <string name="mip_logout">Abmelden</string>
-    <string name="mip_logout_desc">miptv auf diesem Gerät verlassen</string>
-    <string name="mip_logout_q">Von miptv abmelden?</string>
+    <string name="mip_logout_desc">MIP Player auf diesem Gerät verlassen</string>
+    <string name="mip_logout_q">Von MIP Player abmelden?</string>
     <string name="mip_logout_keep">Abmelden (Kanäle, Programm und Login bleiben)</string>
     <string name="mip_logout_forget">Abmelden und Login samt Passwort vergessen</string>
     <string name="mip_log_send">An den Betreiber senden</string>

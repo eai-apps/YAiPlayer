@@ -42,6 +42,8 @@ class SleepTimer(
     private val itemEnd: ItemEnd? = null,
     private val clock: () -> Long = SystemClock::elapsedRealtime,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    /** Minutes after which every viewing ends by itself (Settings of the main menu); 0 = only when set by hand. */
+    private val autoMinutes: Flow<Int>? = null,
 ) {
     /** Assigned by the app; null (nothing to stop yet) makes a firing timer a no-op. */
     var stopPlayback: (() -> Unit)? = null
@@ -64,6 +66,21 @@ class SleepTimer(
                         cancel()
                     }
                 }
+        }
+        // Once per viewing: a change of channel detaches for a moment and is still the same viewing, and a timer the
+        // person switched off stays off until the next one.
+        if (autoMinutes != null) scope.launch {
+            var viewing = false
+            active.distinctUntilChanged().collectLatest { playing ->
+                if (!playing) {
+                    delay(IDLE_GRACE_MS)
+                    viewing = false
+                } else if (!viewing) {
+                    viewing = true
+                    val minutes = autoMinutes.first()
+                    if (minutes > 0 && _remainingMs.value == null) start(minutes * 60_000L)
+                }
+            }
         }
     }
 
@@ -145,6 +162,9 @@ class SleepTimer(
 
         /** What both apps offer, in minutes. Round numbers, because nobody falls asleep to 37. */
         val CHOICES_MINUTES: List<Int> = listOf(15, 30, 45, 60, 90)
+
+        /** For the timer that starts with every viewing: an evening may be longer. */
+        val AUTO_CHOICES_MINUTES: List<Int> = CHOICES_MINUTES + listOf(120, 180, 240)
 
         /** A second: the label counts down in minutes, and a coarser tick makes the last one lie. */
         internal const val TICK_MS = 1_000L

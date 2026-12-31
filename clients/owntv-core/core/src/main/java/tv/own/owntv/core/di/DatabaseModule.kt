@@ -62,6 +62,9 @@ val databaseModule = module {
                         connection.execSQL("PRAGMA synchronous=NORMAL")
                         connection.execSQL("PRAGMA cache_size=-8000")
                     }
+                    // Owner 28.12 (п.397): the log grew to hundreds of megabytes during a guide load and stayed that
+                    // size on the phone. Cut it back once it has been written into the database.
+                    runCatching { connection.prepare("PRAGMA journal_size_limit=67108864").use { it.step() } }
                     // Answered in code rather than by reading a log off a device.
                     // `setJournalMode(WRITE_AHEAD_LOGGING)` is a Support-path builder API and it is
                     // undocumented whether it still applies once a driver is configured. Losing WAL

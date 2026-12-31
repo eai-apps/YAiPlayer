@@ -49,6 +49,8 @@ dependencyResolutionManagement {
 providers.gradleProperty("owntv.corePath").orNull?.takeIf { it.isNotBlank() }?.let { includeBuild(it) }
 
 rootProject.name = "OwnTVMobile"
-include(":app")
+include(":app", ":vizo")
+// Owner 9.12 (п.189): the Classic / Vizo screens live in clients/shells (a library module shared with the TV app).
+project(":vizo").projectDir = rootDir.resolve("../shells/vizo")
 // Records the baseline profile against :app. Never built by CI — recording needs a real device.
 include(":baselineprofile")

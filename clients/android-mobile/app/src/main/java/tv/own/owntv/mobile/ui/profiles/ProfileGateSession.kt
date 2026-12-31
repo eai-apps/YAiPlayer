@@ -31,7 +31,9 @@ class ProfileGateSession : ViewModel() {
      */
     fun invalidateIfNotProfile(activeProfileId: Long?) {
         if (activeProfileId != null && unlockedProfileId != null && unlockedProfileId != activeProfileId) {
-            unlockedProfileId = null
+            val from = unlockedProfileId ?: return
+            // From a guest to the guest just made for a new playlist (п.445) nothing is asked again.
+            unlockedProfileId = activeProfileId.takeIf { tv.own.owntv.core.profile.GuestSlots.takeHandOver(from, it) }
         }
     }
 }

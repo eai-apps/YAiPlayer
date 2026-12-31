@@ -131,6 +131,7 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
             // Reports and diagnostics say miptv; no extra guide feeds are offered over the operator's own (owner 28.11).
             tv.own.owntv.core.CoreBuildInfo.appName = getString(tv.own.owntv.core.R.string.mip_app_name)
             tv.own.owntv.core.CoreBuildInfo.operatorEdition = true
+            if (BuildConfig.DEBUG && BuildConfig.MIP_PANEL.isNotBlank()) tv.own.owntv.core.mip.MipConfig.BASE = BuildConfig.MIP_PANEL
             tv.own.owntv.core.CoreBuildInfo.releaseTag = if (BuildConfig.BETA) "mip-beta" else "mip-release"
         } else if (BuildConfig.BETA) tv.own.owntv.core.CoreBuildInfo.releaseTag = "beta"
         // Fixed for this process before any player exists: the setting applies only after a restart.
@@ -181,14 +182,23 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
             kotlinx.coroutines.delay(SPORTS_START_DELAY_MS)
             runCatching { GlobalContext.get().get<tv.own.owntv.core.sports.SportsRepository>().appStarted() }
         }
+        // Owner 25.12 (п.332): a playlist and a portal are never mixed in one list by themselves.
+        runCatching {
+            val koin = GlobalContext.get()
+            tv.own.owntv.core.repository.ProfilePlaylists.keepApart(
+                appScope, koin.get<tv.own.owntv.core.settings.SettingsRepository>(), koin.get<tv.own.owntv.core.database.dao.SourceDao>(),
+            )
+        }
         // Main account (owner 13.11): changes go up and the account comes down by themselves.
         if (tv.own.owntv.core.account.AccountConfig.ENABLED) {
-            runCatching { GlobalContext.get().get<tv.own.owntv.core.account.AccountService>().startAuto(appScope) }
+            // miptv has no YAiPlayer account: nothing of it starts, no server of it is asked.
+            if (!BuildConfig.MIP) runCatching { GlobalContext.get().get<tv.own.owntv.core.account.AccountService>().startAuto(appScope) }
             runCatching {
                 val koin = GlobalContext.get()
                 val sourceDao = koin.get<tv.own.owntv.core.database.dao.SourceDao>()
                 koin.get<tv.own.owntv.core.sync.QuickActionsSync>().startGuideOnEnter(
                     appScope, koin.get<tv.own.owntv.core.settings.SettingsRepository>().activeProfileId, sourceDao::observeForProfile,
+                    koin.get<tv.own.owntv.core.settings.SettingsRepository>().defaultSourceId,
                 )
                 // «Защита от детей»: adult categories a sync added since are hidden/locked again on entry.
                 koin.get<tv.own.owntv.core.parental.ParentalControl>().startAutoApply(appScope)
