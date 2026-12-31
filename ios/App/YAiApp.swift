@@ -62,7 +62,7 @@ struct YAiApp: App {
         _ = LaunchMeter.started
         #if DEBUG
         if CommandLine.arguments.contains("-yai-reset") { Self.resetStorage() }
-        if CommandLine.arguments.contains("-yai-stalls") { Stalls.watch() }
+        if CommandLine.arguments.contains("-yai-reset") { Stalls.watch() }
         #endif
         UNUserNotificationCenter.current().delegate = ReminderCenter.shared
         _store = StateObject(wrappedValue: AppStore())
