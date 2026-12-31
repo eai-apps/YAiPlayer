@@ -33,11 +33,11 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
-      - name: Compute version (4.0.N, N counts releases of the 4.0 line; the first is 4.0.0)
+      - name: Compute version (5.0 line, then 5.0.N)
         run: |
-          # Owner 17.11: the release out of the account/beta work starts the 4.0 line.
-          n=$(git tag --list 'v4.0.*' | wc -l)
-          echo "VN=4.0.$n" >> "$GITHUB_ENV"
+          # Owner 31.12: the 5.0 line. The first release is 5.0, then 5.0.1, 5.0.2…
+          n=$(git tag --list 'v5.0' 'v5.0.*' | wc -l)
+          if [ "$n" = 0 ]; then echo "VN=5.0" >> "$GITHUB_ENV"; else echo "VN=5.0.$n" >> "$GITHUB_ENV"; fi
       - uses: actions/setup-java@v4
         id: jdk17
         if: matrix.app == 'android-mobile'
@@ -100,11 +100,11 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
-      - name: Compute version (4.0.N, N counts releases of the 4.0 line; the first is 4.0.0)
+      - name: Compute version (5.0 line, then 5.0.N)
         run: |
-          # Owner 17.11: the release out of the account/beta work starts the 4.0 line.
-          n=$(git tag --list 'v4.0.*' | wc -l)
-          echo "VN=4.0.$n" >> "$GITHUB_ENV"
+          # Owner 31.12: the 5.0 line. The first release is 5.0, then 5.0.1, 5.0.2…
+          n=$(git tag --list 'v5.0' 'v5.0.*' | wc -l)
+          if [ "$n" = 0 ]; then echo "VN=5.0" >> "$GITHUB_ENV"; else echo "VN=5.0.$n" >> "$GITHUB_ENV"; fi
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -115,7 +115,7 @@ jobs:
           notes="$(grep -v '^<!--' docs/WHATS_NEW.md | sed '/^[[:space:]]*$/d' || true)"
           # Never repeat what the previous release already announced: a stale bullet left in the file
           # (reset commit not landed yet, or a merge that brought it back) is dropped here.
-          prev="$(git tag --list 'v[234].*' --sort=-v:refname | head -n 1 || true)"
+          prev="$(git tag --list 'v[2345].*' --sort=-v:refname | head -n 1 || true)"
           if [ -n "$prev" ]; then
             git show "$prev:docs/WHATS_NEW.md" 2>/dev/null | grep -v '^<!--' | sed '/^[[:space:]]*$/d' > prev_notes.txt || true
             notes="$(printf '%s\n' "$notes" | grep -vxFf prev_notes.txt || true)"
