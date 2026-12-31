@@ -38,11 +38,14 @@ BUTTONS = {
     "ad": [[{"text": "📥 Скачать YAiPlayer", "url": BOT}], [{"text": "🌐 Сайт", "url": SITE}, {"text": "🔔 Канал", "url": CHANNEL}, {"text": "💬 Чат", "url": CHAT}]],
     # Desktop (owner 19.12): Windows and macOS are downloaded from the same bot; weekly on Saturday.
     # Release 5.0 (owner 31.12), sent once by hand.
+    # VIZO and Mate themes (owner 31.12, п.486), sent once by hand after he has seen it.
+    "themes": [[{"text": "📥 Скачать YAiPlayer", "url": BOT}], [{"text": "🌐 Наш сайт", "url": SITE}, {"text": "📻 YAiPlay Radio", "url": "https://yaiplay-radio.pages.dev/"}], [{"text": "💬 Чат", "url": CHAT}]],
     "release50": [[{"text": "📥 Скачать YAiPlayer 5.0", "url": BOT}], [{"text": "🌐 Наш сайт", "url": SITE}, {"text": "📻 YAiPlay Radio", "url": "https://yaiplay-radio.pages.dev/"}], [{"text": "💬 Чат", "url": CHAT}]],
     "desktop": [[{"text": "⬇️ Windows в боте", "url": BOT}, {"text": "⬇️ macOS в боте", "url": BOT}],
                 [{"text": "🌐 Наш сайт", "url": SITE + "#/download"}, {"text": "📻 YAiPlay Radio", "url": "https://yaiplay-radio.pages.dev/"}]],
 }
 FALLBACK_TITLE = {
+    "themes": "🎨 <b>VIZO и Mate: новое лицо вашего телевизора</b>",
     "release50": "🎄 <b>Обновление YAiPlayer до версии 5.0</b>",
     "tv": "📺 <b>YAiPlayer на приставке</b>",
     "phone": "📱 <b>YAiPlayer на телефоне</b>",
