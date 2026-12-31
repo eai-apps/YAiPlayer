@@ -1,0 +1,13 @@
+# Copyright (C) 2026 YAi. All rights reserved.
+.gradle/
+build/
+*.iml
+.idea/
+local.properties
+app/src/main/jniLibs/
+.kotlin/
+Vendor/
+YAiPlayer.xcodeproj/
+*.ipa
+Payload/
+TestBuild/

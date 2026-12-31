@@ -1,0 +1,8 @@
+YAiPlayer for iPhone and iPad (folder ios/)
+Copyright (C) 2026 YAi. All rights reserved.
+
+This folder is written independently of the Android client in clients/, which is distributed
+under the GPL. No Android client code is included here. The source is visible for reference;
+no permission to copy, modify or redistribute it is granted without written consent of the author.
+
+Third-party components keep their own licences, see THIRD_PARTY_LICENSES.md.

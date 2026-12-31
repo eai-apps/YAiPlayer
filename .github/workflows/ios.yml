@@ -1,0 +1,236 @@
+# YAiPlayer для iPhone и iPad: тесты ядра, сборка, проверка в симуляторах, снимки и неподписанный IPA.
+# Android, релиз и сайт этот файл не трогает: работает только в ветке test/ios.
+# Снимки и журналы — ветка ci-shots-ios, готовая сборка — ветка ios-build.
+name: iOS
+
+on:
+  push:
+    branches: ['test/ios']
+    paths: ['ios/**', '.github/workflows/ios.yml', '!ios/**.md']
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: ios
+
+env:
+  APP_ID: com.yai.iptv.player.ios
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        id: kmp
+        with:
+          path: |
+            ~/.konan
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ios-kmp-${{ runner.arch }}-${{ hashFiles('ios/gradle/**', 'ios/**/*.gradle.kts', 'ios/gradle.properties') }}
+          restore-keys: ios-kmp-${{ runner.arch }}-
+      - uses: actions/cache/restore@v4
+        id: vlc
+        with:
+          path: ios/Vendor/MobileVLCKit.xcframework
+          key: ios-vlc-3.7.5
+      - name: MobileVLCKit
+        if: steps.vlc.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p Vendor
+          curl -L --fail --retry 3 -o /tmp/vlc.tar.xz \
+            https://artifacts.videolan.org/VLCKit/MobileVLCKit/MobileVLCKit-3.7.5-a213fd11-6de05adc.tar.xz
+          tar -xJf /tmp/vlc.tar.xz -C /tmp
+          mv /tmp/MobileVLCKit-binary/MobileVLCKit.xcframework Vendor/
+      - name: Ядро
+        run: |
+          mkdir -p /tmp/logs
+          chmod +x gradlew
+          ./gradlew jvmTest :shared:linkDebugFrameworkIosX64 :shared:linkReleaseFrameworkIosArm64 --continue --console=plain > /tmp/logs/core.txt 2>&1 || { tail -80 /tmp/logs/core.txt; exit 1; }
+      - uses: actions/cache/save@v4
+        if: steps.kmp.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.konan
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.kmp.outputs.cache-primary-key }}
+      - uses: actions/cache/save@v4
+        if: steps.vlc.outputs.cache-hit != 'true'
+        with:
+          path: ios/Vendor/MobileVLCKit.xcframework
+          key: ios-vlc-3.7.5
+      - name: Приложение для симулятора
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install -q xcodegen
+          xcodegen generate -q
+          xcodebuild -project YAiPlayer.xcodeproj -scheme YAiPlayer -destination 'generic/platform=iOS Simulator' -configuration Debug -derivedDataPath TestBuild ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} build-for-testing > /tmp/build.log 2>&1 || {
+            grep -E '(error|fatal error):' /tmp/build.log | sort -u | sed "s#$PWD/##" > /tmp/logs/build-errors.txt; tail -n 30 /tmp/build.log >> /tmp/logs/build-errors.txt; cat /tmp/logs/build-errors.txt; exit 1; }
+          grep -E 'warning:' /tmp/build.log | sort -u | sed "s#$PWD/##" | grep '^App/' | head -100 > /tmp/logs/warnings.txt || true
+          tar -cf /tmp/simulator.tar -C TestBuild/Build Products
+      - uses: actions/upload-artifact@v4
+        with: { name: simulator-build, path: /tmp/simulator.tar, retention-days: 1, if-no-files-found: error }
+      - name: Неподписанный IPA и проект для Xcode
+        run: |
+          xcodebuild -project YAiPlayer.xcodeproj -scheme YAiPlayer -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath DeviceBuild CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} build > /tmp/device.log 2>&1 || {
+            grep -E '(error|fatal error):' /tmp/device.log | sort -u > /tmp/logs/device-errors.txt; tail -n 30 /tmp/device.log >> /tmp/logs/device-errors.txt; cat /tmp/logs/device-errors.txt; exit 1; }
+          mkdir -p /tmp/out Payload
+          cp -R DeviceBuild/Build/Products/Release-iphoneos/YAiPlayer.app Payload/
+          zip -qry /tmp/out/YAiPlayer-iOS.ipa Payload
+          # Проект со всем готовым внутри: на Mac не нужны ни Gradle, ни Java.
+          mkdir -p /tmp/kit/YAiPlayer-iOS/shared/build/bin/iosArm64 /tmp/kit/YAiPlayer-iOS/Vendor
+          cp -R App Fixtures UITests UnitTests project.yml YAiPlayer.xcodeproj LICENSE THIRD_PARTY_LICENSES.md /tmp/kit/YAiPlayer-iOS/
+          cp -R shared/build/bin/iosArm64/releaseFramework /tmp/kit/YAiPlayer-iOS/shared/build/bin/iosArm64/
+          python3 - <<'PY'
+          import pathlib, plistlib, shutil
+          src, dst = pathlib.Path("Vendor/MobileVLCKit.xcframework"), pathlib.Path("/tmp/kit/YAiPlayer-iOS/Vendor/MobileVLCKit.xcframework")
+          info = plistlib.loads((src / "Info.plist").read_bytes())
+          keep = [x for x in info["AvailableLibraries"] if x["SupportedPlatform"] == "ios" and "SupportedPlatformVariant" not in x]
+          for item in keep:
+              item.pop("DebugSymbolsPath", None)
+              shutil.copytree(src / item["LibraryIdentifier"] / item["LibraryPath"], dst / item["LibraryIdentifier"] / item["LibraryPath"], symlinks=True)
+          info["AvailableLibraries"] = keep
+          (dst / "Info.plist").write_bytes(plistlib.dumps(info))
+          PY
+          (cd /tmp/kit && zip -qry /tmp/out/YAiPlayer-iOS-Xcode.zip YAiPlayer-iOS)
+          ls -la /tmp/out | tee /tmp/logs/sizes.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: device-build, path: /tmp/out, retention-days: 30, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: evidence-build, path: /tmp/logs, retention-days: 3 }
+
+  checks:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [phone, playback, ipad, benchmark]
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    env:
+      SUITE: ${{ matrix.suite }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: simulator-build, path: ios }
+      - name: Симулятор
+        timeout-minutes: 15
+        run: |
+          tar -xf simulator.tar
+          mkdir -p result
+          sim=$(xcrun simctl list devices available -j | python3 -c 'import json,sys,os
+          model = "iPad" if os.environ["SUITE"] == "ipad" else "iPhone"
+          devices = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for key, group in devices.items() if "iOS" in key for d in group if d["name"].startswith(model) and d["isAvailable"]))')
+          echo "SIM=$sim" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$sim" -b > /dev/null
+          xcrun simctl list devices | grep "$sim" | tee result/$SUITE.txt
+          xcrun simctl install "$sim" Products/Debug-iphonesimulator/YAiPlayer.app
+          xcrun simctl launch "$sim" $APP_ID -yai-reset
+          data=$(xcrun simctl get_app_container "$sim" $APP_ID data)
+          for i in $(seq 1 180); do [ -s "$data/Documents/yai-launch.txt" ] && break; sleep 1; done
+          cat "$data/Documents/yai-launch.txt" | tee -a result/$SUITE.txt
+          xcrun simctl terminate "$sim" $APP_ID || true
+      - name: Тесты
+        if: matrix.suite != 'benchmark'
+        timeout-minutes: 70
+        run: |
+          plan=$(find Products -name '*.xctestrun' -print -quit)
+          args=()
+          [ "$SUITE" = phone ] && args+=("-only-testing:YAiTests")
+          while read -r method; do
+            case "$method" in
+              testPad*) group=ipad ;;
+              test*VLC*|testLegacy*|testChannel*|testDemo*|testLocal*|testSeries*|testAddCheck*|testGuide*) group=playback ;;
+              *) group=phone ;;
+            esac
+            [ "$group" = "$SUITE" ] && args+=("-only-testing:YAiUITests/YAiUITests/$method")
+          done < <(sed -nE 's/^[[:space:]]*func (test[A-Za-z0-9_]+)\(.*/\1/p' UITests/YAiUITests.swift)
+          [ "$SUITE" = ipad ] && args+=("-only-testing:YAiUITests/YAiUITests/testSettingsPages" "-only-testing:YAiUITests/YAiUITests/testAccountForms")
+          status=0
+          xcodebuild test-without-building -xctestrun "$plan" -destination "platform=iOS Simulator,id=$SIM" -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -parallel-testing-enabled NO "${args[@]}" -resultBundlePath Suite.xcresult > suite.log 2>&1 || status=$?
+          grep -E 'error:|Test Case .*(passed|failed)|Executed|Fatal|crash' suite.log | sed "s#$PWD/##" | awk '!seen[$0]++' | head -150 | tee -a result/$SUITE.txt
+          python3 - >> result/$SUITE.txt <<'PY'
+          import glob, json, os
+          for path in glob.glob(os.path.expanduser("~/Library/Logs/DiagnosticReports/**/YAiPlayer*.ips"), recursive=True):
+              body = json.loads(open(path).read().split("\n", 1)[1])
+              print("CRASH", body.get("exception"), body.get("asi"), body.get("termination"))
+              frames = body.get("lastExceptionBacktrace") or body["threads"][body.get("faultingThread", 0)]["frames"]
+              for f in frames[:28]: print("CRASH  ", f.get("symbol"), f.get("sourceFile"), f.get("sourceLine"))
+          PY
+          exit $status
+      - name: Снимки
+        if: always() && matrix.suite != 'benchmark'
+        run: |
+          [ -d Suite.xcresult ] || exit 0
+          xcrun xcresulttool export attachments --path Suite.xcresult --output-path shots
+          python3 - <<'PY'
+          import json, pathlib, re, subprocess, os
+          folder = pathlib.Path("shots")
+          for test in json.loads((folder / "manifest.json").read_text()):
+              for item in test.get("attachments", []):
+                  name = re.sub(r"_\d+_[0-9A-F-]{36}", "", item["suggestedHumanReadableName"])
+                  if name.endswith(".png"):
+                      subprocess.run(["sips", "-Z", "1300", "-s", "format", "jpeg", str(folder / item["exportedFileName"]), "--out", f"result/{os.environ['SUITE']}-{name[:-4]}.jpg"], stdout=subprocess.DEVNULL)
+          PY
+      - name: Большой плейлист
+        if: matrix.suite == 'benchmark'
+        timeout-minutes: 25
+        run: |
+          xcrun simctl launch "$SIM" $APP_ID -yai-benchmark
+          data=$(xcrun simctl get_app_container "$SIM" $APP_ID data)
+          for i in $(seq 1 300); do grep -q '^channels=' "$data/Documents/yai-benchmark.txt" 2>/dev/null && break; sleep 2; done
+          cat "$data/Documents/yai-benchmark.txt" | tee -a result/benchmark.txt
+          grep -qx channels=50000 result/benchmark.txt
+          grep -qx movies=100000 result/benchmark.txt
+          # Повторный запуск уже с полной базой: здесь видно долгий старт.
+          xcrun simctl terminate "$SIM" $APP_ID || true
+          rm -f "$data/Documents/yai-launch.txt"
+          xcrun simctl launch "$SIM" $APP_ID
+          for i in $(seq 1 120); do [ -s "$data/Documents/yai-launch.txt" ] && break; sleep 1; done
+          { echo "Второй запуск с полной базой:"; cat "$data/Documents/yai-launch.txt"; } | tee -a result/benchmark.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'evidence-${{ matrix.suite }}', path: ios/result, retention-days: 3 }
+
+  report:
+    needs: [build, checks]
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'evidence-*', merge-multiple: true, path: shots }
+      - uses: actions/download-artifact@v4
+        if: needs.build.result == 'success'
+        with: { name: device-build, path: out }
+      - name: Ветки со снимками и сборкой
+        env:
+          BUILD: ${{ needs.build.result }}
+          CHECKS: ${{ needs.checks.result }}
+        run: |
+          send() {
+            cd "$1" && git init -q -b "$2" && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "$3 $GITHUB_SHA [skip ci]"
+            git push -qf "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git" "$2"; cd "$GITHUB_WORKSPACE"
+          }
+          mkdir -p shots
+          echo "сборка ${{ github.run_number }}: $BUILD, проверки: $CHECKS, $GITHUB_SHA" > shots/status.txt
+          send shots ci-shots-ios "Снимки"
+          if [ "$BUILD" = success ]; then
+            # GitHub не принимает файлы больше 100 МБ: большой проект остаётся в артефактах запуска.
+            find out -size +95M -delete
+            echo "{\"build\": ${{ github.run_number }}, \"checks\": \"$CHECKS\", \"commit\": \"$GITHUB_SHA\"}" > out/version.json
+            send out ios-build "Сборка"
+          fi
