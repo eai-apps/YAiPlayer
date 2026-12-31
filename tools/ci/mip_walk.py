@@ -25,6 +25,16 @@ def alive(where):
     anr = [t for t in texts() if "не отвечает" in t or "isn't responding" in t]
     if anr: bad.append(f"FREEZE at {where}: {anr[0]}"); say(bad[-1]); tap("Подождать", "Wait")
     return True
+def focus_ok(where):
+    """The app is in front but no window has the focus: buttons do nothing. What the system knows goes to the pictures."""
+    for _ in range(5):
+        w = sh("dumpsys window displays")
+        if PKG not in w or "mCurrentFocus=null" not in w: return True
+        time.sleep(1)
+    bad.append(f"NO FOCUS at {where}"); say(bad[-1]); k = f"{OUT}/{KIND}-nofocus-{n[0]:03d}"
+    open(k + ".txt", "w").write("\n\n".join(sh(c) for c in ("dumpsys window windows", "dumpsys window displays", "dumpsys activity top", "dumpsys input", f"debuggerd -b $(pidof {PKG})")))
+    open(k + ".log", "w").write(subprocess.run(["adb", "logcat", "-d", "-v", "time", "-t", "1500"], capture_output=True, text=True).stdout)
+    sh(f"am force-stop {PKG}"); sh(f"monkey -p {PKG} -c android.intent.category.LAUNCHER 1"); time.sleep(12); return False
 def shot(name):
     n[0] += 1; f = f"{OUT}/{KIND}-{n[0]:03d}-{name}.png"
     try: d.screenshot(f)
@@ -32,6 +42,7 @@ def shot(name):
     try: print("   ", " | ".join(texts())[:900], flush=True)
     except Exception as e: say(f"no texts {name}: {e}")
     alive(name)
+    if TV: focus_ok(name)
 def find(*labels, last=False, part=False):
     ns = nodes()
     for l in labels:
@@ -168,12 +179,15 @@ def mate_walk():
         key("DPAD_LEFT", pause=1.5); shot(f"mate-{name}")
     key("DPAD_RIGHT", "DPAD_RIGHT", "DPAD_RIGHT", pause=1); key("MENU", pause=2); shot("mate-menu-key")
     if find("Добавить источник"): bad.append("Mate still offers «Добавить источник»")
-    for m in ("Поиск", "Телепрограмма", "Фильмы", "Сериалы", "Избранное", "Записи и загрузки", "Сообщение оператору", "Радио", "Настройки"):
+    for m in ("Поиск", "Телепрограмма", "Спорт", "Избранное", "Записи и загрузки", "Сообщение оператору", "Радио", "Настройки"):
         key("MENU", pause=2)
         if tap(m, t=3): time.sleep(4); shot(f"mate-menu-{m}")
         for _ in range(3):
             back(1)
             if find("Тест", part=True): break
+    # The remote alone, no touches, «Menu» right behind «Back»: this is where the window once lost the focus for good.
+    for i in range(6):
+        key("MENU", pause=1.2); key("DPAD_DOWN"); key("DPAD_CENTER", pause=2.5); key("BACK", pause=0.2 * i); key("MENU", pause=1.5); shot(f"mate-remote-{i}"); key("DPAD_RIGHT", "DPAD_RIGHT", pause=0.6)
     key("MENU", pause=2); tap("Настройки"); shot("mate-settings"); scroll_to("Выход", tries=6); shot("mate-settings-end"); back(2)
 def radio():
     to_chooser(); pick("Радио"); time.sleep(12); shot("radio-home")
@@ -195,8 +209,9 @@ def done():
 def finish():
     to_chooser(); pick("Сообщение оператору"); shot("message"); back(1); to_chooser(); pick("Выход"); shot("logout-question"); tap("Выйти (каналы", part=True); time.sleep(4); shot("after-logout")
 
-step(login); step(lambda: enter("Плейлист")); step(classic_walk); step(to_chooser); step(lambda: enter("Плейлист"))
-step(lambda: theme("Vizo")); step(vizo_walk)
-if TV: step(vizo_home); step(lambda: theme("Mate")); step(mate_walk)
+step(login); step(lambda: enter("Плейлист"))
+if TV: step(lambda: theme("Mate")); step(mate_walk); step(to_chooser); step(lambda: enter("Плейлист"))
+else: step(classic_walk)
+if not TV: step(to_chooser); step(lambda: enter("Плейлист")); step(lambda: theme("Vizo")); step(vizo_walk)  # the television's Classic and Vizo: run 53043493574
 step(portal); step(videoclub); step(radio); step(finish)
 done()

@@ -11,6 +11,6 @@ adb shell "settings put global window_animation_scale 0; settings put secure imm
 adb install -r -g app.apk || exit 1
 python3 tools/ci/mip_panel.py "$PWD/video" > "$out/$kind-panel.log" 2>&1 &
 adb logcat -c; adb logcat -v time > "$out/$kind-logcat.log" 2>/dev/null &
-timeout 2400 python3 tools/ci/mip_walk.py "$kind" "$pkg" "$out"; code=$?
+timeout 3000 python3 tools/ci/mip_walk.py "$kind" "$pkg" "$out"; code=$?
 gzip -f "$out/$kind-logcat.log" || true
 exit $code

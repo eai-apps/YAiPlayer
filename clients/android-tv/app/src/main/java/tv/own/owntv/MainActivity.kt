@@ -138,6 +138,16 @@ open class MainActivity : ComponentActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    /**
+     * «Menu» that no screen took (nothing had the focus yet, e.g. right after a screen closed): never the system's own
+     * options panel. This app has none, and on the walk-through the window was left without the focus after such a press.
+     */
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean =
+        keyCode == android.view.KeyEvent.KEYCODE_MENU || super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(keyCode: Int, event: android.view.KeyEvent): Boolean =
+        keyCode == android.view.KeyEvent.KEYCODE_MENU || super.onKeyUp(keyCode, event)
+
     override fun onStop() {
         super.onStop()
         // Backgrounded (Home / another app), exited, logged out, or the picture-in-picture window closed:
