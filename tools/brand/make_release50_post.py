@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Слайды поста о релизе 5.0 (владелец 31.12: «чтобы был вау-эффект»).
-Снимки тем — из проверки тем в CI (ветка ci-shots), пустые видео и логотипы заполнены демо-картинками (r50_art)."""
+Экраны приставки — фото владельца (r50_photos); телефон — из проверки тем в CI с демо-значками (r50_art)."""
 import os
 import sys
 
@@ -74,31 +74,37 @@ def head(title, accent, sub, i, total, label):
 TEAL, PINK, BLUEG, AMBER = (45, 212, 191), (236, 72, 153), (59, 130, 246), (245, 158, 11)
 
 
-def s_three(i, n):
-    im = head("Один плеер —", "три характера", "Classic, Vizo и Mate: выберите свой.", i, n, "YAiPlayer 5.0")
-    classic = Image.open(os.path.join(m.SRC, "tv-live.png")).convert("RGB")
-    put(im, classic, 60, 400, 700, angle=5, color=BLUEG)
-    put(im, mate_list(), 840, 400, 700, angle=-5, color=PINK)
-    put(im, icons("vizo-tv-A-channels.png"), 390, 490, 820, color=TEAL)
+def ph(name):
+    return Image.open(os.path.join(m.SRC, "ph-" + name + ".jpg")).convert("RGB")
+
+
+def big(i, n, title, accent, sub, label, name, color):
+    im = head(title, accent, sub, i, n, label)
+    put(im, ph(name), 210, 312, 1180, color=color)
     return im
+
+
+def two(i, n, title, accent, sub, label, back, front, c1, c2):
+    im = head(title, accent, sub, i, n, label)
+    put(im, ph(back), 60, 325, 940, angle=2, color=c1)
+    put(im, ph(front), 610, 465, 940, angle=-2, color=c2)
+    return im
+
+
+def s_three(i, n):
+    return big(i, n, "Один плеер —", "три характера", "Классика, VIZO и Mate: переключаются в настройках за секунду", "YAiPlayer 5.0", "themes", TEAL)
 
 
 def s_vizo_home(i, n):
-    im = head("Vizo:", "всё на виду", "Крупные плитки: каналы, архив, избранное и радио — в один клик", i, n, "на Android TV")
-    put(im, shot("vizo-tv-1-home.png"), 200, 330, 1200, color=TEAL)
-    return im
-
-
-def s_vizo_split(i, n):
-    im = head("Смотрите", "и выбирайте", "Канал идёт, а рядом программа и архив передач", i, n, "тема Vizo")
-    put(im, vizo_split(), 200, 330, 1200, color=AMBER)
-    return im
+    return big(i, n, "VIZO:", "всё на виду", "Крупные плитки: избранное, архив, радио и фильмы в один клик", "на Android TV", "vizo-home", TEAL)
 
 
 def s_vizo_grid(i, n):
-    im = head("Каналы —", "как витрина", "Плитка, список, сетка или плакаты: листать одно удовольствие", i, n, "тема Vizo")
-    put(im, icons("vizo-tv-A-channels.png"), 200, 330, 1200, color=BLUEG)
-    return im
+    return big(i, n, "Каналы —", "как витрина", "Что сейчас идёт и сколько осталось, видно прямо на плитке", "тема VIZO", "vizo-grid", PINK)
+
+
+def s_vizo_split(i, n):
+    return big(i, n, "Смотрите", "и выбирайте", "Эфир идёт, а рядом программа на сегодня, завтра и архив", "тема VIZO", "vizo-play", AMBER)
 
 
 def s_vizo_phone(i, n):
@@ -109,52 +115,38 @@ def s_vizo_phone(i, n):
     return im
 
 
-def s_mate(i, n):
-    im = head("Mate:", "ничего лишнего", "Категории и каналы выезжают сбоку, картинка всегда перед глазами", i, n, "на Android TV")
-    put(im, mate_list(), 200, 330, 1200, color=PINK)
-    return im
+def s_mate_menu(i, n):
+    return big(i, n, "Mate:", "ничего лишнего", "Меню и категории выезжают сбоку, каналы всегда перед глазами", "на Android TV", "mate-menu", BLUEG)
 
 
-def s_mate_now(i, n):
-    im = head("Всё о передаче", "за секунду", "Что идёт, сколько осталось — и нужные кнопки прямо под пультом", i, n, "тема Mate")
-    put(im, shot("mate-tv-4-settings.png").crop((0, 0, 1850, 1080)), 70, 390, 900, color=BLUEG)
-    put(im, mate_now(), 1030, 340, 470, color=AMBER)
-    return im
+def s_mate_guide(i, n):
+    return two(i, n, "Программа", "и туман", "Эфир мягко идёт за списком, а передачи видны по часам", "тема Mate", "mate-list", "mate-guide", TEAL, BLUEG)
 
 
-def s_fog(i, n):
-    im = head("Канал", "в тумане", "Листаете список, а эфир мягко идёт за ним. Ничего не пропустите", i, n, "на Android TV")
-    put(im, vizo_fog(), 200, 330, 1200, color=AMBER)
-    return im
+def s_radio(i, n):
+    return two(i, n, "Новое", "радио", "Станции всего мира: обложки, страны, спектр и клип на YouTube", "в YAiPlayer", "radio-home", "radio-play", PINK, AMBER)
 
 
-def s_cabinet(i, n):
-    im = head("Кабинет", "прямо в Telegram", "Наш бот теперь управляет вашими плейлистами", i, n, "бот YAiPlayer")
-    d = ImageDraw.Draw(im)
-    rows = [("➕", "Добавить плейлист или портал", TEAL), ("👁", "Посмотреть свои ссылки", BLUEG), ("✏️", "Изменить адрес и название", AMBER),
-            ("🗑", "Удалить или перенести в другой профиль", PINK), ("🔑", "Восстановить пароль и увидеть устройства", TEAL)]
-    y = 340
-    for k, (_, text, col) in enumerate(rows):
-        glow(im, [140, y + 10, 1460, y + 90], col, 60, 40)
+def s_site_bot(i, n):
+    im = head("Сайт и бот", "тоже новые", "Кабинет в Telegram и избранное прямо на сайте", i, n, "yaiplayer.pages.dev")
+    rows = [("Добавить плейлист или портал", TEAL), ("Посмотреть свои ссылки", BLUEG), ("Изменить адрес и название", AMBER),
+            ("Удалить или перенести", PINK), ("Восстановить пароль", TEAL)]
+    y = 350
+    for k, (text, col) in enumerate(rows):
+        glow(im, [80, y + 10, 700, y + 90], col, 60, 40)
         d = ImageDraw.Draw(im)
-        d.rounded_rectangle([140, y, 1460, y + 102], radius=28, fill=(14, 28, 54, 255), outline=col + (255,), width=3)
-        ic = art.icon(70, 70, k).convert("RGBA")
-        im.alpha_composite(m.rounded(ic, 18), (164, y + 16))
-        d.text((264, y + 30), text, font=m.f("Onest-SemiBold.ttf", 36), fill=m.INK)
-        y += 122
-    return im
-
-
-def s_site(i, n):
-    im = head("Сайт тоже", "обновился", "Избранное прямо на сайте, просмотр в браузере (бета), новости", i, n, "yaiplayer.pages.dev")
+        d.rounded_rectangle([80, y, 700, y + 100], radius=26, fill=(14, 28, 54, 255), outline=col + (255,), width=3)
+        im.alpha_composite(m.rounded(art.icon(62, 62, k).convert("RGBA"), 16), (102, y + 19))
+        d.text((188, y + 31), text, font=m.f("Onest-SemiBold.ttf", 31), fill=m.INK)
+        y += 118
     a = Image.open(os.path.join(m.SRC, "r50-site-news.png")).convert("RGB")
     b = Image.open(os.path.join(m.SRC, "r50-site-watch.png")).convert("RGB")
-    put(im, a, 60, 350, 900, radius=20, pad=8, angle=3, color=BLUEG)
-    put(im, b, 660, 460, 900, radius=20, pad=8, angle=-3, color=TEAL)
+    put(im, a, 760, 355, 760, radius=20, pad=8, angle=3, color=BLUEG)
+    put(im, b, 800, 610, 760, radius=20, pad=8, angle=-3, color=TEAL)
     return im
 
 
-SLIDES = [s_three, s_vizo_home, s_vizo_split, s_vizo_phone, s_mate, s_mate_now, s_fog, s_cabinet, s_site]
+SLIDES = [s_three, s_vizo_home, s_vizo_grid, s_vizo_split, s_mate_menu, s_mate_guide, s_radio, s_vizo_phone, s_site_bot]
 
 
 def main():
