@@ -16,7 +16,7 @@ struct OwnList: View {
             Section {
                 ForEach(groups) { part in
                     HStack {
-                        eye(edit.hiddenCats.contains(part.id)) { flip(&edit.hiddenCats, part.id) }
+                        eye(edit.hiddenCats.contains(part.id)) { flip(part.id) }
                         NavigationLink { OwnChannels(part: part, edit: $edit, save: save) } label: {
                             HStack { Text(store.groupName(part.name)); Spacer(); Text(String(part.channels.count)).foregroundStyle(store.palette.secondary) }
                         }
@@ -36,8 +36,8 @@ struct OwnList: View {
         Button(action: run) { Image(systemName: hidden ? "eye.slash" : "eye").foregroundStyle(store.palette.accent).frame(width: 36, height: 36) }.buttonStyle(.borderless).accessibilityLabel(store.t("own_show"))
     }
 
-    private func flip(_ set: inout Set<String>, _ id: String) {
-        if set.remove(id) == nil { set.insert(id) }
+    private func flip(_ id: String) {
+        if edit.hiddenCats.remove(id) == nil { edit.hiddenCats.insert(id) }
         save()
     }
 

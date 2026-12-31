@@ -25,7 +25,7 @@ struct GlassField: View {
     private var hint: Text { Text(store.t(title)).foregroundColor(store.palette.secondary) }
 }
 
-private func problem(_ error: Error, _ store: AppStore) -> String {
+@MainActor private func problem(_ error: Error, _ store: AppStore) -> String {
     let code = (error as? AccountError)?.code ?? "server_error"
     let text = store.t("acc_error_" + code)
     return text.hasPrefix("acc_error_") ? store.t("acc_error_server_error") : text

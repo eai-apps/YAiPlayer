@@ -112,11 +112,11 @@ extension AppStore {
     // MARK: Личное
 
     /// Запись в том виде, в каком она ходит между устройствами.
-    private static func item(_ channel: ChannelItem, _ at: Int64) -> [String: Any] {
+    nonisolated private static func item(_ channel: ChannelItem, _ at: Int64) -> [String: Any] {
         ["t": "LIVE", "rid": channel.rid ?? "", "name": channel.name, "at": at]
     }
 
-    private static func item(_ movie: MovieItem, _ at: Int64) -> [String: Any] {
+    nonisolated private static func item(_ movie: MovieItem, _ at: Int64) -> [String: Any] {
         ["t": movie.series ? "SERIES" : "MOVIE", "rid": movie.rid ?? "", "name": movie.name, "at": at]
     }
 
@@ -199,7 +199,7 @@ extension AppStore {
             catalog.favorite(profile: profile, id: channels[i].id, true, at: Double(AccountMerge.at(item)))
             brought.insert(found)
         }
-        if (wanted.keys + drop).contains(where: { !$0.hasPrefix("LIVE") }) {
+        if (Array(wanted.keys) + Array(drop)).contains(where: { !$0.hasPrefix("LIVE") }) {
             for i in movies.indices {
                 let key = AccountMerge.key(Self.item(movies[i], 0))
                 if drop.contains(key) { movies[i].favorite = false; catalog.favorite(profile: profile, id: movies[i].id, false) }
