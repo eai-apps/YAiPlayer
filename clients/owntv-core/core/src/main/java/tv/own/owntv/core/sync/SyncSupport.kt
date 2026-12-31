@@ -256,6 +256,13 @@ internal class SyncSupport(
         return if (id > 0) id else existingCategoriesByRemoteId(sourceId, type, listOf(remoteId))[remoteId]?.id
     }
 
+    suspend fun categoriesWithPrefix(sourceId: Long, type: MediaType, prefix: String): List<CategoryEntity> =
+        existingCategoriesByRemoteId(sourceId, type, categoryRemoteIds(sourceId, type).filter { it.startsWith(prefix) }).values.toList()
+
+    /** Of the film categories [remoteIds], those that hold no film. */
+    suspend fun deleteEmptyFilmCategories(sourceId: Long, remoteIds: List<String>) =
+        remoteIds.chunked(QUERY_CHUNK).forEach { categoryDao.deleteEmptyMovieCategories(sourceId, it) }
+
     /** A source's film categories that hold no film. Returns how many went. */
     suspend fun deleteEmptyFilmCategories(sourceId: Long): Int = categoryDao.deleteEmptyMovieCategories(sourceId)
 

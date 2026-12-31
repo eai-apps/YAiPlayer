@@ -55,4 +55,22 @@ class StalkerVodSplitTest {
             sourceMatchKey(SourceType.XTREAM.name, "http://p", "a") != sourceMatchKey(SourceType.XTREAM.name, "http://p", "b"),
         )
     }
+
+    @Test
+    fun onlyCategoriesOfShowsAreReadAheadOfTheFilms() {
+        assertTrue(StalkerSyncer.mostlyShows(listOf(item("a", true), item("b", true), item("c", false))))
+        assertFalse(StalkerSyncer.mostlyShows(listOf(item("a", true), item("b", false), item("c", false))))
+        assertFalse(StalkerSyncer.mostlyShows(emptyList()))
+    }
+
+    @Test
+    fun anUnchangedFilmCategoryIsSkippedOnlyAfterOneWholeWalk() {
+        val films = StalkerSyncer.VodSplit(keepSeries = false, skipUnchangedFilms = true, showPrefix = "")
+        films.wholeWalk = true
+        assertFalse(films.maySkip)
+        films.wholeWalk = false
+        assertTrue(films.maySkip)
+        assertTrue(StalkerSyncer.allStored(listOf(item("1", false)), listOf("1", "2")))
+        assertFalse(StalkerSyncer.allStored(listOf(item("3", false)), listOf("1", "2")))
+    }
 }

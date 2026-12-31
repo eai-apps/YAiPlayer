@@ -363,7 +363,7 @@ internal fun FavouritesPage(
                     val movie = item as? tv.own.owntv.core.database.entity.MovieEntity
                     val series = item as? tv.own.owntv.core.database.entity.SeriesEntity
                     val id = movie?.id ?: series!!.id
-                    val name = movie?.name ?: series!!.name
+                    val name = movie?.name ?: tv.own.owntv.core.content.SeasonRecordTitle.label(series!!.name)
                     val f = focusOf(type, id)
                     StagePoster(
                         title = name,

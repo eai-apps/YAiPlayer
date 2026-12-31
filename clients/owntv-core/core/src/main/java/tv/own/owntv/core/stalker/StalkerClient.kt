@@ -555,6 +555,8 @@ open class StalkerClient(okHttpClient: OkHttpClient) {
         return request(url, mac, token, userAgent) { reader ->
             readScalarPage(reader) { f ->
                 val id = f["id"]?.takeIf { it.isNotBlank() } ?: return@readScalarPage null
+                // A portal that ignores `movie_id` answers with its whole catalogue: a film is not a season.
+                if (!isFlagSet(f["is_season"]) && f["video_id"] != movieId && f["season_number"].isNullOrBlank()) return@readScalarPage null
                 VodSeason(id, f["season_number"]?.trim()?.toIntOrNull(), (f["season_name"] ?: f["name"])?.takeIf { it.isNotBlank() })
             }
         }
@@ -568,6 +570,7 @@ open class StalkerClient(okHttpClient: OkHttpClient) {
         return request(url, mac, token, userAgent) { reader ->
             readScalarPage(reader) { f ->
                 val id = f["id"]?.takeIf { it.isNotBlank() } ?: return@readScalarPage null
+                if (!isFlagSet(f["is_episode"]) && f["season_id"] != seasonId && f["series_number"].isNullOrBlank()) return@readScalarPage null
                 VodEpisode(id, f["series_number"]?.trim()?.toIntOrNull(), f["series_name"]?.takeIf { it.isNotBlank() })
             }
         }
@@ -1438,8 +1441,17 @@ open class StalkerClient(okHttpClient: OkHttpClient) {
             if (host.equals("localhost", ignoreCase = true) || host == "127.0.0.1") return false
             // A real host + a stream/query is a ready-to-play URL. Placeholder cmds (…/ch/12345_) have
             // no query and rely on create_link.
-            return url.querySize > 0 || url.encodedPath.contains(".")
+            if (url.querySize > 0 || url.encodedPath.contains(".")) return true
+            // Owner 31.12 (п.469): channels the operator adds as plain links (`http://ip/name/mpegts`,
+            // `http://host/user/key/3696`) have neither, so they went to create_link, which has no link of its
+            // own for them, and the player was never started. A real host with any other path is played as listed.
+            val segments = url.pathSegments.filter { it.isNotEmpty() }
+            return segments.isNotEmpty() && !isChannelPlaceholder(segments)
         }
+
+        /** `…/ch/12345_`: the portal's own channel reference, not a stream address. */
+        private fun isChannelPlaceholder(segments: List<String>): Boolean =
+            segments.size >= 2 && segments[segments.size - 2].equals("ch", ignoreCase = true) && segments.last().first().isDigit()
     }
 }
 

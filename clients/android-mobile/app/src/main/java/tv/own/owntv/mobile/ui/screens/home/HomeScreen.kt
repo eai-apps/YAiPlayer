@@ -711,7 +711,7 @@ private fun KeepWatchingRow(
                     Text(
                         when (item) {
                             is HeroItem.MovieHero -> item.item.title
-                            is HeroItem.SeriesHero -> item.series.name
+                            is HeroItem.SeriesHero -> tv.own.owntv.core.content.SeasonRecordTitle.label(item.series.name)
                             is HeroItem.LiveHero -> item.channel.name
                         },
                         style = stageText(12.5f, 700),

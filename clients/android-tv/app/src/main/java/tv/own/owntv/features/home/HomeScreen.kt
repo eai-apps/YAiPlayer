@@ -1347,7 +1347,7 @@ private fun KeepWatchingRow(
                 StageStill(
                     title = when (item) {
                         is HeroItem.MovieHero -> item.item.title
-                        is HeroItem.SeriesHero -> item.series.name
+                        is HeroItem.SeriesHero -> tv.own.owntv.core.content.SeasonRecordTitle.label(item.series.name)
                         is HeroItem.LiveHero -> item.channel.name
                     },
                     line = keepWatchingLine(item),
@@ -1561,7 +1561,7 @@ private fun TrendingPosterRow(
                 StagePoster(
                     title = when (item) {
                         is TrendingHomeItem.Movie -> item.movie.name
-                        is TrendingHomeItem.Series -> item.series.name
+                        is TrendingHomeItem.Series -> tv.own.owntv.core.content.SeasonRecordTitle.label(item.series.name)
                     },
                     onClick = { onItemClick(item) },
                     width = 196.mpx,
@@ -1606,7 +1606,7 @@ private fun TrendingHomeItem.toDetailsUi(meta: MetadataCacheEntity?, tmdbWins: B
     }
     val providerTitle = when (this) {
         is TrendingHomeItem.Movie -> movie.name
-        is TrendingHomeItem.Series -> series.name
+        is TrendingHomeItem.Series -> tv.own.owntv.core.content.SeasonRecordTitle.label(series.name)
     }
     val providerPlot = when (this) {
         is TrendingHomeItem.Movie -> movie.plot?.takeIf { it.isNotBlank() }

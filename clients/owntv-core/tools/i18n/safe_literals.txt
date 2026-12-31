@@ -762,13 +762,15 @@
 1	empty	core/src/main/java/tv/own/owntv/core/content/SearchReader.kt	\0
 1	sql	core/src/main/java/tv/own/owntv/core/content/SearchReader.kt	$it*
 1	technical	core/src/main/java/tv/own/owntv/core/content/SearchReader.kt	[^\\p{L}\\p{Nd}]+
-2	regex	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	\0
+4	empty	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	\0
+1	technical	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	$shown ($year)
 1	technical	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	(
 1	technical	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	-
 1	technical	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	.
 2	technical	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	:
 1	regex	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	\\[S(\\d{1,3})(?:E\\d{1,4})?]
 1	regex	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	\\s*\\[[^\\]]*]\\s*
+1	regex	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	\\s*\\[\\s*(?:\\d{1,4}(?:\\s*-\\s*\\d{1,4})?\\s*(?:из|із|з|of)\\s*\\d{1,4}|[a-z]{2})\\s*]\\s*
 2	technical	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	–
 2	technical	core/src/main/java/tv/own/owntv/core/content/SeasonRecordTitle.kt	—
 1	empty	core/src/main/java/tv/own/owntv/core/customize/BulkRenameSession.kt	\0
@@ -813,8 +815,10 @@
 1	sql	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	ANALYZE `$it`
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	BulkInsertHelper
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	DROP INDEX IF EXISTS `$name`
+1	sql	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	DROP TABLE IF EXISTS `$name`
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	DROP TRIGGER IF EXISTS `$triggerName`
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	Dropped ${indexSqls.size} indexes${if (triggerSql != null) " + FTS trigger" else ""} on $table for bulk insert
+1	sql	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	INSERT INTO `$name`(`$name`) VALUES('rebuild')
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	INSERT INTO `${state.ftsTable}`(`${state.ftsTable}`) VALUES('rebuild')
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	Restored $restoredIndexCount indexes${if (state.ftsTable != null) " + FTS" else ""} on ${state.table} ms=${SystemClock.elapsedRealtime() - start}
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	SELECT COUNT(*) FROM `$table`
@@ -828,7 +832,9 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	channels_fts
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	epg_channels
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	movies_fts
+1	log	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	rebuild of $name failed, creating it anew
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	room_fts_content_sync_${it}_AFTER_INSERT
+1	log	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	search indexes repaired ms=${SystemClock.elapsedRealtime() - start}
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/BulkInsertHelper.kt	series_fts
 1	sql	core/src/main/java/tv/own/owntv/core/database/Migration50To51.kt	ALTER TABLE `channels` ADD COLUMN `providerName` TEXT
 1	sql	core/src/main/java/tv/own/owntv/core/database/Migration50To51.kt	ALTER TABLE `sources` ADD COLUMN `channelNameStrip` TEXT
@@ -1248,8 +1254,9 @@
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/CatalogBackfillDao.kt	UPDATE catalog_backfill SET done = 0, nextPage = 2 WHERE sourceId = :sourceId
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/CatalogBackfillDao.kt	UPDATE catalog_backfill SET done = 1, nextPage = lastPage + 1 WHERE sourceId = :sourceId
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/CatalogBackfillDao.kt	UPDATE catalog_backfill SET nextPage = :nextPage WHERE sourceId = :sourceId
-1	sql	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	AND NOT EXISTS (SELECT 1 FROM movies WHERE movies.categoryId = categories.id)
+2	json	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	AND NOT EXISTS (SELECT 1 FROM movies WHERE movies.categoryId = categories.id)
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	DELETE FROM categories WHERE sourceId = :sourceId AND mediaType = 'MOVIE'
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	DELETE FROM categories WHERE sourceId = :sourceId AND mediaType = 'MOVIE' AND remoteId IN (:remoteIds)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	DELETE FROM categories WHERE sourceId = :sourceId AND mediaType = :type
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	DELETE FROM categories WHERE sourceId = :sourceId AND mediaType = :type AND remoteId IN (:remoteIds)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/CategoryDao.kt	JOIN sources ON sources.id = categories.sourceId
@@ -3851,6 +3858,7 @@
 1	technical	core/src/main/java/tv/own/owntv/core/repository/SeriesRepository.kt	$remoteId:
 1	technical	core/src/main/java/tv/own/owntv/core/repository/SeriesRepository.kt	${season.id}:$epNo
 1	log	core/src/main/java/tv/own/owntv/core/repository/SeriesRepository.kt	${source.type} episode load failed seriesId=${series.id}
+1	sql	core/src/main/java/tv/own/owntv/core/repository/SeriesRepository.kt	*
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/SeriesRepository.kt	://
 1	technical	core/src/main/java/tv/own/owntv/core/repository/SeriesRepository.kt	:–—(|/
 1	technical	core/src/main/java/tv/own/owntv/core/repository/SeriesRepository.kt	HTTP ${e.code}
@@ -5309,6 +5317,7 @@
 1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	cast
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	category
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	category_id
+1	technical	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	ch
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	ch_id
 5	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	cmd
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	cover
@@ -5339,6 +5348,8 @@
 8	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	id
 1	technical	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	image
 1	technical	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	img
+1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	is_episode
+1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	is_season
 1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	is_series
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	itv
 2	technical	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	js
@@ -5360,12 +5371,13 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	rating_imdb
 1	log	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	redirectedFrom=$apiBase
 2	technical	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	screenshot_uri
+1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	season_id
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	season_name
-1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	season_number
+2	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	season_number
 4	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	series
 1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	series_count
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	series_name
-1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	series_number
+2	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	series_number
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	stalker-media-episode://
 1	url	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	stalker-vod-episode://
 2	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	start_timestamp
@@ -5380,6 +5392,7 @@
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	tv_archive
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	tv_archive_duration
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	tv_genre_id
+1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	video_id
 1	json	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	vod
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	xmltv_id
 1	protocol	core/src/main/java/tv/own/owntv/core/stalker/StalkerClient.kt	year
@@ -5700,6 +5713,7 @@
 2	preference-key	core/src/main/java/tv/own/owntv/core/sync/NewChannels.kt	new_channels
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/PortalCeilingStore.kt	ceiling_$sourceId
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/PortalCeilingStore.kt	clean_runs_$sourceId
+1	preference-key	core/src/main/java/tv/own/owntv/core/sync/PortalCeilingStore.kt	films_split2_$sourceId
 1	preference-key	core/src/main/java/tv/own/owntv/core/sync/PortalCeilingStore.kt	owntv_portal_ceiling
 1	log	core/src/main/java/tv/own/owntv/core/sync/QuickActionsSync.kt	QuickActionsSync
 1	log	core/src/main/java/tv/own/owntv/core/sync/QuickActionsSync.kt	guide on enter failed
@@ -5709,7 +5723,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/sync/QuickActionsSync.kt	quick sync failed sourceId=${source.id} action=$action
 1	technical	core/src/main/java/tv/own/owntv/core/sync/RefreshQueue.kt	c
 1	technical	core/src/main/java/tv/own/owntv/core/sync/RefreshQueue.kt	g
-2	empty	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	\0
+5	empty	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	\0
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	$label backfill cat=${row.categoryRemoteId} page=$p
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	$label backfill cat=${row.categoryRemoteId} page=$p failed (${e.message})
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	$label backfill end sourceId=${s.id} pages=$pagesFetched inserted=$inserted
@@ -5757,11 +5771,13 @@
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	$what transient $reason — retrying in ${wait}ms (attempt $attempt/${PAGE_ATTEMPTS - 1})
 1	technical	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	${SyncPhase.LIVE.name} genre=$genreId page=$page
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	${e.javaClass.simpleName}: ${e.message}
-6	technical	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	*
+9	technical	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	*
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	HTTP ${it.code}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	MOVIES backfill skipped sourceId=${s.id} — could not tell whether the films hold the shows
+1	json	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	MOVIES moved-show category cleanup failed sourceId=${s.id}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	MOVIES show-only categories removed sourceId=${s.id} count=$it
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	MOVIES show-only category cleanup failed sourceId=${s.id}
+1	json	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	SERIES beside films sourceId=${s.id} filmCategories=${found.size} kept=${kept.size}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	SERIES from film catalogue sourceId=${s.id} categories=${films.elsewhere.size} shows=${films.elsewhere.values.sumOf { it.size }} filmWalkComplete=${films.complete}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	SERIES no series categories sourceId=${s.id} — shows come from the film catalogue
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	SERIES no series section sourceId=${s.id} (${e.message}) — shows come from the film catalogue
@@ -5778,11 +5794,12 @@
 1	url	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	http://
 1	url	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	https://
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	itemsPerPage=$per estPages=$estPages
+1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	live FAILED ${e.javaClass.simpleName}: ${e.message?.take(120)}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	logos: bulk has none, reading $pages pages
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	logos: read ${logoById.size} from pages
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	logos: the portal sends none, in either list
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	maxPageItems=${bulk.maxPageItems} itemsOnPage1=${bulk.items.size}
-5	room-schema	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	movies
+6	json	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	movies
 2	room-schema	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	movies_fts
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	ms=${SystemClock.elapsedRealtime() - startedAt}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	number=${c.number} catchup=${c.catchup} catchupDays=${c.catchupDays}
@@ -5790,17 +5807,22 @@
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	portal XMLTV probe failed sourceId=${s.id}: ${it.message}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	portal ceiling sourceId=${s.id} learned=${learned.ceiling} cleanRuns=${learned.cleanRuns} max=${budget.max}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	portal limit sourceId=${s.id} throttledAt=${budget.throttledAt} reachedMax=${budget.reachedMax} final=${budget.currentLimit}
-7	room-schema	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	series
+8	technical	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	series
+1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	series section refused: ${e.message?.take(80)}
 3	room-schema	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	series_fts
+1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	shows first: categories=${holding.size} of ${cats.size}
 1	log	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	streamUrl=${StalkerClient.withoutPlayToken(c.streamUrl).hashCode()} epgChannelId=${c.epgChannelId.hashCode()}
 1	technical	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	tv_guide_url
 1	technical	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	unknown
+1	json	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	vod:
 1	technical	core/src/main/java/tv/own/owntv/core/sync/StalkerSyncer.kt	xmltv_url
 2	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	${it.key}=${it.value}
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	${it.key}=${it.value}ms
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	%.1f
+1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	<url>
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Cancelled
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Counts: ${stats.processedCounts.entries.joinToString { "${it.key}=${it.value}" }}
+1	regex	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Error code: 267\\b
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Failed: ${stats.result.message}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Phase errors: ${stats.phaseErrors.entries.joinToString { "${it.key}=${it.value}" }}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Phases: ${stats.phaseTiming.entries.joinToString { "${it.key}=${it.value}ms" }}
@@ -5808,10 +5830,13 @@
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Success
 1	technical	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	Success with ${stats.result.warnings.size} warning(s)
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	SyncManager
+1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	catalog sync end: ${result !is SyncResult.Cancelled} $failure
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	catalog-sync
+1	regex	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	https?://\\S+
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	markSynced sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - markStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	pre-phase done sourceId=${source.id} ms=${SystemClock.elapsedRealtime() - prePhaseStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	requestedContentTypes=$contentTypes effective=$effective target=$target forcePrune=$forcePrune
+1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	search index damaged: repairing, then updating again
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	sec=${syncMs / 1000} min=${"%.1f".format(syncMs / 60_000.0)}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	sync end sourceId=${source.id} totalElapsedMs=${SystemClock.elapsedRealtime() - syncStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/sync/SyncManager.kt	sync no-op empty effective sourceId=${source.id}

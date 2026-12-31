@@ -258,6 +258,15 @@ class StalkerClientTest {
     }
 
     @Test
+    fun isDirectPlayUrl_plainLinkWithoutExtensionOrQuery() {
+        assertTrue(StalkerClient.isDirectPlayUrl("http://192.0.2.1:80/discoverychannel/mpegts"))
+        assertTrue(StalkerClient.isDirectPlayUrl("http://portal.example:80/user/key/3696"))
+        assertFalse(StalkerClient.isDirectPlayUrl("http://portal.example/ch/12345_"))
+        assertFalse(StalkerClient.isDirectPlayUrl("http://portal.example/stalker_portal/ch/12345"))
+        assertFalse(StalkerClient.isDirectPlayUrl("http://portal.example/"))
+    }
+
+    @Test
     fun isDirectPlayUrl_localhostPlaceholderNeedsCreateLink() {
         assertFalse(StalkerClient.isDirectPlayUrl("http://localhost/ch/12345_"))
         assertFalse(StalkerClient.isDirectPlayUrl("http://127.0.0.1/ch/12345_0"))

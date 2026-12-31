@@ -279,7 +279,10 @@ fun LibraryScreen(
                 items(count = items.itemCount, key = items.itemKey { it.id }) { index ->
                     items[index]?.let { item ->
                         VodListRow(
-                            item = item,
+                            item = if (movies) item else item.copy(
+                                name = tv.own.owntv.core.content.SeasonRecordTitle.label(item.name),
+                                canonicalTitle = item.canonicalTitle?.let { tv.own.owntv.core.content.SeasonRecordTitle.label(it) },
+                            ),
                             seasons = seasonCounts[item.id]?.takeIf { !movies && it > 0 },
                             progress = progressOf(item.id),
                             watched = item.id in watched,
@@ -306,7 +309,7 @@ fun LibraryScreen(
                     items[index]?.let { item ->
                         StagePoster(
                             imageUrl = item.posterUrl,
-                            title = item.name,
+                            title = if (movies) item.name else tv.own.owntv.core.content.SeasonRecordTitle.labelWithYear(item.name, item.year),
                             rating = item.rating?.takeIf { it > 0 }?.let(::formatRating),
                             mark = marks[item.sourceId],
                             watched = item.id in watched,

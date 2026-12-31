@@ -97,4 +97,17 @@ class SeasonRecordTitleTest {
         // A hidden category is already left out of «All».
         assertEquals(2, SeasonRecordTitle.hiddenInCount(hidden, null, hiddenCats = setOf(3L)))
     }
+
+    /** Owner 31.12 (п.461): the card reads «Гарри Поттер (2026)», not «Гарри Поттер [02 из 08] [ua] [ru]». */
+    @Test fun labelDropsServiceTags() {
+        assertEquals("Гарри Поттер", SeasonRecordTitle.label("Гарри Поттер [02 из 08] [ua] [ru]"))
+        assertEquals("Гарри Поттер (2026)", SeasonRecordTitle.labelWithYear("Гарри Поттер [02 из 08] [ua] [ru]", 2026))
+        assertEquals("Следопыт / Слідопит", SeasonRecordTitle.label("Следопыт / Слідопит [09 из 22] [ua] [ru]"))
+        assertEquals("Король гольфа", SeasonRecordTitle.label("Король гольфа [S02] [06 из 10] [ua]"))
+        // Tags that tell copies apart, an unknown year and a year already in the title.
+        assertEquals("Dark [4K] [EN]", SeasonRecordTitle.label("Dark [4K] [EN]"))
+        assertEquals("Dark", SeasonRecordTitle.labelWithYear("Dark", 0))
+        assertEquals("Dark (2017)", SeasonRecordTitle.labelWithYear("Dark (2017)", 2017))
+        assertEquals("[ua]", SeasonRecordTitle.label("[ua]"))
+    }
 }

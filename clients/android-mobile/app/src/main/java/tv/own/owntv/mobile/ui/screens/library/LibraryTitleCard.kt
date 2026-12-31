@@ -62,7 +62,7 @@ internal fun LibraryTitleCard(
     val film = movie.takeIf { tab == LibraryTab.MOVIES }
     val series = show.takeIf { tab == LibraryTab.SERIES }
     val name = film?.name ?: series?.name ?: return
-    val title = HeadlineTitle.of(name)
+    val title = HeadlineTitle.of(if (series != null) tv.own.owntv.core.content.SeasonRecordTitle.label(name) else name)
     val ownPlot = film?.plot ?: series?.plot
     val ownRating = film?.rating ?: series?.rating
     val plot = listOf(meta?.overview, ownPlot).let { if (page.tmdbWins) it else it.reversed() }.firstOrNull { !it.isNullOrBlank() }

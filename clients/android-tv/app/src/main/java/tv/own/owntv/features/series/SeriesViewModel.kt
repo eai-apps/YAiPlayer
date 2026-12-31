@@ -1056,7 +1056,7 @@ class SeriesViewModel(
             externalPlayerLauncher.launch(
                 url = url,
                 title = episode.name.takeIf { it.isNotBlank() },
-                subtitle = show.name,
+                subtitle = tv.own.owntv.core.content.SeasonRecordTitle.label(show.name),
                 userAgent = source?.userAgent,
                 httpHeaders = tv.own.owntv.core.settings.SourceOverrides.headersWithReferer(episode.httpHeaders, source),
                 startPositionMs = savedPositionMs(episode),
@@ -1100,7 +1100,7 @@ class SeriesViewModel(
                 externalPlayerLauncher.launch(
                     url = url,
                     title = episode.name.takeIf { it.isNotBlank() },
-                    subtitle = show.name,
+                    subtitle = tv.own.owntv.core.content.SeasonRecordTitle.label(show.name),
                     userAgent = source?.userAgent,
                     httpHeaders = tv.own.owntv.core.settings.SourceOverrides.headersWithReferer(episode.httpHeaders, source),
                     startPositionMs = startPositionMs, // the screen's Resume / Start over answer
@@ -1138,7 +1138,7 @@ class SeriesViewModel(
                         url = ep.streamUrl,
                         meta = MediaMeta(
                             title = ep.name.takeIf { it.isNotBlank() },
-                            subtitle = show.name,
+                            subtitle = tv.own.owntv.core.content.SeasonRecordTitle.label(show.name),
                             seasonNumber = ep.seasonNumber,
                             episodeNumber = ep.episodeNumber,
                             // Engine pins key on this, not on the URL: for Stalker the queue's
