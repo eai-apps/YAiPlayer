@@ -1,5 +1,6 @@
 // Every way this page can play a stream. "auto" walks through the suitable ones until a picture appears.
 import { S } from "../app/state";
+import { config } from "../app/config";
 
 export interface Track { id: number; label: string }
 export interface Engine {
@@ -224,7 +225,7 @@ class Ts extends Base {
 class Dash extends Base {
   name = "dash"; p: any = null;
   async start(url: string): Promise<void> {
-    await script("/tv/vendor/dash.js");
+    await script(config.base + "vendor/dash.js");
     var D = (window as any).dashjs, self = this, up = false;
     var p = this.p = D.MediaPlayer().create();
     var wait = this.ready(25000);
@@ -256,16 +257,18 @@ class Avplay extends Base {
     var o = this.obj = document.createElement("object");
     o.setAttribute("type", "application/avplayer");
     o.className = "avplay";
+    document.documentElement.classList.add("av"); // the picture lies behind the page
     this.v.parentNode!.insertBefore(o, this.v);
     return new Promise(function (ok, bad) {
       var up = false;
       a.open(url);
       a.setDisplayRect(0, 0, 1920, 1080);
       a.setListener({ onerror: function (e: any) { if (up) self.onFatal(String(e)); else bad(new Error(String(e))); }, onstreamcompleted: function () { self.onFatal("ended"); } });
-      a.prepareAsync(function () { up = true; a.play(); ok(); }, function (e: any) { bad(new Error(String((e && e.name) || e))); });
+      var late = setTimeout(function () { bad(new Error("timeout")); }, 20000);
+      a.prepareAsync(function () { clearTimeout(late); up = true; try { a.play(); ok(); } catch (e) { bad(new Error(String((e as any).name || e))); } }, function (e: any) { clearTimeout(late); bad(new Error(String((e && e.name) || e))); });
     });
   }
-  destroy(): void { try { this.a.stop(); this.a.close(); } catch (e) { /* not open */ } if (this.obj && this.obj.parentNode) this.obj.parentNode.removeChild(this.obj); this.obj = null; }
+  destroy(): void { document.documentElement.classList.remove("av"); try { this.a.stop(); } catch (e) { /* not playing */ } try { this.a.close(); } catch (e) { /* not open */ } if (this.obj && this.obj.parentNode) this.obj.parentNode.removeChild(this.obj); this.obj = null; }
   list(type: string): Track[] {
     try {
       return this.a.getTotalTrackInfo().filter(function (t: any) { return t.type === type; }).map(function (t: any) {

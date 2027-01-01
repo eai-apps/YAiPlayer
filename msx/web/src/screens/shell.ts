@@ -1,3 +1,4 @@
+import { config } from "../app/config";
 import { S, curSource, mySources, save, Source, subProfile } from "../app/state";
 import { L } from "../app/i18n";
 import { h, f, FEl, clear, hm, Kid } from "../ui/dom";
@@ -65,7 +66,7 @@ export function shell(tab: string, title: string, body: Kid, tools?: Kid): FEl {
   var src = curSource(), many = mySources().length > 1;
   clock = h("clock", hm(Date.now()));
   var logo = document.createElement("img");
-  logo.src = "/tv/msx-logo.png"; logo.alt = "YAiPlayer"; logo.className = "logo";
+  logo.src = config.base + "msx-logo.png"; logo.alt = "YAiPlayer"; logo.className = "logo";
   return h("page", h("side-l", logo, rail),
     h("main", h("top", h("h1", title), h("grow"), tools, src ? f("pill glass", "src", function () { if (many) pickSource(); else go("sources"); }, icon("list"), h("pill-t", src.name)) : null, clock), body));
 }

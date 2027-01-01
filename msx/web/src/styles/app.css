@@ -242,3 +242,6 @@ html:not(.lite) .rail{transition:width .2s ease-out}
 .lite .btn.on,.lite .rb.on{transform:none}
 .lite .ch.on,.lite .pr.on,.lite .set.on,.lite .opt.on{background:#1d4fa8}
 .dlg.err .f,.dlg.err .txt{color:#f3f6ff}
+html.av,html.av body,html.av #app,html.av .player,html.av .avplay{background:transparent}
+html.av #app:before,html.av .vid{display:none}
+html.av #app>.layer:first-child:not(.player){visibility:hidden}

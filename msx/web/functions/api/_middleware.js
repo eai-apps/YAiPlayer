@@ -1,6 +1,7 @@
 // The player's page on our own server (plain http) and the TV widget call these functions from another address.
 // They carry a token, never cookies, so naming the callers is enough.
-const PAGES = ["http://yairadio.duckdns.org:8088", "http://127.0.0.1:4187"];
+// A packaged widget has no address: its page is "file://" or "null".
+const PAGES = ["http://yairadio.duckdns.org:8088", "http://127.0.0.1:4187", "file://", "null"];
 
 export function allowed(origin, env) {
   return PAGES.concat(String((env && env.PAGE_ORIGINS) || "").split(/[\s,]+/)).filter(Boolean).includes(origin);

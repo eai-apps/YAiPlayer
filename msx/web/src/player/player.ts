@@ -108,6 +108,17 @@ export function close(): void {
   root.classList.remove("playing");
   closed();
 }
+/** The app goes to the background and comes back (widget). */
+var rested = -1;
+export function rest(away: boolean): void {
+  if (away) {
+    if (!box || !eng) return;
+    rested = item.live ? 0 : now();
+    persist();
+    run++;
+    stop();
+  } else if (rested >= 0) { var at = rested; rested = -1; if (box) start("", at); }
+}
 function stop(): void {
   if (eng) eng.destroy();
   eng = null;

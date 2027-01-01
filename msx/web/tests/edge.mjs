@@ -92,5 +92,5 @@ http.createServer(async (q, r) => {
   }
   let f = path.join(dist, decodeURIComponent(u.pathname)); if (f.endsWith("/")) f += "index.html";
   if (!f.startsWith(dist) || !fs.existsSync(f)) { r.writeHead(404); r.end(); return; }
-  r.writeHead(200, { "Content-Type": mime[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r);
+  r.writeHead(200, { "Access-Control-Allow-Origin": "*", "Content-Type": mime[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r);
 }).listen(4173, "127.0.0.1");

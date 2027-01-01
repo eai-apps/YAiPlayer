@@ -3,7 +3,17 @@ var HOME = /^https:|^http:\/\/(127\.0\.0\.1|localhost):(4173|5173)$/;
 var GW = String((import.meta as any).env.VITE_GW || "https://yairadio.duckdns.org:8445");
 var CF = String((import.meta as any).env.VITE_CF || "https://yai-msx.pages.dev");
 
+/** Set by the widget's loader (msx/widget): files lie next to the page, the guide worker comes as text. */
+var W = typeof window === "undefined" ? null : (window as any).YAI_W;
+
 export var config = {
+  widget: !!W,
+  /** Where our own files are. */
+  base: W ? "" : "/tv/",
+  guideWorker: function (): string {
+    if (!W) return "/tv/guide-worker.js";
+    return URL.createObjectURL(new Blob([W.guide], { type: "text/javascript" }));
+  },
   /**
    * Doors to the account, in the order tried. On the plain http page (and in a widget) they are full https addresses,
    * so a password never travels in the open: first our server, then Cloudflare, which is often blocked in Russia.

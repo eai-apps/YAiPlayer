@@ -1,5 +1,5 @@
 import { Source, S } from "../app/state";
-import { isDemo } from "../app/config";
+import { isDemo, config } from "../app/config";
 import { Catalog, Channel, auth } from "./catalog";
 import { getJson, addresses } from "./net";
 import { xtreamApi } from "./xtream";
@@ -186,7 +186,7 @@ export function hold(on: boolean): void {
 var worker: Worker | null = null, broken = false, wait: { [src: string]: { ok: (m: Meta) => void; bad: (e: Error) => void } } = {};
 function work(o: Order): Promise<Meta> {
   if (!broken && !worker) try {
-    worker = new Worker("/tv/guide-worker.js");
+    worker = new Worker(config.guideWorker());
     worker.onmessage = function (e) { var w = wait[e.data.src]; delete wait[e.data.src]; if (!w) return; if (e.data.meta) w.ok(e.data.meta); else w.bad(new Error(e.data.err)); };
     worker.onerror = function () { broken = true; worker = null; for (var k in wait) wait[k].bad(new Error("worker")); wait = {}; };
   } catch (e) { broken = true; }

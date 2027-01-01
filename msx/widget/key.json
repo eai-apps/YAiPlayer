@@ -1,0 +1,4 @@
+{
+  "note": "Открытый ключ обновлений виджета (ECDSA P-256). Закрытый лежит только в Cloudflare Pages, проект yai-msx, переменная WIDGET_KEY; прочитать его обратно нельзя. Потеряется ключ или проект — поставленные виджеты перестанут обновляться, придётся ставить заново.",
+  "pub": "BKY355v2A7pBr_PNdYYk8y7dLn92hZU-PxEfx_m0lKSEewAy4nbHp1lFKhpZzacnj7URxMbMz6yUshlI8NyLecQ"
+}

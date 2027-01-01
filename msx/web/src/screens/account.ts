@@ -1,5 +1,6 @@
 import { S, save, signOut } from "../app/state";
 import { L } from "../app/i18n";
+import { config } from "../app/config";
 import { h, f, FEl, clear } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { field, toast } from "../ui/layers";
@@ -78,7 +79,7 @@ export function linkScreen(args: any): FEl {
       h("card glass main", h("h2", L("Логин и пароль", "Login and password", "Login und Passwort")), h("txt", L("Логин для ТВ создаётся на сайте, в личном кабинете.", "Create the TV login on the website, in your account.", "Den TV-Login erstellen Sie auf der Website in Ihrem Konto.")), user.el, pass.el, err, go2,
         f("btn wide", "in-skip", function () { back(); S.welcomed = true; save(); if (args.first) reset("home"); else go("home"); }, L("Продолжить без аккаунта", "Continue without an account", "Ohne Konto fortfahren")))));
 }
-function logo(): HTMLElement { var i = document.createElement("img"); i.src = "/tv/msx-logo.png"; i.alt = ""; return i; }
+function logo(): HTMLElement { var i = document.createElement("img"); i.src = config.base + "msx-logo.png"; i.alt = ""; return i; }
 
 export function whoScreen(): FEl {
   return h("solo mid", h("h1", L("Кто смотрит?", "Who is watching?", "Wer schaut?")), h("who main", S.profiles.map(function (p, i) {

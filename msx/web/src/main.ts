@@ -2,7 +2,7 @@ import "./app/polyfills";
 import "./styles/app.css";
 import { S, load, save } from "./app/state";
 import { setLang, L } from "./app/i18n";
-import { applyBuildInfo, isDemo } from "./app/config";
+import { applyBuildInfo, isDemo, config } from "./app/config";
 import { applyLook } from "./app/look";
 import { mapKey } from "./input/keymap";
 import { touched } from "./ui/dom";
@@ -41,9 +41,12 @@ function start(): void {
     favs: favScreen, search: searchScreen, settings: settingsScreen, sources: sourcesScreen, add: addScreen, diag: diagScreen
   });
   registerTizenKeys();
-  if (/tizen/i.test(navigator.userAgent)) script("$WEBAPIS/webapis/webapis.js").then(undefined, function () { /* no Samsung API for hosted pages on this model */ });
+  if (/tizen/i.test(navigator.userAgent) && !(window as any).webapis) script("$WEBAPIS/webapis/webapis.js").then(undefined, function () { /* no Samsung API for hosted pages on this model */ });
 
-  fetch("/tv/build.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (i) { if (i) applyBuildInfo(i); }, function () { /* offline */ });
+  if (config.widget) applyBuildInfo((window as any).YAI_W);
+  else fetch("/tv/build.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (i) { if (i) applyBuildInfo(i); }, function () { /* offline */ });
+  // another app came to the front: the line and the decoder are given back, and taken again on return
+  if (config.widget) document.addEventListener("visibilitychange", function () { player.rest(document.hidden); });
 
   var want = (location.hash.match(/^#\/(\w+)/) || [])[1];
   if (!S.token && !S.welcomed) reset("link", { first: true });

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5173",
-    "build": "node scripts/build-info.mjs && tsc --noEmit && vite build && node scripts/transpile-es5.mjs && node scripts/copy-start.mjs",
+    "build": "node scripts/build-info.mjs && tsc --noEmit && vite build && node scripts/transpile-es5.mjs && node scripts/copy-start.mjs && node scripts/build-widget.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "check:es5": "node scripts/check-es5.mjs",
     "test": "vitest run",
@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src tests scripts --max-warnings=50",
     "release:bump": "node scripts/build-info.mjs --bump",
-    "validate:msx": "node scripts/validate-msx.mjs"
+    "validate:msx": "node scripts/validate-msx.mjs",
+    "test:widget": "node tests/widget.mjs"
   },
   "dependencies": {
     "@eslint/js": "^10.0.1",
