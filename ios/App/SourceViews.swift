@@ -178,7 +178,7 @@ struct SourceEditor: View {
             Button(store.t("guest_site")) { if let url = URL(string: YaiRoutes.site) { openURL(url) } }
                 .buttonStyle(GlassChip()).accessibilityIdentifier("guest-site")
             Button(store.t("guest_account")) { signing = true }.buttonStyle(GlassChip()).accessibilityIdentifier("guest-signin")
-        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).glass(24).accessibilityIdentifier("guest-limit")
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).glass(24)
     }
 
     // MARK: Поля
