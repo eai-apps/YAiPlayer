@@ -535,6 +535,12 @@ function tracks(kind: "audio" | "subs"): void {
   var e = eng, a = kind === "audio", list = a ? e.audio() : e.subs(), cur = a ? e.audioNow() : e.subNow();
   if (!list.length) { toast(a ? L("В этом потоке одна звуковая дорожка", "This stream has one audio track", "Nur eine Tonspur") : L("В этом потоке нет субтитров", "This stream has no subtitles", "Keine Untertitel")); return; }
   var o: Opt[] = list.map(function (t, i) { return { label: t.label || L("Дорожка ", "Track ", "Spur ") + (i + 1), on: t.id === cur, run: function () { if (a) e.setAudio(t.id); else e.setSub(t.id); } }; });
+  if (a) {
+    // the journal shows what this television really offers and whether the choice was taken
+    var how = step0 ? step0.how + "/" + step0.kind : "";
+    report("tracks " + how + " " + (e.about ? e.about() : list.length));
+    o.forEach(function (x, i) { var run = x.run; x.run = function () { run(); setTimeout(function () { if (eng === e) report("track " + list[i].id + " chosen " + how + ": now " + e.audioNow() + " " + ((e as any).fail || "")); }, 2500); }; });
+  }
   if (!a) o.unshift({ label: L("Выключить", "Off", "Aus"), on: cur < 0, run: function () { e.setSub(-1); } });
   menu(a ? L("Звуковая дорожка", "Audio track", "Tonspur") : L("Субтитры", "Subtitles", "Untertitel"), o);
 }

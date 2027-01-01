@@ -1,6 +1,7 @@
 // Every way this page can play a stream. "auto" walks through the suitable ones until a picture appears.
 import { S } from "../app/state";
 import { config } from "../app/config";
+import { langName, extraLang } from "./lang";
 
 export interface Track { id: number; label: string }
 export interface Engine {
@@ -13,6 +14,8 @@ export interface Engine {
   onFatal: (msg: string) => void;
   /** The sound of a live stream is of a kind many screens cannot decode (MP2, AC3). */
   odd?: boolean;
+  /** For the journal: the sound tracks as the player itself describes them. */
+  about?: () => string;
   /** For the journal, when it did not start: what had arrived by then. */
   why?: () => string;
   // AVPlay draws outside <video>, so it answers these itself
@@ -132,9 +135,10 @@ abstract class Base implements Engine {
   destroy(): void { try { this.v.pause(); this.v.removeAttribute("src"); this.v.load(); } catch (e) { /* gone */ } }
   audio(): Track[] {
     var l = (this.v as any).audioTracks, o: Track[] = [];
-    for (var i = 0; l && i < l.length; i++) o.push({ id: i, label: l[i].label || l[i].language || "" });
+    for (var i = 0; l && i < l.length; i++) o.push({ id: i, label: langName(l[i].language) || l[i].label || "" });
     return o;
   }
+  about(): string { var l = (this.v as any).audioTracks, o: string[] = []; for (var i = 0; l && i < l.length; i++) o.push((l[i].enabled ? "*" : "") + (l[i].id || "") + ":" + (l[i].language || "") + ":" + (l[i].label || "")); return o.join(" "); }
   audioNow(): number { var l = (this.v as any).audioTracks; for (var i = 0; l && i < l.length; i++) if (l[i].enabled) return i; return 0; }
   setAudio(id: number): void { var l = (this.v as any).audioTracks; for (var i = 0; l && i < l.length; i++) l[i].enabled = i === id; }
   subs(): Track[] {
@@ -199,7 +203,7 @@ class Hls extends Base {
     up = true;
   }
   destroy(): void { if (this.h) this.h.destroy(); this.h = null; super.destroy(); }
-  audio(): Track[] { return this.h ? this.h.audioTracks.map(function (t: any, i: number) { return { id: i, label: t.name || t.lang || "" }; }) : []; }
+  audio(): Track[] { return this.h ? this.h.audioTracks.map(function (t: any, i: number) { return { id: i, label: langName(t.lang) || t.name || "" }; }) : []; }
   audioNow(): number { return this.h ? this.h.audioTrack : 0; }
   setAudio(id: number): void { if (this.h) this.h.audioTrack = id; }
   subs(): Track[] { return this.h ? this.h.subtitleTracks.map(function (t: any, i: number) { return { id: i, label: t.name || t.lang || "" }; }) : []; }
@@ -286,15 +290,25 @@ class Avplay extends Base {
   list(type: string): Track[] {
     try {
       return this.a.getTotalTrackInfo().filter(function (t: any) { return t.type === type; }).map(function (t: any) {
-        var x: any = {}; try { x = JSON.parse(t.extra_info); } catch (e) { x = {}; }
-        return { id: t.index, label: x.language || x.track_lang || "" };
+        return { id: t.index, label: extraLang(t.extra_info) };
       });
     } catch (e) { return []; }
   }
   now(type: string): number { try { var l = this.a.getCurrentStreamInfo().filter(function (t: any) { return t.type === type; }); return l.length ? l[0].index : -1; } catch (e) { return -1; } }
   audio(): Track[] { return this.list("AUDIO"); }
   audioNow(): number { return this.now("AUDIO"); }
-  setAudio(id: number): void { try { this.a.setSelectTrack("AUDIO", id); } catch (e) { /* unsupported */ } }
+  about(): string {
+    try { return "now=" + this.now("AUDIO") + " " + this.a.getTotalTrackInfo().filter(function (t: any) { return t.type === "AUDIO"; }).map(function (t: any) { return t.index + ":" + t.extra_info; }).join(" "); } catch (e) { return String((e as any).name || e); }
+  }
+  fail = "";
+  setAudio(id: number): void {
+    var a = this.a, self = this;
+    this.fail = "";
+    var pick = function (): void { try { a.setSelectTrack("AUDIO", id); } catch (e) { self.fail = String((e as any).name || e); } };
+    pick();
+    // some televisions take the choice only when the picture stands for a moment
+    setTimeout(function () { if (self.obj && !self.st && self.now("AUDIO") !== id) { try { a.pause(); pick(); a.play(); } catch (e) { self.fail = String((e as any).name || e); } } }, 900);
+  }
   subs(): Track[] { return this.list("TEXT"); }
   subNow(): number { return this.now("TEXT"); }
   setSub(id: number): void { try { this.a.setSilentSubtitle(id < 0); if (id >= 0) this.a.setSelectTrack("TEXT", id); } catch (e) { /* unsupported */ } }
