@@ -177,7 +177,10 @@ jobs:
           ( n=0; while [ $n -lt 4 ]; do sleep 3
               if grep -rqs --include=yai-stalls.txt '^stall [0-9]* now' "$stalls"; then
                 n=$((n+1)); sample "$(pgrep -f 'YAiPlayer.app/YAiPlayer' | head -1)" 2 -file "/tmp/sample$n.txt" > /dev/null 2>&1 || true
-                { echo "== стоит"; sed -n '/^Call graph/,/^ *[0-9]* Thread_.*[^d]$/p' "/tmp/sample$n.txt" | head -140 | cut -c1-240; } >> result/$SUITE-stack.txt; sleep 15
+                # Весь главный поток: от его строки до следующего потока. Рядом — насколько занята сама машина.
+                { echo "== стоит $(uptime)"; top -l 1 -n 6 -o cpu -stats command,cpu | tail -8
+                  awk '/^Call graph/{on=1;next} on&&/ Thread_/{if(++n>1)exit} on' "/tmp/sample$n.txt" | sed -E 's/^( *)([+!:| ]*)/\2/' | cut -c1-170 > "/tmp/main$n.txt"
+                  head -25 "/tmp/main$n.txt"; echo ...; tail -70 "/tmp/main$n.txt"; } >> result/$SUITE-stack.txt; sleep 15
               fi; done ) &
           again=(-retry-tests-on-failure -test-iterations 2)
           case "$SUITE" in mate-*) again=(-test-iterations 6) ;; esac
