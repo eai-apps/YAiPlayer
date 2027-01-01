@@ -412,7 +412,7 @@ final class AppStore: ObservableObject {
     }
 
     func note(_ message: String) {
-        log.insert(LogRedactor.clean(message), at: 0)
+        log.insert(Date().shown(date: .numeric, time: .standard) + "  " + LogRedactor.clean(message), at: 0)
         if log.count > 100 { log.removeLast() }
     }
 

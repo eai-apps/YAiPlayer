@@ -10,12 +10,13 @@ extension String {
 
 struct QuickSections: View {
     @EnvironmentObject var store: AppStore
+    @AppStorage("showSport") private var showSport = false
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
                 entry("favorites","heart.fill") { ChannelCollection(mode: "favorites") }
                 entry("recent","clock") { ChannelCollection(mode: "recent") }
-                entry("sport","figure.run") { SportView() }
+                if showSport { entry("sport","figure.run") { SportView() } }
                 entry("multi","square.grid.2x2") { MultiScreen() }
                 entry("remote","appletvremote.gen1") { RemoteView() }
                 entry("local","folder") { LocalFilesView() }

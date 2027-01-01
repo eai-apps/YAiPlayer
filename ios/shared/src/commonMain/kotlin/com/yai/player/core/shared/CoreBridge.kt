@@ -8,6 +8,7 @@ import com.yai.player.core.common.openPlainFile
 import com.yai.player.core.m3u.M3uPlaylist
 import com.yai.player.core.model.*
 import com.yai.player.core.stalker.ListReport
+import com.yai.player.core.stalker.PortalTrace
 import com.yai.player.core.stalker.StalkerClient
 import com.yai.player.core.stalker.StalkerDevice
 import com.yai.player.core.xmltv.EpgChannelMatcher
@@ -73,6 +74,7 @@ object CoreBridge {
     } catch (e: CancellationException) {
         throw e
     } catch (e: Throwable) {
+        PortalTrace.add("итог: ${e::class.simpleName}: ${e.message.orEmpty().take(150)}")
         CoreCatalog(error = code(e))
     }
 
@@ -131,7 +133,7 @@ object CoreBridge {
             val live = genres.associateBy { it.id }
             val channels = when {
                 "live" in off -> emptyList()
-                client is StalkerClient -> client.channelsReport().complete()
+                client is StalkerClient -> client.channelsReport().usable().also { PortalTrace.add("каналов: ${it.size}, категорий: ${genres.size}") }
                 else -> client.channels()
             }.map { channel ->
                 val genre = live[channel.categoryId]
@@ -357,6 +359,10 @@ object CoreBridge {
 
     val models: List<String> get() = StalkerDevice.MODELS
     val portalAgent: String get() = StalkerDevice.USER_AGENT
+
+    /** Шаги последней работы с порталом, без адресов и ключей. */
+    fun portalTrace(): String = PortalTrace.text()
+    fun clearPortalTrace() = PortalTrace.clear()
 
     // ---------- звук ----------
 

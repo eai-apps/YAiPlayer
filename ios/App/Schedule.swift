@@ -45,6 +45,7 @@ struct StationSchedule: View {
         }
         .background { if store.shell != "classic" { store.palette.bg.ignoresSafeArea() } else { CanvasBackground() } }
         .navigationTitle(channel.name).navigationBarTitleDisplayMode(.inline)
+        .backSwipe { dismiss() }
         .toolbar { Button(store.t("look_close")) { dismiss() }.accessibilityIdentifier("schedule-close") }
         .alert(store.t("remind"), isPresented: $notice) { Button("OK") {} } message: { Text(store.t("notificationError")) }
         .task {

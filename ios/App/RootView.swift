@@ -11,6 +11,9 @@ struct RootView: View {
     @State private var unlockPin = ""
 
     // Keep a single cover while switching channels or advancing the queue.
+    /// Большой iPhone боком называет себя «широким», но это не iPad: там остаётся телефонная раскладка.
+    private var wide: Bool { sizeClass == .regular && UIDevice.current.userInterfaceIdiom == .pad }
+
     private var presentingPlayer: Binding<Bool> {
         Binding(
             get: { store.playing != nil || store.playingMovie != nil },
@@ -30,11 +33,11 @@ struct RootView: View {
             } else if store.shell == "mate" && store.mode != "lite" {
                 // Четыре колонки помещаются на iPad в горизонтали; на телефоне те же части стоят друг под другом.
                 GeometryReader { area in
-                    if sizeClass != .regular { MatePhone() } else if area.size.width > area.size.height { MateShell() } else { VizoShell() }
+                    if !wide { MatePhone() } else if area.size.width > area.size.height { MateShell() } else { VizoShell() }
                 }
             } else if store.shell != "classic" && store.mode != "lite" {
                 VizoShell()
-            } else if sizeClass == .regular {
+            } else if wide {
                 PadShell()
             } else {
                 PhoneShell()
@@ -88,6 +91,7 @@ private struct PlaybackSurface: View {
                 PlayerView(title: movie.name, url: movie.url, isLive: false).id(movie.id)
             }
         }
+        .backSwipe { store.closePlayer() }
         .onDisappear { Orientation.release() }
     }
 }
@@ -144,13 +148,14 @@ struct LibraryTabs: View {
 struct PhoneTabs: View {
     @EnvironmentObject var store: AppStore
     let tab: String
+    @AppStorage("showSport") private var showSport = false
     let select: (String) -> Void
 
     var body: some View {
             HStack {
                 if store.mode != "lite" { tabButton("home", "house", store.t("home")) }
                 tabButton("live", "tv", store.t("live"))
-                if store.mode != "lite" { tabButton("sport", "trophy", store.t("sport")) }
+                if store.mode != "lite" && showSport { tabButton("sport", "trophy", store.t("sport")) }
                 tabButton("guide", "calendar", store.t("guide"))
                 if store.mode != "lite" {
                     tabButton("library", "film.stack", store.t("library"))

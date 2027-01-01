@@ -118,6 +118,8 @@ struct SourceEditor: View {
         Binding(get: { source[keyPath: key] ?? fallback }, set: { source[keyPath: key] = $0 })
     }
 
+    private func back() { if fresh && !choosing { choosing = true; status = nil } else { onClose() } }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -143,10 +145,11 @@ struct SourceEditor: View {
                         .accessibilityIdentifier(status == "OK" ? "source-verified" : "source-error")
                 }
             }
+            .backSwipe { back() }
             .navigationTitle(choosing ? store.t("hub_add") : fresh ? store.t(source.kind) : store.t("edit")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
-                    Button { if fresh && !choosing { choosing = true; status = nil } else { onClose() } } label: { GlassIcon(symbol: "arrow.left", size: 38) }
+                    Button { back() } label: { GlassIcon(symbol: "arrow.left", size: 38) }
                         .accessibilityLabel(store.t("cancel")).accessibilityIdentifier("source-cancel")
                 }
             }

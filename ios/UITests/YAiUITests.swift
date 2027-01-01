@@ -67,7 +67,7 @@ final class YAiUITests: XCTestCase {
 
     func testGuestOpensHomeAndSettings() {
         let app = XCUIApplication()
-        app.launchArguments = ["-look.guest", "classic", "-yai-reset"]
+        app.launchArguments = ["-showSport", "YES", "-look.guest", "classic", "-yai-reset"]
         app.launch()
         let guest = app.buttons["profile-guest"]
         XCTAssertTrue(guest.waitForExistence(timeout: 8))
@@ -86,7 +86,7 @@ final class YAiUITests: XCTestCase {
 
     func testAddPlaylistPathShowsEditor() {
         let app = XCUIApplication()
-        app.launchArguments = ["-look.guest", "classic", "-yai-reset"]
+        app.launchArguments = ["-showSport", "YES", "-look.guest", "classic", "-yai-reset"]
         app.launch()
         enterGuest(app)
         XCTAssertTrue(app.buttons["home-settings"].waitForExistence(timeout: 12))
@@ -118,7 +118,7 @@ final class YAiUITests: XCTestCase {
         let server = try FixtureServer()
         defer { server.stop() }
         let app = XCUIApplication()
-        app.launchArguments = ["-look.guest", "classic", "-yai-reset"]
+        app.launchArguments = ["-showSport", "YES", "-look.guest", "classic", "-yai-reset"]
         app.launch()
         XCTAssertTrue(app.buttons["profile-guest"].waitForExistence(timeout: 8))
         enterGuest(app)
@@ -165,7 +165,7 @@ final class YAiUITests: XCTestCase {
 
     func testDemoPlaylistOpensChannel() {
         let app = XCUIApplication()
-        app.launchArguments = ["-look.guest", "classic", "-yai-reset"]
+        app.launchArguments = ["-showSport", "YES", "-look.guest", "classic", "-yai-reset"]
         app.launch()
         enterGuest(app)
         let demo = app.buttons["load-demo"]
@@ -203,7 +203,7 @@ final class YAiUITests: XCTestCase {
 
     func testGuideAndSearchAfterDemo() {
         let app = XCUIApplication()
-        app.launchArguments = ["-look.guest", "classic", "-yai-reset"]
+        app.launchArguments = ["-showSport", "YES", "-look.guest", "classic", "-yai-reset"]
         app.launch()
         enterGuest(app)
         let demo = app.buttons["load-demo"]
@@ -244,7 +244,7 @@ final class YAiUITests: XCTestCase {
 
     private func startDemo() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-look.guest", "classic", "-yai-reset"]
+        app.launchArguments = ["-showSport", "YES", "-look.guest", "classic", "-yai-reset"]
         app.launch()
         enterGuest(app)
         openDemo(app, app.buttons["home-banner"].firstMatch)
@@ -300,7 +300,7 @@ final class YAiUITests: XCTestCase {
 
     func testProfileAndSearch() {
         let app = XCUIApplication()
-        app.launchArguments = ["-look.guest", "classic", "-yai-reset"]
+        app.launchArguments = ["-showSport", "YES", "-look.guest", "classic", "-yai-reset"]
         app.launch()
         app.buttons["new-profile"].tap()
         let name = app.textFields["new-profile-name"]
@@ -333,7 +333,7 @@ final class YAiUITests: XCTestCase {
 
     func testRemoteAndThemes() {
         let app = XCUIApplication()
-        app.launchArguments = ["-yai-reset"]
+        app.launchArguments = ["-showSport", "YES", "-yai-reset"]
         app.launch()
         app.buttons["look-vizo"].tap()
         attach(app, name: "welcome-vizo")
@@ -427,7 +427,7 @@ final class YAiUITests: XCTestCase {
     /// Гость по умолчанию видит VIZO: категории, каналы, избранное, меню и настройки.
     func testVizoAndLite() {
         let app = XCUIApplication()
-        app.launchArguments = ["-yai-reset"]
+        app.launchArguments = ["-showSport", "YES", "-yai-reset"]
         app.launch()
         enterGuest(app)
         XCTAssertTrue(app.buttons["vizo-add"].waitForExistence(timeout: 8))
@@ -487,7 +487,7 @@ final class YAiUITests: XCTestCase {
     /// Избранное стоит по категориям, а «вперёд» в плеере переходит в следующую категорию.
     func testChannelFavoritesOrderAndZapping() {
         let app = XCUIApplication()
-        app.launchArguments = ["-yai-reset"]
+        app.launchArguments = ["-showSport", "YES", "-yai-reset"]
         app.launch()
         enterGuest(app)
         app.buttons["load-demo"].tap()
@@ -525,7 +525,7 @@ final class YAiUITests: XCTestCase {
 
     func testGuestStartTiles() {
         let app = XCUIApplication()
-        app.launchArguments = ["-yai-reset"]
+        app.launchArguments = ["-showSport", "YES", "-yai-reset"]
         app.launch()
         let guest = app.buttons["profile-guest"]
         XCTAssertTrue(guest.waitForExistence(timeout: 15))
@@ -542,7 +542,7 @@ final class YAiUITests: XCTestCase {
         let server = try FixtureServer()
         defer { server.stop() }
         let app = XCUIApplication()
-        app.launchArguments = ["-yai-reset", "-autoSleep", "60"]
+        app.launchArguments = ["-showSport", "YES", "-yai-reset", "-autoSleep", "60"]
         app.launch()
         enterGuest(app)
         for step in 0..<2 {
@@ -594,7 +594,7 @@ final class YAiUITests: XCTestCase {
 
     func testDirectNavigationAndFeaturedChannel() {
         let app = XCUIApplication()
-        app.launchArguments = ["-look.guest", "classic", "-yai-reset"]
+        app.launchArguments = ["-showSport", "YES", "-look.guest", "classic", "-yai-reset"]
         app.launch()
         app.buttons["open-settings"].tap()
         XCTAssertTrue(app.buttons["settings-quick"].waitForExistence(timeout: 10))
@@ -614,6 +614,23 @@ final class YAiUITests: XCTestCase {
         app.buttons["home-banner"].firstMatch.tap()
         XCTAssertTrue(app.buttons["player-close"].waitForExistence(timeout: 10))
         app.buttons["player-close"].tap()
+    }
+
+    /// Свайп от левого края закрывает экран, а «Спорт» без включения в меню не виден.
+    func testEdgeSwipeAndHiddenSport() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-look.guest", "classic", "-yai-reset"]
+        app.launch()
+        enterGuest(app)
+        XCTAssertTrue(app.buttons["tab-home"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["tab-sport"].exists)
+        app.buttons["home-settings"].tap()
+        let close = app.buttons["settings-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 8))
+        let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.001, dy: 0.5))
+        edge.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: close)
+        XCTAssertEqual(XCTWaiter.wait(for: [gone], timeout: 8), .completed)
     }
 
     func testHomeShortcuts() {
@@ -648,7 +665,7 @@ final class YAiUITests: XCTestCase {
     func testLanguageLabelsAndProfileEditor() {
         for (locale, title) in [("en","Guest"), ("de","Gast"), ("uk","Гість"), ("ru","Гость")] {
             let app = XCUIApplication()
-            app.launchArguments = ["-look.guest", "classic", "-yai-reset"]
+            app.launchArguments = ["-showSport", "YES", "-look.guest", "classic", "-yai-reset"]
             app.launchEnvironment["YAI_TEST_LOCALE"] = locale
             app.launch()
             let guest = app.buttons["profile-guest"]
@@ -685,7 +702,7 @@ final class YAiUITests: XCTestCase {
 
     func testLocalLibraryAndQueue() {
         let app = XCUIApplication()
-        app.launchArguments = ["-look.guest", "classic", "-yai-reset", "-fixture-library"]
+        app.launchArguments = ["-showSport", "YES", "-look.guest", "classic", "-yai-reset", "-fixture-library"]
         app.launch()
         enterGuest(app)
         app.buttons["home-settings"].tap()
@@ -745,7 +762,7 @@ final class YAiUITests: XCTestCase {
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
-        app.launchArguments = ["-look.guest", "classic", "-yai-reset", "-fixture-" + ext, "-hold-fixture-frame"]
+        app.launchArguments = ["-showSport", "YES", "-look.guest", "classic", "-yai-reset", "-fixture-" + ext, "-hold-fixture-frame"]
         app.launch()
         let started = app.staticTexts["fixture-frame-held"].waitForExistence(timeout: 45)
         var image = XCUIScreen.main.screenshot()
@@ -810,7 +827,7 @@ final class YAiUITests: XCTestCase {
     func testPadSidebar() {
         defer { XCUIDevice.shared.orientation = .portrait }
         let app = XCUIApplication()
-        app.launchArguments = ["-look.guest", "classic", "-yai-reset"]
+        app.launchArguments = ["-showSport", "YES", "-look.guest", "classic", "-yai-reset"]
         app.launch()
         XCTAssertTrue(app.buttons["profile-guest"].waitForExistence(timeout: 12))
         attach(app, name: "tablet-welcome")
@@ -834,7 +851,7 @@ final class YAiUITests: XCTestCase {
     /// Вход и регистрация открываются с экрана профилей; пустая форма не уходит на сервер.
     func testAccountForms() {
         let app = XCUIApplication()
-        app.launchArguments = ["-yai-reset"]
+        app.launchArguments = ["-showSport", "YES", "-yai-reset"]
         app.launch()
         let open = app.buttons["account-tile"]
         XCTAssertTrue(open.waitForExistence(timeout: 15))
@@ -851,7 +868,7 @@ final class YAiUITests: XCTestCase {
     /// Mate на телефоне: выбор канала, меню листом, раздел поверх.
     func testMatePhone() {
         let app = XCUIApplication()
-        app.launchArguments = ["-look.guest", "mate", "-yai-reset"]
+        app.launchArguments = ["-showSport", "YES", "-look.guest", "mate", "-yai-reset"]
         app.launch()
         enterGuest(app)
         openDemo(app, app.buttons["mate-watch"])
@@ -879,7 +896,7 @@ final class YAiUITests: XCTestCase {
     private func mate(_ extra: [String], _ prefix: String) {
         defer { XCUIDevice.shared.orientation = .portrait }
         let app = XCUIApplication()
-        app.launchArguments = ["-look.guest", "mate", "-yai-reset", "-yai-stalls"] + extra
+        app.launchArguments = ["-showSport", "YES", "-look.guest", "mate", "-yai-reset", "-yai-stalls"] + extra
         app.launch()
         enterGuest(app)
         turn(.landscapeLeft)

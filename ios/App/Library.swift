@@ -104,7 +104,7 @@ extension AppStore {
     }
 
     /// Проверить источник, сохранить и обновить. nil — всё получилось, иначе текст ошибки.
-    func checkAndSave(_ source: SourceRecord, checkOnly: Bool = false, open: Bool = false) async -> String? {
+    func checkAndSave(_ source: SourceRecord, checkOnly: Bool = false, open: Bool = false, rest: Bool = false) async -> String? {
         guard !loading, currentProfile != nil else { return t("retry") }
         let old = sources.first { $0.id == source.id }
         if let issue = sourceIssue(source) { return issue }
@@ -119,11 +119,21 @@ extension AppStore {
                 guard !mac.isEmpty else { return t("src_error_mac") }
                 saved.mac = mac
             }
-            let loaded: ParsedPlaylist
+            // Видеоклуб портала — это тысячи страниц. Сначала каналы, остальное следом, уже с каналами на экране.
+            let ready = !checkOnly && verified.map { $0.0.connection == saved.connection && $0.2 > Date() } == true
+            let liveFirst = !checkOnly && !ready && saved.kind == "stalker" && old?.updatedAt == nil && saved.loadLive != "off"
+                && [saved.loadMovies, saved.loadSeries].contains { $0 != "off" && !(old == nil && $0 == "later") }
+            if saved.kind == "stalker" { CoreBridge.shared.clearPortalTrace() }
+            var loaded: ParsedPlaylist
             if !checkOnly, let cached = verified, cached.0.connection == saved.connection, cached.2 > Date() { loaded = cached.1 }
-            else { loaded = try await loadSource(saved, first: old == nil) }
+            else {
+                var asked = saved
+                if liveFirst { asked.loadMovies = "off"; asked.loadSeries = "off" }
+                loaded = try await loadSource(asked, first: old == nil || rest)
+                if liveFirst { loaded.moviesFailed = true; loaded.seriesFailed = true }
+            }
             verified = nil
-            let partial = [saved.loadLive, saved.loadMovies, saved.loadSeries].contains { $0 == "off" || $0 == "later" }
+            let partial = liveFirst || [saved.loadLive, saved.loadMovies, saved.loadSeries].contains { $0 == "off" || $0 == "later" }
             if loaded.channels.isEmpty && loaded.movies.isEmpty && !partial { return t("noContent") }
             if checkOnly {
                 checkedGroups = loaded.groups + Array(Set(loaded.channels.map(\.group)).union(loaded.movies.map(\.group)).subtracting(loaded.groups)).sorted()
@@ -178,11 +188,27 @@ extension AppStore {
             if activeSourceID == source { await loadActive(generation) }
             else if open || activeSource == nil || target.id != profile.id { activate(saved); await opening?.value }
             // Каналы уже видны; программа догружается отдельно.
+            if liveFirst {
+                note(saved.kind + ": каналы загружены (" + String(filtered.channels.count) + ")\n" + CoreBridge.shared.portalTrace())
+                let first = old == nil
+                Task {
+                    while loading { try? await Task.sleep(nanoseconds: 300_000_000) }
+                    guard let next = sources.first(where: { $0.id == source }), next.enabled else { return }
+                    _ = await checkAndSave(next, rest: first)
+                }
+                return nil
+            }
             Task { await refreshGuide(source) }
             return filtered.moviesFailed || filtered.seriesFailed ? softNote(t("moviesKept")) : nil
         } catch {
             let message = human(error)
-            note(message)
+            var line = source.kind + ": " + message
+            if let failure = error as? SourceFailure, case .code(let code) = failure { line += " [" + code + "]" }
+            if source.kind == "stalker" {
+                line += "\nлогин " + (source.login.isEmpty ? "не задан" : "задан") + ", MAC " + (source.mac.isEmpty ? "придуман приложением" : "задан")
+                line += "\n" + CoreBridge.shared.portalTrace()
+            } else { line += " (" + String((error as NSError).code) + ")" }
+            note(line)
             return message
         }
     }
@@ -360,6 +386,12 @@ extension AppStore {
 
     /// При запуске — только открытый плейлист. Потом, в фоне, — ещё и те, что кто-то открывал.
     func refreshIfDue(launch: Bool = false) async {
+        // Ещё ни разу не загруженный плейлист не пропускаем из-за того, что занят другой.
+        var waited = 0
+        while loading, activeSource != nil, activeSource?.updatedAt == nil, waited < 1200 {
+            do { try await Task.sleep(nanoseconds: 500_000_000) } catch { return }
+            waited += 1
+        }
         guard catalogReady, !loading, currentProfile != nil, playing == nil, playingMovie == nil else { return }
         let now = Date()
         let opened = sourcesForCurrent().filter { source in
@@ -375,7 +407,10 @@ extension AppStore {
             let tried = UserDefaults.standard.double(forKey: "tried." + source.id)
             guard now.timeIntervalSince1970 - tried > 3600 else { continue }
             UserDefaults.standard.set(now.timeIntervalSince1970, forKey: "tried." + source.id)
-            _ = await checkAndSave(source)
+            // Пустой экран без объяснения хуже ошибки: говорим, почему каналов нет.
+            if let problem = await checkAndSave(source), source.id == activeSourceID, channels.isEmpty {
+                errorText = source.name + ": " + problem + "\n" + t("see_log")
+            }
         }
     }
 

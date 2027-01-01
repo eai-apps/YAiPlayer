@@ -254,6 +254,7 @@ struct VizoGlass: ViewModifier {
 /// Меню VIZO: фильмы, спорт, пульт и остальные разделы.
 struct VizoMenu: View {
     @EnvironmentObject var store: AppStore
+    @AppStorage("showSport") private var showSport = false
     let open: (VizoRoute) -> Void
 
     var body: some View {
@@ -265,7 +266,7 @@ struct VizoMenu: View {
             if !store.index.films.isEmpty { row("film", "vizo_movies", .movies) }
             if !store.index.shows.isEmpty { row("play.rectangle.on.rectangle", "vizo_series", .series) }
             row("calendar", "vizo_guide", .guide)
-            row("soccerball", "vizo_sport", .sport)
+            if showSport { row("soccerball", "vizo_sport", .sport) }
             row("square.grid.2x2", "multi", .multi)
             row("arrow.down.circle", "vizo_downloads", .local)
             row("appletvremote.gen1", "vizo_remote", .remote)
@@ -404,6 +405,7 @@ struct VizoChannels: View {
         }
         .padding(.top, 6)
         .background(FogBackground())
+        .backSwipe { dismiss() }
         .toolbar(.hidden, for: .navigationBar)
         .task(id: [store.index.identity.uuidString, query, order, String(archiveOnly), category == ChannelLists.recent || order == "frequency" ? store.recent.first ?? "" : ""]) { await load() }
         .confirmationDialog(store.t("look_sort_title"), isPresented: $sorting, titleVisibility: .visible) {

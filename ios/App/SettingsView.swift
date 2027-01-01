@@ -43,6 +43,7 @@ struct SettingsView: View {
     @State private var problemText = ""
     @State private var update = ""
     @AppStorage("homeRows") private var homeRows = false
+    @AppStorage("showSport") private var showSport = false
     @AppStorage("systemFont") private var systemFont = false
     @AppStorage("subSize") private var subSize = 100
     @AppStorage("subColor") private var subColor = "white"
@@ -85,6 +86,7 @@ struct SettingsView: View {
             }
             .background(CanvasBackground())
             .navigationBarTitleDisplayMode(.inline)
+            .backSwipe { dismiss() }
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Text(store.t("settings")).font(Onest.titleB).accessibilityAddTraits(.isHeader)
@@ -140,6 +142,7 @@ struct SettingsView: View {
                         Text(store.t("lite")).tag("lite")
                     }.pickerStyle(.segmented).accessibilityIdentifier("quick-mode")
                     launchOptions
+                    settingSwitch("show_sport", "sportscourt.fill", store.palette.accent, $showSport)
                     settingSwitch("startLive", "play.rectangle.fill", store.palette.accent, $startLive)
                     settingSwitch("reduceMotion", "bolt.fill", Theme.accent, $reduceMotion)
                     settingSwitch("preview", "tv.fill", store.palette.accent, Binding(get: { !noPreview }, set: { noPreview = !$0 }))
@@ -411,6 +414,7 @@ struct SettingsView: View {
 
     private var logPage: some View {
         Section(store.t("log")) {
+            Text(store.t("log_hint")).font(Onest.footnote).foregroundStyle(store.palette.secondary)
             TextField(store.t("report_text"), text: $problemText, axis: .vertical).lineLimit(2...5).accessibilityIdentifier("report-text")
             Button(store.t("report_send")) {
                 let text = problemText.isEmpty ? "iOS" : problemText, body = AppInfo.report(store)

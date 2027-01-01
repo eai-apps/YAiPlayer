@@ -367,3 +367,47 @@ struct ThemeSwatches: View {
             .accessibilityAddTraits(active ? .isSelected : [])
     }
 }
+
+/// Свайп от левого края — назад. Свои кнопки «назад» на закрывающих экранах системный жест не получают.
+@MainActor final class BackSwipe: NSObject, UIGestureRecognizerDelegate {
+    static let shared = BackSwipe()
+    private var stack: [(UUID, () -> Void)] = []
+    private weak var window: UIWindow?
+
+    func push(_ id: UUID, _ run: @escaping () -> Void) {
+        stack.removeAll { $0.0 == id }
+        stack.append((id, run))
+        attach()
+    }
+
+    func pop(_ id: UUID) { stack.removeAll { $0.0 == id } }
+
+    private func attach() {
+        guard window == nil,
+              let found = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).flatMap(\.windows).first(where: \.isKeyWindow) else { return }
+        let pan = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(swiped(_:)))
+        pan.edges = .left
+        pan.delegate = self
+        found.addGestureRecognizer(pan)
+        window = found
+    }
+
+    @objc private func swiped(_ pan: UIScreenEdgePanGestureRecognizer) {
+        guard pan.state == .ended, pan.translation(in: pan.view).x > 60 else { return }
+        stack.last?.1()
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+}
+
+@MainActor private struct BackSwipeModifier: ViewModifier {
+    let run: () -> Void
+    @State private var id = UUID()
+    func body(content: Content) -> some View {
+        content.onAppear { BackSwipe.shared.push(id, run) }.onDisappear { BackSwipe.shared.pop(id) }
+    }
+}
+
+extension View {
+    func backSwipe(_ run: @escaping () -> Void) -> some View { modifier(BackSwipeModifier(run: run)) }
+}

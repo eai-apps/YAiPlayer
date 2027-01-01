@@ -4,6 +4,7 @@ import SwiftUI
 /// Mate — тема для iPad в горизонтали: меню, категории, каналы и карточка передачи рядом, одним экраном.
 struct MateShell: View {
     @EnvironmentObject var store: AppStore
+    @AppStorage("showSport") private var showSport = false
     @AppStorage("favoriteRows") private var favoriteRows = false
     @State private var level = "categories"
     @State private var category = ChannelLists.all
@@ -34,6 +35,7 @@ struct MateShell: View {
         .padding(14)
         .foregroundStyle(store.palette.text)
         .background(CanvasBackground())
+        .backSwipe { level = "categories" }
         .animation(.easeInOut(duration: 0.34), value: level)
         .fullScreenCover(isPresented: Binding(get: { page != nil }, set: { if !$0 { page = nil } })) { covered }
         .sheet(isPresented: $look) { LookSheet().environmentObject(store) }
@@ -63,11 +65,11 @@ struct MateShell: View {
 
     // MARK: Меню
 
-    private let sections: [(String, String, VizoRoute?)] = [
+    private var sections: [(String, String, VizoRoute?)] { [
         ("magnifyingglass", "vizo_search", .search), ("tv", "mate_channels", nil), ("calendar", "vizo_guide", .guide), ("film", "vizo_movies", .movies),
         ("play.rectangle.on.rectangle", "vizo_series", .series), ("soccerball", "vizo_sport", .sport), ("arrow.down.circle", "vizo_downloads", .local),
         ("square.stack", "vizo_playlists", .playlists), ("appletvremote.gen4", "vizo_remote", .remote), ("person", "profile_own", .profile),
-    ]
+    ].filter { showSport || $0.1 != "vizo_sport" } }
 
     private var rail: some View {
         VStack(spacing: 5) {
@@ -172,13 +174,14 @@ struct MateShell: View {
             }.buttonStyle(.plain)
             ScrollViewReader { proxy in
                 ScrollView(showsIndicators: false) {
+                    if channels.isEmpty && store.loading { LoadingChannels() }
                     if category == ChannelLists.favorites && !favoriteRows {
                         FavoriteTiles(channels: channels) { item in if channel?.id == item.id { store.openChannel(item, from: channels) } else { chosen = item.id } }.padding(.horizontal, 3)
                     } else { LazyVStack(spacing: 8) { ForEach(channels) { row($0) } }.padding(.vertical, 4).padding(.horizontal, 3) }
                 }
                 .onChange(of: store.returned) { _ in if let chosen { proxy.scrollTo(chosen, anchor: .center) } }
             }
-            if store.catalogReady && channels.isEmpty { Text(store.t(category == ChannelLists.favorites ? "favorites_hint" : "vizo_no_channels")).font(Onest.subheadline).foregroundStyle(store.palette.secondary) }
+            if store.catalogReady && !store.loading && channels.isEmpty { Text(store.t(category == ChannelLists.favorites ? "favorites_hint" : "vizo_no_channels")).font(Onest.subheadline).foregroundStyle(store.palette.secondary) }
         }
     }
 
@@ -243,7 +246,7 @@ struct MatePage: View {
                 case .profile: ProfileHub()
                 default: EmptyView()
                 }
-            }.toolbar { ToolbarItem(placement: .navigationBarLeading) { Button { page = nil } label: { GlassIcon(symbol: "arrow.left", size: 38) }.accessibilityLabel(store.t("vizo_back")).accessibilityIdentifier("mate-back") } }
+            }.backSwipe { page = nil }.toolbar { ToolbarItem(placement: .navigationBarLeading) { Button { page = nil } label: { GlassIcon(symbol: "arrow.left", size: 38) }.accessibilityLabel(store.t("vizo_back")).accessibilityIdentifier("mate-back") } }
         }.environmentObject(store).environmentObject(store.account)
     }
 }
@@ -256,6 +259,8 @@ struct NowPane: View {
     let guide: () -> Void
     /// На телефоне программа дня открывается кнопкой, а не стоит под карточкой.
     var brief = false
+    @Environment(\.verticalSizeClass) private var tall
+    private var low: Bool { tall == .compact }
     @State private var schedule: ChannelItem?
     @State private var programme: [ProgrammeItem] = []
 
@@ -266,7 +271,13 @@ struct NowPane: View {
                 picture(channel).frame(maxWidth: .infinity).layoutPriority(2)
                 card(channel).layoutPriority(1)
                 HStack(spacing: 10) {
-                    Button { store.openChannel(channel) } label: { Label(store.t("watchNow"), systemImage: "play.fill") }.buttonStyle(MainButton()).accessibilityIdentifier("mate-watch")
+                    Button { store.openChannel(channel) } label: {
+                        // Тесно (телефон боком) — только значок, а не буквы столбиком.
+                        ViewThatFits(in: .horizontal) {
+                            Label(store.t("watchNow"), systemImage: "play.fill").lineLimit(1).fixedSize().padding(.horizontal, 10)
+                            Image(systemName: "play.fill")
+                        }
+                    }.buttonStyle(MainButton()).accessibilityLabel(store.t("watchNow")).accessibilityIdentifier("mate-watch")
                     round(channel.favorite ? "heart.fill" : "heart", "favorites") { store.toggleFavorite(channel) }
                     round("calendar", "program") { schedule = channel }
                     round("arrow.triangle.2.circlepath", "vizo_sync", run: refresh)
@@ -300,14 +311,14 @@ struct NowPane: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text(String(store.index.numbers[channel.id] ?? 0) + "  " + channel.name).font(Onest.captionB).foregroundStyle(store.palette.accent)
                 if let now = store.currentProgramme(channel.id) {
-                    Text(now.title).font(Onest.title3B).lineLimit(2)
+                    Text(now.title).font(Onest.title3B).lineLimit(brief && low ? 1 : 2)
                     HStack {
                         Text(clock(now.start) + " – " + clock(now.stop))
                         Spacer()
                         Text(store.t("mate_left", String(max(0, Int((now.stop - time.date.timeIntervalSince1970) / 60)))))
                     }.font(Onest.caption).foregroundStyle(store.palette.secondary)
                     ProgressView(value: min(1, max(0, (time.date.timeIntervalSince1970 - now.start) / max(1, now.stop - now.start)))).tint(store.palette.accent)
-                    if !now.detail.isEmpty { Text(now.detail).font(Onest.footnote).foregroundStyle(store.palette.secondary).lineLimit(3) }
+                    if !now.detail.isEmpty && !(brief && low) { Text(now.detail).font(Onest.footnote).foregroundStyle(store.palette.secondary).lineLimit(3) }
                 } else { Text(store.t("mate_no_guide")).font(Onest.headline) }
             }.padding(14).frame(maxWidth: .infinity, alignment: .leading).glass(20)
         }
@@ -336,6 +347,7 @@ struct NowPane: View {
 /// Mate на телефоне: картинка канала и передача сверху, категории строкой, каналы списком.
 struct MatePhone: View {
     @EnvironmentObject var store: AppStore
+    @AppStorage("showSport") private var showSport = false
     @Environment(\.verticalSizeClass) private var tall
     @AppStorage("favoriteRows") private var favoriteRows = false
     @State private var category = ChannelLists.all
@@ -349,11 +361,11 @@ struct MatePhone: View {
     @State private var pin = ""
 
     private var channel: ChannelItem? { chosen.flatMap { store.index.byID[$0] } ?? channels.first }
-    private let sections: [(String, String, VizoRoute)] = [
+    private var sections: [(String, String, VizoRoute)] { [
         ("magnifyingglass", "vizo_search", .search), ("calendar", "vizo_guide", .guide), ("film", "vizo_movies", .movies), ("play.rectangle.on.rectangle", "vizo_series", .series),
         ("soccerball", "vizo_sport", .sport), ("arrow.down.circle", "vizo_downloads", .local), ("square.stack", "vizo_playlists", .playlists),
         ("appletvremote.gen4", "vizo_remote", .remote), ("person", "profile_own", .profile),
-    ]
+    ].filter { showSport || $0.1 != "vizo_sport" } }
 
     var body: some View {
         VStack(spacing: 10) {
@@ -361,7 +373,7 @@ struct MatePhone: View {
             if store.activeSource == nil { empty }
             else if tall == .compact {
                 HStack(alignment: .top, spacing: 14) {
-                    ScrollView(showsIndicators: false) { pane }.frame(maxWidth: 340)
+                    ScrollView(showsIndicators: false) { pane }.frame(width: 300)
                     VStack(spacing: 8) { chips; list }
                 }
             } else { pane; chips; list }
@@ -440,7 +452,8 @@ struct MatePhone: View {
     private var list: some View {
         ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
-                if store.catalogReady && channels.isEmpty { Text(store.t(category == ChannelLists.favorites ? "favorites_hint" : "vizo_no_channels")).font(Onest.subheadline).foregroundStyle(store.palette.secondary).padding(.top, 20) }
+                if store.loading && channels.isEmpty { LoadingChannels() }
+                else if store.catalogReady && channels.isEmpty { Text(store.t(category == ChannelLists.favorites ? "favorites_hint" : "vizo_no_channels")).font(Onest.subheadline).foregroundStyle(store.palette.secondary).padding(.top, 20) }
                 if category == ChannelLists.favorites && !favoriteRows {
                     FavoriteViewButton().frame(maxWidth: .infinity, alignment: .trailing)
                     FavoriteTiles(channels: channels) { item in if channel?.id == item.id { store.openChannel(item, from: channels) } else { chosen = item.id } }
@@ -508,5 +521,14 @@ struct MatePhone: View {
             Button(store.t("demo")) { Task { await store.loadDemo() } }.buttonStyle(GlassChip()).disabled(store.loading).accessibilityIdentifier("load-demo")
             if store.loading { ProgressView() }
         }.frame(maxHeight: .infinity)
+    }
+}
+
+/// Пустой список во время загрузки не должен выглядеть как «каналов нет».
+struct LoadingChannels: View {
+    @EnvironmentObject var store: AppStore
+    var body: some View {
+        VStack(spacing: 10) { ProgressView(); Text(store.t("ch_loading")).font(Onest.subheadline).foregroundStyle(store.palette.secondary) }
+            .frame(maxWidth: .infinity).padding(.top, 24)
     }
 }

@@ -62,11 +62,13 @@ internal class StalkerSession(
     ): T = withSession { endpoint, token ->
         val query = TextUtil.query(listOf("type" to type, "action" to action) + params + ("JsHttpRequest" to "1-xml"))
         try {
-            engine.json("$endpoint?$query", headers(token), read)
+            engine.json("$endpoint?$query", headers(token), read).also { PortalTrace.add("$type $action: ответ получен") }
         } catch (e: HttpStatusException) {
+            PortalTrace.add("$type $action: HTTP ${e.code}")
             if (e.code == 401 || e.code == 403) throw Unauthorized("HTTP ${e.code}")
             throw e
         } catch (e: ProtocolException) {
+            PortalTrace.add("$type $action: ответ не разобран (${e.message.orEmpty().take(120)})")
             // вместо JSON портал прислал текст «Authorization failed.» — токен устарел
             val message = e.message.orEmpty()
             if (message.contains("Authorization failed", ignoreCase = true) || message.contains(": Unauthorized")) {
@@ -149,6 +151,7 @@ internal class StalkerSession(
         var status = js.at("status").int() ?: 0
         val hasId = js.at("id").str().let { it != null && it != "0" }
         val login = source.login?.takeIf { it.isNotBlank() }
+        PortalTrace.add("профиль: status=$status, номер ${if (hasId) "есть" else "нет"}, логин ${if (login != null) "задан" else "не задан"}")
         if (status == 2 || (login != null && !hasId)) {
             if (login == null) throw AuthException("Stalker: portal requires login and password")
             executeAuth(login, token)
@@ -161,6 +164,7 @@ internal class StalkerSession(
             throw AuthException("Stalker: $reason")
         }
         profile = js as? JsonObject
+        PortalTrace.add("вход выполнен: status=$status, профиль ${if (hasId) "найден" else "без номера"}")
     }
 
     private suspend fun executeAuth(login: String, token: String) {
@@ -245,15 +249,28 @@ internal class StalkerSession(
         token: String?,
     ): JsonElement? {
         val query = TextUtil.query(listOf("type" to type, "action" to action) + params + ("JsHttpRequest" to "1-xml"))
+        val step = "$type $action [/${endpoint.substringAfter("://").substringAfter('/', "")}]"
+        // Страницы списков не пишем: их тысячи.
+        val quiet = params.any { it.first == "p" && it.second != "1" }
         val text = try {
             engine.text("$endpoint?$query", headers(token))
+        } catch (e: NetworkException) {
+            PortalTrace.add("$step: нет связи (${e.message.orEmpty().take(120)})")
+            throw e
         } catch (e: HttpStatusException) {
+            PortalTrace.add("$step: HTTP ${e.code}")
             if (e.code == 401 || e.code == 403) throw Unauthorized("HTTP ${e.code}")
             throw e
         }
         if (text.contains("Authorization failed", ignoreCase = true) || text.trim().equals("Unauthorized", ignoreCase = true)) {
+            PortalTrace.add("$step: портал не принял вход")
             throw Unauthorized("authorization failed")
         }
-        return JsonX.parse(text).at("js")
+        return try {
+            JsonX.parse(text).at("js").also { if (!quiet) PortalTrace.add("$step: ок, ${text.length} зн.") }
+        } catch (e: SourceException) {
+            PortalTrace.add("$step: это не ответ портала (${text.length} зн.): ${text.trim().take(60)}")
+            throw e
+        }
     }
 }

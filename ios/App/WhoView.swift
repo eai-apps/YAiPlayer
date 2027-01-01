@@ -182,12 +182,14 @@ enum AppInfo {
 struct PadShell: View {
     @EnvironmentObject var store: AppStore
     @State private var section = "home"
+    @AppStorage("showSport") private var showSport = false
 
     private var items: [(String, String, String)] {
         let all = [("search", "magnifyingglass", "search"), ("home", "house", "home"), ("live", "tv", "live"), ("favorites", "heart", "favorites"), ("recent", "clock", "recent"),
                    ("sport", "trophy", "sport"), ("guide", "calendar", "guide"), ("movies", "film", "movies"), ("series", "play.rectangle.on.rectangle", "series"),
                    ("multi", "square.grid.2x2", "multi"), ("local", "arrow.down.circle", "local"), ("sources", "square.stack", "sources"), ("remote", "appletvremote.gen4", "remote")]
-        return store.mode == "lite" ? all.filter { !["home", "movies", "series"].contains($0.0) } : all
+        let shown = showSport ? all : all.filter { $0.0 != "sport" }
+        return store.mode == "lite" ? shown.filter { !["home", "movies", "series"].contains($0.0) } : shown
     }
 
     var body: some View {
