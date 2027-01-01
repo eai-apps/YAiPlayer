@@ -1152,6 +1152,7 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ALTER TABLE `epg_channels` ADD COLUMN `normName` TEXT
 1	sql	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ALTER TABLE `epg_programmes` ADD COLUMN `categories` TEXT
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ALTER TABLE `epg_programmes` ADD COLUMN `contentHash` INTEGER NOT NULL DEFAULT 0
+1	sql	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ALTER TABLE `epg_programmes` ADD COLUMN `descId` INTEGER
 1	sql	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ALTER TABLE `epg_programmes` ADD COLUMN `episode` TEXT
 1	sql	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ALTER TABLE `epg_programmes` ADD COLUMN `lengthMin` INTEGER
 1	sql	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	ALTER TABLE `epg_programmes` ADD COLUMN `rating` TEXT
@@ -1259,6 +1260,7 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE TABLE IF NOT EXISTS `content_order` (
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE TABLE IF NOT EXISTS `epg_channels` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sourceId` INTEGER NOT NULL, `epgChannelId` TEXT NOT NULL, `displayName` TEXT)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE TABLE IF NOT EXISTS `epg_programmes` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sourceId` INTEGER NOT NULL, `epgChannelId` TEXT NOT NULL, `startMs` INTEGER NOT NULL, `stopMs` INTEGER NOT NULL, `title` TEXT NOT NULL, `description` TEXT)
+1	sql	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE TABLE IF NOT EXISTS `epg_texts` (`id` INTEGER NOT NULL, `expiresMs` INTEGER NOT NULL,
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE TABLE IF NOT EXISTS `metadata_cache` (
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE TABLE IF NOT EXISTS `metadata_match` (
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	CREATE TABLE IF NOT EXISTS `playback_prefs` (
@@ -1376,6 +1378,7 @@
 2	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	`generationId` TEXT NOT NULL,
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	`genresJson` TEXT,
 2	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	`groupId` INTEGER NOT NULL,
+1	sql	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	`hash` INTEGER NOT NULL, `body` TEXT NOT NULL, PRIMARY KEY(`id`))
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	`hearingImpaired` INTEGER NOT NULL DEFAULT 0,
 1	sql	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	`httpHeaders` TEXT,
 10	sql	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
@@ -1457,10 +1460,11 @@
 11	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	channels
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	channels_fts
 4	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	contentHash
+1	sql	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	descId
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	directSource
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	drmConfig
 4	log	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	epg_channels
-2	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	epg_programmes
+3	sql	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	epg_programmes
 3	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	episodes
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	episodesSyncedAt
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/OwnTVDatabase.kt	episodes_fts
@@ -1718,6 +1722,9 @@
 2	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	AND startMs > :from - 86400000 AND stopMs > :from AND startMs < :to ORDER BY startMs ASC
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	AND stopMs > :now AND startMs <= :now
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	AND title LIKE '%' || :query || '%' ORDER BY startMs ASC LIMIT :limit
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	AS description FROM epg_programmes
+1	technical	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	AS description, contentHash,
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	COALESCE(epg_programmes.description, (SELECT t.body FROM epg_texts t WHERE t.id = epg_programmes.descId))
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	DELETE FROM epg_channels WHERE sourceId = :sourceId
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	DELETE FROM epg_channels WHERE sourceId = :sourceId AND epgChannelId IN (:epgChannelIds)
 1	technical	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	DELETE FROM epg_programmes
@@ -1729,17 +1736,17 @@
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	DELETE FROM epg_programmes WHERE sourceId = :sourceId AND epgChannelId IN (:epgChannelIds)
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	DELETE FROM epg_programmes WHERE startMs > :after
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	DELETE FROM epg_programmes WHERE stopMs < :before
-1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	FROM epg_programmes WHERE epgChannelId = :epgKey
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	FROM epg_programmes WHERE epgChannelId = :epgChannelId AND stopMs <= :now ORDER BY stopMs DESC LIMIT 1
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	FROM epg_programmes WHERE epgChannelId = :epgChannelId AND stopMs > :now ORDER BY startMs ASC LIMIT :limit
+2	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	FROM epg_programmes WHERE epgChannelId = :epgKey
 2	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	FROM epg_programmes WHERE epgChannelId IN (:epgKeys)
+2	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	FROM epg_programmes WHERE id = :programmeId LIMIT 1
 2	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	FROM epg_programmes WHERE startMs > :from - 86400000 AND startMs < :to AND stopMs > :from
-3	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	NULL AS categories, NULL AS year, NULL AS rating, NULL AS lengthMin, NULL AS episode
+4	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	NULL AS categories, NULL AS year, NULL AS rating, NULL AS lengthMin, NULL AS episode, NULL AS descId
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	ORDER BY startMs ASC LIMIT :limit
+5	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT (MAX(stopMs) - MIN(startMs)) / 86400000 FROM epg_programmes WHERE epgChannelId = :epgChannelId
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT * FROM epg_channels WHERE sourceId = :sourceId
-1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT * FROM epg_programmes WHERE epgChannelId = :epgChannelId AND stopMs <= :now ORDER BY stopMs DESC LIMIT 1
-1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT * FROM epg_programmes WHERE epgChannelId = :epgChannelId AND stopMs > :now ORDER BY startMs ASC LIMIT :limit
-1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT * FROM epg_programmes WHERE epgChannelId = :epgKey
-1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT * FROM epg_programmes WHERE id = :programmeId LIMIT 1
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT COUNT(*) FROM epg_programmes
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT COUNT(*) FROM epg_programmes WHERE epgChannelId = :epgChannelId AND stopMs > :now
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT COUNT(*) FROM epg_programmes WHERE sourceId = :sourceId
@@ -1755,22 +1762,24 @@
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT MAX(id) FROM epg_programmes
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT MAX(stopMs) FROM epg_programmes WHERE epgChannelId = :epgChannelId
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT MAX(stopMs) FROM epg_programmes WHERE epgChannelId IN (:keys) GROUP BY epgChannelId
-1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT description FROM epg_programmes WHERE id = :programmeId LIMIT 1
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT displayName, iconUrl FROM epg_channels WHERE displayName IS NOT NULL AND iconUrl IS NOT NULL AND iconUrl != ''
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT displayName, iconUrl FROM epg_channels WHERE sourceId IN (:sourceIds) AND displayName IS NOT NULL AND iconUrl IS NOT NULL AND iconUrl != ''
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT epgChannelId FROM epg_channels WHERE sourceId = :sourceId
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT epgChannelId, displayName, normName, normId FROM epg_channels LIMIT :limit
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT epgChannelId, iconUrl FROM epg_channels WHERE iconUrl IS NOT NULL AND iconUrl != ''
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT epgChannelId, iconUrl FROM epg_channels WHERE sourceId IN (:sourceIds) AND iconUrl IS NOT NULL AND iconUrl != ''
-1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT id, description FROM epg_programmes WHERE id IN (:ids) AND description IS NOT NULL
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT id,
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT id, epgChannelId, startMs, contentHash FROM epg_programmes WHERE sourceId = :sourceId AND epgChannelId = :epgChannelId
 1	json	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT id, epgChannelId, startMs, stopMs, title, categories, sourceId FROM epg_programmes
 3	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT id, sourceId, epgChannelId, startMs, stopMs, title, NULL AS description, 0 AS contentHash,
 1	json	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT sourceId, MIN(startMs) AS startMs, MAX(stopMs) AS stopMs FROM epg_programmes
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	SELECT startMs FROM epg_programmes WHERE sourceId = :sourceId ORDER BY startMs LIMIT 1
 1	json	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	WHERE epgChannelId = :epgChannelId GROUP BY sourceId
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	WHERE id IN (:ids) AND (epg_programmes.description IS NOT NULL OR descId IS NOT NULL)
 1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	WHERE startMs >= :from AND startMs < :to AND +stopMs > :minStop LIMIT :limit
-1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	categories, year, rating, lengthMin, episode
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	categories, year, rating, lengthMin, episode, NULL AS descId
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	categories, year, rating, lengthMin, episode, descId
+1	sql	core/src/main/java/tv/own/owntv/core/database/dao/EpgDao.kt	id, sourceId, epgChannelId, startMs, stopMs, title,
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/FavoriteDao.kt	(:type = 'LIVE' AND itemId NOT IN (SELECT id FROM channels)) OR
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/FavoriteDao.kt	(:type = 'MOVIE' AND itemId NOT IN (SELECT id FROM movies)) OR
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/dao/FavoriteDao.kt	(:type = 'SERIES' AND itemId NOT IN (SELECT id FROM series))
@@ -2254,6 +2263,7 @@
 3	room-schema	core/src/main/java/tv/own/owntv/core/database/entity/EpgEntities.kt	epgChannelId
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/entity/EpgEntities.kt	epg_channels
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/entity/EpgEntities.kt	epg_programmes
+1	sql	core/src/main/java/tv/own/owntv/core/database/entity/EpgEntities.kt	epg_texts
 1	room-schema	core/src/main/java/tv/own/owntv/core/database/entity/EpgEntities.kt	index_epg_programmes_natural_key
 1	log	core/src/main/java/tv/own/owntv/core/database/entity/EpgEntities.kt	normName
 3	room-schema	core/src/main/java/tv/own/owntv/core/database/entity/EpgEntities.kt	sourceId
@@ -3232,6 +3242,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/network/BoundedDns.kt	${HttpClient.redactHost(hostname)}: no DNS answer in time
 1	log	core/src/main/java/tv/own/owntv/core/network/BoundedDns.kt	dns ${HttpClient.redactHost(hostname)} failed (${failure.javaClass.simpleName}) — using its last known addresses
 1	technical	core/src/main/java/tv/own/owntv/core/network/BoundedDns.kt	owntv-dns
+1	technical	core/src/main/java/tv/own/owntv/core/network/ConnectivityObserver.kt	connectivity
 1	url	core/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	$base${if ('?' in base) '&' else '?'}dns=$query
 1	technical	core/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	${cfg.dohUrl}|${cfg.host}:${cfg.port}|$hostname
 2	technical	core/src/main/java/tv/own/owntv/core/network/DnsConfig.kt	Accept
@@ -3916,6 +3927,14 @@
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgCacheFiles.kt	.xmltv
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgCacheFiles.kt	.xmltv.tmp
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgCacheFiles.kt	epg_
+1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgProgrammeWriter.kt	DELETE FROM `epg_texts` WHERE `id` BETWEEN ? AND ? AND `expiresMs` < ?
+1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgProgrammeWriter.kt	DELETE FROM `epg_texts` WHERE `id` IN (SELECT `id` FROM `epg_texts` LIMIT ?) AND NOT EXISTS (SELECT 1 FROM `epg_programmes`)
+1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgProgrammeWriter.kt	INSERT INTO `epg_texts` (`id`,`expiresMs`,`hash`,`body`) VALUES (?,?,?,?)
+1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgProgrammeWriter.kt	INSERT OR REPLACE INTO `epg_programmes` (`id`,`sourceId`,`epgChannelId`,`startMs`,`stopMs`,`title`,`description`,
+1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgProgrammeWriter.kt	SELECT `id` FROM `epg_texts` WHERE `expiresMs` < ? ORDER BY `id`
+1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgProgrammeWriter.kt	SELECT `id`, `expiresMs`, `hash` FROM `epg_texts` ORDER BY `id`
+1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgProgrammeWriter.kt	SELECT changes()
+1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgProgrammeWriter.kt	`contentHash`,`categories`,`year`,`rating`,`lengthMin`,`episode`,`descId`) VALUES (nullif(?, 0),?,?,?,?,?,?,?,?,?,?,?,?,?)
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	\0
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	$STALKER_GUIDE_SCHEME$sourceId
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	${it.name}:${it.length()}:${it.lastModified()}
@@ -3945,11 +3964,10 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG programme prune sourceId=$sourceId stale=${staleIds.size} overflowed=${tracker.overflowed} ms=${SystemClock.elapsedRealtime() - startedAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG prune sourceId=$storeId ms=${SystemClock.elapsedRealtime() - pruneStartedAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EPG sync incomplete — keeping partial (written=$writtenCount accepted=$processedCount inserted=$inserted updated=$updated skipped=$skipped)
-39	json	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EpgRepository
+40	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	EpgRepository
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Guide channels match no playlist channel
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Guide has no programmes in the guide window
 1	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	INSERT OR IGNORE INTO `epg_keep_history` VALUES (?)
-1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	INSERT OR REPLACE INTO `epg_programmes` (`id`,`sourceId`,`epgChannelId`,`startMs`,`stopMs`,`title`,`description`,
 2	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	PRAGMA $name
 2	json	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	PRAGMA wal_checkpoint(TRUNCATE)
 1	protocol	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Portal guide source $portalSourceId no longer exists
@@ -3960,12 +3978,14 @@
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT COUNT(*) FROM (SELECT 1 FROM epg_programmes GROUP BY epgChannelId, startMs)
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT COUNT(*), ${len("title")}, ${len("description")}, ${len("epgChannelId")}, ${len("categories")}, COUNT(DISTINCT epgChannelId) FROM epg_programmes
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT MIN(startMs) FROM epg_programmes
+1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT SUM(LENGTH(CAST(body AS BLOB))) FROM epg_texts
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT epgChannelId, startMs, id, contentHash FROM epg_programmes WHERE sourceId = ? ORDER BY epgChannelId, startMs
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SELECT sourceId, COUNT(*), SUM(stopMs < ?), COUNT(DISTINCT epgChannelId) FROM epg_programmes GROUP BY sourceId
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	SUM(LENGTH(CAST(IFNULL($col,'') AS BLOB)))
 2	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to analyze EPG tables
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to compact database
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to create EPG guide index
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to drop old synopses
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to prune beyond the guide horizon
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to read EPG matches — keeping all history this run
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	Unable to read catch-up channels — keeping all history this run
@@ -3975,7 +3995,6 @@
 1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	VACUUM
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	[
 1	technical	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	]
-1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	`contentHash`,`categories`,`year`,`rating`,`lengthMin`,`episode`) VALUES (nullif(?, 0),?,?,?,?,?,?,?,?,?,?,?,?)
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	accepted=$processedCount written=$writtenCount ms=${SystemClock.elapsedRealtime() - startedAt}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	analyzeMs=${totalMs - (parsedAt - startedAt) - pruneMs} totalMs=$totalMs min=${"%.1f".format(totalMs / 60_000.0)}
 1	json	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	archive days of ${missingPast.size} channels and tidying ${(SystemClock.elapsedRealtime() - bulkDoneAt) / 1000}s
@@ -4010,6 +4029,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_retention skipped=unknown-catchup archiveH=${WINDOW_BACK_MS / 3_600_000}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_storage slots=$slots oldestH=${(now - oldest) / 3_600_000}$perSource
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_sync sourceId=$storeId fresh=$freshSource filteredIds=${needed?.size ?: -1}
+1	sql	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	epg_texts
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	episodes
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	filled=$filled kb=${bytes / 1024} sec=${(SystemClock.elapsedRealtime() - startedAt) / 1000}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	freeMb=
@@ -4055,7 +4075,7 @@
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	storage[$reason] lastFullGuideClear=${fmt.format(java.util.Date(lastAt))} (${(now - lastAt) / 3_600_000} h ago)
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	storage[$reason] lastFullGuideClear=never since this log exists
 1	room-schema	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	title
-1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	titleMb=${mbOf(titleB)} descMb=${mbOf(descB)} chanIdMb=${mbOf(chanB)} categoriesMb=${mbOf(catB)}
+1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	titleMb=${mbOf(titleB)} descMb=${mbOf(descB)} sharedDescMb=${mbOf(sharedB)} chanIdMb=${mbOf(chanB)} categoriesMb=${mbOf(catB)}
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	totalMb=
 1	log	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	windowBackH=${WINDOW_BACK_MS / 3_600_000} windowAheadH=${aheadMs / 3_600_000}
 1	preference-key	core/src/main/java/tv/own/owntv/core/repository/EpgRepository.kt	yai_storage_report

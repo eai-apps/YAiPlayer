@@ -1,13 +1,12 @@
 package tv.own.owntv.mobile.playback
 
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.widget.Toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tv.own.owntv.core.i18n.AppLocale
 import tv.own.owntv.core.i18n.LocaleStore
+import tv.own.owntv.core.network.ConnectivityObserver
 import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.mobile.R
 
@@ -26,6 +25,7 @@ class DataSaverGate(
     private val context: Context,
     private val settings: SettingsRepository,
     private val localeStore: LocaleStore,
+    private val connectivity: ConnectivityObserver,
 ) {
 
     /** True when a stream may start now. False means the user has already been told why not. */
@@ -40,9 +40,5 @@ class DataSaverGate(
     }
 
     /** Mobile data, a metered hotspot, or a Wi-Fi the user has marked as metered — all the same thing. */
-    fun isMetered(): Boolean {
-        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
-        val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
-        return !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-    }
+    suspend fun isMetered(): Boolean = connectivity.isMeteredSoon()
 }

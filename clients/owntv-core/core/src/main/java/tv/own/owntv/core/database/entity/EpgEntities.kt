@@ -80,9 +80,29 @@ data class EpgProgrammeEntity(
     val rating: String? = null,
     val lengthMin: Int? = null,
     val episode: String? = null,
+    /**
+     * The synopsis in [EpgTextEntity] (v56) instead of [description], for rows the guide sync wrote. The reads that
+     * return a synopsis already put its text into [description]; rows written before v56 keep their own.
+     */
+    val descId: Long? = null,
 ) {
     val details: EpgDetails get() = EpgDetails(categories, year, rating, lengthMin, episode)
 }
+
+/**
+ * One synopsis, stored once for every programme that carries it (п.478: half of the guide was the same texts over and
+ * over — repeats, and the same channel in several feeds).
+ *
+ * A text serves the programmes that end within one week only, and [expiresMs] is the end of that week. So it can be
+ * dropped by date alone: nothing has to count who still uses it, and no row is ever updated after it was written.
+ */
+@Entity(tableName = "epg_texts")
+data class EpgTextEntity(
+    @PrimaryKey val id: Long,
+    val expiresMs: Long,
+    val hash: Long,
+    val body: String,
+)
 
 /** A programme row carrying the feed's [details]. */
 fun EpgProgrammeEntity.withDetails(details: EpgDetails): EpgProgrammeEntity = if (details == EpgDetails.NONE) this else copy(

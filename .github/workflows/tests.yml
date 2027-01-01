@@ -57,7 +57,7 @@ jobs:
           chmod +x gradlew
           # Maven Central sometimes answers 429 for a few minutes: one pause and a second go (a real failure fails both).
           for attempt in 1 2; do
-            ./gradlew :core:testDebugUnitTest --tests 'tv.own.owntv.core.stalker.*' --tests 'tv.own.owntv.core.account.*' --tests 'tv.own.owntv.core.sync.RefreshQueueTest' --tests 'tv.own.owntv.core.subscription.*' --tests 'tv.own.owntv.extras.remote.*' --tests 'tv.own.owntv.extras.atvremote.*' --tests 'tv.own.owntv.core.player.TrackTitleTest' --tests 'tv.own.owntv.core.content.SeasonRecordTitleTest' --tests 'tv.own.owntv.core.sync.RefreshQueueTest' --tests 'tv.own.owntv.core.sync.WeeklyScheduleTest' --tests 'tv.own.owntv.core.sync.GuideOfferRuleTest' --tests 'tv.own.owntv.core.content.SeasonListTest' --tests 'tv.own.owntv.core.sync.RefreshControlTest' --tests 'tv.own.owntv.core.sync.HiddenCategorySyncTest' --tests 'tv.own.owntv.extras.lightmode.LightModePolicyTest' --no-daemon --stacktrace && exit 0
+            ./gradlew :core:testDebugUnitTest --tests 'tv.own.owntv.core.stalker.*' --tests 'tv.own.owntv.core.account.*' --tests 'tv.own.owntv.core.sync.RefreshQueueTest' --tests 'tv.own.owntv.core.subscription.*' --tests 'tv.own.owntv.core.repository.EpgTextKeysTest' --tests 'tv.own.owntv.core.database.BulkInsertIndexContractTest' --tests 'tv.own.owntv.extras.remote.*' --tests 'tv.own.owntv.extras.atvremote.*' --tests 'tv.own.owntv.core.player.TrackTitleTest' --tests 'tv.own.owntv.core.content.SeasonRecordTitleTest' --tests 'tv.own.owntv.core.sync.RefreshQueueTest' --tests 'tv.own.owntv.core.sync.WeeklyScheduleTest' --tests 'tv.own.owntv.core.sync.GuideOfferRuleTest' --tests 'tv.own.owntv.core.content.SeasonListTest' --tests 'tv.own.owntv.core.sync.RefreshControlTest' --tests 'tv.own.owntv.core.sync.HiddenCategorySyncTest' --tests 'tv.own.owntv.extras.lightmode.LightModePolicyTest' --no-daemon --stacktrace && exit 0
             echo "::warning::Gradle attempt $attempt failed"
             [ "$attempt" = 1 ] && sleep 90
           done
@@ -94,7 +94,7 @@ jobs:
           working-directory: clients/owntv-core
           script: |
             chmod +x gradlew
-            ./gradlew :core:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=tv.own.owntv.core.database.Migration53To54Test --no-daemon --stacktrace
+            ./gradlew :core:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=tv.own.owntv.core.database.Migration53To54Test,tv.own.owntv.core.database.Migration55To56Test --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -103,4 +103,5 @@ jobs:
             clients/owntv-core/core/build/reports/androidTests/
             clients/owntv-core/core/build/outputs/androidTest-results/
             clients/owntv-core/core/schemas/tv.own.owntv.core.database.OwnTVDatabase/54.json
+            clients/owntv-core/core/schemas/tv.own.owntv.core.database.OwnTVDatabase/56.json
           if-no-files-found: ignore

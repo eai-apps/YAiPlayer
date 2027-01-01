@@ -15,6 +15,17 @@ import tv.own.owntv.core.database.entity.EpgProgrammeEntity
 import tv.own.owntv.core.database.entity.EpgProgrammeLite
 import tv.own.owntv.core.database.entity.EpgProgrammeText
 
+internal const val PROGRAMME_DESCRIPTION =
+    "COALESCE(epg_programmes.description, (SELECT t.body FROM epg_texts t WHERE t.id = epg_programmes.descId))"
+
+/**
+ * Every column of a programme with its synopsis resolved: from the row itself (written before v56) or from `epg_texts`.
+ * A read that returns whole programmes must use this and not `*`, or it returns them without a synopsis.
+ */
+internal const val PROGRAMME_COLUMNS =
+    "id, sourceId, epgChannelId, startMs, stopMs, title, " + PROGRAMME_DESCRIPTION + " AS description, contentHash, " +
+        "categories, year, rating, lengthMin, episode, descId"
+
 /** EPG storage + now/next lookups. Programmes are kept to a rolling window and pruned. */
 @Dao
 interface EpgDao {
@@ -106,11 +117,11 @@ interface EpgDao {
     suspend fun clearChannelForSources(epgChannelId: String, sourceIds: List<Long>)
 
     /** The most recently FINISHED programme on a channel (the "Before" slot in the player overlay). */
-    @Query("SELECT * FROM epg_programmes WHERE epgChannelId = :epgChannelId AND stopMs <= :now ORDER BY stopMs DESC LIMIT 1")
+    @Query("SELECT " + PROGRAMME_COLUMNS + " FROM epg_programmes WHERE epgChannelId = :epgChannelId AND stopMs <= :now ORDER BY stopMs DESC LIMIT 1")
     suspend fun previousProgramme(epgChannelId: String, now: Long): EpgProgrammeEntity?
 
     /** Now + upcoming programmes for a channel (now/next and a short guide); Now is read from these too. */
-    @Query("SELECT * FROM epg_programmes WHERE epgChannelId = :epgChannelId AND stopMs > :now ORDER BY startMs ASC LIMIT :limit")
+    @Query("SELECT " + PROGRAMME_COLUMNS + " FROM epg_programmes WHERE epgChannelId = :epgChannelId AND stopMs > :now ORDER BY startMs ASC LIMIT :limit")
     fun upcoming(epgChannelId: String, now: Long, limit: Int): Flow<List<EpgProgrammeEntity>>
 
     /** Total guide coverage for a channel, in whole days (latest stop − earliest start). Null when there
@@ -148,11 +159,11 @@ interface EpgDao {
     // Nothing in a television schedule runs that long; a feed that claims otherwise is malformed.
 
     /** One programme's synopsis, loaded on demand for the detail dialog (the grid load drops it). */
-    @Query("SELECT description FROM epg_programmes WHERE id = :programmeId LIMIT 1")
+    @Query("SELECT " + PROGRAMME_DESCRIPTION + " FROM epg_programmes WHERE id = :programmeId LIMIT 1")
     suspend fun programmeDescription(programmeId: Long): String?
 
     /** One whole programme — synopsis and XMLTV details — for the TV Guide's programme block. */
-    @Query("SELECT * FROM epg_programmes WHERE id = :programmeId LIMIT 1")
+    @Query("SELECT " + PROGRAMME_COLUMNS + " FROM epg_programmes WHERE id = :programmeId LIMIT 1")
     suspend fun programmeById(programmeId: Long): EpgProgrammeEntity?
 
     /**
@@ -160,14 +171,14 @@ interface EpgDao {
      * normalized (trim+lowercase) id — programmes are stored normalized, so this hits the
      * (epgChannelId, startMs) index and stays instant even with 100k+ stored programmes.
      */
-    @Query("SELECT * FROM epg_programmes WHERE epgChannelId = :epgKey " +
+    @Query("SELECT " + PROGRAMME_COLUMNS + " FROM epg_programmes WHERE epgChannelId = :epgKey " +
             "AND startMs > :from - 86400000 AND stopMs > :from AND startMs < :to ORDER BY startMs ASC")
     suspend fun programmesForChannel(epgKey: String, from: Long, to: Long): List<EpgProgrammeEntity>
 
     /** Lightweight version for Guide row rendering; avoids CursorWindow pressure from descriptions. */
     @Query(
         "SELECT id, sourceId, epgChannelId, startMs, stopMs, title, NULL AS description, 0 AS contentHash, " +
-            "NULL AS categories, NULL AS year, NULL AS rating, NULL AS lengthMin, NULL AS episode " +
+            "NULL AS categories, NULL AS year, NULL AS rating, NULL AS lengthMin, NULL AS episode, NULL AS descId " +
             "FROM epg_programmes WHERE epgChannelId = :epgKey " +
             "AND startMs > :from - 86400000 AND stopMs > :from AND startMs < :to ORDER BY startMs ASC",
     )
@@ -176,7 +187,7 @@ interface EpgDao {
     /** Lightweight rows for several Home On Now channels at once. */
     @Query(
         "SELECT id, sourceId, epgChannelId, startMs, stopMs, title, NULL AS description, 0 AS contentHash, " +
-            "NULL AS categories, NULL AS year, NULL AS rating, NULL AS lengthMin, NULL AS episode " +
+            "NULL AS categories, NULL AS year, NULL AS rating, NULL AS lengthMin, NULL AS episode, NULL AS descId " +
             "FROM epg_programmes WHERE epgChannelId IN (:epgKeys) " +
             "AND startMs > :from - 86400000 AND stopMs > :from AND startMs < :to ORDER BY epgChannelId ASC, startMs ASC",
     )
@@ -185,7 +196,7 @@ interface EpgDao {
     /** Programmes currently on air for a list of channels, with categories preserved for genre classification. */
     @Query(
         "SELECT id, sourceId, epgChannelId, startMs, stopMs, title, NULL AS description, 0 AS contentHash, " +
-            "categories, year, rating, lengthMin, episode " +
+            "categories, year, rating, lengthMin, episode, NULL AS descId " +
             "FROM epg_programmes WHERE epgChannelId IN (:epgKeys) " +
             "AND stopMs > :now AND startMs <= :now",
     )
@@ -198,7 +209,7 @@ interface EpgDao {
      */
     @Query(
         "SELECT id, sourceId, epgChannelId, startMs, stopMs, title, NULL AS description, 0 AS contentHash, " +
-            "NULL AS categories, NULL AS year, NULL AS rating, NULL AS lengthMin, NULL AS episode " +
+            "NULL AS categories, NULL AS year, NULL AS rating, NULL AS lengthMin, NULL AS episode, NULL AS descId " +
             "FROM epg_programmes WHERE startMs > :from - 86400000 AND startMs < :to AND stopMs > :from " +
             "AND title LIKE '%' || :query || '%' ORDER BY startMs ASC LIMIT :limit",
     )
@@ -209,7 +220,7 @@ interface EpgDao {
      */
     @Query(
         "SELECT id, sourceId, epgChannelId, startMs, stopMs, title, NULL AS description, 0 AS contentHash, " +
-            "NULL AS categories, NULL AS year, NULL AS rating, NULL AS lengthMin, NULL AS episode " +
+            "NULL AS categories, NULL AS year, NULL AS rating, NULL AS lengthMin, NULL AS episode, NULL AS descId " +
             "FROM epg_programmes WHERE startMs > :from - 86400000 AND startMs < :to AND stopMs > :from " +
             "AND (title LIKE '%' || :query1 || '%' OR title LIKE '%' || :query2 || '%' OR title LIKE '%' || :query3 || '%' OR title LIKE '%' || :query4 || '%') " +
             "ORDER BY startMs ASC LIMIT :limit",
@@ -248,7 +259,8 @@ interface EpgDao {
     suspend fun newestProgrammeId(): Long?
 
     /** The synopses of [ids] (by primary key) — at most a few hundred, chunked by the caller. */
-    @Query("SELECT id, description FROM epg_programmes WHERE id IN (:ids) AND description IS NOT NULL")
+    @Query("SELECT id, " + PROGRAMME_DESCRIPTION + " AS description FROM epg_programmes " +
+        "WHERE id IN (:ids) AND (epg_programmes.description IS NOT NULL OR descId IS NOT NULL)")
     suspend fun programmeDescriptions(ids: List<Long>): List<EpgProgrammeText>
 
     /** How many programmes are stored for these sources (to tell "no guide yet" from "empty window"). */

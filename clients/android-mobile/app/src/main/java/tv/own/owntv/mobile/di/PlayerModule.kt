@@ -56,7 +56,7 @@ val playerModule = module {
     // picture is on screen at all).
     single { PipController() }
     // Asked by both tuners before a stream opens, so Data saver refuses in one place rather than two.
-    single { DataSaverGate(context = androidContext(), settings = get(), localeStore = get()) }
+    single { DataSaverGate(context = androidContext(), settings = get(), localeStore = get(), connectivity = get()) }
     // Audio focus and the system media session. Both arguments differ from the television's defaults
     // for the same reason: this is a phone. A call PAUSES the film rather than playing it quietly
     // under the caller, and unplugging headphones stops it instead of switching to the loudspeaker.

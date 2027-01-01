@@ -61,6 +61,7 @@ class EpgRepository(
     private val stalkerEpg: tv.own.owntv.core.stalker.StalkerEpgLoader,
     private val epgSourceStore: tv.own.owntv.core.epg.EpgSourceStore? = null,
 ) {
+    private val writer = EpgProgrammeWriter(db)
 
     /** Where a source's downloaded XMLTV is cached, so a later smart-match can top up programmes from it
      *  without re-hitting the network (see [storeProgrammesForIdsFromCache]). */
@@ -283,6 +284,8 @@ class EpgRepository(
             .onFailure { Log.w("EpgRepository", "Unable to prune beyond the guide horizon", it) }
         // Beyond the archive window nothing is replayable, whatever the channel is.
         epgDao.prune(archiveCutoff)
+        runCatching { writer.dropExpiredTexts(archiveCutoff) }
+            .onFailure { if (it is CancellationException) throw it else Log.w("EpgRepository", "Unable to drop old synopses", it) }
 
         val keep = catchupGuideIds()
         if (keep == null) {
@@ -408,7 +411,7 @@ class EpgRepository(
         val now = System.currentTimeMillis()
         val farBefore = now - DAY_MS
         val farAfter = now + 2 * DAY_MS
-        var rows = 0L; var titleB = 0L; var descB = 0L; var chanB = 0L; var catB = 0L; var farDescB = 0L; var distinctDescB = 0L; var channels = 0L
+        var rows = 0L; var titleB = 0L; var descB = 0L; var chanB = 0L; var catB = 0L; var farDescB = 0L; var distinctDescB = 0L; var sharedB = 0L; var channels = 0L
         db.useWriterConnection { connection ->
             suspend fun longs(sql: String, n: Int): LongArray =
                 runCatching { connection.usePrepared(sql) { st -> if (st.step()) LongArray(n) { st.getLong(it) } else LongArray(n) } }.getOrDefault(LongArray(n))
@@ -416,10 +419,11 @@ class EpgRepository(
             val a = longs("SELECT COUNT(*), ${len("title")}, ${len("description")}, ${len("epgChannelId")}, ${len("categories")}, COUNT(DISTINCT epgChannelId) FROM epg_programmes", 6)
             rows = a[0]; titleB = a[1]; descB = a[2]; chanB = a[3]; catB = a[4]; channels = a[5]
             farDescB = longs("SELECT ${len("description")} FROM epg_programmes WHERE stopMs < $farBefore OR startMs > $farAfter", 1)[0]
+            sharedB = longs("SELECT SUM(LENGTH(CAST(body AS BLOB))) FROM epg_texts", 1)[0]
             distinctDescB = longs("SELECT ${len("d")} FROM (SELECT DISTINCT description AS d FROM epg_programmes WHERE description IS NOT NULL)", 1)[0]
         }
         // Row = ~40 bytes of numbers + the texts; four indexes carry the times, two of them also the channel id.
-        val tableB = rows * 40 + titleB + descB + chanB + catB
+        val tableB = rows * 40 + titleB + descB + sharedB + chanB + catB
         val indexB = rows * 80 + 2 * chanB
         val guideB = tableB + indexB
         val dbB = dbFile.length() + java.io.File(dbFile.path + "-wal").let { if (it.exists()) it.length() else 0L }
@@ -428,7 +432,7 @@ class EpgRepository(
         CorePerf.log {
             "storage[$reason] appMb=${mbOf(appB)} dbMb=${mbOf(dbB)} guideEstMb=${mbOf(guideB)} (table=${mbOf(tableB)} indexes=${mbOf(indexB)}) " +
                 "imagesMb=${mbOf(imagesB)} otherInDbMb=${mbOf((dbB - guideB).coerceAtLeast(0L))} | guide rows=$rows channels=$channels " +
-                "titleMb=${mbOf(titleB)} descMb=${mbOf(descB)} chanIdMb=${mbOf(chanB)} categoriesMb=${mbOf(catB)}"
+                "titleMb=${mbOf(titleB)} descMb=${mbOf(descB)} sharedDescMb=${mbOf(sharedB)} chanIdMb=${mbOf(chanB)} categoriesMb=${mbOf(catB)}"
         }
         val farSave = farDescB
         val dedupeSave = (descB - distinctDescB).coerceAtLeast(0L)
@@ -592,7 +596,7 @@ class EpgRepository(
         /** The portal's guide itself is stored; what follows (archive days, tidying) is extra. */
         onStored: suspend () -> Unit = {},
     ): Int = guideSyncLocks.getOrPut(storeId) { kotlinx.coroutines.sync.Mutex() }.withLock {
-        refreshUrlLocked(storeId, url, userAgent, programmeIds, onProgress, onFraction, onStored)
+        writer.session { refreshUrlLocked(storeId, url, userAgent, programmeIds, onProgress, onFraction, onStored) }
     }
 
     private suspend fun refreshUrlLocked(
@@ -1000,7 +1004,8 @@ class EpgRepository(
         runCatching { bulkInsertHelper.analyzeTables("epg_programmes", "epg_channels") }
             .onFailure { Log.w("EpgRepository", "Unable to analyze EPG tables", it) }
         onProgress(channels.size, written)
-        compactIfBloated()
+        // As after a playlist's guide: the file is never rewritten while something is being watched.
+        if (watching()) truncateWal() else compactIfBloated()
         Log.i(
             "EpgRepository",
             "EPG portal sync storeId=$storeId portalSourceId=$portalSourceId method=${outcome.method} " +
@@ -1066,29 +1071,7 @@ class EpgRepository(
             tv.own.owntv.core.util.UserActivity.awaitQuiet()
             if (tv.own.owntv.core.util.UserActivity.watching()) kotlinx.coroutines.delay(WATCHING_REST_MS)
             val started = SystemClock.elapsedRealtime()
-            db.useWriterConnection { connection ->
-                connection.immediateTransaction {
-                    usePrepared(UPSERT_PROGRAMME_SQL) { statement ->
-                        for (p in part) {
-                            statement.bindLong(1, p.id)
-                            statement.bindLong(2, p.sourceId)
-                            statement.bindText(3, p.epgChannelId)
-                            statement.bindLong(4, p.startMs)
-                            statement.bindLong(5, p.stopMs)
-                            statement.bindText(6, p.title)
-                            p.description?.let { statement.bindText(7, it) } ?: statement.bindNull(7)
-                            statement.bindLong(8, p.contentHash.toLong())
-                            p.categories?.let { statement.bindText(9, it) } ?: statement.bindNull(9)
-                            p.year?.let { statement.bindLong(10, it.toLong()) } ?: statement.bindNull(10)
-                            p.rating?.let { statement.bindText(11, it) } ?: statement.bindNull(11)
-                            p.lengthMin?.let { statement.bindLong(12, it.toLong()) } ?: statement.bindNull(12)
-                            p.episode?.let { statement.bindText(13, it) } ?: statement.bindNull(13)
-                            statement.step()
-                            statement.reset()
-                        }
-                    }
-                }
-            }
+            writer.store(part)
             CorePerf.log { "epg_commit atMs=${SystemClock.elapsedRealtime()} rows=${part.size} ms=${SystemClock.elapsedRealtime() - started}" }
             kotlinx.coroutines.yield()
         }
@@ -1189,12 +1172,12 @@ class EpgRepository(
         }
 
         var insertedTotal = 0
-        for ((key, rows) in collected) {
+        writer.session { for ((key, rows) in collected) {
             if (rows.isEmpty()) continue
             epgDao.clearChannelForSources(key, storeIds)
-            rows.chunked(QUERY_CHUNK).forEach { epgDao.upsertProgrammes(it) }
+            rows.chunked(QUERY_CHUNK).forEach { writer.store(it) }
             insertedTotal += rows.size
-        }
+        } }
         // Report handled ONLY if the cache actually yielded programmes for a requested id. A fresh cache
         // that contains none of them (stale file, or a channel whose programmes weren't in the earlier
         // tee'd download) must fall through to a network re-sync — the match is now persisted, so the
@@ -1234,7 +1217,7 @@ class EpgRepository(
             writeProgrammes(buffer.toList())
             buffer.clear()
         }
-        file.inputStream().use { input ->
+        writer.session { file.inputStream().use { input ->
             XmltvParser.parse(input,
                 onChannel = { _, _, _ -> },
                 onProgramme = { channelId, start, stop, title, desc, details ->
@@ -1247,8 +1230,9 @@ class EpgRepository(
                         }
                     }
                 }, channelFilter = aliases.keys)
+            }
+            flush()
         }
-        flush()
         filled
     }
 
@@ -1318,7 +1302,7 @@ class EpgRepository(
             val gate = kotlinx.coroutines.sync.Semaphore(SERVER_GUIDE_PARALLEL)
             var filled = 0
             var bytes = 0L
-            kotlinx.coroutines.coroutineScope {
+            writer.session { kotlinx.coroutines.coroutineScope {
                 wanted.entries.chunked(SERVER_GUIDE_BATCH).forEach { batch ->
                     val loaded = batch.map { (serverId, keys) ->
                         async {
@@ -1348,7 +1332,7 @@ class EpgRepository(
                     replaced.chunked(QUERY_CHUNK).forEach { epgDao.deleteProgrammesForChannels(store, it) }
                     writeProgrammes(rows)
                 }
-            }
+            } }
             Log.i(
                 "EpgRepository",
                 "server guide sourceId=$sourceId missing=${missing.size} refill=${refill.size} matched=${wanted.size} " +
@@ -1493,6 +1477,7 @@ class EpgRepository(
                 tracker.fraction(tv.own.owntv.core.sync.EpgActivityTracker.CLEARING_ID, (removed.toFloat() / total).coerceAtMost(1f))
             }
             epgDao.clearAllProgrammes() // whatever was written meanwhile
+            writer.dropTextsOfEmptyGuide()
         } finally {
             // finished() also tells the live screens the guide changed: they drop what they remembered
             // (owner 3.12: the side panel kept showing a programme the list had, until «Обновить»).
@@ -1524,6 +1509,7 @@ class EpgRepository(
     suspend fun clear(storeId: Long) = withContext(Dispatchers.IO) {
         epgDao.clearSource(storeId)
         epgDao.clearChannelsForSource(storeId)
+        writer.dropTextsOfEmptyGuide()
     }
 
     companion object {
@@ -1545,7 +1531,7 @@ class EpgRepository(
         private const val DAY_TABLE_CHANNELS = 40
         private const val CLEAR_SLICE = 20_000
         private const val IMAGE_CACHE_DIR = "image_cache"
-        private val CHECKUP_TABLES = listOf("epg_programmes", "epg_channels", "channels", "movies", "series", "episodes", "categories")
+        private val CHECKUP_TABLES = listOf("epg_programmes", "epg_texts", "epg_channels", "channels", "movies", "series", "episodes", "categories")
         private const val DAY_MS = 24L * 60 * 60 * 1000
         // Owner 9.12 (п.188): which checkups also print the storage report, and where the last full clear is remembered.
         private val REPORT_REASONS = setOf("manual")
@@ -1589,9 +1575,6 @@ class EpgRepository(
         private const val GUIDE_STORAGE_SLOTS_SQL =
             "SELECT COUNT(*) FROM (SELECT 1 FROM epg_programmes GROUP BY epgChannelId, startMs)"
         private const val GUIDE_STORAGE_OLDEST_SQL = "SELECT MIN(startMs) FROM epg_programmes"
-        private const val UPSERT_PROGRAMME_SQL =
-            "INSERT OR REPLACE INTO `epg_programmes` (`id`,`sourceId`,`epgChannelId`,`startMs`,`stopMs`,`title`,`description`," +
-                "`contentHash`,`categories`,`year`,`rating`,`lengthMin`,`episode`) VALUES (nullif(?, 0),?,?,?,?,?,?,?,?,?,?,?,?)"
         private const val CACHE_TTL_MS = 24L * 60 * 60 * 1000 // reuse a cached XMLTV for incremental matches up to 24h
         private const val PROGRESS_PROGRAMME_STEP = 500
         private const val EPG_DOWNLOAD_ATTEMPTS = 3
