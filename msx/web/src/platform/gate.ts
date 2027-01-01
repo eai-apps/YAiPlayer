@@ -4,17 +4,19 @@ import { detectPlatform } from "./detect";
 var KEY = "yai.tv.gate";
 
 /** True when the page was opened in a computer browser by hand. `?msx=1` comes with the MSX menu, `?service=1` is ours. */
-export function outsideMsx(ua: string, host: string, search: string, remembered: boolean): boolean {
+export function outsideMsx(ua: string, host: string, search: string, remembered: boolean, touches?: number): boolean {
   if (remembered || /[?&](msx|service)=1(&|$)/.test(search)) return false;
   if (host === "127.0.0.1" || host === "localhost") return false;
   if (detectPlatform(ua).name !== "desktop") return false;
+  // Media Station X also runs on iPhone and iPad; an iPad calls itself a Mac, and only its touch screen tells
+  if (/iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && (touches || 0) > 1)) return false;
   return !/smart-?tv|hbbtv|vidaa|netcast|googletv|\btv\b/i.test(ua);
 }
 
 export function blocked(): boolean {
   var remembered = false;
   try { remembered = localStorage.getItem(KEY) === "1"; } catch (e) { /* private mode */ }
-  var out = outsideMsx(navigator.userAgent, location.hostname, location.search, remembered);
+  var out = outsideMsx(navigator.userAgent, location.hostname, location.search, remembered, navigator.maxTouchPoints);
   if (!out && !remembered && /[?&](msx|service)=1(&|$)/.test(location.search)) {
     try { localStorage.setItem(KEY, "1"); } catch (e) { /* private mode */ }
   }

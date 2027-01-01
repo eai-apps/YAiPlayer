@@ -9,7 +9,9 @@ export interface Fav { src: string; t: string; rid: string; name: string; cloud?
 export interface Recent { src: string; t: string; rid: string; name: string; url: string; img?: string; at: number; pos?: number; dur?: number; cmd?: string; ep?: number }
 
 export interface Settings {
-  lang: Lang;
+  lang: Lang | "auto";
+  /** The person chose the language here; until then it follows the television. */
+  langSet?: boolean;
   player: string;
   external: string;
   buffer: number;
@@ -47,7 +49,7 @@ var KEY = "yai.msx2";
 export function defaults(): State {
   return {
     token: null, login: null, dataKey: null, profiles: [], profileId: null, picks: {}, srcSet: {}, sources: [], sourceId: null, favs: [], recent: [],
-    settings: { lang: "ru", player: "auto", external: "", buffer: 20, subSize: 100, tzShift: 0, liveFormat: "auto", aspect: "contain", effects: "auto", scale: 100, guideBack: 3, guideAhead: 7 },
+    settings: { lang: "auto", langSet: false, player: "auto", external: "", buffer: 20, subSize: 100, tzShift: 0, liveFormat: "auto", aspect: "contain", effects: "auto", scale: 100, guideBack: 3, guideAhead: 7 },
     welcomed: false
   };
 }
@@ -60,6 +62,7 @@ export function load(): void {
     var d: any = defaults();
     for (var k in p) if (k !== "settings" && k in d) d[k] = p[k];
     for (var s in p.settings || {}) if (s in d.settings) d.settings[s] = p.settings[s];
+    if (!d.settings.langSet) d.settings.lang = "auto";
     S = d;
   } catch (e) { S = defaults(); }
 }

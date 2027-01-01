@@ -16,6 +16,8 @@ import { sourcesScreen, addScreen } from "./screens/sources";
 import { tvScreen, guideScreen, vodScreen, titleScreen, homeScreen, favScreen, searchScreen } from "./screens/watch";
 import { settingsScreen, diagScreen } from "./screens/settings";
 import * as player from "./player/player";
+import { radioScreen, radioGenreScreen } from "./screens/radio";
+import { radioOn, toggleRadio, stopRadio, now as radioNow } from "./player/radio";
 import { script, isTv } from "./player/engines";
 import { sync, AccountApiError } from "./account/account";
 import { wakeGateway } from "./data/net";
@@ -38,7 +40,7 @@ function start(): void {
   player.initPlayer(root, mark, function () { paintAgain(); });
   initShell(root, {
     link: linkScreen, who: whoScreen, home: homeScreen, tv: tvScreen, guide: guideScreen, movies: vodScreen(false), series: vodScreen(true), title: titleScreen,
-    favs: favScreen, search: searchScreen, settings: settingsScreen, sources: sourcesScreen, add: addScreen, diag: diagScreen
+    radio: radioScreen, radiog: radioGenreScreen, favs: favScreen, search: searchScreen, settings: settingsScreen, sources: sourcesScreen, add: addScreen, diag: diagScreen
   });
   registerTizenKeys();
   if (/tizen/i.test(navigator.userAgent) && !(window as any).webapis) script("$WEBAPIS/webapis/webapis.js").then(undefined, function () { /* no Samsung API for hosted pages on this model */ });
@@ -48,12 +50,12 @@ function start(): void {
   if (config.widget) built((window as any).YAI_W);
   else fetch("/tv/build.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (i) { if (i) built(i); }, function () { /* offline */ });
   // another app came to the front: the line and the decoder are given back, and taken again on return
-  if (config.widget) document.addEventListener("visibilitychange", function () { player.rest(document.hidden); });
+  if (config.widget) document.addEventListener("visibilitychange", function () { player.rest(document.hidden); if (document.hidden) stopRadio(); });
 
   var want = (location.hash.match(/^#\/(\w+)/) || [])[1];
   if (!S.token && !S.welcomed) reset("link", { first: true });
   else if (S.token && S.profiles.length > 1 && !S.profileId) reset("who");
-  else { reset("home"); if (want && /^(tv|guide|movies|series|favs|search|settings|diag|sources|add)$/.test(want)) go(want); }
+  else { reset("home"); if (want && /^(tv|guide|movies|series|radio|favs|search|settings|diag|sources|add)$/.test(want)) go(want); }
 
   if (S.token) wakeGateway();
   if (S.token) sync().then(function () {
@@ -88,6 +90,8 @@ function start(): void {
     }
     if (!m) return;
     ev.preventDefault();
+    // the remote's own play and stop keys work the radio while no picture is open
+    if (!player.isOpen() && radioNow.st && (m.action === "playpause" || (m.action === "play" && !radioOn()) || ((m.action === "pause" || m.action === "stop") && radioOn()))) { toggleRadio(); return; }
     if (m.action === "up" || m.action === "down" || m.action === "left" || m.action === "right") {
       // a held key on a slow TV: steps that came while the last one was still being drawn are dropped, not queued
       var lag = performance.now() - ev.timeStamp, t = Date.now();

@@ -218,7 +218,7 @@ class Ts extends Base {
     if (!m.isSupported()) throw new Error("no MSE");
     var self = this, up = false, speed = -1, frames = 0, info = 0;
     this.why = function () { return " kbs=" + Math.round(speed) + " fr=" + frames + " info=" + info + " rs=" + self.v.readyState + " buf=" + self.v.buffered.length; };
-    var p = this.p = m.createPlayer({ type: "mpegts", isLive: live, url: url }, { enableWorker: false, enableStashBuffer: true, stashInitialSize: 384 * 1024, lazyLoad: false, autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: isTv() ? 25 : 180, autoCleanupMinBackwardDuration: isTv() ? 12 : 120, liveBufferLatencyChasing: false });
+    var p = this.p = m.createPlayer({ type: "mpegts", isLive: live, url: url }, { enableWorker: false, enableStashBuffer: true, stashInitialSize: (live ? 128 : 384) * 1024, lazyLoad: false, autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: isTv() ? 25 : 180, autoCleanupMinBackwardDuration: isTv() ? 12 : 120, liveBufferLatencyChasing: false });
     var wait = this.ready(25000);
     var first = new Promise<void>(function (_ok, bad) {
       p.on(m.Events.ERROR, function (t: any, d: any) { if (up) self.onFatal(t + " " + d); else bad(new Error(t + " " + d)); });
@@ -275,8 +275,8 @@ class Avplay extends Base {
       var up = false;
       a.open(url);
       a.setDisplayRect(0, 0, 1920, 1080);
-      // its own measure is 10 s before a picture moves; for a channel 4 are enough
-      if (live) try { a.setBufferingParam("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", 4); } catch (e) { /* this firmware keeps its own */ }
+      // its own measure is 10 s before a picture moves; for a channel 2 are enough
+      if (live) try { a.setBufferingParam("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", 2); } catch (e) { /* this firmware keeps its own */ }
       a.setListener({ onerror: function (e: any) { if (up) self.onFatal(String(e)); else bad(new Error(String(e))); }, onstreamcompleted: function () { self.onFatal("ended"); } });
       var late = setTimeout(function () { bad(new Error("timeout")); }, 20000);
       a.prepareAsync(function () { clearTimeout(late); up = true; try { a.play(); ok(); } catch (e) { bad(new Error(String((e as any).name || e))); } }, function (e: any) { clearTimeout(late); bad(new Error(String((e && e.name) || e))); });

@@ -16,6 +16,13 @@ describe("note for a computer browser", () => {
     expect(outsideMsx(pc, "yai-msx.pages.dev", "?service=1", false)).toBe(false);
     expect(outsideMsx(pc, "yai-msx.pages.dev", "", true)).toBe(false);
   });
+  it("is not shown on iPhone and iPad", () => {
+    const phone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148";
+    const pad = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15";
+    expect(outsideMsx(phone, "yai-msx.pages.dev", "", false)).toBe(false);
+    expect(outsideMsx(pad, "yai-msx.pages.dev", "", false, 5)).toBe(false);
+    expect(outsideMsx(pad, "yai-msx.pages.dev", "", false, 0)).toBe(true);
+  });
   it("is not shown on televisions even without the mark", () => {
     for (const ua of [tizen, lg, vidaa]) expect(outsideMsx(ua, "yai-msx.pages.dev", "", false)).toBe(false);
   });

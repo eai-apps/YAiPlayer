@@ -68,8 +68,8 @@ export function settingsScreen(): FEl {
     card("s-fx", "star", L("Эффект стекла", "Glass effect", "Glaseffekt"), s.effects === "auto" ? auto : s.effects === "full" ? L("Полный", "Full", "Voll") : L("Лёгкий", "Light", "Leicht"), function () {
       choose<typeof s.effects>(L("Эффект стекла", "Glass effect", "Glaseffekt"), s.effects, [["auto", auto], ["full", L("Полный", "Full", "Voll")], ["lite", L("Лёгкий", "Light", "Leicht"), L("для слабых телевизоров", "for slow TVs", "für langsame Fernseher")]], function (v) { s.effects = v; applyLook(); });
     }),
-    card("s-lang", "info", L("Язык", "Language", "Sprache"), ({ ru: "Русский", en: "English", de: "Deutsch" })[s.lang], function () {
-      choose<Lang>(L("Язык", "Language", "Sprache"), s.lang, [["ru", "Русский"], ["en", "English"], ["de", "Deutsch"]], function (v) { s.lang = v; setLang(v); });
+    card("s-lang", "info", L("Язык", "Language", "Sprache"), ({ auto: L("Как на телевизоре", "Same as the TV", "Wie am Fernseher", "Як на телевізорі"), ru: "Русский", uk: "Українська", en: "English", de: "Deutsch" })[s.lang], function () {
+      choose<Lang | "auto">(L("Язык", "Language", "Sprache"), s.lang, [["auto", L("Как на телевизоре", "Same as the TV", "Wie am Fernseher", "Як на телевізорі")], ["ru", "Русский"], ["uk", "Українська"], ["en", "English"], ["de", "Deutsch"]], function (v) { s.lang = v; s.langSet = v !== "auto"; setLang(v); });
     }),
     card("s-ref", "refresh", L("Обновить всё", "Refresh everything", "Alles aktualisieren"), L("Каналы, фильмы, программа", "Channels, movies, guide", "Kanäle, Filme, Programm"), refresh),
     card("s-diag", "phone", L("Проверка устройства", "Device check", "Geräteprüfung"), L("Что умеет этот экран", "What this screen can do", "Was dieser Bildschirm kann"), function () { go("diag"); }),

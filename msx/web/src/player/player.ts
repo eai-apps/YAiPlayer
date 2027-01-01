@@ -14,6 +14,7 @@ import { menu, Opt, toast, dialog, closeTop, hasDialog } from "../ui/layers";
 import { vlist } from "../ui/vlist";
 import { Engine, Step, make, plan, world, sounds, hasAvplay, isTv, kindOf, astraHls, flussonicHls } from "./engines";
 import { externals } from "./external";
+import { stopRadio } from "./radio";
 
 export interface Item {
   src: Source; t: "LIVE" | "MOVIE" | "SERIES"; rid: string; name: string; url: string; cmd?: string; ep?: number; img?: string; sub?: string;
@@ -84,6 +85,7 @@ function build(): void {
 }
 
 export function open(i: Item): void {
+  stopRadio();
   if (!box) { opening(); build(); }
   else persist();
   item = i;
@@ -150,11 +152,18 @@ async function addresses(i: Item, off: number): Promise<string[]> {
   return urls;
 }
 /** Asked once per server: does this Astra give HLS itself? Then nobody has to repack anything. */
-var astra: { [host: string]: boolean } = {};
+var astra: { [host: string]: boolean } = kept("yai.astra");
+function kept(key: string): any { try { return JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (e) { return {}; } }
+function keep(key: string, val: any): void { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* private mode */ } }
+/** The way that showed a picture last time from this provider: tried first, so the next channel does not wait for the others. */
+var wins: { [k: string]: string } = kept("yai.ways"), told2 = 0;
+function provider(url: string): string { return url.split("/").slice(0, 3).join("/") + " " + kindOf(url); }
+function ofStep(x: Step): string { return x.how + "/" + x.kind + "/" + kindOf(x.url); }
 async function hasHls(url: string): Promise<boolean> {
   var host = url.split("/")[2];
   if (astra[host] === undefined) {
-    try { astra[host] = /^\s*#EXTM3U/.test(await (await net(url, 5000)).text()); } catch (e) { astra[host] = false; }
+    try { astra[host] = /^\s*#EXTM3U/.test(await (await net(url, 2500)).text()); } catch (e) { astra[host] = false; }
+    keep("yai.astra", astra);
   }
   return astra[host];
 }
@@ -162,7 +171,7 @@ async function hasHls(url: string): Promise<boolean> {
 function way(x: Step): string { return x.how + x.kind + kindOf(x.url) + (x.how === "pass" ? item.src.id + "/" + item.rid : x.how === "direct" && x.kind === "ts" ? x.url.split("/")[2] : ""); }
 
 /** A way of playing is being opened right now. */
-var starting = false;
+var starting = false, asked0 = 0;
 async function start(force: string, at?: number, only?: Step): Promise<void> {
   var my = ++run, last: any = null, i = item, notes: string[] = [], asked = false;
   if (at === undefined) at = i.live ? 0 : i.at !== undefined ? i.at : resumeOf(i);
@@ -170,6 +179,7 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
   busy(true);
   used = "";
   starting = true;
+  asked0 = Date.now();
   try {
     // portals have one address for a whole recording; everywhere else it can begin at any minute
     var cuts = !!i.arc && i.src.type !== "stalker", off = cuts && fluid ? Math.floor(at / 60) * 60 : 0, len = i.arc ? (i.arc.b - i.arc.a) / 1000 : 0;
@@ -191,6 +201,10 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
       var left = steps.filter(function (x) { return !bad[way(x)]; });
       left = left.filter(function (x) { return !slow[way(x)]; }).concat(left.filter(function (x) { return slow[way(x)]; }));
       if (left.length) steps = left; else if (steps.length) { bad = {}; throw new Error(L("все способы испробованы", "every way was tried", "alle Wege versucht")); }
+      if (i.live && !i.archive && (!force && S.settings.player === "auto")) {
+        var won = wins[provider(direct)];
+        if (won) steps = steps.filter(function (x) { return ofStep(x) === won; }).concat(steps.filter(function (x) { return ofStep(x) !== won; }));
+      }
     }
     if (i.arc && !cuts && at > 0) { var srv = steps.filter(function (x) { return kindOf(x.url) !== "ts" || x.how === "ts" || x.how === "hls"; }); if (srv.length) steps = srv; else if (config.video && w.gw) steps = [{ url: urls[0], kind: "ts", how: "ts" }]; }
     if (!steps.length) throw config.video ? new NetError("need_login") : new Error(L("напрямую телевизор это не открывает", "the TV cannot open this directly", "der Fernseher kann das nicht direkt öffnen"));
@@ -382,6 +396,11 @@ function watchdog(): void {
     return;
   }
   if (!item.live && dur() && t > dur() - 1.5) return;
+  // the picture moves: remember the way that did it, and say once how long it took
+  if (step0 && told2 !== startAt && moved()) {
+    told2 = startAt;
+    if (item.live && !item.archive) { wins[provider(direct)] = ofStep(step0); keep("yai.ways", wins); report("picture " + step0.how + "/" + step0.kind + " " + Math.round((Date.now() - asked0) / 1000) + " s"); }
+  }
   var still = Date.now() - seenAt;
   // Not moved yet on a TV: it is filling its buffer, at the speed the channel arrives. Touching or
   // reopening it now starts that from nothing again, and it never gets there (journal 01.01).

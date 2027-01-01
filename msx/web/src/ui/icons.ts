@@ -1,5 +1,6 @@
 // Own 24×24 line icons, one stroke weight.
 var P: { [k: string]: string } = {
+  radio: '<rect x="3" y="8.500" width="18" height="12" rx="3"/><path d="m7 8.500 10-5M14 12.500h4M14 16h4"/><circle cx="8.500" cy="14.500" r="2.800"/>',
   home: '<path d="M4 11.2 12 4.5l8 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-4v-5.5h-5v5.5h-4A1.5 1.5 0 0 1 4 19z"/>',
   tv: '<rect x="3" y="6.5" width="18" height="12.5" rx="3"/><path d="m8.5 3 3.5 3.5L15.500 3"/>',
   guide: '<rect x="3.500" y="5" width="17" height="15.500" rx="3"/><path d="M3.500 10h17M8 3v4M16 3v4M8 14h3M14 14h2M8 17h2"/>',

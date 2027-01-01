@@ -21,7 +21,7 @@ export function initShell(r: HTMLElement, s: { [k: string]: Screen }): void {
 }
 export function route(): Route { return stack[stack.length - 1]; }
 
-var TABS = ["home", "tv", "guide", "movies", "series", "favs", "search", "settings"];
+var TABS = ["home", "tv", "guide", "movies", "series", "radio", "favs", "search", "settings"];
 
 function paint(): void {
   var r = route();
@@ -67,7 +67,7 @@ function about(src: Source | null): FEl {
 export function shell(tab: string, title: string, body: Kid, tools?: Kid): FEl {
   var names: { [k: string]: [string, string] } = {
     home: [L("Главная", "Home", "Start"), "home"], tv: [L("ТВ", "Live TV", "TV"), "tv"], guide: [L("Программа", "Guide", "Programm"), "guide"],
-    movies: [L("Фильмы", "Movies", "Filme"), "film"], series: [L("Сериалы", "Series", "Serien"), "series"], favs: [L("Избранное", "Favourites", "Favoriten"), "heart"],
+    movies: [L("Фильмы", "Movies", "Filme"), "film"], series: [L("Сериалы", "Series", "Serien"), "series"], radio: [L("Радио", "Radio", "Radio", "Радіо"), "radio"], favs: [L("Избранное", "Favourites", "Favoriten"), "heart"],
     search: [L("Поиск", "Search", "Suche"), "search"], settings: [L("Настройки", "Settings", "Einstellungen"), "gear"]
   };
   var rail = h("rail glass", TABS.map(function (t) { return f("tab" + (t === tab ? " sel" : ""), "nav-" + t, function () { go(t); }, icon(names[t][1]), h("tab-t", names[t][0])); }));
@@ -101,7 +101,7 @@ export function problem(e: any, again: () => void): FEl {
 export function noSource(): FEl {
   var sub = subProfile();
   if (sub) return empty("list", L("Подпрофиль пустой", "This sub-profile is empty", "Dieses Unterprofil ist leer"),
-    L("Выберите для «" + sub.name + "» источник на сайте в кабинете, затем нажмите «Обновить».", "Choose a source for “" + sub.name + "” in the account on the site, then press Refresh.", "Wählen Sie im Konto auf der Website eine Quelle für „" + sub.name + "“ und drücken Sie Aktualisieren."),
+    L("Выберите для «" + sub.name + "» источник на сайте в кабинете, затем нажмите «Обновить».", "Choose a source for “" + sub.name + "” in the account on the site, then press Refresh.", "Wählen Sie im Konto auf der Website eine Quelle für „" + sub.name + "“ und drücken Sie Aktualisieren.", "Виберіть для «" + sub.name + "» джерело на сайті в кабінеті, потім натисніть «Оновити»."),
     f("btn pri", "ns-sync", function () { sync().then(function () { repaint(); }, function (e) { toast(errorText(e)); }); }, icon("refresh"), L("Обновить", "Refresh", "Aktualisieren")),
     f("btn", "ns-add", function () { go("add"); }, icon("plus"), L("Добавить на этом телевизоре", "Add on this TV", "Auf diesem Fernseher hinzufügen")));
   return empty("list", L("Добавьте плейлист", "Add a playlist", "Playlist hinzufügen"),
