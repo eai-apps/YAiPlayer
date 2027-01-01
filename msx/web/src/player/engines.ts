@@ -1,5 +1,6 @@
 // Every way this page can play a stream. "auto" walks through the suitable ones until a picture appears.
 import { part } from "../app/parts";
+import { probe, Streams } from "./pmt";
 import { S } from "../app/state";
 import { config } from "../app/config";
 import { langName, extraLang } from "./lang";
@@ -12,6 +13,8 @@ export interface Engine {
   audio(): Track[]; audioNow(): number; setAudio(id: number): void;
   subs(): Track[]; subNow(): number; setSub(id: number): void;
   levels(): Track[]; levelNow(): number; setLevel(id: number): void;
+  /** Asks the stream about its tracks before their list is shown. */
+  learn?(): Promise<void>;
   onFatal: (msg: string) => void;
   /** The sound of a live stream is of a kind many screens cannot decode (MP2, AC3). */
   odd?: boolean;
@@ -216,8 +219,10 @@ class Hls extends Base {
 }
 
 class Ts extends Base {
-  name = "ts"; p: any = null; odd = false;
+  name = "ts"; p: any = null; odd = false; url = ""; live = false; sound = 0; found: Streams | null = null;
   async start(url: string, live: boolean): Promise<void> {
+    this.url = url; this.live = live;
+    (window as any).__yaiAudio = this.sound;
     var m: any = await part(import("mpegts.js"));
     m = m["default"] || m;
     if (!m.isSupported()) throw new Error("no MSE");
@@ -237,6 +242,17 @@ class Ts extends Base {
     up = true;
   }
   destroy(): void { if (this.p) { try { this.p.destroy(); } catch (e) { /* half-open */ } } this.p = null; super.destroy(); }
+  learn(): Promise<void> { var self = this; return probe(this.url).then(function (r) { self.found = r; }); }
+  audio(): Track[] { return this.found ? this.found.audio.filter(function (a) { return a.js; }).map(function (a, i) { return { id: i, label: langName(a.lang) }; }) : super.audio(); }
+  audioNow(): number { return this.found ? this.sound : super.audioNow(); }
+  /** Another track means the channel is taken anew: the library decides which one only at the start. */
+  setAudio(id: number): void {
+    if (!this.found) { super.setAudio(id); return; }
+    var self = this;
+    this.sound = id;
+    if (this.p) { try { this.p.destroy(); } catch (e) { /* half-open */ } } this.p = null;
+    this.start(this.url, this.live).then(function () { self.v.play(); }, function (e: any) { self.onFatal(String((e && e.message) || e)); });
+  }
 }
 
 class Dash extends Base {
@@ -269,8 +285,15 @@ class Avplay extends Base {
     };
   }
   own: NonNullable<Engine["own"]>;
+  url = ""; found: Streams | null = null;
+  learn(): Promise<void> {
+    var self = this;
+    if (!this.list("AUDIO").some(function (t) { return !t.label; }) || /\.m3u8|\.mp4|\.mkv/i.test(this.url)) return Promise.resolve();
+    return probe(this.url).then(function (r) { self.found = r; });
+  }
   start(url: string, live?: boolean): Promise<void> {
     var a = this.a, self = this;
+    this.url = url;
     var o = this.obj = document.createElement("object");
     o.setAttribute("type", "application/avplayer");
     o.className = "avplay";
@@ -280,8 +303,8 @@ class Avplay extends Base {
       var up = false;
       a.open(url);
       a.setDisplayRect(0, 0, 1920, 1080);
-      // its own measure is 10 s before a picture moves; for a channel 2 are enough
-      if (live) try { a.setBufferingParam("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", 2); } catch (e) { /* this firmware keeps its own */ }
+      // its own measure is 10 s before a picture moves; for a channel 1 is enough
+      if (live) try { a.setBufferingParam("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", 1); } catch (e) { /* this firmware keeps its own */ }
       a.setListener({ onerror: function (e: any) { if (up) self.onFatal(String(e)); else bad(new Error(String(e))); }, onstreamcompleted: function () { self.onFatal("ended"); } });
       var late = setTimeout(function () { bad(new Error("timeout")); }, 20000);
       a.prepareAsync(function () { clearTimeout(late); up = true; try { a.play(); ok(); } catch (e) { bad(new Error(String((e as any).name || e))); } }, function (e: any) { clearTimeout(late); bad(new Error(String((e && e.name) || e))); });
@@ -296,10 +319,15 @@ class Avplay extends Base {
     } catch (e) { return []; }
   }
   now(type: string): number { try { var l = this.a.getCurrentStreamInfo().filter(function (t: any) { return t.type === type; }); return l.length ? l[0].index : -1; } catch (e) { return -1; } }
-  audio(): Track[] { return this.list("AUDIO"); }
+  /** Where the television names no language, the stream's own table does: both list the tracks in one order. */
+  audio(): Track[] {
+    var l = this.list("AUDIO"), f = this.found;
+    if (f && f.audio.length === l.length) l.forEach(function (t, i) { if (!t.label) t.label = langName(f!.audio[i].lang); });
+    return l;
+  }
   audioNow(): number { return this.now("AUDIO"); }
   about(): string {
-    try { return "now=" + this.now("AUDIO") + " " + this.a.getTotalTrackInfo().filter(function (t: any) { return t.type === "AUDIO"; }).map(function (t: any) { return t.index + ":" + t.extra_info; }).join(" "); } catch (e) { return String((e as any).name || e); }
+    try { return "now=" + this.now("AUDIO") + (this.found ? " pmt=" + this.found.audio.map(function (x) { return x.lang; }).join(",") : "") + " " + this.a.getTotalTrackInfo().filter(function (t: any) { return t.type === "AUDIO"; }).map(function (t: any) { return t.index + ":" + t.extra_info; }).join(" "); } catch (e) { return String((e as any).name || e); }
   }
   fail = "";
   setAudio(id: number): void {

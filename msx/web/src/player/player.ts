@@ -525,6 +525,12 @@ function buttons(): void {
 
 function tracks(kind: "audio" | "subs"): void {
   if (!eng) return;
+  var asked = eng;
+  if (kind === "audio" && asked.learn) asked.learn().then(function () { if (eng === asked && !hasDialog()) listTracks(kind); });
+  else listTracks(kind);
+}
+function listTracks(kind: "audio" | "subs"): void {
+  if (!eng) return;
   var known = about ? about.streams.filter(function (x) { return x.kind === "audio"; }) : [];
   if (kind === "audio" && known.length > 1 && (converted() || eng.audio().length < 2) && config.video && gateway()) {
     menu(L("Звуковая дорожка", "Audio track", "Tonspur"), known.map(function (t, i) {
