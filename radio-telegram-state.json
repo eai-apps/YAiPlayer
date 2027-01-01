@@ -7,19 +7,19 @@
   "news": [],
   "releases": [],
   "askIndex": 0,
-  "featIndex": 35,
+  "featIndex": 36,
   "featRecent": [
-    "free",
     "globe",
     "webcams",
     "record",
     "moods",
     "playlist",
     "country",
-    "lucky"
+    "lucky",
+    "genres"
   ],
-  "featStyle": 3,
-  "featCta": 35,
+  "featStyle": 4,
+  "featCta": 36,
   "cams": [
     "1793876473",
     "1793909005"

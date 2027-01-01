@@ -1,8 +1,4 @@
 {
- "2026-12-24": [
-  "radio-feature",
-  "player-tip"
- ],
  "2026-12-25": [
   "radio-feature",
   "player-tip"
@@ -29,5 +25,8 @@
  "2026-12-31": [
   "radio-feature",
   "player-tip"
+ ],
+ "2027-01-01": [
+  "radio-feature"
  ]
 }
