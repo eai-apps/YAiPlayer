@@ -537,8 +537,8 @@ final class YAiUITests: XCTestCase {
         attach(app, name: "guest-tiles")
     }
 
-    /// Без регистрации гостю два источника, на третьем предлагается аккаунт.
-    func testGuestKeepsTwoSources() throws {
+    /// Второй плейлист гостя уходит новому гостю, на третьем предлагается аккаунт.
+    func testGuestsKeepOwnPlaylist() throws {
         let server = try FixtureServer()
         defer { server.stop() }
         let app = XCUIApplication()
@@ -575,6 +575,15 @@ final class YAiUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.buttons["vizo-all"].waitForExistence(timeout: 20))
+        app.buttons["vizo-settings"].tap()
+        app.buttons["vizo-profile"].tap()
+        XCTAssertTrue(app.buttons["hub-guest"].waitForExistence(timeout: 8))
+        let second = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'hub-guest' AND label CONTAINS 'Гость 2'")).firstMatch
+        XCTAssertTrue(second.exists)
+        XCTAssertTrue(second.isSelected)
+        attach(app, name: "guests-hub")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons.firstMatch.tap()
         app.buttons["vizo-all"].tap()
         let channel = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'live-' AND identifier CONTAINS '|'")).firstMatch
         XCTAssertTrue(channel.waitForExistence(timeout: 10))

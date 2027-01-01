@@ -212,6 +212,15 @@ final class CatalogStore: @unchecked Sendable {
         }
     }
 
+    /// Избранное и просмотренное источника переходят к другому профилю.
+    func handOver(prefix: String, from: String, to: String) {
+        queue.async { [self] in
+            for table in ["favorites", "watched"] {
+                run("UPDATE OR REPLACE \(table) SET profile = ? WHERE profile = ? AND instr(id, ?) = 1;", [to, from, prefix])
+            }
+        }
+    }
+
     // MARK: Телепрограмма
 
     /// Передачи, которые пересекают хотя бы один из промежутков. Описание коротко: полное читается вместе с каналом.

@@ -33,9 +33,10 @@ struct SourcesView: View {
             Button("OK") { message = nil }
         } message: { Text(message ?? "") }
         .confirmationDialog(store.t("library_delete_source"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { source in
-            Button(store.t("delete"), role: .destructive) { store.deleteSource(source) }
+            Button(store.t("delete"), role: .destructive) { store.removeSource(source) }
         } message: { source in
-            if store.account.session != nil && source.rev != nil { Text(store.t("delete_everywhere")) }
+            Text(([store.account.session != nil && source.rev != nil ? store.t("delete_everywhere") : ""]
+                + store.profilesLost(with: source).map { store.t("delete_profile_too", store.profileLabel($0)) }).filter { !$0.isEmpty }.joined(separator: " "))
         }
     }
 

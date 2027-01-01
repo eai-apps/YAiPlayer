@@ -103,7 +103,7 @@ struct GuestStartView: View {
     @State private var editing: SourceRecord?
     @State private var signing = false
 
-    private var mine: [SourceRecord] { store.sourcesForCurrent().filter { !$0.isDemo } }
+    private var mine: [SourceRecord] { store.sources.filter { !$0.isDemo && ($0.shared || Profile.guests.contains($0.profileId)) } }
 
     var body: some View {
         GeometryReader { area in
@@ -133,7 +133,12 @@ struct GuestStartView: View {
     private func slot(_ number: Int, _ key: String, _ symbol: String, _ id: String) -> some View {
         let source = number < mine.count ? mine[number] : nil
         return tile(source?.name ?? store.t(key), source.map { store.t($0.kind) }, source == nil ? symbol : "checkmark.circle.fill", id) {
-            if let source { store.activate(source); store.guestStart = false }
+            if let source {
+                // У каждого источника свой гость: переходим в него.
+                if let owner = store.profiles.first(where: { $0.id == source.profileId }), owner.id != store.currentProfile?.id { store.select(owner) }
+                store.activate(source)
+                store.guestStart = false
+            }
             else { editing = .blank(profile: store.currentProfile?.id ?? "guest") }
         }
     }

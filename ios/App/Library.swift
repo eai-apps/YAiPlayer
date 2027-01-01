@@ -96,8 +96,8 @@ extension AppStore {
         if others.contains(where: { $0.kind == source.kind && $0.url == source.url && $0.login == source.login && $0.mac == source.mac }) { return t("duplicateSource") }
         let added = !source.isDemo && !sources.contains { $0.id == source.id }
         if added && guestFull { return t("src_guest_two") }
-        // С аккаунтом гость держит один источник, лишний получает следующий гость.
-        if added && account.session != nil && currentProfile?.guest == true && !source.shared && guestSlot(source.profileId) == nil {
+        // У каждого гостя свой источник: лишний получает следующий гость.
+        if added && currentProfile?.guest == true && !source.shared && guestSlot(source.profileId) == nil {
             return t("src_guest_limit")
         }
         return nil
@@ -138,7 +138,7 @@ extension AppStore {
 
             // У гостя уже есть свой источник: новый получает следующий гость.
             var target = profile
-            if old == nil, account.session != nil, profile.guest, !saved.shared, !saved.isDemo, let slot = guestSlot(profile.id), slot != profile.id {
+            if old == nil, profile.guest, !saved.shared, !saved.isDemo, let slot = guestSlot(profile.id), slot != profile.id {
                 ensureGuest(slot)
                 saved.profileId = slot
                 target = profiles.first { $0.id == slot } ?? profile
@@ -291,6 +291,22 @@ extension AppStore {
         if activeSourceID == source.id { activate(sourcesForCurrent().first(where: \.enabled)) }
     }
 
+    /// Подпрофили, которые существуют ради этого источника: вместе с ним уходят. Главный и первый гость остаются.
+    func profilesLost(with source: SourceRecord) -> [Profile] {
+        profiles.filter { profile in
+            guard profile.main != true, profile.id != Profile.home, profile.id != Profile.guests[0] else { return false }
+            let mine = sources.filter { !$0.isDemo && ($0.profileId == profile.id || (profile.picks ?? []).contains($0.id)) }
+            return mine.count == 1 && mine[0].id == source.id
+        }
+    }
+
+    /// Удаление по просьбе человека: плейлист и его подпрофиль — одно и то же.
+    func removeSource(_ source: SourceRecord) {
+        let lost = profilesLost(with: source)
+        deleteSource(source)
+        for profile in lost { dropEmptied(profile) }
+    }
+
     func setEnabled(_ source: SourceRecord, _ enabled: Bool) {
         guard let i = sources.firstIndex(where: { $0.id == source.id }) else { return }
         sources[i].enabled = enabled
@@ -302,7 +318,7 @@ extension AppStore {
     /// Общий плейлист видят все профили, свой — только этот.
     func setShared(_ source: SourceRecord, _ shared: Bool) {
         guard let profile = currentProfile, let i = sources.firstIndex(where: { $0.id == source.id }) else { return }
-        if !shared && account.session != nil && profile.guest && guestSlot(profile.id) != profile.id { errorText = t("src_guest_limit"); return }
+        if !shared && profile.guest && guestSlot(profile.id) != profile.id { errorText = t("src_guest_limit"); return }
         sources[i].profileId = shared ? SourceRecord.everyone : profile.id
         save()
     }
@@ -744,7 +760,7 @@ extension AppStore {
             s.skipAdult = item["skipAdult"] == "1"
             s.excludedGroups = item["excludedGroups"]?.split(separator: "\n").map(String.init)
             guard sourceIssue(s) == nil else { continue }
-            if profile.guest, account.session != nil, let slot = guestSlot(profile.id) { ensureGuest(slot); s.profileId = slot }
+            if profile.guest, let slot = guestSlot(profile.id) { ensureGuest(slot); s.profileId = slot }
             sources.append(s)
             added += 1
         }

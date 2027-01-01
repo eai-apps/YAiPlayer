@@ -122,6 +122,7 @@ final class AppStore: ObservableObject {
             ]
             save()
         }
+        splitGuests()
         shell = sharedShell
         startRefreshLoop()
         loadEpisodes()
@@ -252,6 +253,22 @@ final class AppStore: ObservableObject {
             return true
         }
         for source in sources where source.profileId == profile.id { deleteSource(source) }
+        removeLocalProfile(profile)
+        return true
+    }
+
+    /// Подпрофиль без своего плейлиста убирается; в аккаунте — после того как ушло само удаление плейлиста.
+    func dropEmptied(_ profile: Profile) {
+        if currentProfile?.id == profile.id { leaveProfile() }
+        if let server = profile.serverID {
+            Task {
+                await account.sync()
+                do { try await account.deleteProfile(server) } catch { errorText = t("acc_error_server_error") }
+            }
+        } else { removeLocalProfile(profile) }
+    }
+
+    private func removeLocalProfile(_ profile: Profile) {
         profiles.removeAll { $0.id == profile.id }
         hiddenProfileIDs.removeAll { $0 == profile.id }
         recentMap[profile.id] = nil
@@ -261,7 +278,6 @@ final class AppStore: ObservableObject {
             UserDefaults.standard.removeObject(forKey: key)
         }
         save()
-        return true
     }
 
     // MARK: Гости
@@ -276,6 +292,38 @@ final class AppStore: ObservableObject {
 
     /// Кому отдать новый источник: сам гость, если у него пусто, иначе следующий свободный. nil — все четыре заняты.
     func guestSlot(_ current: String) -> String? { ([current] + Profile.guests).first { owned(by: $0).isEmpty } }
+
+    /// Раньше гость держал плейлист и портал вместе, и списки смешивались. Разводим один раз:
+    /// открытый остаётся, остальные получают следующие гости вместе с избранным и историей.
+    private func splitGuests() {
+        for guest in Profile.guests {
+            let own = owned(by: guest)
+            guard own.count > 1 else { continue }
+            let open = UserDefaults.standard.string(forKey: "active." + guest)
+            let stays = own.first { $0.id == open } ?? own[0]
+            for source in own where source.id != stays.id {
+                guard let free = guestSlot(guest), let i = sources.firstIndex(where: { $0.id == source.id }) else { return }
+                ensureGuest(free)
+                sources[i].profileId = free
+                handOver(source, from: guest, to: free)
+            }
+        }
+        save()
+    }
+
+    private func handOver(_ source: SourceRecord, from: String, to: String) {
+        catalog.handOver(prefix: source.prefix, from: from, to: to)
+        let moved = (recentMap[from] ?? []).filter { $0.hasPrefix(source.prefix) }
+        recentMap[from]?.removeAll { $0.hasPrefix(source.prefix) }
+        recentMap[to] = moved + (recentMap[to] ?? [])
+        let defaults = UserDefaults.standard
+        for (key, value) in defaults.dictionaryRepresentation() {
+            for kind in ["position.", "episode."] where key.hasPrefix(kind + from + "." + source.prefix) {
+                defaults.set(value, forKey: kind + to + "." + key.dropFirst((kind + from + ".").count))
+                defaults.removeObject(forKey: key)
+            }
+        }
+    }
 
     func ensureGuest(_ id: String) {
         guard !profiles.contains(where: { $0.id == id }) else { return }
