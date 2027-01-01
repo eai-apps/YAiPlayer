@@ -193,6 +193,19 @@ test.describe("Samsung TV", () => {
     expect(played).toBeGreaterThan(18); expect(worst).toBeLessThan(14);
     await expect(page.locator(".err.dlg")).toHaveCount(0);
   });
+  test("widget: Samsung's player stands still, the next player is given time to open", async ({ page }) => {
+    test.setTimeout(120000);
+    await page.addInitScript(() => {
+      const no = () => { /* nothing */ };
+      (window as any).webapis = { avplay: { open: no, close: no, stop: no, play: no, pause: no, seekTo: no, setDisplayRect: no, setDisplayMethod: no, setListener: no, prepareAsync: (ok: () => void) => setTimeout(ok, 50), getCurrentTime: () => 0, getDuration: () => 0, getTotalTrackInfo: () => [], getCurrentStreamInfo: () => [] } };
+    });
+    await page.route(/\/play\/a01$/, async (r) => { await new Promise((ok) => setTimeout(ok, 12000)); await r.continue().catch(() => { /* given up */ }); });
+    await enterTv(page);
+    await page.goto(T + "#/add"); await page.reload();
+    await type(page, "a-url", "http://iptv.test/astra.m3u"); await id(page, "a-save").click();
+    await id(page, "c-0").click();
+    await expect.poll(() => page.evaluate(() => { const v = document.querySelector("video"); return v ? v.currentTime : 0; }), { timeout: 80000 }).toBeGreaterThan(0.5);
+  });
   test("our server repacks nothing when the TV or Astra can do it", async ({ page }) => {
     const packed: string[] = []; page.on("request", (r) => { if (/\/(start|ts)\?/.test(r.url())) packed.push(r.url()); });
     await enterTv(page);

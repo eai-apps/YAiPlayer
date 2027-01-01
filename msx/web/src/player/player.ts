@@ -161,12 +161,15 @@ async function hasHls(url: string): Promise<boolean> {
 /** What did not work is remembered: a hand-over for this channel only, since the next one may have other sound. */
 function way(x: Step): string { return x.how + x.kind + kindOf(x.url) + (x.how === "pass" ? item.src.id + "/" + item.rid : x.how === "direct" && x.kind === "ts" ? x.url.split("/")[2] : ""); }
 
+/** A way of playing is being opened right now. */
+var starting = false;
 async function start(force: string, at?: number, only?: Step): Promise<void> {
   var my = ++run, last: any = null, i = item, notes: string[] = [], asked = false;
   if (at === undefined) at = i.live ? 0 : i.at !== undefined ? i.at : resumeOf(i);
   stop();
   busy(true);
   used = "";
+  starting = true;
   try {
     // portals have one address for a whole recording; everywhere else it can begin at any minute
     var cuts = !!i.arc && i.src.type !== "stalker", off = cuts && fluid ? Math.floor(at / 60) * 60 : 0, len = i.arc ? (i.arc.b - i.arc.a) / 1000 : 0;
@@ -225,6 +228,7 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
         eng = make(p.kind, v);
         await eng.start(url, i.live);
         if (my !== run) return;
+        starting = false;
         eng.onFatal = function (m) { if (my === run) lost(m); };
         used = p.kind;
         step0 = p;
@@ -252,7 +256,7 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
       }
     }
     throw last;
-  } catch (e) { if (my === run) { report("failed " + (i.live ? "live " : "film ") + notes.join("; ")); broken(e); } }
+  } catch (e) { if (my === run) { starting = false; report("failed " + (i.live ? "live " : "film ") + notes.join("; ")); broken(e); } }
 }
 
 function resumeOf(i: Item): number {
@@ -369,7 +373,8 @@ function deaf(): void {
 }
 /** A picture that should move but does not: step over a gap, press play again, and at last reconnect. */
 function watchdog(): void {
-  if (!eng || !want || v.seeking) return;
+  // while the next way is still opening, nothing is "standing": judging it by the previous one cut it off every 9 s
+  if (!eng || !want || v.seeking || starting) return;
   var t = now();
   if (Math.abs(t - seenT) > 0.05) {
     if (!(told & 1) && isTv() && Date.now() - startAt > 25000 && !nudged) { told |= 1; report("plays 25 s " + state4()); }
@@ -608,6 +613,13 @@ function hide(): void { if (!box) return;  osd.classList.add("off"); if (box) bo
 
 export function back(): void { if (shown() && eng && !paused()) hide(); else close(); }
 
+/** On the "could not open" card the remote still changes the channel. */
+export function failedKey(a: string): boolean {
+  if (!box || !item.live || !item.ch || !document.querySelector(".err.ask")) return false;
+  if (a !== "up" && a !== "down" && a !== "chup" && a !== "chdown") return false;
+  closeTop();
+  return zap(a === "up" || a === "chup" ? 1 : -1);
+}
 export function key(a: string, digit?: number): boolean {
   if (a === "chup" || a === "chdown") return zap(a === "chup" ? 1 : -1);
   if (a === "playpause") { toggle(); wake(); return true; }

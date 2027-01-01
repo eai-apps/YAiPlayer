@@ -97,6 +97,7 @@ function start(): void {
       window.requestAnimationFrame(function () { lastMove = Date.now(); });
     }
     if (m.action === "back") { back(); return; }
+    if (player.isOpen() && player.failedKey(m.action)) return;
     if (!hasDialog() && player.isOpen() && player.key(m.action, m.digit)) return;
     if (m.action === "up" || m.action === "down" || m.action === "left" || m.action === "right") move(m.action);
     else if (m.action === "ok") { if (!ev.repeat) press(); }
