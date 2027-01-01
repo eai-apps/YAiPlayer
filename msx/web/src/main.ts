@@ -43,8 +43,10 @@ function start(): void {
   registerTizenKeys();
   if (/tizen/i.test(navigator.userAgent) && !(window as any).webapis) script("$WEBAPIS/webapis/webapis.js").then(undefined, function () { /* no Samsung API for hosted pages on this model */ });
 
-  if (config.widget) applyBuildInfo((window as any).YAI_W);
-  else fetch("/tv/build.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (i) { if (i) applyBuildInfo(i); }, function () { /* offline */ });
+  // the home screen may be drawn before the version is known
+  var built = function (i: any): void { applyBuildInfo(i); var el = document.querySelector(".about .ver"); if (el) el.textContent = config.version; };
+  if (config.widget) built((window as any).YAI_W);
+  else fetch("/tv/build.json").then(function (r) { return r.ok ? r.json() : null; }).then(function (i) { if (i) built(i); }, function () { /* offline */ });
   // another app came to the front: the line and the decoder are given back, and taken again on return
   if (config.widget) document.addEventListener("visibilitychange", function () { player.rest(document.hidden); });
 

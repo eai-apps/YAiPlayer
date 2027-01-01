@@ -56,6 +56,14 @@ export function goBack(): boolean {
   return true;
 }
 
+/** On the home screen: which player and version this is, and what is being watched with it. */
+function about(src: Source | null): FEl {
+  var me = S.profiles.filter(function (p) { return p.id === S.profileId; })[0];
+  var what = !src ? "" : src.type === "stalker" ? L("Stalker-портал", "Stalker portal", "Stalker-Portal") : src.type === "xtream" ? "Xtream" : src.type === "file" ? L("Плейлист из файла", "Playlist from a file", "Playlist aus Datei") : L("Плейлист M3U", "M3U playlist", "M3U-Playlist");
+  var line = [what && what + " «" + src!.name + "»", me ? (me.isMain ? L("профиль", "profile", "Profil") : L("подпрофиль", "sub-profile", "Unterprofil")) + " «" + me.name + "»" : ""].filter(Boolean).join("  ·  ");
+  return h("about", h("h1", "YAiPlayer ", h("ver", config.version)), line ? h("about-l", line) : null);
+}
+
 export function shell(tab: string, title: string, body: Kid, tools?: Kid): FEl {
   var names: { [k: string]: [string, string] } = {
     home: [L("Главная", "Home", "Start"), "home"], tv: [L("ТВ", "Live TV", "TV"), "tv"], guide: [L("Программа", "Guide", "Programm"), "guide"],
@@ -71,7 +79,7 @@ export function shell(tab: string, title: string, body: Kid, tools?: Kid): FEl {
   var logo = document.createElement("img");
   logo.src = config.base + "msx-logo.png"; logo.alt = "YAiPlayer"; logo.className = "logo";
   return h("page", h("side-l", logo, rail),
-    h("main", h("top", h("h1", title), h("grow"), tools, src ? f("pill glass", "src", function () { if (many) pickSource(); else go("sources"); }, icon("list"), h("pill-t", src.name)) : null, clock), body));
+    h("main", h("top", tab === "home" ? about(src) : h("h1", title), h("grow"), tools, src ? f("pill glass", "src", function () { if (many) pickSource(); else go("sources"); }, icon("list"), h("pill-t", src.name)) : null, clock), body));
 }
 
 export function pickSource(): void {

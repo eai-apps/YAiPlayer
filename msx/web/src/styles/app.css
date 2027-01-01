@@ -69,6 +69,8 @@ html:not(.lite) .rail{transition:width .2s ease-out}
 .main{flex:1;min-width:0;display:flex;flex-direction:column;padding-left:1.1rem}
 .top{display:flex;align-items:center;height:3.6rem;flex:none;margin-bottom:1.1rem}
 .top .h1{font-size:2rem}
+.about{min-width:0;margin-right:1rem}.top .about .h1{font-size:1.6rem;line-height:1.2;white-space:nowrap}.about .ver{display:inline;font-size:1.05rem;font-weight:700;color:#6fdcff;margin-left:.3rem}
+.about-l{font-size:1rem;color:#c3cde8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pill{display:flex;align-items:center;height:2.7rem;border-radius:1.4rem;padding:0 1.2rem;font-weight:700;max-width:18rem}
 .pill .ic{margin-right:.6rem;color:#6fdcff}.pill-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .clock{font-size:1.8rem;font-weight:700;margin-left:1.3rem;min-width:4.8rem;text-align:right;color:#dff4ff;text-shadow:0 0 1.1rem rgba(76,201,255,.75)}
