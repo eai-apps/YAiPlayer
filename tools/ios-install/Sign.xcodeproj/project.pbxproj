@@ -1,0 +1,131 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+		00000000000000000000A107 = {isa = PBXBuildFile; fileRef = 00000000000000000000A103; };
+		00000000000000000000A103 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stub.swift; sourceTree = "<group>"; };
+		00000000000000000000A104 = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = YAiPlayer.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		00000000000000000000A101 = {
+			isa = PBXGroup;
+			children = (00000000000000000000A103, 00000000000000000000A102);
+			sourceTree = "<group>";
+		};
+		00000000000000000000A102 = {
+			isa = PBXGroup;
+			children = (00000000000000000000A104);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		00000000000000000000A105 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 00000000000000000000A10A;
+			buildPhases = (00000000000000000000A106, 00000000000000000000A108);
+			buildRules = ();
+			dependencies = ();
+			name = YAiPlayer;
+			productName = YAiPlayer;
+			productReference = 00000000000000000000A104;
+			productType = "com.apple.product-type.application";
+		};
+		00000000000000000000A100 = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+			};
+			buildConfigurationList = 00000000000000000000A109;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = ru;
+			hasScannedForEncodings = 0;
+			knownRegions = (ru, en, Base);
+			mainGroup = 00000000000000000000A101;
+			productRefGroup = 00000000000000000000A102;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (00000000000000000000A105);
+		};
+		00000000000000000000A106 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (00000000000000000000A107);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		00000000000000000000A108 = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ();
+			name = "Готовое приложение";
+			outputPaths = ();
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\nout=\"$TARGET_BUILD_DIR/$WRAPPER_NAME\"\nrsync -a --exclude /Info.plist --exclude /embedded.mobileprovision --exclude /_CodeSignature \"$SRCROOT/app/YAiPlayer.app/\" \"$out/\"\nif [ -n \"$EXPANDED_CODE_SIGN_IDENTITY\" ]; then\n  for f in \"$out\"/Frameworks/*; do codesign --force --sign \"$EXPANDED_CODE_SIGN_IDENTITY\" --timestamp=none \"$f\"; done\nfi\n";
+		};
+		00000000000000000000A10B = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = iphoneos;
+			};
+			name = Debug;
+		};
+		00000000000000000000A10C = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = iphoneos;
+			};
+			name = Release;
+		};
+		00000000000000000000A10D = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_DEBUG_DYLIB = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = app/YAiPlayer.app/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yai.iptv.player.ios;
+				PRODUCT_NAME = YAiPlayer;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		00000000000000000000A10E = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CODE_SIGN_STYLE = Automatic;
+				ENABLE_DEBUG_DYLIB = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = app/YAiPlayer.app/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yai.iptv.player.ios;
+				PRODUCT_NAME = YAiPlayer;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		00000000000000000000A109 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (00000000000000000000A10B, 00000000000000000000A10C);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		00000000000000000000A10A = {
+			isa = XCConfigurationList;
+			buildConfigurations = (00000000000000000000A10D, 00000000000000000000A10E);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = 00000000000000000000A100;
+}

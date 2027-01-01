@@ -1,0 +1,31 @@
+# Репетиция установки на iPhone с MacBook: тот же скрипт, тот же Xcode 27, что у владельца. Без Apple ID и телефона.
+name: iOS install check
+on:
+  push:
+    branches: ['test/ios']
+    paths: ['tools/ios-install/**', '.github/workflows/ios-install.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Скрипт доходит до поиска iPhone
+        run: |
+          YAI_TEAM=AAAAAAAAAA YAI_KIT="file://$PWD/tools/ios-install" /bin/bash tools/ios-install/install.sh | tee /tmp/out.txt || true
+          grep -q "Не вижу iPhone" /tmp/out.txt
+      - name: Проект для подписи вкладывает готовое приложение
+        run: |
+          cd "$HOME/YAiPlayer-iPhone"
+          export DEVELOPER_DIR="$(ls -d /Applications/Xcode*.app | tail -1)/Contents/Developer"
+          xcodebuild -project new/Sign.xcodeproj -scheme YAiPlayer -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build > log.txt 2>&1 || { tail -40 log.txt; exit 1; }
+          a=new/app/YAiPlayer.app b=build/Build/Products/Release-iphoneos/YAiPlayer.app
+          cmp $a/YAiPlayer $b/YAiPlayer; cmp $a/Frameworks/MobileVLCKit.framework/MobileVLCKit $b/Frameworks/MobileVLCKit.framework/MobileVLCKit
+          diff <(cd $a && find . -type f | sort) <(cd $b && find . -type f | sort) || true
+          plutil -p $b/Info.plist | grep -E "CFBundle(Identifier|Version|ShortVersionString|Executable|DisplayName)|MinimumOS|Camera|LocalNetwork"
+          test "$(plutil -extract CFBundleIdentifier raw $b/Info.plist)" = com.yai.iptv.player.ios
+          # Пробная подпись без Apple ID: структура приложения годится для codesign.
+          codesign --force --sign - $b/Frameworks/MobileVLCKit.framework && codesign --force --sign - $b && codesign --verify --deep --strict $b && echo "подпись: структура в порядке"
