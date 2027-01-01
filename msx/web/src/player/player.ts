@@ -383,6 +383,12 @@ function watchdog(): void {
   }
   if (!item.live && dur() && t > dur() - 1.5) return;
   var still = Date.now() - seenAt;
+  // Not moved yet on a TV: it is filling its buffer, at the speed the channel arrives. Touching or
+  // reopening it now starts that from nothing again, and it never gets there (journal 01.01).
+  if (isTv() && !moved()) {
+    if (still > 30000) { seenAt = Date.now(); nudged = 0; stuck(); }
+    return;
+  }
   if (still > 2500 * (nudged + 1) && nudged < 3 && !eng.own) {
     nudged++;
     if (nudged === 1) report("stall " + state4());
@@ -391,6 +397,8 @@ function watchdog(): void {
     var p: any = v.play(); if (p && p["catch"]) p["catch"](function () { /* the next step will reconnect */ });
   } else if (still > 9000) { seenAt = Date.now(); nudged = 0; stuck(); }
 }
+/** Has this opening shown more than its first picture? */
+function moved(): boolean { return !!eng && (eng.own ? eng.own.time() > 0.5 : (v.currentTime || 0) - firstT > 0.5); }
 /** For the journal: how it played and what was loaded when it stopped. */
 function state4(): string {
   if (!step0) return "";
@@ -403,9 +411,10 @@ function stuck(): void {
   var w = way(step0), at = item.live ? 0 : now();
   hung[w] = (hung[w] || 0) + 1;
   if (useless("stall")) { start("", at); return; }
-  if (hung[w] > 1) {
+  // Samsung's player that did not start in all that time will not at the second try either
+  if (hung[w] > 1 || (item.live && eng && eng.own && !moved())) {
     bad[w] = true;
-    report("left " + step0.how + "/" + step0.kind + ": stopped twice");
+    report("left " + step0.how + "/" + step0.kind + (moved() ? ": stopped twice" : ": never moved"));
     start("", at);
   } else if (item.live) lost("stall"); else again(at);
 }

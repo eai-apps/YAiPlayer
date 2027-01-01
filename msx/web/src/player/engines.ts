@@ -101,8 +101,8 @@ export function plan(urls: string[], live: boolean, choice: string, w: World, au
       if (audioOk) { add("native", "direct"); if (abs) { add("native", "pass"); add("native", "cf"); } }
     } else {
       // an http page: the TV takes the stream from the provider itself, nothing goes through our server
-      // Samsung's own <video> shows one frame of a bare TS and stands still (journal 01.01), so not there
-      if (w.tv && !w.tizen && !w.https && abs && audioOk) add("native", "direct");
+      // a Samsung shows the first frame and then fills about 10 s before it moves: the watchdog has to wait for that
+      if (w.tv && !w.https && abs && audioOk) add("native", "direct");
       if (!w.tv || !w.https) add("ts", "direct");
       if (abs && !(rec && w.gw)) { if (audioOk) add("ts", "pass"); add("ts", "cf"); }
     }
@@ -126,7 +126,7 @@ export function plan(urls: string[], live: boolean, choice: string, w: World, au
 }
 
 abstract class Base implements Engine {
-  name = ""; v: HTMLVideoElement; onFatal = function (_m: string) { /* set by the player */ };
+  name = ""; v: HTMLVideoElement; why?: () => string; onFatal = function (_m: string) { /* set by the player */ };
   constructor(v: HTMLVideoElement) { this.v = v; }
   abstract start(url: string, live: boolean): Promise<void>;
   destroy(): void { try { this.v.pause(); this.v.removeAttribute("src"); this.v.load(); } catch (e) { /* gone */ } }
@@ -264,7 +264,7 @@ class Avplay extends Base {
     };
   }
   own: NonNullable<Engine["own"]>;
-  start(url: string): Promise<void> {
+  start(url: string, live?: boolean): Promise<void> {
     var a = this.a, self = this;
     var o = this.obj = document.createElement("object");
     o.setAttribute("type", "application/avplayer");
@@ -275,6 +275,8 @@ class Avplay extends Base {
       var up = false;
       a.open(url);
       a.setDisplayRect(0, 0, 1920, 1080);
+      // its own measure is 10 s before a picture moves; for a channel 4 are enough
+      if (live) try { a.setBufferingParam("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", 4); } catch (e) { /* this firmware keeps its own */ }
       a.setListener({ onerror: function (e: any) { if (up) self.onFatal(String(e)); else bad(new Error(String(e))); }, onstreamcompleted: function () { self.onFatal("ended"); } });
       var late = setTimeout(function () { bad(new Error("timeout")); }, 20000);
       a.prepareAsync(function () { clearTimeout(late); up = true; try { a.play(); ok(); } catch (e) { bad(new Error(String((e as any).name || e))); } }, function (e: any) { clearTimeout(late); bad(new Error(String((e && e.name) || e))); });
