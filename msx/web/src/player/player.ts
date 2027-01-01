@@ -248,7 +248,7 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
       } catch (e) {
         if (my !== run) return;
         last = e;
-        notes.push(p.how + "/" + p.kind + ": " + String((e as any).message || e).slice(0, 60));
+        notes.push(p.how + "/" + p.kind + ": " + String((e as any).message || e).slice(0, 60) + (eng && eng.why ? eng.why() : ""));
         // a provider that does not let the page read it will not let it for the next channel either
         if (p.how === "direct" && p.kind === "ts" && /NetworkError/i.test(String((e as any).message || e))) slow[way(p)] = true;
         stop();

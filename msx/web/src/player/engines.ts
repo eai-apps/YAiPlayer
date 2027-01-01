@@ -13,6 +13,8 @@ export interface Engine {
   onFatal: (msg: string) => void;
   /** The sound of a live stream is of a kind many screens cannot decode (MP2, AC3). */
   odd?: boolean;
+  /** For the journal, when it did not start: what had arrived by then. */
+  why?: () => string;
   // AVPlay draws outside <video>, so it answers these itself
   own?: { play(): void; pause(): void; paused(): boolean; time(): number; dur(): number; seek(t: number): void; aspect(a: string): void };
 }
@@ -214,12 +216,14 @@ class Ts extends Base {
     var m: any = await import("mpegts.js");
     m = m["default"] || m;
     if (!m.isSupported()) throw new Error("no MSE");
-    var self = this, up = false;
+    var self = this, up = false, speed = -1, frames = 0, info = 0;
+    this.why = function () { return " kbs=" + Math.round(speed) + " fr=" + frames + " info=" + info + " rs=" + self.v.readyState + " buf=" + self.v.buffered.length; };
     var p = this.p = m.createPlayer({ type: "mpegts", isLive: live, url: url }, { enableWorker: false, enableStashBuffer: true, stashInitialSize: 384 * 1024, lazyLoad: false, autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: isTv() ? 25 : 180, autoCleanupMinBackwardDuration: isTv() ? 12 : 120, liveBufferLatencyChasing: false });
     var wait = this.ready(25000);
     var first = new Promise<void>(function (_ok, bad) {
       p.on(m.Events.ERROR, function (t: any, d: any) { if (up) self.onFatal(t + " " + d); else bad(new Error(t + " " + d)); });
-      p.on(m.Events.MEDIA_INFO, function (i: any) { self.odd = !!i && !!i.audioCodec && !/^mp4a\.40\.(2|5|29)$/.test(i.audioCodec); });
+      p.on(m.Events.STATISTICS_INFO, function (i: any) { speed = i.speed || 0; frames = i.decodedFrames || 0; });
+      p.on(m.Events.MEDIA_INFO, function (i: any) { info = 1; self.odd = !!i && !!i.audioCodec && !/^mp4a\.40\.(2|5|29)$/.test(i.audioCodec); });
       p.on(m.Events.LOADING_COMPLETE, function () { if (up && live) self.onFatal("ended"); });
     });
     p.attachMediaElement(this.v);
