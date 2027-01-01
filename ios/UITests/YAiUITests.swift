@@ -339,6 +339,8 @@ final class YAiUITests: XCTestCase {
     }
 
     func testSettingsPages() {
+        // Все страницы подряд не укладываются в обычные семь минут.
+        executionTimeAllowance = 900
         let app = startDemo()
         app.buttons["home-settings"].tap()
         for key in ["quick", "start", "theme", "layout", "titles", "player", "audio", "guide", "language", "parental", "local", "export", "log", "about"] {
@@ -695,6 +697,7 @@ final class YAiUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["video-ready-AVPlayer"].waitForExistence(timeout: 35))
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
+        Thread.sleep(forTimeInterval: 3)
         XCTAssertTrue(app.staticTexts["video-ready-AVPlayer"].waitForExistence(timeout: 35))
         attach(app, name: "player-landscape")
         let title = app.staticTexts["player-title"]
@@ -702,7 +705,7 @@ final class YAiUITests: XCTestCase {
         XCTAssertFalse(original.isEmpty)
         app.buttons["player-next"].tap()
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND label != %@ AND label != ''", original), object: title)
-        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 25), .completed)
+        if XCTWaiter.wait(for: [changed], timeout: 25) != .completed { attach(app, name: "player-next-failed"); XCTFail("Следующий канал не открылся: " + title.label) }
         app.buttons["player-prev"].tap()
         let restored = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND label == %@", original), object: title)
         XCTAssertEqual(XCTWaiter.wait(for: [restored], timeout: 25), .completed)
