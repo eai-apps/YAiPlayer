@@ -70,6 +70,54 @@ class AccountService(
     }
 
     /**
+     * п.507: a sub-profile is its playlist. [lid] has just lost the last playlist of its own; if it is an
+     * account profile it is queued and true comes back. The local row stays until the server has agreed,
+     * otherwise the next pull would make it again.
+     */
+    fun queueEmptiedProfile(lid: Long): Boolean {
+        if (!signedIn) return false
+        val sid = store.profileLinks.entries.firstOrNull { it.value == lid }?.key ?: return false
+        store.emptiedProfiles = store.emptiedProfiles + sid
+        return true
+    }
+
+    /** The account profile the local playlist [localId] belongs to, as a local id. */
+    fun homeProfileOf(localId: Long): Long? =
+        store.sourceLinks.values.firstOrNull { it.localId == localId }?.let { store.profileLinks[it.profileServerId] }
+
+    /** A playlist that is here only because the main profile shares it does not count as the profile's own. */
+    suspend fun hasOwnSource(lid: Long): Boolean {
+        val shared = store.sharedPairs
+        return sourceDao.sourceIdsForProfile(lid).any { "$lid:$it" !in shared }
+    }
+
+    private suspend fun dropEmptiedProfiles(t: String, server: JSONArray, records: Map<String, JSONObject>, removed: Set<String>) {
+        for (sid in store.emptiedProfiles) {
+            var main = false
+            var there = false
+            for (i in 0 until server.length()) server.getJSONObject(i).let {
+                if (it.getString("id") == sid) { there = true; main = it.optBoolean("isMain") }
+            }
+            val lid = store.profileLinks[sid]
+            // A playlist this device could not open (no key) is not here but is still the profile's.
+            val other = records.any { (id, r) ->
+                id !in removed && r.optString("kind") == "source" && !r.optBoolean("deleted") && r.optString("profileId") == sid
+            }
+            if (there && !main && !other && lid != null && !hasOwnSource(lid)) {
+                try {
+                    api.obj("DELETE", "/v1/profiles/$sid", null, t)
+                } catch (e: AccountApiException) {
+                    if (e.status != 404 && e.code != "main_profile") throw e
+                    if (e.code == "main_profile") { store.emptiedProfiles = store.emptiedProfiles - sid; continue }
+                }
+                profileDao.getById(lid)?.let { runCatching { profiles.delete(it) } }
+                store.profileLinks = store.profileLinks - sid
+            }
+            store.emptiedProfiles = store.emptiedProfiles - sid
+        }
+    }
+
+    /**
      * Local profiles (not the account's, not [guestId]) with no source at all: leftovers such as an empty
      * «Профиль» from an earlier first run. With the account on they are not shown on the chooser (owner 13.11);
      * a local profile that has playlists stays, so nobody loses what they set up before the update.
@@ -396,7 +444,10 @@ class AccountService(
             unmixProfiles(serverProfiles)
             applySharing(serverProfiles, records)
             runCatching { syncProfilePicks(t, serverProfiles, records) }.onFailure { Log.w(TAG, "profile picks: ${it.message}") }
+            val removedHere = store.removedByUser
             val (pushed, locked) = push(t, dk)
+            runCatching { dropEmptiedProfiles(t, serverProfiles, records, removedHere) }
+                .onFailure { Log.w(TAG, "emptied profiles: ${it.message}") }
             val favPushed = runCatching { syncFavorites(t, records) }.onFailure {
                 Log.w(TAG, "favorites: ${it.message}")
                 tv.own.owntv.core.PerfJournal.add("account_fav failed: ${it.javaClass.simpleName}")

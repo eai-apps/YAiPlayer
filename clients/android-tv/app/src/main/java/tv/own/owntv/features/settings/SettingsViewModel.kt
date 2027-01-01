@@ -1498,10 +1498,11 @@ class SettingsViewModel(
                 // NonCancellable: once confirmed, finish the cascade even if the user leaves the
                 // screen mid-delete — an interrupted half-deleted source is worse than a short wait.
                 withContext(NonCancellable) {
-                    tv.own.owntv.core.account.UserRemovals.note(source.id)
-                    sourceRepository.deleteSource(source)
-                    if (defaultSourceId.value == source.id) settings.clearDefaultSource()
-                    refreshActiveTvHome(allowBrowsableRequest = true)
+                    tv.own.owntv.core.account.UserRemovals.remove(source.id) {
+                        sourceRepository.deleteSource(source)
+                        if (defaultSourceId.value == source.id) settings.clearDefaultSource()
+                        refreshActiveTvHome(allowBrowsableRequest = true)
+                    }
                 }
             } finally {
                 _deletingSourceIds.value = _deletingSourceIds.value - source.id

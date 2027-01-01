@@ -118,6 +118,7 @@
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	order
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountPlaylistEdits.kt	orders
 3	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	$lid:
+1	technical	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	$lid:$it
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	$lid:${src.id}
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	$profileId:$it
 1	technical	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	${it.id}:${SourceRecords.fingerprint(it)}
@@ -134,9 +135,9 @@
 1	url	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	/v1/keys/request
 1	url	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	/v1/keys/request/${r.getString("id")}
 1	url	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	/v1/keys/requests
-1	uri	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	/v1/profiles/$sid
+2	uri	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	/v1/profiles/$sid
 7	url	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	/v1/sync
-2	url	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	DELETE
+3	protocol	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	DELETE
 6	url	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	GET
 21	url	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	POST
 2	url	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	PUT
@@ -150,26 +151,27 @@
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	botUrl
 7	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	changes
 10	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	data
-10	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	deleted
+11	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	deleted
 6	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	device
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	deviceName
 4	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	devicePub
+1	log	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	emptied profiles: ${it.message}
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	expired
 3	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	expiresIn
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	favorite
 1	technical	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	favorite apply: ${it.message}
 1	technical	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	favorites: ${it.message}
-33	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	id
+34	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	id
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	inbox
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	inbox: ${it.javaClass.simpleName}
-5	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	isMain
+6	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	isMain
 6	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	keySalt
 6	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	keys
-10	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	kind
+11	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	kind
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	label
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	link
 11	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	login
-1	protocol	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	main_profile
+3	protocol	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	main_profile
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	newPassword
 4	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	ok
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	onlyHere=${all.filter { it.id !in linked }.map { it.id }} ids=${all.map { it.id }} keys=${store.dataKey != null}
@@ -177,7 +179,7 @@
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	playlist_edit
 4	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	pollToken
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	profile picks: ${it.message}
-12	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	profileId
+13	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	profileId
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	profile_sources
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	ps_
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	ps_$sid
@@ -190,7 +192,7 @@
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	setting
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	settings: ${it.message}
 3	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	shareSources
-6	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	source
+7	protocol	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	source
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	source reports: ${it.message}
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	sources
 3	json	core/src/main/java/tv/own/owntv/core/account/AccountService.kt	status
@@ -298,6 +300,7 @@
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountSourceReports.kt	ss_$rid
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountSourceReports.kt	st_$rid
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountSourceReports.kt	withEpg
+2	preference-key	core/src/main/java/tv/own/owntv/core/account/AccountStore.kt	emptied_profiles
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountStore.kt	left_out_pairs
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountStore.kt	profile_picks
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountStore.kt	profiles_unmixed

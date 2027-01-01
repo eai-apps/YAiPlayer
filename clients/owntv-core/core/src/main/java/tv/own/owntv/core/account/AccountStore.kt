@@ -81,6 +81,11 @@ class AccountStore(context: Context) {
         get() = readMap("source_links") { SourceLink.parse(it) }
         set(v) = writeMap("source_links", v.mapValues { it.value.toString() })
 
+    /** Account profiles (server ids) whose playlist the person removed: deleted with the next sync (п.507). */
+    var emptiedProfiles: Set<String>
+        get() = prefs.getStringSet("emptied_profiles", emptySet()).orEmpty().toSet()
+        set(v) = prefs.edit().putStringSet("emptied_profiles", v).apply()
+
     /**
      * Records of playlists the person removed on THIS device and the account has not heard of yet (п.502).
      * Only an explicit removal gets here: a missing row alone never deletes anything in the account.
