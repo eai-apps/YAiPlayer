@@ -94,7 +94,6 @@ class VizoPromoShots {
         val logo = art("logo_0")
         val today = "Сегодня"; val next = "Завтра"
         val rows = listOf(
-            VizoProgramme(1, "Вечерние новости", "18:00 – 18:45", false, true, day = today, length = "45 мин"),
             VizoProgramme(2, "Планета гор", "18:45 – 20:00", false, true, day = today, length = "1 ч 15 мин"),
             VizoProgramme(3, "Дальний берег", "20:00 – 21:50", true, false, 0.42f, today, "1 ч 50 мин"),
             VizoProgramme(4, "Прогноз недели", "21:50 – 22:00", false, false, day = today, length = "10 мин"),
@@ -129,7 +128,7 @@ class VizoPromoShots {
         show {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Home()
-                Box(Modifier.fillMaxSize().background(Color(0xD9050908)))
+                Box(Modifier.fillMaxSize().background(Color(0xA6050908)))
                 Column(
                     Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)).background(SHOT_PALETTE.surface).padding(32.dp),
                     verticalArrangement = Arrangement.spacedBy(20.dp), horizontalAlignment = Alignment.CenterHorizontally,

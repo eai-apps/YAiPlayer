@@ -74,11 +74,10 @@ class MatePromoShots {
         val frame = art("frame_lake")
         val categories = listOf(entry("Все каналы", VizoIcon.TV, "2140"), entry("Избранное", VizoIcon.HEART, "18"), entry("История", VizoIcon.CLOCK, "20"),
             MateEntry("h", "Категории", heading = true)) +
-            listOf("Фильмы и сериалы" to 296, "Развлекательные" to 210, "Познавательные" to 195, "Детские" to 121, "Спорт" to 163, "Музыка" to 97, "Новости" to 74)
+            listOf("Кино" to 296, "Сериалы HD" to 210, "Наука" to 195, "Детские" to 121, "Спорт" to 163, "Музыка" to 97, "Новости" to 74)
                 .mapIndexed { i, (t, n) -> entry(t, VizoIcon.FOLDER, "$n", selected = i == 0) }
         val today = "Сегодня"
         val rows = listOf(
-            VizoProgramme(2, "Планета гор", "18:45 – 20:00", false, true, day = today, length = "1 ч 15 мин"),
             VizoProgramme(3, "Дальний берег", "20:00 – 21:50", true, false, 0.42f, today, "1 ч 50 мин"),
             VizoProgramme(4, "Прогноз недели", "21:50 – 22:00", false, false, day = today, length = "10 мин"),
             VizoProgramme(5, "Ночной рейс", "22:00 – 00:30", false, false, day = today, length = "2 ч 30 мин"),
