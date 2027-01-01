@@ -1,0 +1,98 @@
+== стоит 17:43  up 20 mins, 1 user, load averages: 337.07 331.08 247.97
+
+COMMAND         %CPU
+tail            0.0 
+top             0.0 
+mdworker_shared 0.0 
+mdworker_shared 0.0 
+mdworker_shared 0.0 
+mdworker_shared 0.0 
+2 Thread_48387   DispatchQueue_1: com.apple.main-thread  (serial)
++ 2 start  (in dyld) + 3056  [0x11d374530]
++   2 start_sim  (in dyld_sim) + 10  [0x10d6c13de]
++     2 __debug_main_executable_dylib_entry_point  (in YAiPlayer.debug.dylib) + 9  [0x110592589]
++       2 static YAiApp.$main()  (in YAiPlayer.debug.dylib) + 35  [0x110592503]
++         2 static App.main()  (in SwiftUI) + 137  [0x7ffa1ddf15f9]
++           2 runApp<A>(_:)  (in SwiftUI) + 166  [0x7ffa1e06afc6]
++             2 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 183  [0x7ffa1e06b297]
++               2 UIApplicationMain  (in UIKitCore) + 123  [0x7ff807fa33cf]
++                 2 -[UIApplication _run]  (in UIKitCore) + 875  [0x7ff807f9e248]
++                   2 GSEventRunModal  (in GraphicsServices) + 137  [0x7ff814265c09]
++                     2 CFRunLoopRunSpecific  (in CoreFoundation) + 536  [0x7ff801d827c5]
++                       2 __CFRunLoopRun  (in CoreFoundation) + 2098  [0x7ff801d833ff]
++                         2 __CFRunLoopDoBlocks  (in CoreFoundation) + 399  [0x7ff801d8859e]
++                           2 __CFRUNLOOP_IS_CALLING_OUT_TO_A_BLOCK__  (in CoreFoundation) + 12  [0x7ff801d88def]
++                             2 __XCTPerformOnMainRunLoop_block_invoke  (in XCTAutomationSupport) + 430  [0x10fa325da]
++                               2 __56-[XCTElementSnapshotRequest loadSnapshotAndReturnError:]_block_invoke_2  (in XCTAutomationSupport) + 64  [0x10fa12351]
++                                 2 -[XCTElementSnapshotRequest(PlatformImplementation) accessibilitySnapshotOrError:]  (in XCTAutomationSupport) + 1363  [0x10fa155da]
++                                   2 -[XCTAccessibilityFramework userTestingSnapshotForElement:options:error:]  (in XCTAutomationSupport) + 472  [0x10fa087ff]
++                                     2 AXUIElementCopyParameterizedAttributeValue  (in AXRuntime) + 73  [0x7ff8147cf45e]
++                                       2 AXUIElementCopyParameterizedAttributeValueRecursive  (in AXRuntime) + 622  [0x7ff8147cf73c]
++                                         2 _AXXMIGCopyParameterizedAttributeValue  (in AXRuntime) + 328  [0x7ff8147d6879]
++                                           2 _handleNonMainThreadCallback  (in AXRuntime) + 54  [0x7ff8147d6365]
++                                             2 ___AXXMIGCopyParameterizedAttributeValue_block_invoke  (in AXRuntime) + 50  [0x7ff8147d69cd]
++                                               2 _copyParameterizedAttributeValueCallback  (in UIAccessibility) + 404  [0x7ff816aebf39]
+...
+2 Thread_48387   DispatchQueue_1: com.apple.main-thread  (serial)
++ 2 start  (in dyld) + 3056  [0x11d374530]
++   2 start_sim  (in dyld_sim) + 10  [0x10d6c13de]
++     2 __debug_main_executable_dylib_entry_point  (in YAiPlayer.debug.dylib) + 9  [0x110592589]
++       2 static YAiApp.$main()  (in YAiPlayer.debug.dylib) + 35  [0x110592503]
++         2 static App.main()  (in SwiftUI) + 137  [0x7ffa1ddf15f9]
++           2 runApp<A>(_:)  (in SwiftUI) + 166  [0x7ffa1e06afc6]
++             2 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 183  [0x7ffa1e06b297]
++               2 UIApplicationMain  (in UIKitCore) + 123  [0x7ff807fa33cf]
++                 2 -[UIApplication _run]  (in UIKitCore) + 875  [0x7ff807f9e248]
++                   2 GSEventRunModal  (in GraphicsServices) + 137  [0x7ff814265c09]
++                     2 CFRunLoopRunSpecific  (in CoreFoundation) + 536  [0x7ff801d827c5]
++                       2 __CFRunLoopRun  (in CoreFoundation) + 2098  [0x7ff801d833ff]
++                         2 __CFRunLoopDoBlocks  (in CoreFoundation) + 399  [0x7ff801d8859e]
++                           2 __CFRUNLOOP_IS_CALLING_OUT_TO_A_BLOCK__  (in CoreFoundation) + 12  [0x7ff801d88def]
++                             2 __XCTPerformOnMainRunLoop_block_invoke  (in XCTAutomationSupport) + 430  [0x10fa325da]
++                               2 __56-[XCTElementSnapshotRequest loadSnapshotAndReturnError:]_block_invoke_2  (in XCTAutomationSupport) + 64  [0x10fa12351]
++                                 2 -[XCTElementSnapshotRequest(PlatformImplementation) accessibilitySnapshotOrError:]  (in XCTAutomationSupport) + 1363  [0x10fa155da]
++                                   2 -[XCTAccessibilityFramework userTestingSnapshotForElement:options:error:]  (in XCTAutomationSupport) + 472  [0x10fa087ff]
++                                     2 AXUIElementCopyParameterizedAttributeValue  (in AXRuntime) + 73  [0x7ff8147cf45e]
++                                       2 AXUIElementCopyParameterizedAttributeValueRecursive  (in AXRuntime) + 622  [0x7ff8147cf73c]
++                                         2 _AXXMIGCopyParameterizedAttributeValue  (in AXRuntime) + 328  [0x7ff8147d6879]
++                                           2 _handleNonMainThreadCallback  (in AXRuntime) + 54  [0x7ff8147d6365]
++                                             2 ___AXXMIGCopyParameterizedAttributeValue_block_invoke  (in AXRuntime) + 50  [0x7ff8147d69cd]
++                                               2 _copyParameterizedAttributeValueCallback  (in UIAccessibility) + 404  [0x7ff816aebf39]
++                                                 2 -[UIApplicationAccessibility _iosAccessibilityAttributeValue:forParameter:]  (in UIKit) + 676  [0x7ffa16a7a004]
++                                                   2 -[NSObject(AXPrivCategory) _iosAccessibilityAttributeValue:forParameter:]  (in UIAccessibility) + 9711  [0x7ff816b17
++                                                     2 -[NSObject(UIAccessibilityAutomation) _accessibilityUserTestingSnapshotWithOptions:]  (in UIAccessibility) + 807  
++                                                       2 -[NSObject(UIAccessibilityAutomation) _accessibilityUserTestingSnapshotDescendantsWithAttributes:maxDepth:maxChi
++                                                         1 _accessibilityAttributesForObject  (in UIAccessibility) + 474  [0x7ff816b50350]
++                                                         ! 1 -[NSObject(AXPrivCategory) _iosAccessibilityAttributeValue:]  (in UIAccessibility) + 12251  [0x7ff816b1ca91]
++                                                         !   1 -[NSObject(AXPrivCategory) _accessibilityProcessedLabelAttribute]  (in UIAccessibility) + 34  [0x7ff816b12
++                                                         !     1 -[AccessibilityNodeAccessibility _accessibilityAXAttributedLabel]  (in SwiftUI) + 50  [0x7ffa17a54808]
++                                                         !       1 -[NSObject(AXPrivCategory) _accessibilityAXAttributedLabel]  (in UIAccessibility) + 230  [0x7ff816b13b
++                                                         !         1 -[NSObject(AXPrivCategory) _accessibilityPotentiallyAttributedValueForNonAttributedSelector:attribut
++                                                         !           1 @objc AccessibilityNode.accessibilityLabel.getter  (in SwiftUI) + 24  [0x7ffa1df8dc98]
++                                                         !             1 AccessibilityNode.resolvedPlainTextLabel.getter  (in SwiftUI) + 340  [0x7ffa1e1db6d4]
++                                                         !               1 specialized AccessibilityNode.resolvedPlainTexts(_:separator:)  (in SwiftUI) + 239  [0x7ffa1e1
++                                                         !                 1 AccessibilityNode.resolvedPlainText(_:)  (in SwiftUI) + 634  [0x7ffa1e1dbe6a]
++                                                         !                   1 static AccessibilityCore.textResolvedToPlainText(_:in:updateResolvableAttributes:resolveSu
++                                                         !                     1 specialized Text.resolve<A>(into:in:with:)  (in SwiftUICore) + 347  [0x7ffa1ea9380b]
++                                                         !                       1 LocalizedTextStorage.resolve<A>(into:in:with:)  (in SwiftUICore) + 90  [0x7ffa1ed3de5a
++                                                         !                         1 LocalizedStringKey.resolve<A>(into:in:options:table:bundle:)  (in SwiftUICore) + 128
++                                                         !                           1 _LocalizeAttributedString  (in SwiftUICore) + 118  [0x7ffa1e9da465]
++                                                         !                             1 -[NSBundle localizedAttributedStringForKey:value:table:localization:]  (in Found
++                                                         !                               1 _CFBundleCopyLocalizedStringForLocalizationAndTableURL  (in CoreFoundation) + 
++                                                         !                                 1 _CFBundleCopyLocalizedStringForLocalizationTableURLAndMarkdownOption  (in Co
++                                                         !                                   1 _copyStringTable  (in CoreFoundation) + 794  [0x7ff801e68096]
++                                                         !                                     1 _CFBundleGetStringsSources  (in CoreFoundation) + 3004  [0x7ff801e67182]
++                                                         !                                       1 _CFBundleLoadNonLocTableData  (in CoreFoundation) + 140  [0x7ff801e673
++                                                         !                                         1 _CFDataCreateFromURL  (in CoreFoundation) + 76  [0x7ff801df6e21]
++                                                         !                                           1 _CFReadBytesFromFile  (in CoreFoundation) + 399  [0x7ff801d43c5f]
++                                                         !                                             1 read  (in libsystem_kernel.dylib) + 10  [0x10d5fd5b2]
++                                                         1 _accessibilityAttributesForObject  (in UIAccessibility) + 1546  [0x7ff816b50780]
++                                                           1 _fetchAttributesIfNecessary  (in UIAccessibility) + 129  [0x7ff816b51b01]
++                                                             1 _accessibilityAttributesForObject  (in UIAccessibility) + 474  [0x7ff816b50350]
++                                                               1 -[NSObject(AXPrivCategory) _iosAccessibilityAttributeValue:]  (in UIAccessibility) + 1216  [0x7ff816b19f
++                                                                 1 -[UIResponder(UITextAccessibilityUtilities) _accessibilityHasTextOperations]  (in UIKit) + 160  [0x7ff
++                                                                   1 -[UIWindow canPerformAction:withSender:]  (in UIKitCore) + 89  [0x7ff807ffb35f]
++                                                                     1 -[UIView(Internal) canPerformAction:withSender:]  (in UIKitCore) + 111  [0x7ff8086ec1b3]
++                                                                       1 -[UIResponder canPerformAction:withSender:]  (in UIKitCore) + 72  [0x7ff807fd6029]
++                                                                         1 -[UIResponder(UIActivityItemsConfiguration) _handleActivityItemsConfigurationCanPerformAction:
++                                                                           1 _UIActivityItemsConfigurationHasItems  (in UIKitCore) + 121  [0x7ff80702db78]

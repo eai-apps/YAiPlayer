@@ -1,0 +1,17 @@
+    iPad Pro 11-inch (M4) (D18D6F8C-7335-4264-B118-EDF5C7662CA6) (Booted) 
+launchToFirstScreenMs=2367
+memoryMB=102
+запуск 1: 12847 мс
+запуск 2: 7354 мс
+запуск 3: 3315 мс
+Test Case '-[YAiUITests.YAiUITests testAccountForms]' passed (33.078 seconds).
+Test Case '-[YAiUITests.YAiUITests testPadSidebar]' passed (90.450 seconds).
+Test Case '-[YAiUITests.YAiUITests testSettingsPages]' passed (506.528 seconds).
+	 Executed 3 tests, with 0 failures (0 unexpected) in 630.055 (630.060) seconds
+	 Executed 3 tests, with 0 failures (0 unexpected) in 630.055 (630.062) seconds
+	 Executed 3 tests, with 0 failures (0 unexpected) in 630.055 (630.065) seconds
+Остановки главного потока:
+worst 2284 over1s 1 draws 0 up 11 [-yai-reset]
+worst 4786 over1s 1 draws 0 up 20 [-showSport YES -yai-reset]
+worst 7843 over1s 10 draws 0 up 83 [-showSport YES -look.guest classic -yai-reset]
+worst 8166 over1s 8 draws 0 up 501 [-showSport YES -look.guest classic -yai-reset]

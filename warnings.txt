@@ -1,0 +1,7 @@
+App/AudioBridge.h:3:49: warning: pointer is missing a nullability type specifier (_Nonnull, _Nullable, or _Null_unspecified)
+App/AudioBridge.h:4:12: warning: 'equalizerEnabled' is deprecated: Use -[VLCMediaPlayer equalizer] instead
+App/AudioBridge.h:6:12: warning: 'preAmplification' is deprecated: Use -[VLCMediaPlayer equalizer] instead
+App/AudioBridge.h:7:42: warning: 'setAmplification:forBand:' is deprecated: Use -[VLCMediaPlayer equalizer] instead
+App/Library.swift:482:24: warning: reference to captured var 'answered' in concurrently-executing code; this is an error in the Swift 6 language mode
+App/Library.swift:483:17: warning: mutation of captured var 'answered' in concurrently-executing code; this is an error in the Swift 6 language mode
+App/VlcEngine.swift:160:64: warning: left side of nil coalescing operator '??' has non-optional type 'VLCMediaPlayer', so the right side is never used

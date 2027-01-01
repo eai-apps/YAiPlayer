@@ -1,0 +1,20 @@
+    iPhone 16 Pro (FDBCA79A-8A44-4802-AC6C-4E574CCB166E) (Booted) 
+launchToFirstScreenMs=1413
+memoryMB=100
+запуск 1: 1347 мс
+Test Case '-[YAiUITests.YAiUITests testHomeShortcuts]' passed (145.357 seconds).
+Test Case '-[YAiUITests.YAiUITests testLanguageLabelsAndProfileEditor]' passed (231.874 seconds).
+Test Case '-[YAiUITests.YAiUITests testSettingsPages]' passed (525.028 seconds).
+Test Case '-[YAiUITests.YAiUITests testVizoAndLite]' passed (90.174 seconds).
+	 Executed 4 tests, with 0 failures (0 unexpected) in 992.432 (992.438) seconds
+	 Executed 4 tests, with 0 failures (0 unexpected) in 992.432 (992.441) seconds
+	 Executed 4 tests, with 0 failures (0 unexpected) in 992.432 (992.444) seconds
+Остановки главного потока:
+worst 1246 over1s 1 draws 0 up 4 [-yai-reset]
+worst 8841 over1s 12 draws 0 up 137 [-showSport YES -look.guest classic -yai-reset]
+worst 5346 over1s 1 draws 0 up 22 [-showSport YES -look.guest classic -yai-reset]
+worst 5453 over1s 1 draws 0 up 12 [-showSport YES -look.guest classic -yai-reset]
+worst 6427 over1s 1 draws 0 up 12 [-showSport YES -look.guest classic -yai-reset]
+worst 58436 over1s 10 draws 0 up 158 [-showSport YES -look.guest classic -yai-reset]
+worst 11679 over1s 5 draws 0 up 522 [-showSport YES -look.guest classic -yai-reset]
+worst 3476 over1s 3 draws 0 up 86 [-showSport YES -yai-reset]

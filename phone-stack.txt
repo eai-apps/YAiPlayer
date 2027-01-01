@@ -1,0 +1,183 @@
+== стоит 17:50  up 15 mins, 1 user, load averages: 321.58 340.77 228.85
+
+COMMAND          %CPU
+tail             0.0 
+top              0.0 
+YAiPlayer        0.0 
+com.apple.access 0.0 
+AMDEngagementExt 0.0 
+extensionkitserv 0.0 
+2 Thread_41497   DispatchQueue_1: com.apple.main-thread  (serial)
++ 2 start  (in dyld) + 3056  [0x1094d2530]
++   2 start_sim  (in dyld_sim) + 10  [0x100d093de]
++     2 __debug_main_executable_dylib_entry_point  (in YAiPlayer.debug.dylib) + 9  [0x103bda589]
++       2 static YAiApp.$main()  (in YAiPlayer.debug.dylib) + 35  [0x103bda503]
++         2 static App.main()  (in SwiftUI) + 137  [0x7ffa1ddf15f9]
++           2 runApp<A>(_:)  (in SwiftUI) + 166  [0x7ffa1e06afc6]
++             2 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 183  [0x7ffa1e06b297]
++               2 UIApplicationMain  (in UIKitCore) + 123  [0x7ff807fa33cf]
++                 2 -[UIApplication _run]  (in UIKitCore) + 875  [0x7ff807f9e248]
++                   2 GSEventRunModal  (in GraphicsServices) + 137  [0x7ff814265c09]
++                     2 CFRunLoopRunSpecific  (in CoreFoundation) + 536  [0x7ff801d827c5]
++                       2 __CFRunLoopRun  (in CoreFoundation) + 1132  [0x7ff801d83039]
++                         2 __CFRunLoopDoObservers  (in CoreFoundation) + 542  [0x7ff801d82b0b]
++                           2 __CFRUNLOOP_IS_CALLING_OUT_TO_AN_OBSERVER_CALLBACK_FUNCTION__  (in CoreFoundation) + 23  [0x7ff801d88061]
++                             2 specialized closure #1 in static NSRunLoop.addObserver(_:)  (in SwiftUICore) + 114  [0x7ffa1f2ed322]
++                               2 <deduplicated_symbol>  (in SwiftUICore) + 12  [0x7ffa1ea9a33c]
++                                 2 partial apply for closure #1 in closure #1 in _UIHostingView.beginTransaction()  (in SwiftUI) + 57  [0x7ffa1dac6619]
++                                   2 static Update.ensure<A>(_:)  (in SwiftUICore) + 74  [0x7ffa1ee255aa]
++                                     2 closure #1 in static Update.ensure<A>(_:)  (in SwiftUICore) + 37  [0x7ffa1ee26995]
++                                       2 partial apply for closure #1 in closure #1 in closure #1 in _UIHostingView.beginTransaction()  (in SwiftUI) + 21  [0x7ffa1dac664
++                                         2 closure #1 in closure #1 in closure #1 in _UIHostingView.beginTransaction()  (in SwiftUI) + 125  [0x7ffa1da8901d]
++                                           2 ViewGraphDelegate.updateGraph<A>(body:)  (in SwiftUICore) + 52  [0x7ffa1f366294]
++                                             2 ViewRendererHost.updateViewGraph<A>(body:)  (in SwiftUICore) + 83  [0x7ffa1f360d43]
++                                               2 <deduplicated_symbol>  (in SwiftUICore) + 17  [0x7ffa1f12c461]
+...
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
+== стоит 17:55  up 20 mins, 1 user, load averages: 213.63 300.19 242.99
+
+COMMAND          %CPU
+tail             0.0 
+top              0.0 
+xpcproxy_sim     0.0 
+weatherd         0.0 
+YAiPlayer        0.0 
+ProtectedCloudKe 0.0 
+141 Thread_66193   DispatchQueue_1: com.apple.main-thread  (serial)
++ 141 start  (in dyld) + 3056  [0x10bda2530]
++   141 start_sim  (in dyld_sim) + 10  [0x1075493de]
++     141 __debug_main_executable_dylib_entry_point  (in YAiPlayer.debug.dylib) + 9  [0x10c6e6589]
++       141 static YAiApp.$main()  (in YAiPlayer.debug.dylib) + 35  [0x10c6e6503]
++         141 static App.main()  (in SwiftUI) + 137  [0x7ffa1ddf15f9]
++           141 runApp<A>(_:)  (in SwiftUI) + 166  [0x7ffa1e06afc6]
++             141 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 183  [0x7ffa1e06b297]
++               141 UIApplicationMain  (in UIKitCore) + 123  [0x7ff807fa33cf]
++                 141 -[UIApplication _run]  (in UIKitCore) + 59  [0x7ff807f9df18]
++                   141 _UIAccessibilityInitialize  (in UIKitCore) + 34  [0x7ff806f2f486]
++                     141 -[UIApplication(UIKitApplicationAccessibility) _accessibilityInit]  (in UIKitCore) + 116  [0x7ff806f2ffd2]
++                       141 +[UIApplication(UIKitApplicationAccessibility) _updateAccessibilitySettingsLoader]  (in UIKitCore) + 23  [0x7ff806f2fb1d]
++                         141 +[UIApplication(UIKitApplicationAccessibility) _accessibilitySettingsBundle]  (in UIKitCore) + 111  [0x7ff806f2fa1e]
++                           141 -[NSBundle loadAndReturnError:]  (in Foundation) + 253  [0x7ff8027cfa08]
++                             141 _CFBundleLoadExecutableAndReturnError  (in CoreFoundation) + 311  [0x7ff801d17ac2]
++                               141 _CFBundleDlfcnLoadFramework  (in CoreFoundation) + 169  [0x7ff801d49ee2]
++                                 141 dyld4::APIs::dlopen_from(char const*, int, void*)  (in dyld_sim) + 384  [0x1075683ea]
++                                   139 dyld4::APIs::dlopen_from(char const*, int, void*)::$_0::operator()() const  (in dyld_sim) + 367  [0x10756c3dd]
++                                   ! 139 dyld4::APIs::dlopen_from(char const*, int, void*)::$_0::operator()() const::'lambda'()::operator()() const  (in dyld_sim) + 2091
++                                   !   139 dyld4::RuntimeState::notifyDebuggerLoad(std::span<dyld4::Loader const*, 18446744073709551615ul> const&)  (in dyld_sim) + 492  
++                                   !     139 dyld4::ExternallyViewableState::addImages(lsl::Allocator&, lsl::Allocator&, std::span<dyld4::ExternallyViewableState::ImageI
++                                   !       139 dyld4::ExternallyViewableState::triggerNotifications(dyld_image_mode, unsigned int, dyld_image_info const*)  (in dyld_sim)
++                                   !         139 dyld4::ExternallyViewableState::notifyMonitorOfImageListChangesSim(bool, unsigned int, mach_header const**, char const**
++                                   !           139 invocation function for block in dyld4::ExternallyViewableState::notifyMonitorOfImageListChangesSim(bool, unsigned int
+...
+141 Thread_66193   DispatchQueue_1: com.apple.main-thread  (serial)
++ 141 start  (in dyld) + 3056  [0x10bda2530]
++   141 start_sim  (in dyld_sim) + 10  [0x1075493de]
++     141 __debug_main_executable_dylib_entry_point  (in YAiPlayer.debug.dylib) + 9  [0x10c6e6589]
++       141 static YAiApp.$main()  (in YAiPlayer.debug.dylib) + 35  [0x10c6e6503]
++         141 static App.main()  (in SwiftUI) + 137  [0x7ffa1ddf15f9]
++           141 runApp<A>(_:)  (in SwiftUI) + 166  [0x7ffa1e06afc6]
++             141 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 183  [0x7ffa1e06b297]
++               141 UIApplicationMain  (in UIKitCore) + 123  [0x7ff807fa33cf]
++                 141 -[UIApplication _run]  (in UIKitCore) + 59  [0x7ff807f9df18]
++                   141 _UIAccessibilityInitialize  (in UIKitCore) + 34  [0x7ff806f2f486]
++                     141 -[UIApplication(UIKitApplicationAccessibility) _accessibilityInit]  (in UIKitCore) + 116  [0x7ff806f2ffd2]
++                       141 +[UIApplication(UIKitApplicationAccessibility) _updateAccessibilitySettingsLoader]  (in UIKitCore) + 23  [0x7ff806f2fb1d]
++                         141 +[UIApplication(UIKitApplicationAccessibility) _accessibilitySettingsBundle]  (in UIKitCore) + 111  [0x7ff806f2fa1e]
++                           141 -[NSBundle loadAndReturnError:]  (in Foundation) + 253  [0x7ff8027cfa08]
++                             141 _CFBundleLoadExecutableAndReturnError  (in CoreFoundation) + 311  [0x7ff801d17ac2]
++                               141 _CFBundleDlfcnLoadFramework  (in CoreFoundation) + 169  [0x7ff801d49ee2]
++                                 141 dyld4::APIs::dlopen_from(char const*, int, void*)  (in dyld_sim) + 384  [0x1075683ea]
++                                   139 dyld4::APIs::dlopen_from(char const*, int, void*)::$_0::operator()() const  (in dyld_sim) + 367  [0x10756c3dd]
++                                   ! 139 dyld4::APIs::dlopen_from(char const*, int, void*)::$_0::operator()() const::'lambda'()::operator()() const  (in dyld_sim) + 2091
++                                   !   139 dyld4::RuntimeState::notifyDebuggerLoad(std::span<dyld4::Loader const*, 18446744073709551615ul> const&)  (in dyld_sim) + 492  
++                                   !     139 dyld4::ExternallyViewableState::addImages(lsl::Allocator&, lsl::Allocator&, std::span<dyld4::ExternallyViewableState::ImageI
++                                   !       139 dyld4::ExternallyViewableState::triggerNotifications(dyld_image_mode, unsigned int, dyld_image_info const*)  (in dyld_sim)
++                                   !         139 dyld4::ExternallyViewableState::notifyMonitorOfImageListChangesSim(bool, unsigned int, mach_header const**, char const**
++                                   !           139 invocation function for block in dyld4::ExternallyViewableState::notifyMonitorOfImageListChangesSim(bool, unsigned int
++                                   !             138 dyld4::ExternallyViewableState::triggerNotifications(dyld_image_mode, unsigned int, dyld_image_info const*)  (in dyl
++                                   !             : 138 dyld4::RemoteNotificationResponder::blockOnSynchronousEvent(unsigned int)  (in dyld) + 42  [0x10bdc932a]
++                                   !             :   138 dyld4::RemoteNotificationResponder::sendMessage(int, unsigned int, mach_msg_header_t*)  (in dyld) + 234  [0x10bd
++                                   !             :     138 mach_msg_overwrite  (in dyld) + 335  [0x10be1c27e]
++                                   !             :       138 mach_msg2_internal  (in dyld) + 83  [0x10be1be42]
++                                   !             :         138 mach_msg2_trap  (in dyld) + 10  [0x10bd9d666]
++                                   !             1 dyld4::ExternallyViewableState::triggerNotifications(dyld_image_mode, unsigned int, dyld_image_info const*)  (in dyld)
++                                   !               1 dyld4::RemoteNotificationResponder::notifyMonitorOfImageListChanges(bool, unsigned int, mach_header const**, char co
++                                   !                 1 dyld4::RemoteNotificationResponder::sendMessage(int, unsigned int, mach_msg_header_t*)  (in dyld) + 234  [0x10bdc8
++                                   !                   1 mach_msg_overwrite  (in dyld) + 335  [0x10be1c27e]
++                                   !                     1 mach_msg2_internal  (in dyld) + 83  [0x10be1be42]
++                                   !                       1 mach_msg2_trap  (in dyld) + 10  [0x10bd9d666]
++                                   2 dyld4::APIs::dlopen_from(char const*, int, void*)::$_0::operator()() const  (in dyld_sim) + 1309  [0x10756c78b]
++                                     2 dyld4::RuntimeState::notifyLoad(std::span<dyld4::Loader const*, 18446744073709551615ul> const&)  (in dyld_sim) + 1023  [0x107553c3
++                                       2 map_images  (in libobjc.A.dylib) + 67  [0x7ff8019c5d30]
++                                         1 map_images_nolock  (in libobjc.A.dylib) + 3471  [0x7ff8019d856a]
++                                         : 1 readClass(objc_class*, bool, bool)  (in libobjc.A.dylib) + 73  [0x7ff8019c50e5]
++                                         1 map_images_nolock  (in libobjc.A.dylib) + 3456  [0x7ff8019d855b]

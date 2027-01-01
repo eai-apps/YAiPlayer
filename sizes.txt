@@ -1,0 +1,5 @@
+total 224136
+drwxr-xr-x   4 runner  wheel       128 Jan  1 17:26 .
+drwxrwxrwt  10 root    wheel       320 Jan  1 17:26 ..
+-rw-r--r--   1 runner  wheel  57524215 Jan  1 17:26 YAiPlayer-iOS-Xcode.zip
+-rw-r--r--   1 runner  wheel  56219351 Jan  1 17:26 YAiPlayer-iOS.ipa

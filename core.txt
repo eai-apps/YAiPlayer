@@ -1,0 +1,259 @@
+
+Welcome to Gradle 8.14.3!
+
+Here are the highlights of this release:
+ - Java 24 support
+ - GraalVM Native Image toolchain selection
+ - Enhancements to test reporting
+ - Build Authoring improvements
+
+For more details see https://docs.gradle.org/8.14.3/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+
+> Configure project :audio
+w: The Default Kotlin Hierarchy Template was not applied to 'project ':audio'':
+Explicit .dependsOn() edges were configured for the following source sets:
+[iosArm64Main, iosMain, iosSimulatorArm64Main, iosX64Main]
+
+Consider removing dependsOn-calls or disabling the default template by adding
+    'kotlin.mpp.applyDefaultHierarchyTemplate=false'
+to your gradle.properties
+
+Learn more about hierarchy templates: https://kotl.in/hierarchy-template
+
+
+> Configure project :common
+w: The Default Kotlin Hierarchy Template was not applied to 'project ':common'':
+Explicit .dependsOn() edges were configured for the following source sets:
+[iosArm64Main, iosMain, iosSimulatorArm64Main, iosX64Main]
+
+Consider removing dependsOn-calls or disabling the default template by adding
+    'kotlin.mpp.applyDefaultHierarchyTemplate=false'
+to your gradle.properties
+
+Learn more about hierarchy templates: https://kotl.in/hierarchy-template
+
+
+> Configure project :features
+w: The Default Kotlin Hierarchy Template was not applied to 'project ':features'':
+Explicit .dependsOn() edges were configured for the following source sets:
+[iosArm64Main, iosMain, iosSimulatorArm64Main, iosX64Main]
+
+Consider removing dependsOn-calls or disabling the default template by adding
+    'kotlin.mpp.applyDefaultHierarchyTemplate=false'
+to your gradle.properties
+
+Learn more about hierarchy templates: https://kotl.in/hierarchy-template
+
+
+> Configure project :m3u
+w: The Default Kotlin Hierarchy Template was not applied to 'project ':m3u'':
+Explicit .dependsOn() edges were configured for the following source sets:
+[iosArm64Main, iosMain, iosSimulatorArm64Main, iosX64Main]
+
+Consider removing dependsOn-calls or disabling the default template by adding
+    'kotlin.mpp.applyDefaultHierarchyTemplate=false'
+to your gradle.properties
+
+Learn more about hierarchy templates: https://kotl.in/hierarchy-template
+
+
+> Configure project :model
+w: The Default Kotlin Hierarchy Template was not applied to 'project ':model'':
+Explicit .dependsOn() edges were configured for the following source sets:
+[iosArm64Main, iosMain, iosSimulatorArm64Main, iosX64Main]
+
+Consider removing dependsOn-calls or disabling the default template by adding
+    'kotlin.mpp.applyDefaultHierarchyTemplate=false'
+to your gradle.properties
+
+Learn more about hierarchy templates: https://kotl.in/hierarchy-template
+
+
+> Configure project :shared
+w: The Default Kotlin Hierarchy Template was not applied to 'project ':shared'':
+Explicit .dependsOn() edges were configured for the following source sets:
+[iosArm64Main, iosMain, iosSimulatorArm64Main, iosX64Main]
+
+Consider removing dependsOn-calls or disabling the default template by adding
+    'kotlin.mpp.applyDefaultHierarchyTemplate=false'
+to your gradle.properties
+
+Learn more about hierarchy templates: https://kotl.in/hierarchy-template
+
+
+> Configure project :stalker
+w: The Default Kotlin Hierarchy Template was not applied to 'project ':stalker'':
+Explicit .dependsOn() edges were configured for the following source sets:
+[iosArm64Main, iosMain, iosSimulatorArm64Main, iosX64Main]
+
+Consider removing dependsOn-calls or disabling the default template by adding
+    'kotlin.mpp.applyDefaultHierarchyTemplate=false'
+to your gradle.properties
+
+Learn more about hierarchy templates: https://kotl.in/hierarchy-template
+
+
+> Configure project :xmltv
+w: The Default Kotlin Hierarchy Template was not applied to 'project ':xmltv'':
+Explicit .dependsOn() edges were configured for the following source sets:
+[iosArm64Main, iosMain, iosSimulatorArm64Main, iosX64Main]
+
+Consider removing dependsOn-calls or disabling the default template by adding
+    'kotlin.mpp.applyDefaultHierarchyTemplate=false'
+to your gradle.properties
+
+Learn more about hierarchy templates: https://kotl.in/hierarchy-template
+
+
+> Configure project :xtream
+w: The Default Kotlin Hierarchy Template was not applied to 'project ':xtream'':
+Explicit .dependsOn() edges were configured for the following source sets:
+[iosArm64Main, iosMain, iosSimulatorArm64Main, iosX64Main]
+
+Consider removing dependsOn-calls or disabling the default template by adding
+    'kotlin.mpp.applyDefaultHierarchyTemplate=false'
+to your gradle.properties
+
+Learn more about hierarchy templates: https://kotl.in/hierarchy-template
+
+
+> Task :common:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :model:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :audio:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :features:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :common:jvmProcessResources NO-SOURCE
+> Task :features:jvmProcessResources NO-SOURCE
+> Task :features:jvmTestProcessResources NO-SOURCE
+> Task :m3u:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :m3u:jvmProcessResources NO-SOURCE
+> Task :common:jvmTestProcessResources NO-SOURCE
+> Task :m3u:jvmTestProcessResources NO-SOURCE
+> Task :shared:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :stalker:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :stalker:jvmProcessResources NO-SOURCE
+> Task :xmltv:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :xtream:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :xtream:jvmProcessResources NO-SOURCE
+> Task :shared:jvmProcessResources NO-SOURCE
+> Task :shared:jvmTestProcessResources NO-SOURCE
+> Task :xmltv:jvmProcessResources NO-SOURCE
+> Task :stalker:jvmTestProcessResources NO-SOURCE
+> Task :xmltv:jvmTestProcessResources NO-SOURCE
+> Task :xtream:jvmTestProcessResources NO-SOURCE
+
+> Task :shared:xcodeVersion
+w: Kotlin <-> Xcode compatibility issue:
+The selected Xcode version (16.4) is higher than the maximum known to the Kotlin Gradle Plugin.
+Stability in such configuration hasn't been tested, please report encountered issues to https://kotl.in/issue
+
+Maximum tested Xcode version: 16.0
+
+To suppress this message add 'kotlin.apple.xcodeCompatibility.nowarn=true' to your gradle.properties
+
+
+> Task :model:jvmProcessResources NO-SOURCE
+> Task :model:jvmTestProcessResources NO-SOURCE
+> Task :audio:jvmProcessResources NO-SOURCE
+> Task :audio:jvmTestProcessResources NO-SOURCE
+> Task :audio:compileKotlinJvm
+> Task :model:compileKotlinJvm
+> Task :model:compileKotlinIosX64
+> Task :audio:compileKotlinIosX64
+> Task :model:jvmMainClasses
+> Task :model:jvmJar
+> Task :model:compileTestKotlinJvm
+> Task :model:jvmTestClasses
+> Task :model:jvmTest
+> Task :common:compileKotlinIosX64
+> Task :features:compileKotlinIosX64
+> Task :model:compileKotlinIosArm64
+> Task :m3u:compileKotlinIosX64
+> Task :audio:compileKotlinIosArm64
+> Task :audio:jvmMainClasses
+> Task :stalker:compileKotlinIosX64
+> Task :audio:jvmJar
+
+> Task :xmltv:compileKotlinIosX64
+w: file:///Users/runner/work/YAiPlayer/YAiPlayer/ios/xmltv/src/commonMain/kotlin/com/yai/player/core/xmltv/XmltvEpgStore.kt:126:10 'expect'/'actual' classes (including interfaces, objects, annotations, enums, and 'actual' typealiases) are in Beta. You can use -Xexpect-actual-classes flag to suppress this warning. Also see: https://youtrack.jetbrains.com/issue/KT-61573
+w: file:///Users/runner/work/YAiPlayer/YAiPlayer/ios/xmltv/src/iosMain/kotlin/com/yai/player/core/xmltv/SyncLock.ios.kt:6:10 'expect'/'actual' classes (including interfaces, objects, annotations, enums, and 'actual' typealiases) are in Beta. You can use -Xexpect-actual-classes flag to suppress this warning. Also see: https://youtrack.jetbrains.com/issue/KT-61573
+
+> Task :xtream:compileKotlinIosX64
+> Task :common:compileKotlinJvm
+> Task :common:jvmMainClasses
+> Task :common:jvmJar
+> Task :shared:compileKotlinIosX64
+> Task :audio:compileTestKotlinJvm
+> Task :audio:jvmTestClasses
+> Task :features:compileKotlinJvm
+> Task :features:jvmMainClasses
+> Task :features:jvmJar
+
+> Task :common:compileTestKotlinJvm
+w: file:///Users/runner/work/YAiPlayer/YAiPlayer/ios/common/src/jvmTest/kotlin/com/yai/player/core/common/HttpEngineTest.kt:188:43 This is a delicate API and its use requires care. Make sure you fully read and understand documentation of the declaration that is marked as a delicate API.
+
+> Task :common:jvmTestClasses
+> Task :features:compileTestKotlinJvm
+> Task :features:jvmTestClasses
+> Task :m3u:compileKotlinJvm
+> Task :m3u:jvmMainClasses
+> Task :features:jvmTest
+> Task :m3u:jvmJar
+> Task :common:jvmTest
+> Task :m3u:compileTestKotlinJvm
+> Task :m3u:jvmTestClasses
+> Task :audio:jvmTest
+> Task :stalker:compileKotlinJvm
+> Task :stalker:jvmMainClasses
+> Task :stalker:jvmJar
+> Task :m3u:jvmTest
+
+> Task :xmltv:compileKotlinJvm
+w: file:///Users/runner/work/YAiPlayer/YAiPlayer/ios/xmltv/src/commonMain/kotlin/com/yai/player/core/xmltv/XmltvEpgStore.kt:126:10 'expect'/'actual' classes (including interfaces, objects, annotations, enums, and 'actual' typealiases) are in Beta. You can use -Xexpect-actual-classes flag to suppress this warning. Also see: https://youtrack.jetbrains.com/issue/KT-61573
+w: file:///Users/runner/work/YAiPlayer/YAiPlayer/ios/xmltv/src/jvmMain/kotlin/com/yai/player/core/xmltv/SyncLock.jvm.kt:4:10 'expect'/'actual' classes (including interfaces, objects, annotations, enums, and 'actual' typealiases) are in Beta. You can use -Xexpect-actual-classes flag to suppress this warning. Also see: https://youtrack.jetbrains.com/issue/KT-61573
+
+> Task :xmltv:jvmMainClasses
+> Task :xmltv:jvmJar
+> Task :xtream:compileKotlinJvm
+> Task :xtream:jvmMainClasses
+> Task :xtream:jvmJar
+> Task :xmltv:compileTestKotlinJvm
+> Task :xmltv:jvmTestClasses
+> Task :xtream:compileTestKotlinJvm
+> Task :xtream:jvmTestClasses
+> Task :stalker:compileTestKotlinJvm
+> Task :stalker:jvmTestClasses
+> Task :shared:linkDebugFrameworkIosX64
+> Task :xmltv:jvmTest
+> Task :xtream:jvmTest
+> Task :stalker:jvmTest
+> Task :features:compileKotlinIosArm64
+> Task :common:compileKotlinIosArm64
+> Task :m3u:compileKotlinIosArm64
+
+> Task :xmltv:compileKotlinIosArm64
+w: file:///Users/runner/work/YAiPlayer/YAiPlayer/ios/xmltv/src/commonMain/kotlin/com/yai/player/core/xmltv/XmltvEpgStore.kt:126:10 'expect'/'actual' classes (including interfaces, objects, annotations, enums, and 'actual' typealiases) are in Beta. You can use -Xexpect-actual-classes flag to suppress this warning. Also see: https://youtrack.jetbrains.com/issue/KT-61573
+w: file:///Users/runner/work/YAiPlayer/YAiPlayer/ios/xmltv/src/iosMain/kotlin/com/yai/player/core/xmltv/SyncLock.ios.kt:6:10 'expect'/'actual' classes (including interfaces, objects, annotations, enums, and 'actual' typealiases) are in Beta. You can use -Xexpect-actual-classes flag to suppress this warning. Also see: https://youtrack.jetbrains.com/issue/KT-61573
+
+> Task :stalker:compileKotlinIosArm64
+> Task :xtream:compileKotlinIosArm64
+> Task :shared:compileKotlinIosArm64
+> Task :shared:compileKotlinJvm
+> Task :shared:linkReleaseFrameworkIosArm64
+> Task :shared:jvmMainClasses
+> Task :shared:jvmJar
+> Task :shared:compileTestKotlinJvm
+> Task :shared:jvmTestClasses
+> Task :shared:jvmTest
+
+[Incubating] Problems report is available at: file:///Users/runner/work/YAiPlayer/YAiPlayer/ios/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 12m 16s
+57 actionable tasks: 57 executed

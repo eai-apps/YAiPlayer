@@ -1,0 +1,420 @@
+== стоит 18:35  up 20 mins, 1 user, load averages: 341.18 323.03 206.57
+
+COMMAND          %CPU
+tail             0.0 
+top              0.0 
+com.apple.access 0.0 
+systemsoundserve 0.0 
+InputUI          0.0 
+kbd              0.0 
+123 Thread_51120   DispatchQueue_1: com.apple.main-thread  (serial)
++ 123 start  (in dyld) + 3056  [0x119dcf530]
++   123 start_sim  (in dyld_sim) + 10  [0x10c0033de]
++     123 __debug_main_executable_dylib_entry_point  (in YAiPlayer.debug.dylib) + 9  [0x10eed4589]
++       123 static YAiApp.$main()  (in YAiPlayer.debug.dylib) + 35  [0x10eed4503]
++         123 static App.main()  (in SwiftUI) + 137  [0x7ffa1ddf15f9]
++           123 runApp<A>(_:)  (in SwiftUI) + 166  [0x7ffa1e06afc6]
++             123 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 183  [0x7ffa1e06b297]
++               123 UIApplicationMain  (in UIKitCore) + 123  [0x7ff807fa33cf]
++                 123 -[UIApplication _run]  (in UIKitCore) + 875  [0x7ff807f9e248]
++                   123 GSEventRunModal  (in GraphicsServices) + 137  [0x7ff814265c09]
++                     123 CFRunLoopRunSpecific  (in CoreFoundation) + 536  [0x7ff801d827c5]
++                       93 __CFRunLoopRun  (in CoreFoundation) + 1430  [0x7ff801d83163]
++                       ! 93 __CFRunLoopServiceMachPort  (in CoreFoundation) + 145  [0x7ff801d888a8]
++                       !   93 mach_msg  (in libsystem_kernel.dylib) + 19  [0x10bf3ee3b]
++                       !     93 mach_msg_overwrite  (in libsystem_kernel.dylib) + 574  [0x10bf45bc3]
++                       !       93 mach_msg2_internal  (in libsystem_kernel.dylib) + 83  [0x10bf4d6bc]
++                       !         93 mach_msg2_trap  (in libsystem_kernel.dylib) + 10  [0x10bf3eb4a]
++                       30 __CFRunLoopRun  (in CoreFoundation) + 2098  [0x7ff801d833ff]
++                         30 __CFRunLoopDoBlocks  (in CoreFoundation) + 399  [0x7ff801d8859e]
++                           30 __CFRUNLOOP_IS_CALLING_OUT_TO_A_BLOCK__  (in CoreFoundation) + 12  [0x7ff801d88def]
++                             30 __XCTPerformOnMainRunLoop_block_invoke  (in XCTAutomationSupport) + 430  [0x10e1725da]
++                               30 __56-[XCTElementSnapshotRequest loadSnapshotAndReturnError:]_block_invoke_2  (in XCTAutomationSupport) + 64  [0x10e152351]
++                                 29 -[XCTElementSnapshotRequest(PlatformImplementation) accessibilitySnapshotOrError:]  (in XCTAutomationSupport) + 1363  [0x10e1555da]
++                                 : 29 -[XCTAccessibilityFramework userTestingSnapshotForElement:options:error:]  (in XCTAutomationSupport) + 472  [0x10e1487ff]
+...
++                                 :                     |       +       ! :   1 -[NSObject(AXPrivCategory) accessibilityCompareGeometry:]  (in UIAccessibility) + 44  [0x7
++                                 :                     |       +       ! :     1 -[NSObject _accessibilityCompareGeometry:]  (in UIAccessibility) + 1616  [0x7ff816b5ff75
++                                 :                     |       +       ! :       1 _checkSortPriority  (in UIAccessibility) + 135  [0x7ff816b28dce]
++                                 :                     |       +       ! :         1 -[NSObject(AXPrivCategory) _accessibilitySortPriorityWithReturningElement:]  (in UIA
++                                 :                     |       +       ! :           1 -[__NSDictionaryM objectForKeyedSubscript:]  (in CoreFoundation) + 175  [0x7ff801e
++                                 :                     |       +       ! :             1 objc_msgSend  (in libobjc.A.dylib) + 8  [0x7ff8019b5d88]
++                                 :                     |       +       ! 1 __CFSimpleMergeSort  (in CoreFoundation) + 237  [0x7ff801d9ef18]
++                                 :                     |       +       ! : 1 __CFSimpleMergeSort  (in CoreFoundation) + 71  [0x7ff801d9ee72]
++                                 :                     |       +       ! :   1 -[NSObject(AXPrivCategory) accessibilityCompareGeometry:]  (in UIAccessibility) + 44  [0x7
++                                 :                     |       +       ! :     1 -[NSObject _accessibilityCompareGeometry:]  (in UIAccessibility) + 5315  [0x7ff816b60de8
++                                 :                     |       +       ! :       1 -[NSObject(AXPrivCategory) _accessibilityCompareElement:toElement:]  (in UIAccessibili
++                                 :                     |       +       ! 1 __CFSimpleMergeSort  (in CoreFoundation) + 350  [0x7ff801d9ef89]
++                                 :                     |       +       !   1 -[NSObject(AXPrivCategory) accessibilityCompareGeometry:]  (in UIAccessibility) + 44  [0x7ff
++                                 :                     |       +       !     1 -[NSObject _accessibilityCompareGeometry:]  (in UIAccessibility) + 1734  [0x7ff816b5ffeb]
++                                 :                     |       +       !       1 -[NSObject(AXPrivCategory) _accessibilityIsDescendantOfElement:]  (in UIAccessibility) +
++                                 :                     |       +       !         1 -[UIWindowAccessibility accessibilityContainer]  (in UIKit) + 33  [0x7ffa16b93251]
++                                 :                     |       +       !           1 -[UIWindowAccessibility _accessibilityRemoteElement]  (in UIKit) + 29  [0x7ffa16b92f
++                                 :                     |       +       !             1 -[UIWindowAccessibility _accessibilityShouldUseRemoteElement]  (in UIKit) + 160  [
++                                 :                     |       +       !               1 __UIAccessibilityCastAsClass  (in AXCoreUtilities) + 75  [0x7ff813a44cb2]
++                                 :                     |       +       !                 1 AXPerformValidationChecks  (in AXCoreUtilities) + 8  [0x7ff813a34ae4]
++                                 :                     |       +       1 __CFSimpleMergeSort  (in CoreFoundation) + 237  [0x7ff801d9ef18]
++                                 :                     |       +         1 __CFSimpleMergeSort  (in CoreFoundation) + 212  [0x7ff801d9eeff]
++                                 :                     |       +           1 __CFSimpleMergeSort  (in CoreFoundation) + 71  [0x7ff801d9ee72]
++                                 :                     |       +             1 -[NSObject(AXPrivCategory) accessibilityCompareGeometry:]  (in UIAccessibility) + 44  [0x7
++                                 :                     |       +               1 -[NSObject _accessibilityCompareGeometry:]  (in UIAccessibility) + 103  [0x7ff816b5f98c]
++                                 :                     |       +                 1 -[NSObject(AXPrivCategory) _accessibilityFrameForSorting]  (in UIAccessibility) + 337 
++                                 :                     |       +                   1 -[NSObject(AXPrivCategory) _accessibilityContentFrame]  (in UIAccessibility) + 21  [
++                                 :                     |       +                     1 -[UIViewAccessibility accessibilityFrame]  (in UIKit) + 138  [0x7ffa16b7e08a]
++                                 :                     |       +                       1 -[UIViewAccessibility _accessibilityFrameForView:]  (in UIKit) + 389  [0x7ffa16b
++                                 :                     |       +                         1 UIAccessibilityFrameForBounds  (in UIAccessibility) + 241  [0x7ff816b4b8b2]
++                                 :                     |       +                           1 -[UIView(Geometry) convertRect:toView:]  (in UIKitCore) + 227  [0x7ff8086d2f
++                                 :                     |       +                             1 -[CALayer convertRect:toLayer:]  (in QuartzCore) + 227  [0x7ff80e0d4100]
++                                 :                     |       +                               1 CA::Layer::map_geometry(CALayer*, CALayer*, void (*)(void*, CA::Mat4<dou
++                                 :                     |       +                                 1 CA::Mat4Impl::mat4_concat(double*, double const*, double const*)  (in 
++                                 :                     |       1 -[UIViewAccessibility _accessibilityUserTestingSubviewsSorted:]  (in UIKit) + 158  [0x7ffa16b88d7e]
++                                 :                     |         1 __NSArrayGetIndexesPassingTest  (in CoreFoundation) + 941  [0x7ff801d8de42]
++                                 :                     |           1 __NSARRAY_IS_CALLING_OUT_TO_A_BOOL_BLOCK__  (in CoreFoundation) + 7  [0x7ff801d8cf34]
++                                 :                     |             1 __63-[UIViewAccessibility _accessibilityUserTestingSubviewsSorted:]_block_invoke  (in UIKit) + 82 
++                                 :                     |               1 -[UIView(UIAccessibilityPrivate) _accessibilityViewIsVisibleIgnoringAXOverrides:]  (in UIAccessi
++                                 :                     |                 1 -[UIView(UIAccessibilityPrivate) _accessibilityViewIsVisibleIgnoringAXOverrides:stoppingBefore
++                                 :                     |                   1 -[NSObject(AXPrivCategory) _accessibilityFindViewAncestor:startWithSelf:]  (in UIAccessibili
++                                 :                     |                     1 objc_object::sidetable_release(bool, bool)  (in libobjc.A.dylib) + 70  [0x7ff8019dbde6]
++                                 :                     |                       1 os_unfair_lock_lock_with_options  (in libsystem_platform.dylib) + 0  [0x10bf257e0]
++                                 :                     1 -[NSObject(UIAccessibilityAutomation) _accessibilityUserTestingSnapshotDescendantsWithAttributes:maxDepth:maxChi
++                                 :                       1 -[NSObject(AXPrivCategory) _iosAccessibilityAttributeValue:]  (in UIAccessibility) + 12334  [0x7ff816b1cae4]
++                                 :                         1 -[NSObject(UIAccessibilityAutomation) _accessibilityUserTestingChildrenCount]  (in UIAccessibility) + 87  [0
++                                 :                           1 -[NSObject(AXPrivCategory) _accessibilityHasOrderedChildren]  (in UIAccessibility) + 46  [0x7ff816b09487]
++                                 :                             1 -[NSObjectAccessibility accessibilityElementCount]  (in UIAccessibility) + 84  [0x7ff816b3591f]
++                                 :                               1 -[NSObject(AXPrivCategory) _accessibilityElements]  (in UIAccessibility) + 69  [0x7ff816b09db9]
++                                 :                                 1 -[UINavigationBarAccessibility accessibilityElements]  (in UIKit) + 25  [0x7ffa16ada819]
++                                 :                                   1 -[UINavigationBarAccessibility _accessibilityFetchCachedNavBarElements]  (in UIKit) + 12082  [0x7f
++                                 :                                     1 -[UIView(UIAccessibilityPrivate) _accessibleSubviews:]  (in UIAccessibility) + 107  [0x7ff816b4a
++                                 :                                       1 -[UIView(UIAccessibilityElementTraversal) _accessibilityViewChildrenWithOptions:]  (in UIAcces
++                                 :                                         1 +[UIView(UIAccessibilityElementTraversal) _accessibilityElementsAndContainersDescendingFromV
++                                 :                                           1 -[NSObject(UIAccessibilityElementTraversal) _addAccessibilityElementsAndOrderedContainersW
++                                 :                                             1 -[NSObject(UIAccessibilityElementTraversal) _accessibilityShouldBeAddedToViewChildrenWit
++                                 :                                               1 -[UIView(UIAccessibilityElementTraversal) _accessibilityShouldBeProcessed:]  (in UIAcc
++                                 :                                                 1 -[UIViewAccessibility accessibilityFrame]  (in UIKit) + 138  [0x7ffa16b7e08a]
++                                 :                                                   1 -[UIViewAccessibility _accessibilityFrameForView:]  (in UIKit) + 389  [0x7ffa16b7d
++                                 :                                                     1 UIAccessibilityFrameForBounds  (in UIAccessibility) + 241  [0x7ff816b4b8b2]
++                                 :                                                       1 -[UIView(Geometry) convertRect:toView:]  (in UIKitCore) + 101  [0x7ff8086d2edf
++                                 :                                                         1 objc_retainAutoreleasedReturnValue  (in libobjc.A.dylib) + 33  [0x7ff8019db7
++                                 :                                                           1 pthread_getspecific  (in libsystem_pthread.dylib) + 0  [0x10bec88c1]
++                                 1 -[XCTElementSnapshotRequest(PlatformImplementation) accessibilitySnapshotOrError:]  (in XCTAutomationSupport) + 1211  [0x10e155542]
++                                   1 _os_log_impl  (in libsystem_trace.dylib) + 14  [0x7ff801a02bbe]
++                                     1 _os_log  (in libsystem_trace.dylib) + 153  [0x7ff8019ff5d1]
++                                       1 _os_log_impl_flatten_and_send  (in libsystem_trace.dylib) + 10217  [0x7ff801a01de5]
++                                         1 _os_log_impl_mirror_to_stderr  (in libsystem_trace.dylib) + 654  [0x7ff801a0288d]
++                                           1 _os_trace_writev  (in libsystem_trace.dylib) + 98  [0x7ff801a04aab]
++                                             1 writev  (in libsystem_kernel.dylib) + 10  [0x10bf41bb6]
+== стоит 18:37  up 22 mins, 1 user, load averages: 263.75 313.81 218.66
+
+COMMAND         %CPU
+tail            0.0 
+top             0.0 
+mdworker_shared 0.0 
+mdworker_shared 0.0 
+mdworker_shared 0.0 
+mdworker_shared 0.0 
+2 Thread_64278   DispatchQueue_1: com.apple.main-thread  (serial)
++ 2 start  (in dyld) + 3056  [0x104989530]
++   2 start_sim  (in dyld_sim) + 10  [0x1037103de]
++     2 __debug_main_executable_dylib_entry_point  (in YAiPlayer.debug.dylib) + 9  [0x1078b1589]
++       2 static YAiApp.$main()  (in YAiPlayer.debug.dylib) + 35  [0x1078b1503]
++         2 static App.main()  (in SwiftUI) + 137  [0x7ffa1ddf15f9]
++           2 runApp<A>(_:)  (in SwiftUI) + 166  [0x7ffa1e06afc6]
++             2 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 183  [0x7ffa1e06b297]
++               2 UIApplicationMain  (in UIKitCore) + 123  [0x7ff807fa33cf]
++                 2 -[UIApplication _run]  (in UIKitCore) + 875  [0x7ff807f9e248]
++                   2 GSEventRunModal  (in GraphicsServices) + 137  [0x7ff814265c09]
++                     2 CFRunLoopRunSpecific  (in CoreFoundation) + 536  [0x7ff801d827c5]
++                       2 __CFRunLoopRun  (in CoreFoundation) + 973  [0x7ff801d82f9a]
++                         2 __CFRunLoopDoSources0  (in CoreFoundation) + 311  [0x7ff801d8878f]
++                           2 __CFRunLoopDoSource0  (in CoreFoundation) + 157  [0x7ff801d88f3a]
++                             2 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE0_PERFORM_FUNCTION__  (in CoreFoundation) + 17  [0x7ff801d88ff8]
++                               1 -[FBSMainRunLoopSerialQueue _performNextFromRunLoopSource]  (in FrontBoardServices) + 19  [0x7ff80a2b7ad1]
++                               ! 1 -[FBSMainRunLoopSerialQueue _targetQueue_performNextIfPossible]  (in FrontBoardServices) + 188  [0x7ff80a27f667]
++                               !   1 __FBSSERIALQUEUE_IS_CALLING_OUT_TO_A_BLOCK__  (in FrontBoardServices) + 30  [0x7ff80a27f78d]
++                               !     1 _dispatch_block_invoke_direct  (in libdispatch.dylib) + 473  [0x7ff801ad0fb7]
++                               !       1 _dispatch_client_callout  (in libdispatch.dylib) + 6  [0x7ff801ae65b6]
++                               !         1 -[FBSWorkspaceScenesClient _callOutQueue_sendDidCreateForScene:transitionContext:completion:]  (in FrontBoardServices) + 540  
++                               !           1 -[FBSWorkspace _calloutQueue_executeCalloutFromSource:withBlock:]  (in FrontBoardServices) + 213  [0x7ff80a23bfeb]
++                               !             1 __93-[FBSWorkspaceScenesClient _callOutQueue_sendDidCreateForScene:transitionContext:completion:]_block_invoke.344  (in Fr
++                               !               1 -[FBSScene _callOutQueue_didCreateWithTransitionContext:alternativeCreationCallout:completion:]  (in FrontBoardServices)
+...
++                               !                                                                 1 AGGraphGetValue  (in AttributeGraph) + 313  [0x7ffa0889c993]
++                               !                                                                   1 AG::Graph::input_value_ref_slow(AG::data::ptr<AG::Node>, AG::Attribu
++                               !                                                                     1 AG::Graph::update_attribute(AG::data::ptr<AG::Node>, unsigned int)
++                               !                                                                       1 AG::Graph::UpdateStack::update()  (in AttributeGraph) + 605  [0x
++                               !                                                                         1 partial apply for implicit closure #1 in closure #1 in closure
++                               !                                                                           1 DynamicBody.updateValue()  (in SwiftUICore) + 639  [0x7ffa1e
++                               !                                                                             1 closure #1 in DynamicBody.updateValue()  (in SwiftUICore) 
++                               !                                                                               1 <deduplicated_symbol>  (in SwiftUICore) + 50  [0x7ffa1ee
++                               !                                                                                 1 partial apply for closure #1 in closure #1 in DynamicB
++                               !                                                                                   1 closure #1 in closure #1 in DynamicBody.updateValue(
++                               !                                                                                     1 _DynamicPropertyBuffer.update(container:phase:)  (
++                               !                                                                                       1 static BoxVTable.update(elt:property:phase:)  (i
++                               !                                                                                         1 StateObject.Box.update(property:phase:)  (in S
++                               !                                                                                           1 specialized static MainActor.assumeIsolatedI
++                               !                                                                                             1 partial apply for closure #1 in StateObjec
++                               !                                                                                               1 implicit closure #1 in YAiApp.init()  (i
++                               !                                                                                                 1 AppStore.__allocating_init()  (in YAiP
++                               !                                                                                                   1 AppStore.init()  (in YAiPlayer.debug
++                               !                                                                                                     1 Account.__allocating_init()  (in Y
++                               !                                                                                                       1 Account.init()  (in YAiPlayer.de
++                               !                                                                                                         1 static Vault.read(_:)  (in YAi
++                               !                                                                                                           1 SecItemCopyMatching  (in Sec
++                               !                                                                                                             1 SecOSStatusWith  (in Secur
++                               !                                                                                                               1 __SecItemCopyMatching_bl
++                               !                                                                                                                 1 SecItemAuthDoQuery  (i
++                               !                                                                                                                   1 __SecItemAuthDoQuery
++                               !                                                                                                                     1 __SecItemCopyMatch
++                               !                                                                                                                       1 securityd_send_s
++                               !                                                                                                                         1 securityd_mess
++                               !                                                                                                                           1 securityd_me
++                               !                                                                                                                             1 _dispatch_
++                               !                                                                                                                               1 _dispatc
++                               !                                                                                                                                 1 ___Sec
++                               !                                                                                                                                   1 _os_
++                               !                                                                                                                                     1 _o
++                               !                                                                                                                                       1 
++                               1 runloopSourceCallback  (in UIKitCore) + 68  [0x7ff807e82027]
++                                 1 schedulerStepScheduledMainSection  (in UIKitCore) + 184  [0x7ff807e82eed]
++                                   1 _UIUpdateSequenceRun  (in UIKitCore) + 55  [0x7ff807114bf7]
++                                     1 __setupUpdateSequence_block_invoke_2  (in UIKitCore) + 437  [0x7ff807e8369d]
++                                       1 _UIApplicationFlushCATransaction  (in UIKitCore) + 74  [0x7ff807f9c9af]
++                                         1 _cleanUpAfterCAFlushAndRunDeferredBlocks  (in UIKitCore) + 71  [0x7ff807f9c8b1]
++                                           1 _runAfterCACommitDeferredBlocks  (in UIKitCore) + 409  [0x7ff807fae0c8]
++                                             1 -[_UIAfterCACommitQueue flush]  (in UIKitCore) + 192  [0x7ff808674928]
++                                               1 -[_UIAfterCACommitBlock run]  (in UIKitCore) + 55  [0x7ff80867443f]
++                                                 1 -[UIApplication _immediatelyUpdateSerializableKeyCommandsForResponder:]  (in UIKitCore) + 193  [0x7ff807fc2672]
++                                                   1 -[UIResponder _enumerateKeyCommandsInChainWithOptions:usingBlock:]  (in UIKitCore) + 668  [0x7ff807fd8178]
++                                                     1 -[UIApplication _keyCommands]  (in UIKitCore) + 96  [0x7ff807fc2bdc]
++                                                       1 +[_UIMainMenuSystem _sharedSystem]  (in UIKitCore) + 97  [0x7ff806f992c6]
++                                                         1 _dispatch_once_callout  (in libdispatch.dylib) + 20  [0x7ff801ace9eb]
++                                                           1 _dispatch_client_callout  (in libdispatch.dylib) + 6  [0x7ff801ae65b6]
++                                                             1 __34+[_UIMainMenuSystem _sharedSystem]_block_invoke  (in UIKitCore) + 29  [0x7ff806f992e5]
++                                                               1 -[_UIMainMenuSystem _init]  (in UIKitCore) + 27  [0x7ff806f99315]
++                                                                 1 -[_UIMainMenuSystem _defaultRootMenuChildren]  (in UIKitCore) + 132  [0x7ff806f993dd]
++                                                                   1 +[UIMenu(DefaultMenus) _defaultMenuWithIdentifier:options:children:]  (in UIKitCore) + 75  [0x7ff808
++                                                                     1 +[UIMenu(DefaultMenus) _defaultMenuTitles]  (in UIKitCore) + 45  [0x7ff8084e00a2]
++                                                                       1 _dispatch_once_callout  (in libdispatch.dylib) + 20  [0x7ff801ace9eb]
++                                                                         1 _dispatch_client_callout  (in libdispatch.dylib) + 6  [0x7ff801ae65b6]
++                                                                           1 __42+[UIMenu(DefaultMenus) _defaultMenuTitles]_block_invoke  (in UIKitCore) + 135  [0x7ff808
++                                                                             1 _UINSLocalizedStringWithDefaultValue  (in UIKitCore) + 87  [0x7ff807f9ed2e]
++                                                                               1 -[NSBundleAccessibility localizedStringForKey:value:table:]  (in UIAccessibility) + 117 
++                                                                                 1 -[NSBundle localizedStringForKey:value:table:]  (in Foundation) + 54  [0x7ff8027cf68c]
++                                                                                   1 CFBundleCopyLocalizedString  (in CoreFoundation) + 27  [0x7ff801e6624c]
++                                                                                     1 _CFBundleCopyLocalizedStringForLocalizationTableURLAndMarkdownOption  (in CoreFoun
++                                                                                       1 _copyStringTable  (in CoreFoundation) + 794  [0x7ff801e68096]
++                                                                                         1 _CFBundleGetStringsSources  (in CoreFoundation) + 2517  [0x7ff801e66f9b]
++                                                                                           1 _CFBundleLoadNonLocTableData  (in CoreFoundation) + 236  [0x7ff801e6739e]
++                                                                                             1 _CFDataCreateFromURL  (in CoreFoundation) + 76  [0x7ff801df6e21]
++                                                                                               1 _CFReadBytesFromFile  (in CoreFoundation) + 399  [0x7ff801d43c5f]
++                                                                                                 1 read  (in libsystem_kernel.dylib) + 10  [0x10364c5b2]
+== стоит 18:38  up 23 mins, 1 user, load averages: 210.37 283.80 216.77
+
+COMMAND         %CPU
+tail            0.0 
+top             0.0 
+bash            0.0 
+mdworker_shared 0.0 
+xpcproxy_sim    0.0 
+mdworker_shared 0.0 
+2 Thread_64278   DispatchQueue_1: com.apple.main-thread  (serial)
++ 2 start  (in dyld) + 3056  [0x104989530]
++   2 start_sim  (in dyld_sim) + 10  [0x1037103de]
++     2 __debug_main_executable_dylib_entry_point  (in YAiPlayer.debug.dylib) + 9  [0x1078b1589]
++       2 static YAiApp.$main()  (in YAiPlayer.debug.dylib) + 35  [0x1078b1503]
++         2 static App.main()  (in SwiftUI) + 137  [0x7ffa1ddf15f9]
++           2 runApp<A>(_:)  (in SwiftUI) + 166  [0x7ffa1e06afc6]
++             2 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 183  [0x7ffa1e06b297]
++               2 UIApplicationMain  (in UIKitCore) + 123  [0x7ff807fa33cf]
++                 2 -[UIApplication _run]  (in UIKitCore) + 875  [0x7ff807f9e248]
++                   2 GSEventRunModal  (in GraphicsServices) + 137  [0x7ff814265c09]
++                     2 CFRunLoopRunSpecific  (in CoreFoundation) + 536  [0x7ff801d827c5]
++                       2 __CFRunLoopRun  (in CoreFoundation) + 973  [0x7ff801d82f9a]
++                         2 __CFRunLoopDoSources0  (in CoreFoundation) + 203  [0x7ff801d88723]
++                           2 __CFRunLoopDoSource0  (in CoreFoundation) + 157  [0x7ff801d88f3a]
++                             2 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE0_PERFORM_FUNCTION__  (in CoreFoundation) + 17  [0x7ff801d88ff8]
++                               2 runloopSourceCallback  (in UIKitCore) + 68  [0x7ff807e82027]
++                                 2 schedulerStepScheduledMainSection  (in UIKitCore) + 184  [0x7ff807e82eed]
++                                   2 _UIUpdateSequenceRun  (in UIKitCore) + 55  [0x7ff807114bf7]
++                                     2 __setupUpdateSequence_block_invoke_2  (in UIKitCore) + 437  [0x7ff807e8369d]
++                                       2 _UIApplicationFlushCATransaction  (in UIKitCore) + 57  [0x7ff807f9c99e]
++                                         2 CA::Transaction::flush_as_runloop_observer(bool)  (in QuartzCore) + 60  [0x7ff80e03b866]
++                                           2 CA::Transaction::commit()  (in QuartzCore) + 719  [0x7ff80e03a1f1]
++                                             2 CA::Context::commit_transaction(CA::Transaction*, double, double*)  (in QuartzCore) + 739  [0x7ff80dfff5ed]
++                                               2 CA::Layer::layout_and_display_if_needed(CA::Transaction*)  (in QuartzCore) + 89  [0x7ff80e0ee129]
+...
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
+== стоит 18:47  up 32 mins, 1 user, load averages: 212.06 201.10 199.20
+
+COMMAND         %CPU
+tail            0.0 
+top             0.0 
+mdworker_shared 0.0 
+mdworker_shared 0.0 
+YAiPlayer       0.0 
+mdworker_shared 0.0 
+14 Thread_76572   DispatchQueue_1: com.apple.main-thread  (serial)
++ 14 start  (in dyld) + 3056  [0x10e01a530]
++   14 start_sim  (in dyld_sim) + 10  [0x1053143de]
++     14 __debug_main_executable_dylib_entry_point  (in YAiPlayer.debug.dylib) + 9  [0x1081e5589]
++       14 static YAiApp.$main()  (in YAiPlayer.debug.dylib) + 35  [0x1081e5503]
++         14 static App.main()  (in SwiftUI) + 137  [0x7ffa1ddf15f9]
++           14 runApp<A>(_:)  (in SwiftUI) + 166  [0x7ffa1e06afc6]
++             14 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 183  [0x7ffa1e06b297]
++               14 UIApplicationMain  (in UIKitCore) + 123  [0x7ff807fa33cf]
++                 14 -[UIApplication _run]  (in UIKitCore) + 875  [0x7ff807f9e248]
++                   14 GSEventRunModal  (in GraphicsServices) + 137  [0x7ff814265c09]
++                     14 CFRunLoopRunSpecific  (in CoreFoundation) + 536  [0x7ff801d827c5]
++                       14 __CFRunLoopRun  (in CoreFoundation) + 973  [0x7ff801d82f9a]
++                         14 __CFRunLoopDoSources0  (in CoreFoundation) + 203  [0x7ff801d88723]
++                           14 __CFRunLoopDoSource0  (in CoreFoundation) + 157  [0x7ff801d88f3a]
++                             14 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE0_PERFORM_FUNCTION__  (in CoreFoundation) + 17  [0x7ff801d88ff8]
++                               14 runloopSourceCallback  (in UIKitCore) + 68  [0x7ff807e82027]
++                                 14 schedulerStepScheduledMainSection  (in UIKitCore) + 184  [0x7ff807e82eed]
++                                   14 _UIUpdateSequenceRun  (in UIKitCore) + 55  [0x7ff807114bf7]
++                                     14 __setupUpdateSequence_block_invoke_2  (in UIKitCore) + 437  [0x7ff807e8369d]
++                                       14 _UIApplicationFlushCATransaction  (in UIKitCore) + 57  [0x7ff807f9c99e]
++                                         14 CA::Transaction::flush_as_runloop_observer(bool)  (in QuartzCore) + 60  [0x7ff80e03b866]
++                                           14 CA::Transaction::commit()  (in QuartzCore) + 719  [0x7ff80e03a1f1]
++                                             14 CA::Context::commit_transaction(CA::Transaction*, double, double*)  (in QuartzCore) + 739  [0x7ff80dfff5ed]
++                                               8 CA::Layer::layout_and_display_if_needed(CA::Transaction*)  (in QuartzCore) + 517  [0x7ff80e0ee2d5]
+...
++                                                   : | +         1 -[UIView _invalidateBaselineConstraints]  (in UIKitCore) + 73  [0x7ff8086b494f]
++                                                   : | +           1 _UIViewEnumerateLayoutConstraintsAndAdjustForConstantChangeForSelectedAttributes  (in UIKitCore) + 1
++                                                   : | +             1 -[UIView(AdditionalLayoutSupport) _withUnsatisfiableConstraintsLoggingSuspendedIfEngineDelegateExi
++                                                   : | +               1 ___UIViewEnumerateLayoutConstraintsAndAdjustForSelectedLayoutVariables_block_invoke  (in UIKitCo
++                                                   : | +                 1 objc_msgSend  (in libobjc.A.dylib) + 8  [0x7ff8019b5d88]
++                                                   : | 1 -[_UIDatePickerLinkedLabel _storageSyncWithContainerSize:]  (in UIKitCore) + 129  [0x7ff80776191a]
++                                                   : |   1 -[_UIDatePickerLinkedLabel _renderPriorityForContainerWidth:initialPriority:]  (in UIKitCore) + 107  [0x7ff807
++                                                   : |     1 -[_UIDatePickerLinkedLabel _longestPossibleTitleForPriority:width:]  (in UIKitCore) + 1033  [0x7ff8077620f1]
++                                                   : |       1 -[_UIDatePickerLinkedLabelStorage _sizeForText:font:height:overrideAttributes:]  (in UIKitCore) + 240  [0x
++                                                   : |         1 -[UILabel sizeThatFits:]  (in UIKitCore) + 27  [0x7ff808604397]
++                                                   : |           1 -[UILabel _intrinsicSizeWithinSize:]  (in UIKitCore) + 580  [0x7ff808603f01]
++                                                   : |             1 -[UILabel textRectForBounds:limitedToNumberOfLines:]  (in UIKitCore) + 47  [0x7ff8085fcf79]
++                                                   : |               1 -[UILabel _textRectForBounds:limitedToNumberOfLines:includingShadow:]  (in UIKitCore) + 758  [0x7f
++                                                   : |                 1 _UIComputedSizeForLabel  (in UIKitCore) + 641  [0x7ff8085fd385]
++                                                   : |                   1 -[UILabel _boundingRectWithAttributedString:size:options:context:]  (in UIKitCore) + 130  [0x7
++                                                   : |                     1 -[NSAttributedString(NSExtendedStringDrawing) boundingRectWithSize:options:context:]  (in UI
++                                                   : |                       1 __NSStringDrawingEngine  (in UIFoundation) + 1982  [0x7ff806bafd66]
++                                                   : |                         1 -[NSCoreTypesetterAccessibility__UIKit__UIFoundation _stringDrawingCoreTextEngineWithOri
++                                                   : |                           1 -[NSCoreTypesetter _stringDrawingCoreTextEngineWithOriginalString:rect:padding:graphic
++                                                   : |                             1 __NSCoreTypesetterCreateBaseLineFromAttributedString  (in UIFoundation) + 388  [0x7f
++                                                   : |                               1 CTLineCreateWithAttributedString  (in CoreText) + 86  [0x7ff8037543da]
++                                                   : |                                 1 TTypesetterAttrString::TTypesetterAttrString(__CFAttributedString const*, __CFDi
++                                                   : |                                   1 TTypesetterAttrString::Initialize(__CFAttributedString const*, bool)  (in Core
++                                                   : |                                     1 TTypesetter::FinishLayout(std::tuple<TLine const*, TCharStream const*, void 
++                                                   : |                                       1 TKerningEngine::PositionGlyphs(TRunGlue&, TCharStream const&, signed char)
++                                                   : |                                         1 TOpenTypePositioningEngine::PositionRuns(SyncState&, KerningStatus&)  (i
++                                                   : |                                           1 OTL::GPOS::ApplyPairPosAccelerated(OTL::Lookup const&, TGlyphIterator&
++                                                   : |                                             1 ValueRecord::operator()(TRunGlue::TGlyph)  (in CoreText) + 559  [0x7
++                                                   : |                                               1 ItemVariationStore::ValueForDeltaSet(unsigned short, unsigned shor
++                                                   : 1 -[UITextField layoutSubviews]  (in UIKitCore) + 259  [0x7ff80842cda1]
++                                                   : | 1 -[UITextField _layoutContentAndExtras]  (in UIKitCore) + 100  [0x7ff80842c56e]
++                                                   : |   1 -[UITextField _layoutLabels]  (in UIKitCore) + 262  [0x7ff80842c125]
++                                                   : |     1 -[UITextField placeholderRectForBounds:]  (in UIKitCore) + 149  [0x7ff8084339aa]
++                                                   : |       1 -[UILabel(UILabelDeprecatedMethods) textRectForBounds:]  (in UIKitCore) + 43  [0x7ff80860b87d]
++                                                   : |         1 -[UILabel textRectForBounds:limitedToNumberOfLines:]  (in UIKitCore) + 47  [0x7ff8085fcf79]
++                                                   : |           1 -[UILabel _textRectForBounds:limitedToNumberOfLines:includingShadow:]  (in UIKitCore) + 758  [0x7ff808
++                                                   : |             1 _UIComputedSizeForLabel  (in UIKitCore) + 641  [0x7ff8085fd385]
++                                                   : |               1 -[UILabel _boundingRectWithAttributedString:size:options:context:]  (in UIKitCore) + 130  [0x7ff80
++                                                   : |                 1 -[NSAttributedString(NSExtendedStringDrawing) boundingRectWithSize:options:context:]  (in UIFoun
++                                                   : |                   1 __NSStringDrawingEngine  (in UIFoundation) + 1982  [0x7ff806bafd66]
++                                                   : |                     1 -[NSCoreTypesetterAccessibility__UIKit__UIFoundation _stringDrawingCoreTextEngineWithOrigina
++                                                   : |                       1 -[NSCoreTypesetter _stringDrawingCoreTextEngineWithOriginalString:rect:padding:graphicsCon
++                                                   : |                         1 __NSCoreTypesetterCreateBaseLineFromAttributedString  (in UIFoundation) + 388  [0x7ff806
++                                                   : |                           1 CTLineCreateWithAttributedString  (in CoreText) + 86  [0x7ff8037543da]
++                                                   : |                             1 TTypesetterAttrString::TTypesetterAttrString(__CFAttributedString const*, __CFDictio
++                                                   : |                               1 TTypesetterAttrString::Initialize(__CFAttributedString const*, bool)  (in CoreText
++                                                   : |                                 1 TTypesetter::FinishEncoding(std::tuple<TLine const*, TCharStream const*, void co
++                                                   : |                                   1 TShapingEngine::ShapeGlyphs(TRunGlue&, TCharStream const&)  (in CoreText) + 17
++                                                   : |                                     1 TOpenTypeMorph::TOpenTypeMorph(TRunGlue&, TCharStream const*)  (in CoreText)
++                                                   : |                                       1 OTL::GDEF::GDEF(__CFData const*)  (in CoreText) + 30  [0x7ff803789d52]
++                                                   : |                                         1 CFDataGetBytePtr  (in CoreFoundation) + 0  [0x7ff801d31785]
++                                                   : 1 @objc _UIHostingView.layoutSubviews()  (in SwiftUI) + 21  [0x7ffa1e5b3c85]
++                                                   :   1 _UIHostingView.layoutSubviews()  (in SwiftUI) + 63  [0x7ffa1e5b3c4f]
++                                                   :     1 -[UIView(Hierarchy) layoutSubviews]  (in UIKitCore) + 289  [0x7ff8086dbac4]
++                                                   :       1 -[UIView _updateConstraintsAsNecessaryAndApplyLayoutFromEngine]  (in UIKitCore) + 311  [0x7ff8086db4a2]
++                                                   :         1 -[UIView _updateConstraintsAtEngineLevelIfNeededWithViewForVariableChangeNotifications:]  (in UIKitCore) +
++                                                   :           1 -[UIView(AdditionalLayoutSupport) _updateConstraintsIfNeededWithViewForVariableChangeNotifications:]  (i
++                                                   :             1 -[UIView(AdditionalLayoutSupport) _withUnsatisfiableConstraintsLoggingSuspendedIfEngineDelegateExists:
++                                                   :               1 __100-[UIView(AdditionalLayoutSupport) _updateConstraintsIfNeededWithViewForVariableChangeNotificati
++                                                   :                 1 -[NSISEngine withBehaviors:performModifications:]  (in CoreAutoLayout) + 84  [0x7ffb07d5d0c6]
++                                                   :                   1 -[UIView(AdditionalLayoutSupport) _updateConstraintsIfNeededCollectingViews:forSecondPass:]  (in
++                                                   :                     1 -[UIView(AdditionalLayoutSupport) _updateConstraintsIfNeededCollectingViews:forSecondPass:]  (
++                                                   :                       1 objc_msgSend  (in libobjc.A.dylib) + 15  [0x7ff8019b5d8f]
++                                                   1 -[UIView(CALayerDelegate) layoutSublayersOfLayer:]  (in UIKitCore) + 3223  [0x7ff8086ee65c]
++                                                     1 -[UIView _updateSafeAreaInsets]  (in UIKitCore) + 86  [0x7ff8086bd7b5]
++                                                       1 -[UIView _safeAreaInsetsInSuperview:]  (in UIKitCore) + 282  [0x7ff8086bd545]
++                                                         1 -[UIView _safeAreaInsetsForFrame:inSuperview:]  (in UIKitCore) + 39  [0x7ff8086bd57c]
++                                                           1 -[UIView _safeAreaInsetsForFrame:inSuperview:ignoreViewController:]  (in UIKitCore) + 119  [0x7ff8086bd5fd]
++                                                             1 objc_retain  (in libobjc.A.dylib) + 40  [0x7ff8019dc238]
++                                                               1 objc_object::sidetable_retain(bool)  (in libobjc.A.dylib) + 23  [0x7ff8019dc26f]

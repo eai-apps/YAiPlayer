@@ -1,0 +1,45 @@
+    iPhone 16 Pro (FDBCA79A-8A44-4802-AC6C-4E574CCB166E) (Booted) 
+launchToFirstScreenMs=8242
+memoryMB=100
+запуск 1: 7909 мс
+запуск 2: 1233 мс
+Test Case '-[YAiTests.AccountTests testAdbKeyAndPackets]' passed (0.293 seconds).
+Test Case '-[YAiTests.AccountTests testEditOrder]' passed (0.003 seconds).
+Test Case '-[YAiTests.AccountTests testFavoritesNeverLoseWhatThisDeviceDoesNotHave]' passed (0.004 seconds).
+Test Case '-[YAiTests.AccountTests testOpensWhatTheSiteSealed]' passed (1.192 seconds).
+Test Case '-[YAiTests.AccountTests testOwnKeysRoundTrip]' passed (1.465 seconds).
+Test Case '-[YAiTests.AccountTests testQrAndTable]' passed (0.006 seconds).
+Test Case '-[YAiTests.AccountTests testScoreboard]' passed (0.005 seconds).
+Test Case '-[YAiTests.AccountTests testSettingsMerge]' passed (0.002 seconds).
+Test Case '-[YAiTests.AccountTests testTvAppsProtection]' passed (0.006 seconds).
+Test Case '-[YAiTests.AccountTests testWatchedKeepsTheLaterTime]' passed (0.003 seconds).
+	 Executed 10 tests, with 0 failures (0 unexpected) in 2.979 (2.988) seconds
+	 Executed 10 tests, with 0 failures (0 unexpected) in 2.979 (2.989) seconds
+	 Executed 10 tests, with 0 failures (0 unexpected) in 2.979 (3.067) seconds
+Test Case '-[YAiUITests.YAiUITests testAccountForms]' passed (33.970 seconds).
+Test Case '-[YAiUITests.YAiUITests testAddPlaylistPathShowsEditor]' passed (85.289 seconds).
+Test Case '-[YAiUITests.YAiUITests testDirectNavigationAndFeaturedChannel]' passed (69.437 seconds).
+Test Case '-[YAiUITests.YAiUITests testEdgeSwipeAndHiddenSport]' passed (21.661 seconds).
+Test Case '-[YAiUITests.YAiUITests testGuestOpensHomeAndSettings]' passed (32.338 seconds).
+Test Case '-[YAiUITests.YAiUITests testGuestsKeepOwnPlaylist]' passed (118.921 seconds).
+Test Case '-[YAiUITests.YAiUITests testGuestStartTiles]' passed (18.699 seconds).
+Test Case '-[YAiUITests.YAiUITests testProfileAndSearch]' passed (123.222 seconds).
+Test Case '-[YAiUITests.YAiUITests testRemoteAndThemes]' passed (17.056 seconds).
+Test Case '-[YAiUITests.YAiUITests testSourceLifecycle]' passed (50.223 seconds).
+Test Case '-[YAiUITests.YAiUITests testSportAndOwnOrder]' passed (80.027 seconds).
+	 Executed 11 tests, with 0 failures (0 unexpected) in 650.844 (650.857) seconds
+	 Executed 11 tests, with 0 failures (0 unexpected) in 650.844 (650.860) seconds
+	 Executed 11 tests, with 0 failures (0 unexpected) in 650.844 (650.864) seconds
+Остановки главного потока:
+worst 8204 over1s 1 draws 0 up 15 [-yai-reset]
+worst 4575 over1s 2 draws 0 up 30 [-showSport YES -yai-reset]
+worst 23912 over1s 7 draws 0 up 81 [-showSport YES -look.guest classic -yai-reset]
+worst 7003 over1s 5 draws 0 up 66 [-showSport YES -look.guest classic -yai-reset]
+worst 2269 over1s 2 draws 0 up 18 [-look.guest classic -yai-reset]
+worst 3510 over1s 2 draws 0 up 29 [-showSport YES -look.guest classic -yai-reset]
+worst 3834 over1s 11 draws 0 up 115 [-showSport YES -yai-reset -autoSleep 60]
+worst 2979 over1s 1 draws 0 up 15 [-showSport YES -yai-reset]
+worst 31632 over1s 9 draws 0 up 106 [-showSport YES -look.guest classic -yai-reset]
+worst 3497 over1s 1 draws 0 up 13 [-showSport YES -yai-reset]
+worst 4708 over1s 3 draws 0 up 46 [-showSport YES -look.guest classic -yai-reset]
+worst 3372 over1s 3 draws 0 up 76 [-showSport YES -look.guest classic -yai-reset]

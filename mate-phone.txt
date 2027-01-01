@@ -1,0 +1,21 @@
+    iPhone 16 Pro (FDBCA79A-8A44-4802-AC6C-4E574CCB166E) (Booted) 
+launchToFirstScreenMs=7455
+memoryMB=100
+запуск 1: 2282 мс
+Test Case '-[YAiUITests.YAiUITests testMatePhone]' passed (154.369 seconds).
+Test Case '-[YAiUITests.YAiUITests testMatePhone]' passed (91.103 seconds).
+Test Case '-[YAiUITests.YAiUITests testMatePhone]' passed (58.841 seconds).
+Test Case '-[YAiUITests.YAiUITests testMatePhone]' passed (52.151 seconds).
+Test Case '-[YAiUITests.YAiUITests testMatePhone]' passed (58.275 seconds).
+Test Case '-[YAiUITests.YAiUITests testMatePhone]' passed (45.320 seconds).
+	 Executed 6 tests, with 0 failures (0 unexpected) in 460.060 (460.340) seconds
+	 Executed 6 tests, with 0 failures (0 unexpected) in 460.060 (460.343) seconds
+	 Executed 6 tests, with 0 failures (0 unexpected) in 460.060 (460.346) seconds
+Остановки главного потока:
+worst 7340 over1s 1 draws 0 up 20 [-yai-reset]
+worst 24798 over1s 3 draws 0 up 138 [-showSport YES -look.guest mate -yai-reset]
+worst 33969 over1s 4 draws 0 up 87 [-showSport YES -look.guest mate -yai-reset]
+worst 4889 over1s 2 draws 0 up 53 [-showSport YES -look.guest mate -yai-reset]
+worst 10483 over1s 1 draws 0 up 48 [-showSport YES -look.guest mate -yai-reset]
+worst 16731 over1s 2 draws 0 up 52 [-showSport YES -look.guest mate -yai-reset]
+worst 3329 over1s 1 draws 0 up 42 [-showSport YES -look.guest mate -yai-reset]

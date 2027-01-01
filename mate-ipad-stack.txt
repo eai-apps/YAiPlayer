@@ -1,0 +1,105 @@
+== стоит 17:40  up 17 mins, 1 user, load averages: 286.06 309.43 211.58
+
+COMMAND         %CPU
+tail            0.0 
+top             0.0 
+mdworker_shared 0.0 
+mdworker_shared 0.0 
+YAiPlayer       0.0 
+mdworker_shared 0.0 
+36 Thread_46976   DispatchQueue_1: com.apple.main-thread  (serial)
++ 36 start  (in dyld) + 3056  [0x10d282530]
++   36 start_sim  (in dyld_sim) + 10  [0x1023843de]
++     36 __debug_main_executable_dylib_entry_point  (in YAiPlayer.debug.dylib) + 9  [0x105255589]
++       36 static YAiApp.$main()  (in YAiPlayer.debug.dylib) + 35  [0x105255503]
++         36 static App.main()  (in SwiftUI) + 137  [0x7ffa1ddf15f9]
++           36 runApp<A>(_:)  (in SwiftUI) + 166  [0x7ffa1e06afc6]
++             36 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 183  [0x7ffa1e06b297]
++               36 UIApplicationMain  (in UIKitCore) + 123  [0x7ff807fa33cf]
++                 36 -[UIApplication _run]  (in UIKitCore) + 875  [0x7ff807f9e248]
++                   36 GSEventRunModal  (in GraphicsServices) + 137  [0x7ff814265c09]
++                     36 CFRunLoopRunSpecific  (in CoreFoundation) + 536  [0x7ff801d827c5]
++                       17 __CFRunLoopRun  (in CoreFoundation) + 1430  [0x7ff801d83163]
++                       ! 17 __CFRunLoopServiceMachPort  (in CoreFoundation) + 145  [0x7ff801d888a8]
++                       !   17 mach_msg  (in libsystem_kernel.dylib) + 19  [0x1022bfe3b]
++                       !     17 mach_msg_overwrite  (in libsystem_kernel.dylib) + 574  [0x1022c6bc3]
++                       !       17 mach_msg2_internal  (in libsystem_kernel.dylib) + 83  [0x1022ce6bc]
++                       !         17 mach_msg2_trap  (in libsystem_kernel.dylib) + 10  [0x1022bfb4a]
++                       17 __CFRunLoopRun  (in CoreFoundation) + 2182  [0x7ff801d83453]
++                       ! 17 __CFRunLoopDoTimers  (in CoreFoundation) + 243  [0x7ff801d88aa0]
++                       !   17 __CFRunLoopDoTimer  (in CoreFoundation) + 806  [0x7ff801d89320]
++                       !     17 __CFRUNLOOP_IS_CALLING_OUT_TO_A_TIMER_CALLBACK_FUNCTION__  (in CoreFoundation) + 20  [0x7ff801d89756]
++                       !       17 __NSFireTimer  (in Foundation) + 67  [0x7ff8029087cc]
++                       !         17 __43-[UIFocusSystem _updateFocusUpdateThrottle]_block_invoke  (in UIKitCore) + 34  [0x7ff80779d72b]
++                       !           17 -[UIFocusSystem updateFocusIfNeeded]  (in UIKitCore) + 1432  [0x7ff80779a748]
+...
++                       !                                                                                             3 -[_UIFocusRegionContainerProxy _searchForFocusRegi
++                       !                                                                                               3 _UIFocusRegionSearchContextSearchForFocusRegions
++                       !                                                                                                 3 _UIFocusRegionSearchContextAddChildItemsInEnvi
++                       !                                                                                                   2 _UIFocusItemContainerAddChildItemsInContextW
++                       !                                                                                                   | 2 -[_UIFocusMapSnapshot addRegionsInContaine
++                       !                                                                                                   |   2 -[_UIFocusRegionContainerProxy _searchFo
++                       !                                                                                                   |     1 _UIFocusRegionSearchContextSearchForFo
++                       !                                                                                                   |     + 1 -[_UIFocusMapRect intersectsRect:]  
++                       !                                                                                                   |     1 _UIFocusRegionSearchContextSearchForFo
++                       !                                                                                                   |       1 _UIFocusRegionSearchContextAddChildI
++                       !                                                                                                   |         1 _UIFocusItemContainerAddChildItems
++                       !                                                                                                   |           1 -[_UIFocusMapSnapshot addRegions
++                       !                                                                                                   |             1 -[_UIFocusRegionContainerProxy
++                       !                                                                                                   |               1 _UIFocusRegionSearchContextS
++                       !                                                                                                   |                 1 _UIFocusItemFrameInCoordin
++                       !                                                                                                   |                   1 -[UIView _focusRegionFra
++                       !                                                                                                   |                     1 -[UIView convertRect:t
++                       !                                                                                                   |                       1 -[UIView(Geometry) c
++                       !                                                                                                   |                         1 -[CALayer convertR
++                       !                                                                                                   |                           1 CA::Layer::map_g
++                       !                                                                                                   |                             1 -[CALayer(CALa
++                       !                                                                                                   1 _UIFocusItemContainerAddChildItemsInContextW
++                       !                                                                                                     1 @objc _UIHostingView.focusItems(in:)  (in 
++                       !                                                                                                       1 _UIHostingView.focusItems(in:)  (in Swif
++                       !                                                                                                         1 UIKitContainerFocusItem.childFocusItem
++                       !                                                                                                           1 specialized static FocusBridge.focus
++                       !                                                                                                             1 MultiViewResponder.visit(applying:
++                       !                                                                                                               1 MultiViewResponder.visit(applyin
++                       !                                                                                                                 1 MultiViewResponder.visit(apply
++                       !                                                                                                                   1 MultiViewResponder.visit(app
++                       !                                                                                                                     1 closure #1 in ResponderNod
++                       !                                                                                                                       1 swift_conformsToProtocol
++                       !                                                                                                                         1 swift_conformsToProtoc
++                       !                                                                                                                           1 dyld4::APIs::_dyld_f
++                       !                                                                                                                             1 SwiftHashTable::ge
++                       !                                                                                                                               1 SwiftHashTable::
++                       2 __CFRunLoopRun  (in CoreFoundation) + 973  [0x7ff801d82f9a]
++                         2 __CFRunLoopDoSources0  (in CoreFoundation) + 203  [0x7ff801d88723]
++                           2 __CFRunLoopDoSource0  (in CoreFoundation) + 157  [0x7ff801d88f3a]
++                             2 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE0_PERFORM_FUNCTION__  (in CoreFoundation) + 17  [0x7ff801d88ff8]
++                               2 runloopSourceCallback  (in UIKitCore) + 68  [0x7ff807e82027]
++                                 2 schedulerStepScheduledMainSection  (in UIKitCore) + 184  [0x7ff807e82eed]
++                                   2 _UIUpdateSequenceRun  (in UIKitCore) + 55  [0x7ff807114bf7]
++                                     2 __setupUpdateSequence_block_invoke_2  (in UIKitCore) + 437  [0x7ff807e8369d]
++                                       2 _UIApplicationFlushCATransaction  (in UIKitCore) + 57  [0x7ff807f9c99e]
++                                         2 CA::Transaction::flush_as_runloop_observer(bool)  (in QuartzCore) + 60  [0x7ff80e03b866]
++                                           2 CA::Transaction::commit()  (in QuartzCore) + 719  [0x7ff80e03a1f1]
++                                             1 CA::Context::commit_transaction(CA::Transaction*, double, double*)  (in QuartzCore) + 739  [0x7ff80dfff5ed]
++                                             : 1 CA::Layer::layout_and_display_if_needed(CA::Transaction*)  (in QuartzCore) + 517  [0x7ff80e0ee2d5]
++                                             :   1 -[CALayer _display]  (in QuartzCore) + 2259  [0x7ff80e0d9a45]
++                                             :     1 invocation function for block in CA::Layer::display_()  (in QuartzCore) + 137  [0x7ff80e0e4015]
++                                             :       1 CABackingStoreUpdate_  (in QuartzCore) + 825  [0x7ff80df1dd7f]
++                                             :         1 @objc PaintShapeLayer.draw(in:)  (in SwiftUICore) + 47  [0x7ffa1ec75c0f]
++                                             :           1 PaintShapeLayer.draw(in:)  (in SwiftUICore) + 157  [0x7ffa1ec7596d]
++                                             :             1 specialized static GraphicsContext.renderingTo(cgContext:environment:deviceScale:content:)  (in SwiftUICore)
++                                             :               1 -[RBDisplayList renderInContext:options:]  (in RenderBox) + 43  [0x7ffa11db3993]
++                                             :                 1 render_contents(CGContext*, NSDictionary*, RB::DisplayList::Contents const&, RB::XML::Document const*)  
++                                             :                   1 RB::DisplayList::render(RB::DisplayList::Contents const&, RB::CGContext&, void*)  (in RenderBox) + 522
++                                             :                     1 RB::DisplayList::Layer::render_items(RB::CGContext&, void*) const  (in RenderBox) + 391  [0x7ffa11e5
++                                             :                       1 RB::DisplayList::GenericItem1<RB::Coverage::Stroke<RB::Coverage::StrokeablePath>, RB::Fill::Gradie
++                                             :                         1 RB::Fill::Gradient::fill(RB::CGContext&, RB::Bounds) const  (in RenderBox) + 2008  [0x7ffa11e05d
++                                             :                           1 CGContextDrawLinearGradient  (in CoreGraphics) + 274  [0x7ff80e342ef5]
++                                             :                             1 ripc_DrawShading  (in CoreGraphics) + 11905  [0x7ff80e673647]
++                                             :                               1 RIPLayerBltShade  (in CoreGraphics) + 1226  [0x7ff80e7819f6]
++                                             :                                 1 argb32_shade  (in CoreGraphics) + 568  [0x7ff80e6924ac]
++                                             :                                   1 argb32_image_mark  (in CoreGraphics) + 3916  [0x7ff80e694633]
++                                             1 CA::Context::commit_transaction(CA::Transaction*, double, double*)  (in QuartzCore) + 883  [0x7ff80dfff67d]
++                                               1 objc_autoreleasePoolPop  (in libobjc.A.dylib) + 208  [0x7ff8019dd701]
++                                                 1 AutoreleasePoolPage::releaseUntil(objc_object**)  (in libobjc.A.dylib) + 201  [0x7ff8019dd823]
++                                                   1 objc_release  (in libobjc.A.dylib) + 8  [0x7ff8019dbd78]

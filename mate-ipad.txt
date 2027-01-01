@@ -1,0 +1,33 @@
+    iPad Pro 11-inch (M4) (D18D6F8C-7335-4264-B118-EDF5C7662CA6) (Booted) 
+launchToFirstScreenMs=3074
+memoryMB=102
+запуск 1: 2181 мс
+Test Case '-[YAiUITests.YAiUITests testPadMate]' passed (78.005 seconds).
+Test Case '-[YAiUITests.YAiUITests testPadMate]' passed (37.494 seconds).
+Test Case '-[YAiUITests.YAiUITests testPadMate]' passed (39.784 seconds).
+Test Case '-[YAiUITests.YAiUITests testPadMate]' passed (36.160 seconds).
+Test Case '-[YAiUITests.YAiUITests testPadMate]' passed (35.550 seconds).
+Test Case '-[YAiUITests.YAiUITests testPadMate]' passed (32.656 seconds).
+Test Case '-[YAiUITests.YAiUITests testPadMatePreview]' passed (47.063 seconds).
+Test Case '-[YAiUITests.YAiUITests testPadMatePreview]' passed (41.847 seconds).
+Test Case '-[YAiUITests.YAiUITests testPadMatePreview]' passed (46.381 seconds).
+Test Case '-[YAiUITests.YAiUITests testPadMatePreview]' passed (39.305 seconds).
+Test Case '-[YAiUITests.YAiUITests testPadMatePreview]' passed (44.230 seconds).
+Test Case '-[YAiUITests.YAiUITests testPadMatePreview]' passed (40.379 seconds).
+	 Executed 12 tests, with 0 failures (0 unexpected) in 518.854 (518.867) seconds
+	 Executed 12 tests, with 0 failures (0 unexpected) in 518.854 (518.869) seconds
+	 Executed 12 tests, with 0 failures (0 unexpected) in 518.854 (518.874) seconds
+Остановки главного потока:
+worst 3001 over1s 1 draws 0 up 8 [-yai-reset]
+worst 23089 over1s 3 draws 19 up 62 [-showSport YES -look.guest mate -yai-reset -yai-stalls -noPreview YES]
+worst 3726 over1s 2 draws 19 up 33 [-showSport YES -look.guest mate -yai-reset -yai-stalls -noPreview YES]
+worst 4309 over1s 2 draws 20 up 34 [-showSport YES -look.guest mate -yai-reset -yai-stalls -noPreview YES]
+worst 3520 over1s 2 draws 18 up 31 [-showSport YES -look.guest mate -yai-reset -yai-stalls -noPreview YES]
+worst 3947 over1s 2 draws 18 up 32 [-showSport YES -look.guest mate -yai-reset -yai-stalls -noPreview YES]
+worst 3082 over1s 2 draws 17 up 29 [-showSport YES -look.guest mate -yai-reset -yai-stalls -noPreview YES]
+worst 3577 over1s 4 draws 19 up 42 [-showSport YES -look.guest mate -yai-reset -yai-stalls]
+worst 2715 over1s 2 draws 16 up 38 [-showSport YES -look.guest mate -yai-reset -yai-stalls]
+worst 3352 over1s 2 draws 19 up 38 [-showSport YES -look.guest mate -yai-reset -yai-stalls]
+worst 3466 over1s 1 draws 19 up 35 [-showSport YES -look.guest mate -yai-reset -yai-stalls]
+worst 3400 over1s 2 draws 15 up 40 [-showSport YES -look.guest mate -yai-reset -yai-stalls]
+worst 2912 over1s 1 draws 19 up 35 [-showSport YES -look.guest mate -yai-reset -yai-stalls]

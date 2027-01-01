@@ -1,0 +1,29 @@
+    iPhone 16 Pro (FDBCA79A-8A44-4802-AC6C-4E574CCB166E) (Booted) 
+launchToFirstScreenMs=904
+memoryMB=100
+запуск 1: 862 мс
+Test Case '-[YAiUITests.YAiUITests testAddCheckSaveChannelsPlayback]' passed (296.831 seconds).
+Test Case '-[YAiUITests.YAiUITests testChannelFavoritesOrderAndZapping]' passed (62.745 seconds).
+Test Case '-[YAiUITests.YAiUITests testChannelPreviewAndSort]' passed (149.280 seconds).
+Test Case '-[YAiUITests.YAiUITests testDemoPlaylistOpensChannel]' passed (104.143 seconds).
+Test Case '-[YAiUITests.YAiUITests testGuideAndSearchAfterDemo]' passed (38.192 seconds).
+Test Case '-[YAiUITests.YAiUITests testLegacyTransportStream]' passed (39.466 seconds).
+Test Case '-[YAiUITests.YAiUITests testLocalLibraryAndQueue]' passed (54.865 seconds).
+Test Case '-[YAiUITests.YAiUITests testSeriesNavigation]' passed (100.581 seconds).
+Test Case '-[YAiUITests.YAiUITests testVLCMatroska]' passed (49.021 seconds).
+Test Case '-[YAiUITests.YAiUITests testVLCTransportStream]' passed (58.545 seconds).
+	 Executed 10 tests, with 0 failures (0 unexpected) in 953.670 (953.682) seconds
+	 Executed 10 tests, with 0 failures (0 unexpected) in 953.670 (953.686) seconds
+	 Executed 10 tests, with 0 failures (0 unexpected) in 953.670 (953.688) seconds
+Остановки главного потока:
+worst 690 over1s 0 draws 0 up 12 [-yai-reset]
+worst 133044 over1s 21 draws 0 up 285 [-showSport YES -look.guest classic -yai-reset]
+worst 12982 over1s 3 draws 0 up 58 [-showSport YES -yai-reset]
+worst 7966 over1s 8 draws 0 up 146 [-showSport YES -look.guest classic -yai-reset]
+worst 20628 over1s 7 draws 0 up 99 [-showSport YES -look.guest classic -yai-reset]
+worst 2622 over1s 1 draws 0 up 35 [-showSport YES -look.guest classic -yai-reset]
+worst 3535 over1s 3 draws 0 up 35 [-showSport YES -look.guest classic -yai-reset -fixture-legacy.ts -hold-fixture-frame]
+worst 6164 over1s 4 draws 0 up 50 [-showSport YES -look.guest classic -yai-reset -fixture-library]
+worst 11947 over1s 7 draws 0 up 104 [-showSport YES -look.guest classic -yai-reset]
+worst 13900 over1s 3 draws 0 up 53 [-showSport YES -look.guest classic -yai-reset -fixture-mkv -hold-fixture-frame]
+worst 11042 over1s 2 draws 0 up 40 [-showSport YES -look.guest classic -yai-reset -fixture-ts -hold-fixture-frame]

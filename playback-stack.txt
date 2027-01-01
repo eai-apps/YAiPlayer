@@ -1,0 +1,420 @@
+== стоит 17:38  up 14 mins, 1 user, load averages: 319.80 361.48 227.95
+
+COMMAND          %CPU
+tail             0.0 
+top              0.0 
+diagnosticservic 0.0 
+xpcproxy         0.0 
+YAiPlayer        0.0 
+KonaSynthesizer  0.0 
+2 Thread_27350   DispatchQueue_1: com.apple.main-thread  (serial)
++ 2 start  (in dyld) + 3056  [0x10f86c530]
++   2 start_sim  (in dyld_sim) + 10  [0x10eca83de]
++     2 __debug_main_executable_dylib_entry_point  (in YAiPlayer.debug.dylib) + 9  [0x112794589]
++       2 static YAiApp.$main()  (in YAiPlayer.debug.dylib) + 35  [0x112794503]
++         2 static App.main()  (in SwiftUI) + 137  [0x7ffa1ddf15f9]
++           2 runApp<A>(_:)  (in SwiftUI) + 166  [0x7ffa1e06afc6]
++             2 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 183  [0x7ffa1e06b297]
++               2 UIApplicationMain  (in UIKitCore) + 123  [0x7ff807fa33cf]
++                 2 -[UIApplication _run]  (in UIKitCore) + 875  [0x7ff807f9e248]
++                   2 GSEventRunModal  (in GraphicsServices) + 137  [0x7ff814265c09]
++                     2 CFRunLoopRunSpecific  (in CoreFoundation) + 536  [0x7ff801d827c5]
++                       2 __CFRunLoopRun  (in CoreFoundation) + 973  [0x7ff801d82f9a]
++                         2 __CFRunLoopDoSources0  (in CoreFoundation) + 203  [0x7ff801d88723]
++                           2 __CFRunLoopDoSource0  (in CoreFoundation) + 157  [0x7ff801d88f3a]
++                             2 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE0_PERFORM_FUNCTION__  (in CoreFoundation) + 17  [0x7ff801d88ff8]
++                               2 runloopSourceCallback  (in UIKitCore) + 68  [0x7ff807e82027]
++                                 2 schedulerStepScheduledMainSection  (in UIKitCore) + 184  [0x7ff807e82eed]
++                                   2 _UIUpdateSequenceRun  (in UIKitCore) + 55  [0x7ff807114bf7]
++                                     2 __setupUpdateSequence_block_invoke_2  (in UIKitCore) + 437  [0x7ff807e8369d]
++                                       2 _UIApplicationFlushCATransaction  (in UIKitCore) + 57  [0x7ff807f9c99e]
++                                         2 CA::Transaction::flush_as_runloop_observer(bool)  (in QuartzCore) + 60  [0x7ff80e03b866]
++                                           2 CA::Transaction::commit()  (in QuartzCore) + 719  [0x7ff80e03a1f1]
++                                             2 CA::Context::commit_transaction(CA::Transaction*, double, double*)  (in QuartzCore) + 739  [0x7ff80dfff5ed]
++                                               2 CA::Layer::layout_and_display_if_needed(CA::Transaction*)  (in QuartzCore) + 89  [0x7ff80e0ee129]
+...
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
+== стоит 17:41  up 16 mins, 1 user, load averages: 384.41 345.63 243.33
+
+COMMAND          %CPU
+tail             0.0 
+top              0.0 
+ManagedConfigura 0.0 
+biomesyncd       0.0 
+bash             0.0 
+ManagementTestSu 0.0 
+626 Thread_44882   DispatchQueue_1: com.apple.main-thread  (serial)
++ 626 start  (in dyld) + 3056  [0x110018530]
++   626 start_sim  (in dyld_sim) + 10  [0x1017803de]
++     626 __debug_main_executable_dylib_entry_point  (in YAiPlayer.debug.dylib) + 9  [0x104651589]
++       626 static YAiApp.$main()  (in YAiPlayer.debug.dylib) + 35  [0x104651503]
++         626 static App.main()  (in SwiftUI) + 137  [0x7ffa1ddf15f9]
++           626 runApp<A>(_:)  (in SwiftUI) + 166  [0x7ffa1e06afc6]
++             626 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 183  [0x7ffa1e06b297]
++               626 UIApplicationMain  (in UIKitCore) + 123  [0x7ff807fa33cf]
++                 626 -[UIApplication _run]  (in UIKitCore) + 875  [0x7ff807f9e248]
++                   626 GSEventRunModal  (in GraphicsServices) + 137  [0x7ff814265c09]
++                     626 CFRunLoopRunSpecific  (in CoreFoundation) + 536  [0x7ff801d827c5]
++                       626 __CFRunLoopRun  (in CoreFoundation) + 973  [0x7ff801d82f9a]
++                         626 __CFRunLoopDoSources0  (in CoreFoundation) + 203  [0x7ff801d88723]
++                           626 __CFRunLoopDoSource0  (in CoreFoundation) + 157  [0x7ff801d88f3a]
++                             626 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE0_PERFORM_FUNCTION__  (in CoreFoundation) + 17  [0x7ff801d88ff8]
++                               626 runloopSourceCallback  (in UIKitCore) + 68  [0x7ff807e82027]
++                                 626 schedulerStepScheduledMainSection  (in UIKitCore) + 184  [0x7ff807e82eed]
++                                   626 _UIUpdateSequenceRun  (in UIKitCore) + 55  [0x7ff807114bf7]
++                                     626 __setupUpdateSequence_block_invoke_2  (in UIKitCore) + 437  [0x7ff807e8369d]
++                                       626 _UIApplicationFlushCATransaction  (in UIKitCore) + 57  [0x7ff807f9c99e]
++                                         626 CA::Transaction::flush_as_runloop_observer(bool)  (in QuartzCore) + 60  [0x7ff80e03b866]
++                                           626 CA::Transaction::commit()  (in QuartzCore) + 719  [0x7ff80e03a1f1]
++                                             626 CA::Context::commit_transaction(CA::Transaction*, double, double*)  (in QuartzCore) + 739  [0x7ff80dfff5ed]
++                                               626 CA::Layer::layout_and_display_if_needed(CA::Transaction*)  (in QuartzCore) + 89  [0x7ff80e0ee129]
+...
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
+== стоит 17:42  up 18 mins, 1 user, load averages: 291.87 330.89 250.48
+
+COMMAND         %CPU
+tail            0.0 
+top             0.0 
+mdworker_shared 0.0 
+mdworker_shared 0.0 
+mdworker_shared 0.0 
+mdworker_shared 0.0 
+673 Thread_55448   DispatchQueue_1: com.apple.main-thread  (serial)
++ 673 start  (in dyld) + 3056  [0x10db39530]
++   673 start_sim  (in dyld_sim) + 10  [0x10a5be3de]
++     673 __debug_main_executable_dylib_entry_point  (in YAiPlayer.debug.dylib) + 9  [0x10e47d589]
++       673 static YAiApp.$main()  (in YAiPlayer.debug.dylib) + 35  [0x10e47d503]
++         673 static App.main()  (in SwiftUI) + 137  [0x7ffa1ddf15f9]
++           673 runApp<A>(_:)  (in SwiftUI) + 166  [0x7ffa1e06afc6]
++             673 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 183  [0x7ffa1e06b297]
++               673 UIApplicationMain  (in UIKitCore) + 123  [0x7ff807fa33cf]
++                 673 -[UIApplication _run]  (in UIKitCore) + 875  [0x7ff807f9e248]
++                   673 GSEventRunModal  (in GraphicsServices) + 137  [0x7ff814265c09]
++                     673 CFRunLoopRunSpecific  (in CoreFoundation) + 536  [0x7ff801d827c5]
++                       673 __CFRunLoopRun  (in CoreFoundation) + 973  [0x7ff801d82f9a]
++                         673 __CFRunLoopDoSources0  (in CoreFoundation) + 203  [0x7ff801d88723]
++                           673 __CFRunLoopDoSource0  (in CoreFoundation) + 157  [0x7ff801d88f3a]
++                             673 __CFRUNLOOP_IS_CALLING_OUT_TO_A_SOURCE0_PERFORM_FUNCTION__  (in CoreFoundation) + 17  [0x7ff801d88ff8]
++                               673 runloopSourceCallback  (in UIKitCore) + 68  [0x7ff807e82027]
++                                 673 schedulerStepScheduledMainSection  (in UIKitCore) + 184  [0x7ff807e82eed]
++                                   673 _UIUpdateSequenceRun  (in UIKitCore) + 55  [0x7ff807114bf7]
++                                     673 __setupUpdateSequence_block_invoke_2  (in UIKitCore) + 437  [0x7ff807e8369d]
++                                       673 _UIApplicationFlushCATransaction  (in UIKitCore) + 57  [0x7ff807f9c99e]
++                                         673 CA::Transaction::flush_as_runloop_observer(bool)  (in QuartzCore) + 60  [0x7ff80e03b866]
++                                           673 CA::Transaction::commit()  (in QuartzCore) + 719  [0x7ff80e03a1f1]
++                                             673 CA::Context::commit_transaction(CA::Transaction*, double, double*)  (in QuartzCore) + 739  [0x7ff80dfff5ed]
++                                               673 CA::Layer::layout_and_display_if_needed(CA::Transaction*)  (in QuartzCore) + 89  [0x7ff80e0ee129]
+...
++                                                                                                                                   673 -[UIView(Hierarchy) layoutBelowIfN
++                                                                                                                                     673 CA::Layer::layout_if_needed(CA::
++                                                                                                                                       673 -[UINavigationBar layoutSublay
++                                                                                                                                         673 -[UIView(CALayerDelegate) la
++                                                                                                                                           673 -[UINavigationBar layoutSu
++                                                                                                                                             673 -[_UINavigationBarVisual
++                                                                                                                                               673 -[_UINavigationBarVisu
++                                                                                                                                                 673 -[_UINavigationBarVi
++                                                                                                                                                   673 -[_UIBarBackground
++                                                                                                                                                     673 +[UIView(Animati
++                                                                                                                                                       673 __54-[_UIBarBa
++                                                                                                                                                         673 -[_UIBarBack
++                                                                                                                                                           673 -[UIVisual
++                                                                                                                                                             673 -[UIVisu
++                                                                                                                                                               673 -[UIVi
++                                                                                                                                                                 673 -[UI
++                                                                                                                                                                   673 -[
++                                                                                                                                                                     673 
++                                                                                                                                                                       67
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
++                                                                                                                                                                         
+== стоит 17:47  up 23 mins, 1 user, load averages: 296.01 264.78 238.90
+
+COMMAND         %CPU
+tail            0.0 
+top             0.0 
+YAiPlayer       0.0 
+mdworker_shared 0.0 
+mdworker_shared 0.0 
+mdworker_shared 0.0 
+232 Thread_74400: Main Thread   DispatchQueue_<multiple>
++ 232 start  (in dyld) + 3056  [0x11383c530]
++   232 start_sim  (in dyld_sim) + 10  [0x10e9213de]
++     232 __debug_main_executable_dylib_entry_point  (in YAiPlayer.debug.dylib) + 9  [0x1117f2589]
++       232 static YAiApp.$main()  (in YAiPlayer.debug.dylib) + 35  [0x1117f2503]
++         232 static App.main()  (in SwiftUI) + 137  [0x7ffa1ddf15f9]
++           232 runApp<A>(_:)  (in SwiftUI) + 166  [0x7ffa1e06afc6]
++             232 closure #1 in KitRendererCommon(_:)  (in SwiftUI) + 183  [0x7ffa1e06b297]
++               232 UIApplicationMain  (in UIKitCore) + 123  [0x7ff807fa33cf]
++                 232 -[UIApplication _run]  (in UIKitCore) + 875  [0x7ff807f9e248]
++                   232 GSEventRunModal  (in GraphicsServices) + 137  [0x7ff814265c09]
++                     232 CFRunLoopRunSpecific  (in CoreFoundation) + 536  [0x7ff801d827c5]
++                       69 __CFRunLoopRun  (in CoreFoundation) + 1008  [0x7ff801d82fbd]
++                       ! 69 __CFRunLoopDoBlocks  (in CoreFoundation) + 399  [0x7ff801d8859e]
++                       !   69 __CFRUNLOOP_IS_CALLING_OUT_TO_A_BLOCK__  (in CoreFoundation) + 12  [0x7ff801d88def]
++                       !     69 __XCTPerformOnMainRunLoop_block_invoke  (in XCTAutomationSupport) + 430  [0x110c765da]
++                       !       69 __56-[XCTElementSnapshotRequest loadSnapshotAndReturnError:]_block_invoke_2  (in XCTAutomationSupport) + 64  [0x110c56351]
++                       !         67 -[XCTElementSnapshotRequest(PlatformImplementation) accessibilitySnapshotOrError:]  (in XCTAutomationSupport) + 1363  [0x110c595da]
++                       !         : 66 -[XCTAccessibilityFramework userTestingSnapshotForElement:options:error:]  (in XCTAutomationSupport) + 472  [0x110c4c7ff]
++                       !         : | 66 AXUIElementCopyParameterizedAttributeValue  (in AXRuntime) + 73  [0x7ff8147cf45e]
++                       !         : |   61 AXUIElementCopyParameterizedAttributeValueRecursive  (in AXRuntime) + 622  [0x7ff8147cf73c]
++                       !         : |   + 53 _AXXMIGCopyParameterizedAttributeValue  (in AXRuntime) + 328  [0x7ff8147d6879]
++                       !         : |   + ! 53 _handleNonMainThreadCallback  (in AXRuntime) + 54  [0x7ff8147d6365]
++                       !         : |   + !   53 ___AXXMIGCopyParameterizedAttributeValue_block_invoke  (in AXRuntime) + 50  [0x7ff8147d69cd]
++                       !         : |   + !     53 _copyParameterizedAttributeValueCallback  (in UIAccessibility) + 404  [0x7ff816aebf39]
+...
++                             :                     |         +                                                                                                           
++                             :                     |         +                                                                                                           
++                             :                     |         +                                                                                                           
++                             :                     |         +                                                                                                           
++                             :                     |         1 specialized implicit closure #1 in closure #1 in closure #1 in Attribute.init<A>(_:)  (in SwiftUICore) + 3
++                             :                     |           1 AGGraphSetOutputValue  (in AttributeGraph) + 267  [0x7ffa0889d038]
++                             :                     |             1 AG::LayoutDescriptor::compare(unsigned char const*, unsigned char const*, unsigned char const*, unsign
++                             :                     |               1 AG::LayoutDescriptor::Compare::operator()(unsigned char const*, unsigned char const*, unsigned char 
++                             :                     |                 1 AG::LayoutDescriptor::Compare::failed(unsigned int, unsigned char const*, unsigned char const*, un
++                             :                     1 GraphHost.flushTransactions()  (in SwiftUICore) + 283  [0x7ffa1efee3eb]
++                             :                       1 ViewRendererHost.graphDidChange()  (in SwiftUICore) + 72  [0x7ffa1f360f78]
++                             :                         1 _UIHostingView.requestUpdate(after:)  (in SwiftUI) + 30  [0x7ffa1da8907e]
++                             :                           1 UIHostingViewBase.requestUpdate(after:)  (in SwiftUI) + 76  [0x7ffa1dffd28c]
++                             :                             1 type metadata accessor for DispatchQoS  (in libswiftDispatch.dylib) + 0  [0x7ffa167828b0]
++                             3 specialized closure #1 in static NSRunLoop.addObserver(_:)  (in SwiftUICore) + 144  [0x7ffa1f2ed340]
++                               3 static Update.end()  (in SwiftUICore) + 92  [0x7ffa1ee25bcc]
++                                 3 static Update.dispatchActions()  (in SwiftUICore) + 1268  [0x7ffa1ee26754]
++                                   3 Update.Action.callAsFunction()  (in SwiftUICore) + 188  [0x7ffa1ee25a9c]
++                                     2 closure #1 in PlatformViewHost.updateNestedHosts(_:colorSchemeChanged:)  (in SwiftUI) + 110  [0x7ffa1e5a983e]
++                                     | 2 -[UIView _updateTraitsIfNeededWithBehavior:]  (in UIKitCore) + 162  [0x7ff8086b3d17]
++                                     |   2 -[UIView _updateTraitCollectionAndProcessChangesWithBehavior:previousCollection:]  (in UIKitCore) + 96  [0x7ff8086c3ea7]
++                                     |     2 -[UIView _processChangesFromOldTraits:toCurrentTraits:withBehavior:]  (in UIKitCore) + 212  [0x7ff8086c34c5]
++                                     |       2 -[UIView(AdditionalLayoutSupport) _withUnsatisfiableConstraintsLoggingSuspendedIfEngineDelegateExists:]  (in UIKitCore) + 
++                                     |         2 -[UIView _wrappedProcessTraitChanges:withBehavior:]  (in UIKitCore) + 1635  [0x7ff8086c3b5c]
++                                     |           1 -[UIView _wrappedProcessTraitChanges:withBehavior:]  (in UIKitCore) + 1568  [0x7ff8086c3b19]
++                                     |           + 1 -[UIView _wrappedProcessTraitChanges:withBehavior:]  (in UIKitCore) + 1550  [0x7ff8086c3b07]
++                                     |           +   1 _UICreateTraitCollectionChangeDescription  (in UIKitCore) + 367  [0x7ff8079eae5d]
++                                     |           +     1 -[UITraitCollection isEqual:]  (in UIKitCore) + 390  [0x7ff8079ddfd4]
++                                     |           +       1 @objc EnvironmentWrapper.isEqual(_:)  (in SwiftUI) + 95  [0x7ffa1e75778f]
++                                     |           +         1 EnvironmentWrapper.isEqual(_:)  (in SwiftUI) + 219  [0x7ffa1e75769b]
++                                     |           +           1 PropertyList.mayNotBeEqual(to:)  (in SwiftUICore) + 73  [0x7ffa1f1d7b19]
++                                     |           +             1 compareLists(_:_:ignoredTypes:)  (in SwiftUICore) + 67  [0x7ffa1f1d98e3]
++                                     |           +               1 TypedElement.matches(_:ignoredTypes:)  (in SwiftUICore) + 214  [0x7ffa1f1dade6]
++                                     |           +                 1 static EnvironmentPropertyKey.valuesEqual(_:_:)  (in SwiftUICore) + 13  [0x7ffa1f013abd]
++                                     |           +                   1 <deduplicated_symbol>  (in SwiftUICore) + 9  [0x7ffa1f02dff9]
++                                     |           +                     1 static EnvironmentKey._valuesEqual(_:_:)  (in SwiftUICore) + 115  [0x7ffa1f02dfd3]
++                                     |           +                       1 <deduplicated_symbol>  (in SwiftUICore) + 50  [0x7ffa1ee21062]
++                                     |           +                         1 partial apply for closure #1 in compareValues<A>(_:_:options:)  (in SwiftUICore) + 75  [0x7f
++                                     |           +                           1 <deduplicated_symbol>  (in SwiftUICore) + 50  [0x7ffa1ee21062]
++                                     |           +                             1 partial apply for closure #1 in closure #1 in compareValues<A>(_:_:options:)  (in SwiftU
++                                     |           +                               1 AG::LayoutDescriptor::compare(unsigned char const*, unsigned char const*, unsigned cha
++                                     |           +                                 1 AG::LayoutDescriptor::Compare::operator()(unsigned char const*, unsigned char const*
++                                     |           1 -[UIView _wrappedProcessTraitChanges:withBehavior:]  (in UIKitCore) + 1635  [0x7ff8086c3b5c]
++                                     |             1 -[UIView _wrappedProcessTraitChanges:withBehavior:]  (in UIKitCore) + 1568  [0x7ff8086c3b19]
++                                     |               1 -[UIView _wrappedProcessTraitChanges:withBehavior:]  (in UIKitCore) + 1635  [0x7ff8086c3b5c]
++                                     |                 1 -[UIView _wrappedProcessTraitChanges:withBehavior:]  (in UIKitCore) + 1635  [0x7ff8086c3b5c]
++                                     |                   1 -[UIView _wrappedProcessTraitChanges:withBehavior:]  (in UIKitCore) + 1267  [0x7ff8086c39ec]
++                                     |                     1 -[UIView _updateCachedTraitCollectionIfNeeded]  (in UIKitCore) + 111  [0x7ff8086c03e8]
++                                     |                       1 -[UIView _parentTraitEnvironment]  (in UIKitCore) + 44  [0x7ff8086c0368]
++                                     |                         1 -[UIView(UIKitManual) superview]  (in UIKitCore) + 72  [0x7ff8086fae8e]
++                                     |                           1 CALayerGetSuperlayer  (in QuartzCore) + 70  [0x7ff80e0f0c20]
++                                     1 closure #1 in PlatformViewHost.updateNestedHosts(_:colorSchemeChanged:)  (in SwiftUI) + 86  [0x7ffa1e5a9826]
++                                       1 -[UIViewController(UIContainerViewControllerProtectedMethods) setOverrideTraitCollection:forChildViewController:]  (in UIKitCore
++                                         1 -[UIViewController _applyCompatibilityTraitOverridesForOverrideTraitCollection:]  (in UIKitCore) + 66  [0x7ff80755ae1f]
++                                           1 -[_UITraitOverrides _replaceOverrideTraitCollection:]  (in UIKitCore) + 122  [0x7ff8081316b8]
++                                             1 -[_UITraitOverrides _setOverrideTraitCollection:defaultValueOverrides:]  (in UIKitCore) + 250  [0x7ff808131517]
++                                               1 -[_UITraitOverrides _traitOverridesDidChange:]  (in UIKitCore) + 41  [0x7ff80813116d]
++                                                 1 -[_UITraitOverrides _traitOverridesDidChange:]  (in UIKitCore) + 41  [0x7ff80813116d]
++                                                   1 -[UIViewController _updateTraitsIfNecessarySchedulingPropagation:]  (in UIKitCore) + 313  [0x7ff80755a5ef]
++                                                     1 -[UITraitCollection isEqual:]  (in UIKitCore) + 390  [0x7ff8079ddfd4]
++                                                       1 @objc EnvironmentWrapper.isEqual(_:)  (in SwiftUI) + 95  [0x7ffa1e75778f]
++                                                         1 EnvironmentWrapper.isEqual(_:)  (in SwiftUI) + 219  [0x7ffa1e75769b]
++                                                           1 PropertyList.mayNotBeEqual(to:)  (in SwiftUICore) + 73  [0x7ffa1f1d7b19]
++                                                             1 compareLists(_:_:ignoredTypes:)  (in SwiftUICore) + 67  [0x7ffa1f1d98e3]
++                                                               1 TypedElement.matches(_:ignoredTypes:)  (in SwiftUICore) + 214  [0x7ffa1f1dade6]
++                                                                 1 static EnvironmentPropertyKey.valuesEqual(_:_:)  (in SwiftUICore) + 13  [0x7ffa1f013abd]
++                                                                   1 protocol witness for static EnvironmentKey._valuesEqual(_:_:) in conformance EnvironmentValues.Prefe
++                                                                     1 AGCompareValues  (in AttributeGraph) + 40  [0x7ffa08880bfc]
++                                                                       1 AG::(anonymous namespace)::TypeDescriptorCache::fetch(AG::swift::metadata const*, unsigned int, 
++                                                                         1 util::UntypedTable::lookup(void*, void**) const  (in AttributeGraph) + 70  [0x7ffa0888142c]
