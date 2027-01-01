@@ -12,7 +12,7 @@ import * as check from "../functions/api/check.js";
 import * as portal from "../functions/api/portal.js";
 import * as middle from "../functions/api/_middleware.js";
 
-const gw = spawn(process.env.GW_EXE || "/tmp/gw/msx-gateway", ["-listen", "127.0.0.1:4186", "-inner", "127.0.0.1:18891", "-check", "http://127.0.0.1:4173/api/check", "-bin", process.env.GW_BIN || "/tmp/gw/bin", "-tmp", "/tmp/gwseg", "-web", "127.0.0.1:4187", "-webhost", "127.0.0.1:4187", "-site", "http://127.0.0.1:4173", "-test-allow-loopback"], { stdio: "inherit" });
+const gw = spawn(process.env.GW_EXE || "/tmp/gw/msx-gateway", ["-video", "-listen", "127.0.0.1:4186", "-inner", "127.0.0.1:18891", "-check", "http://127.0.0.1:4173/api/check", "-bin", process.env.GW_BIN || "/tmp/gw/bin", "-tmp", "/tmp/gwseg", "-web", "127.0.0.1:4187", "-webhost", "127.0.0.1:4187", "-site", "http://127.0.0.1:4173", "-test-allow-loopback"], { stdio: "inherit" });
 process.on("exit", () => gw.kill());
 for (const s of ["SIGTERM", "SIGINT"]) process.on(s, () => process.exit());
 
@@ -52,6 +52,7 @@ async function forDevice(devicePub) {
 }
 const env = {
   TICKET_KEY: "local-test-key-local-test-key-local",
+  RELAY_VIDEO: "1",
   API: { fetch: async (url, init = {}) => {
     const p = new URL(url).pathname.slice(4), H = new Headers(init.headers), J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
     const body = init.body ? JSON.parse(init.body) : {};

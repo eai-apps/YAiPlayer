@@ -56,9 +56,9 @@ export function sounds(kind: Kind): string[] {
 
 /** pass: the stream as it is; hls / ts: repacked by our server (picture untouched, sound made playable). */
 export interface Step { url: string; kind: Kind; how: "direct" | "pass" | "hls" | "ts" | "cf" }
-export interface World { tizen?: boolean; tv: boolean; avplay: boolean; mse: boolean; hls: boolean; https: boolean; token: boolean; gw: boolean }
+export interface World { video?: boolean; tizen?: boolean; tv: boolean; avplay: boolean; mse: boolean; hls: boolean; https: boolean; token: boolean; gw: boolean }
 export function world(token: boolean, gw: boolean): World {
-  return { tizen: /tizen/i.test(navigator.userAgent), tv: isTv(), avplay: hasAvplay(), mse: mse(), hls: nativeHls() || isTv(), https: location.protocol === "https:", token: token, gw: gw && token };
+  return { video: config.video, tizen: /tizen/i.test(navigator.userAgent), tv: isTv(), avplay: hasAvplay(), mse: mse(), hls: nativeHls() || isTv(), https: location.protocol === "https:", token: token, gw: gw && token };
 }
 
 /**
@@ -71,6 +71,7 @@ export function plan(urls: string[], live: boolean, choice: string, w: World, au
   var out: Step[] = [];
   urls.forEach(function (u) {
     var k = kindOf(u), http = u.indexOf("http:") === 0 && w.https, add = function (kind: Kind, how: Step["how"]): void {
+      if (w.video === false && how !== "direct") return; // video never goes through a server of ours
       if (kind === "avplay" && !w.avplay) return;
       if (kind !== "native" && kind !== "avplay" && !w.mse) return;
       if ((how === "pass" || how === "hls" || how === "ts") && !w.gw) return;

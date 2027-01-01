@@ -171,7 +171,7 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
     if (my !== run) return;
     var w = world(!!S.token, gateway());
     // a film with sound this screen cannot decode would play silently, so its make-up is asked first
-    if (w.gw && !i.live && !cuts && !about && /^https?:/.test(urls[0]) && kindOf(urls[0]) !== "hls") {
+    if (config.video && w.gw && !i.live && !cuts && !about && /^https?:/.test(urls[0]) && kindOf(urls[0]) !== "hls") {
       asked = true;
       about = await fetch(gwUrl("/probe", urls[0])).then(function (r) { return r.ok ? r.json() : null; }, function () { return null; });
       if (my !== run) return;
@@ -185,8 +185,8 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
       left = left.filter(function (x) { return !slow[way(x)]; }).concat(left.filter(function (x) { return slow[way(x)]; }));
       if (left.length) steps = left; else if (steps.length) { bad = {}; throw new Error(L("все способы испробованы", "every way was tried", "alle Wege versucht")); }
     }
-    if (i.arc && !cuts && at > 0) { var srv = steps.filter(function (x) { return kindOf(x.url) !== "ts" || x.how === "ts" || x.how === "hls"; }); if (srv.length) steps = srv; else if (w.gw) steps = [{ url: urls[0], kind: "ts", how: "ts" }]; }
-    if (!steps.length) throw new NetError("need_login");
+    if (i.arc && !cuts && at > 0) { var srv = steps.filter(function (x) { return kindOf(x.url) !== "ts" || x.how === "ts" || x.how === "hls"; }); if (srv.length) steps = srv; else if (config.video && w.gw) steps = [{ url: urls[0], kind: "ts", how: "ts" }]; }
+    if (!steps.length) throw config.video ? new NetError("need_login") : new Error(L("напрямую телевизор это не открывает", "the TV cannot open this directly", "der Fernseher kann das nicht direkt öffnen"));
     var spent = !!asked;
     for (var n = 0; n < steps.length; n++) {
       var p = steps[n];
@@ -318,7 +318,7 @@ function broken(e: any): void {
   var pic0 = about ? about.streams.filter(function (x) { return x.kind === "video"; })[0] : null;
   dialog("ask err", [
     h("h2", L("Не удалось открыть", "Could not open", "Konnte nicht geöffnet werden")),
-    h("txt", http ? L("Ни один встроенный плеер не смог показать этот поток: он недоступен или в формате, который браузер не понимает.", "No built-in player could show this stream: it is unavailable or in a format the browser does not support.", "Kein eingebauter Player konnte diesen Stream zeigen: nicht verfügbar oder ein nicht unterstütztes Format.") : netText(e)),
+    h("txt", http && !config.video && !config.widget && isTv() ? L("Телевизор не берёт этот поток напрямую в Media Station X. Такие каналы открывает приложение YAiPlayer для Samsung: на сайте раздел «Smart TV».", "The TV cannot take this stream directly in Media Station X. The YAiPlayer app for Samsung opens such channels: see “Smart TV” on the website.", "Der Fernseher kann diesen Stream in Media Station X nicht direkt öffnen. Die YAiPlayer-App für Samsung kann es: siehe „Smart TV“ auf der Website.") : http ? L("Ни один встроенный плеер не смог показать этот поток: он недоступен или в формате, который браузер не понимает.", "No built-in player could show this stream: it is unavailable or in a format the browser does not support.", "Kein eingebauter Player konnte diesen Stream zeigen: nicht verfügbar oder ein nicht unterstütztes Format.") : netText(e)),
     http && e ? h("dim small", (pic0 ? L("Видео: ", "Video: ", "Video: ") + pic0.codec.toUpperCase() + (pic0.h ? " " + pic0.h + "p" : "") + " · " : "") + String(e.message || e).slice(0, 90)) : null,
     h("row",
       f("btn pri", "er-again", function () { closeTop(); tries = 0; start(""); }, icon("refresh"), L("Повторить", "Try again", "Erneut")),
@@ -349,7 +349,7 @@ export function play(): void {
 /** Picture without sound: this screen does not know the track, so our server repacks it as AAC. */
 var mute = 0;
 function deaf(): void {
-  if (!eng || eng.own || converted() || !gateway() || (!item.live && !about) || v.muted || v.paused) return;
+  if (!eng || eng.own || converted() || !config.video || !gateway() || (!item.live && !about) || v.muted || v.paused) return;
   var a = (v as any).webkitAudioDecodedByteCount, p = (v as any).webkitVideoDecodedByteCount;
   if (a === undefined || !(p > 0) || (about && !about.streams.some(function (x) { return x.kind === "audio"; }))) return;
   if (a > 0) { mute = 0; return; }
@@ -489,7 +489,7 @@ function buttons(): void {
 function tracks(kind: "audio" | "subs"): void {
   if (!eng) return;
   var known = about ? about.streams.filter(function (x) { return x.kind === "audio"; }) : [];
-  if (kind === "audio" && known.length > 1 && (converted() || eng.audio().length < 2) && gateway()) {
+  if (kind === "audio" && known.length > 1 && (converted() || eng.audio().length < 2) && config.video && gateway()) {
     menu(L("Звуковая дорожка", "Audio track", "Tonspur"), known.map(function (t, i) {
       return { label: t.label || L("Дорожка ", "Track ", "Spur ") + (i + 1), note: t.codec.toUpperCase(), on: i === aud, run: function () { if (i === aud) return; var p = now(); aud = i; again(p, true); } };
     }));

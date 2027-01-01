@@ -8,6 +8,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"crypto/tls"
@@ -48,6 +49,7 @@ var (
 	maxJobs  = flag.Int("jobs", 5, "ffmpeg processes at once")
 	maxMB    = flag.Int64("maxmb", 160, "segments on disk at once, MB")
 	allowLo  = flag.Bool("test-allow-loopback", false, "tests only")
+	video    = flag.Bool("video", false, "let video pass through this server (the owner does not: tests only)")
 )
 
 const uaMain = "Mozilla/5.0 (Linux; Android 11) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36 YAiPlayer"
@@ -333,8 +335,99 @@ func webPage(b []byte) bool {
 
 var types = map[string]string{".mp4": "video/mp4", ".m4v": "video/mp4", ".mkv": "video/x-matroska", ".avi": "video/x-msvideo", ".ts": "video/mp2t", ".webm": "video/webm", ".mov": "video/quicktime"}
 
+// ---- no video: only lists, guides, answers of a portal and pictures ----
+
+const maxText, maxPicture = int64(300 << 20), int64(8 << 20)
+
+func pictureHead(b []byte) bool {
+	for _, m := range []string{"\x89PNG", "\xff\xd8\xff", "GIF8", "\x00\x00\x01\x00", "BM"} {
+		if bytes.HasPrefix(b, []byte(m)) {
+			return true
+		}
+	}
+	return len(b) > 12 && string(b[:4]) == "RIFF" && string(b[8:12]) == "WEBP"
+}
+
+// textBytes: no video or sound container gets through a few hundred bytes without a control byte.
+func textBytes(b []byte) bool {
+	for _, c := range b {
+		if c < 0x20 && c != '\t' && c != '\r' && c != '\n' && c != '\f' {
+			return false
+		}
+	}
+	return true
+}
+
+var errNotText = errors.New("not text")
+
+type textOnly struct {
+	r    io.Reader
+	left int64
+}
+
+func (t *textOnly) Read(p []byte) (int, error) {
+	n, err := t.r.Read(p)
+	if t.left -= int64(n); t.left < 0 || !textBytes(p[:n]) {
+		return 0, errNotText
+	}
+	return n, err
+}
+
+// lists sends on what is not video: a picture as it is, anything else only while it stays plain text.
+func lists(w http.ResponseWriter, r *http.Request, res *http.Response) (int, int64) {
+	if res.Header.Get("Content-Encoding") != "" {
+		fail(w, 415, "video_off")
+		return 415, 0
+	}
+	var br = bufio.NewReaderSize(res.Body, 64<<10)
+	head, _ := br.Peek(512)
+	h := w.Header()
+	h.Set("Cache-Control", "no-store")
+	var body io.Reader
+	if pictureHead(head) {
+		h.Set("Content-Type", http.DetectContentType(head))
+		h.Set("Cache-Control", "private, max-age=86400")
+		body = io.LimitReader(br, maxPicture)
+	} else {
+		if bytes.HasPrefix(head, []byte{0x1f, 0x8b}) { // a packed guide is opened here, so that it can be looked into
+			z, err := gzip.NewReader(br)
+			if err != nil {
+				fail(w, 415, "video_off")
+				return 415, 0
+			}
+			br = bufio.NewReaderSize(z, 64<<10)
+			head, _ = br.Peek(512)
+		}
+		if webPage(head) {
+			fail(w, 415, "web_page")
+			return 415, 0
+		}
+		if !textBytes(head) {
+			fail(w, 415, "video_off")
+			return 415, 0
+		}
+		ct := "text/plain; charset=utf-8"
+		if s := bytes.TrimSpace(head); len(s) > 0 && (s[0] == '{' || s[0] == '[') {
+			ct = "application/json"
+		}
+		h.Set("Content-Type", ct)
+		body = &textOnly{br, maxText}
+	}
+	h.Set("X-Content-Type-Options", "nosniff")
+	w.WriteHeader(200)
+	if r.Method == "HEAD" {
+		return 200, 0
+	}
+	f, _ := r.Context().Value(flowKey{}).(*flow)
+	return 200, pumpFlow(w, body, f)
+}
+
 func relay(w http.ResponseWriter, r *http.Request, u *url.URL, link func(string) string) (int, int64) {
-	res, err := fetch(r.Context(), u, r.Header.Get("Range"))
+	rng := r.Header.Get("Range")
+	if !*video {
+		rng = "" // a piece from the middle of a file cannot be told from anything
+	}
+	res, err := fetch(r.Context(), u, rng)
 	if err != nil {
 		fail(w, 502, "upstream")
 		return 502, 0
@@ -343,6 +436,9 @@ func relay(w http.ResponseWriter, r *http.Request, u *url.URL, link func(string)
 	if res.StatusCode >= 300 {
 		fail(w, res.StatusCode, "http_"+strconv.Itoa(res.StatusCode))
 		return res.StatusCode, 0
+	}
+	if !*video {
+		return lists(w, r, res)
 	}
 	br := bufio.NewReaderSize(res.Body, 64<<10)
 	head, _ := br.Peek(512)
@@ -428,6 +524,10 @@ func hGet(w http.ResponseWriter, r *http.Request, sub string) {
 	}
 	// logos from a slow site must never take the places of the picture
 	stream := r.URL.Query().Get("m") == "stream"
+	if stream && !*video {
+		fail(w, 403, "video_off")
+		return
+	}
 	lane, places := "i"+sub, 16
 	if stream {
 		lane, places = "s"+sub, 24
@@ -1290,6 +1390,16 @@ func (c *certs) get(*tls.ClientHelloInfo) (*tls.Certificate, error) {
 	return c.c, nil
 }
 
+func onlyVideo(fn func(http.ResponseWriter, *http.Request, string)) func(http.ResponseWriter, *http.Request, string) {
+	return func(w http.ResponseWriter, r *http.Request, sub string) {
+		if !*video {
+			fail(w, 403, "video_off")
+			return
+		}
+		fn(w, r, sub)
+	}
+}
+
 func main() {
 	flag.Parse()
 	log.SetFlags(0)
@@ -1321,9 +1431,9 @@ func main() {
 	m.HandleFunc("/get", need(hGet))
 	m.HandleFunc("/portal", need(hPortal))
 	m.HandleFunc("/guide", need(hGuide))
-	m.HandleFunc("/probe", need(hProbe))
-	m.HandleFunc("/ts", need(hTS))
-	m.HandleFunc("/start", need(hStart))
+	m.HandleFunc("/probe", need(onlyVideo(hProbe)))
+	m.HandleFunc("/ts", need(onlyVideo(hTS)))
+	m.HandleFunc("/start", need(onlyVideo(hStart)))
 	m.HandleFunc("/stop", need(hStop))
 	m.HandleFunc("/log", need(hLog))
 	m.HandleFunc("/hls/", hFile)

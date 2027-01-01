@@ -20,6 +20,11 @@ export var config = {
    */
   doors: typeof location === "undefined" || HOME.test(location.protocol === "https:" ? "https:" : location.origin) ? ["/api"] : [GW + "/api", CF + "/api"],
   /** Stream gateway on our own server (msx/gateway). Fixed at build time: tickets must not go anywhere else. */
+  /**
+   * May video pass through our server? No (owner, 01.01.2027): a few hundred viewers would eat its traffic.
+   * The tests build with it on, to keep the old ways checked.
+   */
+  video: String((import.meta as any).env.VITE_RELAY_VIDEO || "") === "1",
   gw: GW,
   /** Passing a picture or a playlist on without our server. */
   cf: typeof location === "undefined" || HOME.test(location.protocol === "https:" ? "https:" : location.origin) ? "/api" : CF + "/api",
