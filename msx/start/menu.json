@@ -16,12 +16,12 @@
           {
             "title": "YAiPlayer",
             "image": "https://__MSX_HOST__/msx/msx-logo.png",
-            "action": "link:https://__WEB_HOST__/tv/"
+            "action": "link:https://__WEB_HOST__/tv/?msx=1"
           },
           {
             "title": "Диагностика",
             "icon": "msx-white-soft:settings",
-            "action": "link:https://__WEB_HOST__/tv/#/diag"
+            "action": "link:https://__WEB_HOST__/tv/?msx=1#/diag"
           },
           {
             "title": "Сбросить кэш",

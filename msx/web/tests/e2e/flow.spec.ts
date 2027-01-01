@@ -309,3 +309,27 @@ test.describe("Samsung TV", () => {
     await expect(id(page, "t-play")).toContainText("Продолжить");
   });
 });
+
+// an http page: browsers give it no Web Crypto, so sign-in runs on the JavaScript fallback
+test.describe("plain http", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => { Object.defineProperty(Crypto.prototype, "subtle", { get: () => undefined, configurable: true }); });
+  });
+
+  test("sign in by password opens encrypted sources", async ({ page }) => {
+    await login(page);
+    await id(page, "pf-0").click();
+    await expect(page.locator(".hero")).toContainText("Икс 1");
+    await id(page, "h-play").click(); await playing(page);
+  });
+
+  test("sign in with a phone code", async ({ page, request }) => {
+    await page.goto(T);
+    await expect(page.locator(".code")).toHaveText("ABC-DEF");
+    await request.get("/__confirm");
+    await expect(page.locator(".person")).toHaveCount(3, { timeout: 15000 });
+    await id(page, "pf-1").click();
+    await id(page, "src").click();
+    await expect(page.locator(".menu")).not.toContainText("нужен вход");
+  });
+});
