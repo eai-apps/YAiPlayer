@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 import { safeTarget, makeTicket, readTicket } from "../functions/_lib/common.js";
 // @ts-expect-error plain JS module
 import { rewriteManifest } from "../functions/api/get.js";
-import { astraHls, plan, kindOf, World } from "../src/player/engines";
+import { astraHls, flussonicHls, plan, kindOf, World } from "../src/player/engines";
 import { m3uCatchup } from "../src/data/catchup";
 import { candidates, strip } from "../src/data/portal";
 import { normalize } from "../src/data/catalog";
@@ -55,6 +55,11 @@ describe("playing", () => {
     expect(astraHls("http://1.2.3.4:8000/play/a00a")).toBe("http://1.2.3.4:8000/play/a00a/index.m3u8");
     expect(astraHls("http://h/play/a1?token=x")).toBe("http://h/play/a1/index.m3u8?token=x");
     expect(astraHls("http://h/play/a1/index.m3u8")).toBe(""); expect(astraHls("http://h/live/u/p/1.ts")).toBe("");
+  });
+  it("knows the HLS address of a Flussonic channel", () => {
+    expect(flussonicHls("http://h:8080/ch1/mpegts?token=a")).toBe("http://h:8080/ch1/index.m3u8?token=a");
+    expect(flussonicHls("https://h/tv/ch1/mpegts")).toBe("https://h/tv/ch1/index.m3u8");
+    expect(flussonicHls("http://h/ch1/index.m3u8")).toBe(""); expect(flussonicHls("http://h/mpegts")).toBe("");
   });
   it("knows formats", () => {
     expect(kindOf("http://a/x.m3u8?t=1")).toBe("hls"); expect(kindOf("http://a/live/u/p/1.ts")).toBe("ts");

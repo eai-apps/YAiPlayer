@@ -12,7 +12,7 @@ import { icon } from "../ui/icons";
 import { current, focus, focusId, move } from "../ui/nav";
 import { menu, Opt, toast, dialog, closeTop, hasDialog } from "../ui/layers";
 import { vlist } from "../ui/vlist";
-import { Engine, Step, make, plan, world, sounds, hasAvplay, isTv, kindOf, astraHls } from "./engines";
+import { Engine, Step, make, plan, world, sounds, hasAvplay, isTv, kindOf, astraHls, flussonicHls } from "./engines";
 import { externals } from "./external";
 
 export interface Item {
@@ -139,6 +139,10 @@ async function addresses(i: Item, off: number): Promise<string[]> {
     urls = fmtWant === "ts" ? [i.url, hls] : fmtWant === "m3u8" || isTv() ? [hls, i.url] : [i.url, hls];
   }
   direct = urls[0];
+  if (i.live && !i.archive) {
+    var fl = flussonicHls(urls[0]);
+    if (fl) urls = [fl].concat(urls);
+  }
   if (i.live && isTv() && S.token && !i.archive) {
     var own = astraHls(urls[0]);
     if (own && await hasHls(own)) urls = [own].concat(urls);

@@ -40,6 +40,12 @@ export function astraHls(url: string): string {
   return m ? m[1] + "/index.m3u8" + (m[2] || "") : "";
 }
 
+/** Flussonic gives a channel as a bare TS (/name/mpegts) and as HLS (/name/index.m3u8). A TV takes only the HLS one directly. */
+export function flussonicHls(url: string): string {
+  var m = /^(https?:\/\/[^\/?#]+\/[^?#]+)\/mpegts(\?[^#]*)?$/i.exec(url);
+  return m ? m[1] + "/index.m3u8" + (m[2] || "") : "";
+}
+
 /** Sound formats this screen can play: inside its own player, or through MSE. */
 export function sounds(kind: Kind): string[] {
   var v = document.createElement("video"), M = (window as any).MediaSource, own = kind === "native" || kind === "avplay";
