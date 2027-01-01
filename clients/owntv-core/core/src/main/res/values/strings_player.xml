@@ -631,4 +631,5 @@
     <string name="player_track_kind_original">Original</string>
     <!-- Translators: Kind of audio or subtitle track, shown after its language in the player's track list. -->
     <string name="player_track_kind_commentary">Commentary</string>
+    <string name="player_rotate">Rotate screen</string>
 </resources>

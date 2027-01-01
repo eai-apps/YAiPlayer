@@ -353,4 +353,5 @@
     <string name="player_track_kind_avo">Авторский</string>
     <string name="player_track_kind_original">Оригинал</string>
     <string name="player_track_kind_commentary">Комментарии</string>
+    <string name="player_rotate">Повернуть экран</string>
 </resources>

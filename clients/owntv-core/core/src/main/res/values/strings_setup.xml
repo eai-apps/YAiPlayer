@@ -556,7 +556,12 @@
     <string name="setup_continue_as_guest">Continue as guest</string>
     <string name="setup_continue_as_guest_description">No sign-up and no profile to create: add your own playlist, Stalker portal or guide and watch. Nothing is erased when you leave; there is no sync between devices.</string>
     <string name="guest_mode_title">Guest mode</string>
-    <string name="guest_limit_message">Register to add more</string>
+    <string name="account_delete_everywhere">It is also removed from your account and all its devices.</string>
+    <string name="guest_limit_message">Without registration: two sources. Register on yaiplayer.pages.dev — no limit.</string>
+    <string name="guest_add_first">Add the first playlist</string>
+    <string name="guest_add_second">Add a second playlist or Stalker portal</string>
+    <string name="guest_create_account">Create an account</string>
+    <string name="guest_limit_site">Register on the website</string>
     <string name="guest_mode_footnote">Guest mode · limits</string>
     <string name="guest_hook_title">Register — playlists sync across devices</string>
     <string name="guest_hook_action">Register</string>

@@ -279,6 +279,14 @@ object MobileIcons {
             line(17f, 13f, 17f, 15f, 15f, 15f)
         }
     }
+    /** A phone being turned: the player's rotate button (п.498). */
+    val ScreenRotate: ImageVector by lazy {
+        glyph() {
+            box(4f, 8f, 12f, 21f, 2f)
+            line(10f, 3.5f, 17.5f, 3.5f, 17.5f, 11f)
+            line(15f, 8.5f, 17.5f, 11f, 20f, 8.5f)
+        }
+    }
     val PictureInPictureAlt: ImageVector by lazy {
         glyph() { box(3f, 5f, 21f, 19f, 2.5f); bar(12.5f, 12f, 19f, 17f) }
     }

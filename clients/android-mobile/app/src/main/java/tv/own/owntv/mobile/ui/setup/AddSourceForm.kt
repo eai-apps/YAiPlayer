@@ -655,6 +655,7 @@ fun AddSourceForm(
                     color = LocalStagePalette.current.text,
                 )
                 androidx.compose.foundation.layout.Spacer(Modifier.height(20.dp))
+                tv.own.owntv.mobile.ui.profiles.GuestSiteButton()
                 StageButton(
                     onClick = { showLimitSheet = false },
                     text = stringResource(R.string.common_ok),

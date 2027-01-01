@@ -283,7 +283,12 @@
     <string name="setup_continue_as_guest">Als Gast fortfahren</string>
     <string name="setup_continue_as_guest_description">Ohne Registrierung und ohne Profil: eigene Playlist, Stalker-Portal oder Programmführer hinzufügen und schauen. Beim Verlassen wird nichts gelöscht; keine Synchronisierung zwischen Geräten.</string>
     <string name="guest_mode_title">Gastmodus</string>
-    <string name="guest_limit_message">Registrieren Sie sich, um mehr hinzuzufügen</string>
+    <string name="account_delete_everywhere">Die Playlist wird auch aus dem Konto und von allen Geräten entfernt.</string>
+    <string name="guest_limit_message">Ohne Registrierung sind zwei Quellen möglich. Registrieren Sie sich auf yaiplayer.pages.dev — ohne Limit.</string>
+    <string name="guest_add_first">Erste Playlist hinzufügen</string>
+    <string name="guest_add_second">Zweite Playlist oder Stalker-Portal hinzufügen</string>
+    <string name="guest_create_account">Konto erstellen</string>
+    <string name="guest_limit_site">Auf der Website registrieren</string>
     <string name="guest_mode_footnote">Gastmodus · Einschränkungen</string>
     <string name="guest_hook_title">Registrieren — Wiedergabelisten werden geräteübergreifend synchronisiert</string>
     <string name="guest_hook_action">Registrieren</string>

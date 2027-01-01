@@ -1104,7 +1104,7 @@ fun AddSourceScreen(
                       primary = true,
                   )
               },
-          )
+          ) { tv.own.owntv.features.profiles.GuestSiteQr() }
       }
     }
 }

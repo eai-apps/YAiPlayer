@@ -31,6 +31,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -488,10 +489,15 @@ fun PlayerScreen(
             }
         }
     }
+    // The rotate button (п.498): what the person chose is held while the player is open, auto-rotate
+    // switched off on the phone included.
+    var heldOrientation by rememberSaveable { mutableStateOf<Int?>(null) }
     // Once the rotation has actually happened, hand the orientation back: the request above was to
     // arrive in landscape, not to stay there.
-    LaunchedEffect(landscape) {
-        if (landscape) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    LaunchedEffect(landscape, heldOrientation) {
+        val held = heldOrientation
+        if (held != null) activity?.requestedOrientation = held
+        else if (landscape) activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
 
     fun setBrightness(value: Float) {
@@ -720,6 +726,10 @@ fun PlayerScreen(
         if (!inPip && controlsVisible) GuideUpdatePlate(modifier = Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
 
         PlayerControls(
+            onRotate = {
+                heldOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            },
             player = player,
             engine = activeEngine,
             // Whichever tuner has the surface. Only one of them ever does.

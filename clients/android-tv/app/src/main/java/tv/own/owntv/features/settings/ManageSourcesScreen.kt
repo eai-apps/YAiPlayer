@@ -455,7 +455,8 @@ fun ManageSourcesScreen(
         confirmDelete?.let { src ->
             ConfirmDialog(
                 title = stringResource(R.string.settings_sources_delete_title, src.name),
-                message = stringResource(R.string.settings_sources_delete_message),
+                message = stringResource(R.string.settings_sources_delete_message) +
+                    if (tv.own.owntv.core.account.UserRemovals.isInAccount(src.id)) "\n" + stringResource(tv.own.owntv.core.R.string.account_delete_everywhere) else "",
                 onConfirm = { vm.delete(src); confirmDelete = null },
                 onDismiss = { confirmDelete = null },
             )
@@ -472,7 +473,7 @@ fun ManageSourcesScreen(
                         primary = true,
                     )
                 },
-            )
+            ) { tv.own.owntv.features.profiles.GuestSiteQr() }
         }
     }
 }

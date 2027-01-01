@@ -60,6 +60,16 @@ class AccountService(
     fun isAccountSource(localId: Long): Boolean = store.sourceLinks.values.any { it.localId == localId }
 
     /**
+     * The person removed the playlist [localId] on this device (п.502). Called BEFORE the row goes: without it
+     * the next pull puts the playlist back before the removal is ever sent.
+     */
+    fun userRemovesSource(localId: Long) {
+        if (!signedIn) return
+        val ids = UserRemovals.recordsOf(store.sourceLinks, localId)
+        if (ids.isNotEmpty()) store.removedByUser = store.removedByUser + ids
+    }
+
+    /**
      * Local profiles (not the account's, not [guestId]) with no source at all: leftovers such as an empty
      * «Профиль» from an earlier first run. With the account on they are not shown on the chooser (owner 13.11);
      * a local profile that has playlists stays, so nobody loses what they set up before the update.
@@ -488,6 +498,12 @@ class AccountService(
                 if (dk == null) null else runCatching { JSONObject(AccountCrypto.decryptSecret(dk, s)) }.getOrNull()
             } ?: if (r.optString("secret").isBlank()) JSONObject() else null
             val local = link?.let { sourceDao.getById(it.localId) }
+            if (link != null && local == null && id in store.removedByUser) {
+                // Removed here, the account does not know yet: keep it removed, [push] sends it. The newest
+                // revision is taken, so that an edit made elsewhere does not turn the removal into a conflict.
+                links[id] = link.copy(rev = rev)
+                continue
+            }
             if (local == null) {
                 val e = SourceRecords.toEntity(data, secret) ?: continue
                 val newId = sourceDao.insert(e)
@@ -785,6 +801,7 @@ class AccountService(
             }
         }
         store.sourceLinks = links.filterValues { it.rev > 0 || it.fingerprint.isNotEmpty() }
+        store.removedByUser = UserRemovals.stillPending(store.removedByUser, links)
         return pushed to locked
     }
 

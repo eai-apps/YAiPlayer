@@ -273,7 +273,8 @@ fun SettingsPlaylistsPage(
     confirmDelete?.let { source ->
         StageConfirmSheet(
             title = stringResource(R.string.settings_sources_delete_title, source.displayName()),
-            text = stringResource(R.string.settings_sources_delete_message),
+            text = stringResource(R.string.settings_sources_delete_message) +
+                if (tv.own.owntv.core.account.UserRemovals.isInAccount(source.id)) "\n" + stringResource(tv.own.owntv.core.R.string.account_delete_everywhere) else "",
             confirm = stringResource(R.string.common_delete),
             confirmIcon = MobileIcons.Delete,
             danger = true,
@@ -349,6 +350,7 @@ fun SettingsPlaylistsPage(
                     color = LocalStagePalette.current.text,
                 )
                 Spacer(Modifier.height(20.dp))
+                tv.own.owntv.mobile.ui.profiles.GuestSiteButton()
                 StageButton(
                     onClick = { showLimitSheet = false },
                     text = stringResource(R.string.common_ok),

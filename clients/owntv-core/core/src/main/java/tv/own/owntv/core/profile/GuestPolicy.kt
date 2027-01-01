@@ -5,8 +5,9 @@ import tv.own.owntv.core.model.SourceType
 import tv.own.owntv.core.settings.SettingsRepository
 
 /**
- * Guest limits (owner 30.12, п.445):
+ * Guest limits (owner 30.12, п.445; two sources in all since 1.01, п.503):
  * - one source to a guest; a further one gets a guest of its own, up to [MAX_GUESTS] ([GuestSlots]).
+ *   Guests made while the limit was four stay with their playlists; only new ones are no longer made.
  * - Regular (registered / non-guest) profiles have no limits.
  * - Hook card on Home is shown once per week to guest users.
  *
@@ -14,7 +15,7 @@ import tv.own.owntv.core.settings.SettingsRepository
  * ([SettingsRepository.isGuestFull]).
  */
 object GuestPolicy {
-    const val MAX_GUESTS = 4
+    const val MAX_GUESTS = 2
 
     /** 7 days in milliseconds */
     const val HOOK_DISMISS_DURATION_MS = 7L * 24 * 60 * 60 * 1000L

@@ -319,4 +319,5 @@
     <string name="player_trailer_blocked_title">Dieser Trailer kann nicht in YAiPlayer abgespielt werden</string>
     <string name="player_trailer_blocked_body">Der Inhaber erlaubt die Wiedergabe nur auf YouTube.</string>
     <string name="player_trailer_open_youtube">In YouTube öffnen</string>
+    <string name="player_rotate">Bildschirm drehen</string>
 </resources>

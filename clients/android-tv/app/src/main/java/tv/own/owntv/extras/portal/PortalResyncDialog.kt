@@ -166,7 +166,8 @@ fun PortalResyncDialog(
         StagePopup(
             onDismiss = { confirmDelete = false },
             title = stringResource(tv.own.owntv.core.R.string.settings_sources_delete_title, source.name),
-            body = stringResource(tv.own.owntv.core.R.string.settings_sources_delete_message),
+            body = stringResource(tv.own.owntv.core.R.string.settings_sources_delete_message) +
+                if (tv.own.owntv.core.account.UserRemovals.isInAccount(source.id)) "\n" + stringResource(tv.own.owntv.core.R.string.account_delete_everywhere) else "",
             buttons = { StageButton(stringResource(R.string.common_cancel), onClick = { confirmDelete = false }, height = 56.mpx, textSize = 19) },
         ) {
             StagePopupOption(

@@ -147,7 +147,11 @@ fun ProfileGate(
         return
     }
     var guestGroupOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(localProfiles.isEmpty()) { if (localProfiles.isEmpty()) guestGroupOpen = false }
+    // The guest's own screen (п.506): its playlists, what can still be added, and an account.
+    val sourceDao = org.koin.compose.koinInject<tv.own.owntv.core.database.dao.SourceDao>()
+    val guestFilled by androidx.compose.runtime.produceState(emptyList<Long>(), guestIds, profiles) {
+        value = guestIds.filter { sourceDao.sourceIdsForProfile(it).isNotEmpty() }
+    }
     androidx.activity.compose.BackHandler(enabled = guestGroupOpen) { guestGroupOpen = false }
 
     // Owner 27.12 (п.377): no profile is open here, so no guide loads.
@@ -161,6 +165,21 @@ fun ProfileGate(
     var guestHint by remember { mutableStateOf<(() -> Unit)?>(null) }
     fun asGuest(action: () -> Unit) {
         if (modes.guestTheme(guestId) == app.yai.shells.vizo.ShellMode.VIZO) action() else guestHint = action
+    }
+
+    fun enterGuestProfile(profile: ProfileEntity) = asGuest { if (profile.pinHash == null) enter(profile) else pinFor = profile }
+
+    // Into an empty guest when there is one, otherwise into the first: the add then makes the second (GuestSlots).
+    fun addAsGuest() = asGuest {
+        tv.own.owntv.core.settings.ResumeRequest.consume()
+        val target = (guestIds.firstOrNull { it !in guestFilled } ?: guestFilled.firstOrNull())
+            ?.let { id -> profiles.firstOrNull { it.id == id } }
+        tv.own.owntv.core.settings.AddSourceRequest.request()
+        when {
+            target == null -> vm.enterGuest(onEntered)
+            target.pinHash != null -> pinFor = target
+            else -> enter(target)
+        }
     }
 
     Column(
@@ -207,8 +226,12 @@ fun ProfileGate(
         // «Продолжить» (owner 16.11, as on the TV): the last profile straight to its last channel.
         val resumeProfile = profiles.firstOrNull { it.id == activeProfileId }
         val tiles: List<Any> = if (guestGroupOpen) {
-            // Guest's own tile first, then the profiles made on this phone; Back returns to «Кто смотрит?».
-            (if (guestMissing) listOf("guest") else visibleProfiles.filter { it.id == guestId }) + localProfiles
+            // The guest's playlists, what can be added, an account, then this phone's profiles; Back returns.
+            emptyList<Any>() + guestFilled.mapNotNull { id -> profiles.firstOrNull { it.id == id } } +
+                (if (guestFilled.isEmpty()) listOf("guest_add1") else emptyList()) +
+                (if (guestFilled.size < tv.own.owntv.core.profile.GuestPolicy.MAX_GUESTS) listOf("guest_add2") else emptyList()) +
+                (if (accountService != null && accountSession == null) listOf("guest_register") else emptyList()) +
+                localProfiles.filter { it.id !in guestIds }
         } else {
             (if (resumeProfile != null) listOf("continue") else emptyList()) +
                 (if (accountService != null) listOf("account") else emptyList()) + mainProfiles + (if (accountService == null) listOf("add") else emptyList()) + (if (guestMissing) listOf("guest") else emptyList()) + (if (TV_OPTIMIZER_READY) listOf("tv_optimizer") else emptyList()) +
@@ -234,9 +257,21 @@ fun ProfileGate(
                                 label = accountSession?.login ?: stringResource(tv.own.owntv.core.R.string.account_tile_sign_in),
                                 icon = MobileIcons.Person,
                             )
+                        } else if (tile == "guest_add1" || tile == "guest_add2") {
+                            AddProfileTile(
+                                onClick = { addAsGuest() },
+                                label = stringResource(if (tile == "guest_add1") tv.own.owntv.core.R.string.guest_add_first
+                                    else tv.own.owntv.core.R.string.guest_add_second),
+                            )
+                        } else if (tile == "guest_register") {
+                            AddProfileTile(
+                                onClick = { showAccount = true },
+                                label = stringResource(tv.own.owntv.core.R.string.guest_create_account),
+                                icon = MobileIcons.Person,
+                            )
                         } else if (tile == "guest") {
                             AddProfileTile(
-                                onClick = { if (!guestGroupOpen && localProfiles.isNotEmpty()) guestGroupOpen = true else asGuest { vm.enterGuest(onEntered) } },
+                                onClick = { guestGroupOpen = true },
                                 label = stringResource(R.string.profiles_guest_name),
                                 icon = MobileIcons.Person,
                             )
@@ -266,10 +301,10 @@ fun ProfileGate(
                                 current = profile.id == activeProfileId,
                                 isGuest = profile.id in guestIds,
                                 onClick = {
-                                    if (profile.id == guestId && !guestGroupOpen && localProfiles.isNotEmpty()) {
+                                    if (profile.id == guestId && !guestGroupOpen) {
                                         guestGroupOpen = true
-                                    } else if (profile.id == guestId) {
-                                        asGuest { if (profile.pinHash == null) enter(profile) else pinFor = profile }
+                                    } else if (profile.id == guestId || (guestGroupOpen && profile.id in guestIds)) {
+                                        enterGuestProfile(profile)
                                     } else {
                                         menuFor = profile
                                     }
@@ -376,7 +411,11 @@ fun ProfileGate(
             onSubmit = { pin ->
                 vm.verifyPin(locked, pin).also { if (it) { pinFor = null; enter(locked) } }
             },
-            onDismiss = { pinFor = null; tv.own.owntv.core.settings.ResumeRequest.consume() },
+            onDismiss = {
+                pinFor = null
+                tv.own.owntv.core.settings.ResumeRequest.consume()
+                tv.own.owntv.core.settings.AddSourceRequest.consume()
+            },
         )
     }
     if (addProfile) {
@@ -449,7 +488,7 @@ private fun AddProfileTile(onClick: () -> Unit, label: String = stringResource(R
             text = label,
             style = stageText(15f, 700),
             color = palette.muted,
-            maxLines = 1,
+            maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 10.dp),

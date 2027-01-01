@@ -34,7 +34,8 @@ fun PortalResyncSheet(
     if (confirmDelete && source != null) {
         tv.own.owntv.mobile.ui.screens.settings.StageConfirmSheet(
             title = stringResource(tv.own.owntv.core.R.string.settings_sources_delete_title, source.name),
-            text = stringResource(tv.own.owntv.core.R.string.settings_sources_delete_message),
+            text = stringResource(tv.own.owntv.core.R.string.settings_sources_delete_message) +
+                if (tv.own.owntv.core.account.UserRemovals.isInAccount(source.id)) "\n" + stringResource(tv.own.owntv.core.R.string.account_delete_everywhere) else "",
             confirm = stringResource(R.string.common_delete),
             confirmIcon = MobileIcons.Delete,
             danger = true,

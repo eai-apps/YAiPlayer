@@ -81,6 +81,14 @@ class AccountStore(context: Context) {
         get() = readMap("source_links") { SourceLink.parse(it) }
         set(v) = writeMap("source_links", v.mapValues { it.value.toString() })
 
+    /**
+     * Records of playlists the person removed on THIS device and the account has not heard of yet (п.502).
+     * Only an explicit removal gets here: a missing row alone never deletes anything in the account.
+     */
+    var removedByUser: Set<String>
+        get() = prefs.getStringSet("removed_by_user", emptySet()).orEmpty().toSet()
+        set(v) = prefs.edit().putStringSet("removed_by_user", v).apply()
+
     /** "localProfileId:localSourceId" pairs the account's sharing made here / the person took out here. */
     var sharedPairs: Set<String>
         get() = prefs.getStringSet("shared_pairs", emptySet()).orEmpty().toSet()

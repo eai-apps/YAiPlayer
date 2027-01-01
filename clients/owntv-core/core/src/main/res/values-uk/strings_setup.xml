@@ -296,7 +296,12 @@
     <string name="setup_continue_as_guest">Продовжити як гість</string>
     <string name="setup_continue_as_guest_description">Без реєстрації та створення профілю: додайте свій плейлист, Stalker-портал або телепрограму і дивіться. Під час виходу нічого не стирається; синхронізації між пристроями немає.</string>
     <string name="guest_mode_title">Гостьовий режим</string>
-    <string name="guest_limit_message">Зареєструйтеся, щоб додавати більше</string>
+    <string name="account_delete_everywhere">Плейлист видалиться і з облікового запису — на всіх пристроях.</string>
+    <string name="guest_limit_message">Без реєстрації можна два джерела. Зареєструйтеся на yaiplayer.pages.dev — без обмежень.</string>
+    <string name="guest_add_first">Додати перший плейлист</string>
+    <string name="guest_add_second">Додати другий плейлист або Stalker-портал</string>
+    <string name="guest_create_account">Створити обліковий запис</string>
+    <string name="guest_limit_site">Зареєструватися на сайті</string>
     <string name="guest_mode_footnote">Гостьовий режим · обмеження</string>
     <string name="guest_hook_title">Зареєструйтеся — плейлисти синхронізуються між пристроями</string>
     <string name="guest_hook_action">Зареєструватися</string>

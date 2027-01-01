@@ -332,6 +332,11 @@ fun MobileShell(
     LaunchedEffect(Unit) {
         if (startupHandled) return@LaunchedEffect
         startupHandled = true
+        // «Добавить плейлист» on the guest's screen (п.506): straight to adding, nothing of the start-up runs.
+        if (tv.own.owntv.core.settings.AddSourceRequest.consume()) {
+            navController.navigate(setupRoute(SetupEntry.ADD_CONTENT)) { launchSingleTop = true }
+            return@LaunchedEffect
+        }
         when (val target = shellViewModel.resolveStartup()) {
             StartupTarget.Home -> Unit
             StartupTarget.Favorites -> {
@@ -354,6 +359,12 @@ fun MobileShell(
             }
             StartupTarget.ChannelUnavailable ->
                 Toast.makeText(context, startupUnavailable, Toast.LENGTH_LONG).show()
+        }
+    }
+    // The same when the chooser was opened over the app («More › Switch»).
+    LaunchedEffect(choosingProfile) {
+        if (!choosingProfile && startupHandled && tv.own.owntv.core.settings.AddSourceRequest.consume()) {
+            navController.navigate(setupRoute(SetupEntry.ADD_CONTENT)) { launchSingleTop = true }
         }
     }
     // The wizard's "Add a TV guide": setup is over, so EPG sources opens — and its Add opens itself.

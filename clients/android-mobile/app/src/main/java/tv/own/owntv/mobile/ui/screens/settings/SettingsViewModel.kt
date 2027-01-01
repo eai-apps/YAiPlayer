@@ -342,6 +342,7 @@ class SettingsViewModel(
                 catalogSync.cancelSync(source.id)
                 stalkerAuth.invalidate(source.id)
                 withContext(NonCancellable) {
+                    tv.own.owntv.core.account.UserRemovals.note(source.id)
                     sourceRepository.deleteSource(source)
                     if (defaultSourceId.value == source.id) settings.clearDefaultSource()
                 }

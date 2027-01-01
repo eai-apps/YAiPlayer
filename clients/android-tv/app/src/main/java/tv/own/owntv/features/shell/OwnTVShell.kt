@@ -520,6 +520,13 @@ fun OwnTVShell(
     val startupChannelUnavailable = androidx.compose.ui.res.stringResource(tv.own.owntv.R.string.settings_startup_channel_unavailable)
     LaunchedEffect(Unit) {
         if (playerMode != PlayerMode.NONE) { onStartupSettled(); return@LaunchedEffect }
+        // «Добавить плейлист» on the guest's screen (п.506): straight to adding, nothing of the start-up runs.
+        if (tv.own.owntv.core.settings.AddSourceRequest.consume()) {
+            openSourcesAdd = true
+            onSelectSection(MainSection.SETTINGS)
+            onStartupSettled()
+            return@LaunchedEffect
+        }
         val pid = resumeSettings.activeProfileId.first()
         val resume = tv.own.owntv.core.settings.ResumeRequest.consume()
         when (val startupMode = if (resume) tv.own.owntv.core.settings.StartupMode.LAST_CHANNEL else resumeSettings.effectiveStartupMode(pid).first()) {

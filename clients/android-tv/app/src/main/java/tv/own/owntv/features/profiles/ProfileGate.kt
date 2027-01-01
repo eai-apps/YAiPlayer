@@ -88,7 +88,11 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
     val localProfiles = if (grouped) visibleProfiles.filter { it.id != guestId } else emptyList()
     val mainProfiles = if (grouped) visibleProfiles.filter { it.id == guestId } else visibleProfiles
     var guestGroupOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(localProfiles.isEmpty()) { if (localProfiles.isEmpty()) guestGroupOpen = false }
+    // The guest's own screen (п.506): its playlists, what can still be added, and an account.
+    val sourceDao = org.koin.compose.koinInject<tv.own.owntv.core.database.dao.SourceDao>()
+    val guestFilled by androidx.compose.runtime.produceState(emptyList<Long>(), guestIds, profiles) {
+        value = guestIds.filter { sourceDao.sourceIdsForProfile(it).isNotEmpty() }
+    }
     androidx.activity.compose.BackHandler(enabled = guestGroupOpen) { guestGroupOpen = false }
 
     var menuProfile by remember { mutableStateOf<ProfileEntity?>(null) }
@@ -164,10 +168,27 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
         if (modes.guestTheme(guestId) == app.yai.shells.vizo.ShellMode.VIZO) enter() else guestHint = enter
     }
 
+    fun enterGuestProfile(p: ProfileEntity) = asGuest {
+        if (p.pinHash != null) { pinError = false; pinForEnter = p } else vm.switchTo(p) { onEnter(p.id) }
+    }
+
+    // Into an empty guest when there is one, otherwise into the first: the add then makes the second (GuestSlots).
+    fun addAsGuest() = asGuest {
+        tv.own.owntv.core.settings.ResumeRequest.consume()
+        val target = (guestIds.firstOrNull { it !in guestFilled } ?: guestFilled.firstOrNull())
+            ?.let { id -> profiles.firstOrNull { it.id == id } }
+        tv.own.owntv.core.settings.AddSourceRequest.request()
+        when {
+            target == null -> vm.enterGuest(guestName, onEnter)
+            target.pinHash != null -> { pinError = false; pinForEnter = target }
+            else -> vm.switchTo(target) { onEnter(target.id) }
+        }
+    }
+
     fun choose(p: ProfileEntity) {
         tv.own.owntv.core.settings.ResumeRequest.consume() // a plain pick is not «Продолжить»
         lastFocusedId = p.id
-        if (p.id == guestId && !guestGroupOpen && localProfiles.isNotEmpty()) {
+        if (p.id == guestId && !guestGroupOpen) {
             guestGroupOpen = true
         } else if (p.id == guestId) {
             asGuest {
@@ -210,20 +231,27 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                     horizontalArrangement = Arrangement.spacedBy(28.dp),
                     modifier = Modifier.focusGroup().padding(horizontal = 48.dp),
                 ) {
-                    val guest = visibleProfiles.firstOrNull { it.id == guestId }
-                    if (guest != null) {
-                        item(key = guest.id) {
-                            ProfileTile(
-                                profile = guest,
-                                isGuest = true,
-                                modifier = Modifier.focusRequester(profileFocus.getOrPut(guest.id) { FocusRequester() }),
-                                onClick = { choose(guest) },
-                            )
-                        }
-                    } else {
-                        item { AddTile(onClick = { asGuest { vm.enterGuest(guestName, onEnter) } }, label = guestName, icon = OwnTVIcon.PERSON) }
+                    items(guestFilled.mapNotNull { id -> profiles.firstOrNull { it.id == id } }, key = { it.id }) { p ->
+                        ProfileTile(
+                            profile = p,
+                            isGuest = true,
+                            modifier = Modifier.focusRequester(profileFocus.getOrPut(p.id) { FocusRequester() }),
+                            onClick = { enterGuestProfile(p) },
+                        )
                     }
-                    items(localProfiles, key = { it.id }) { p ->
+                    if (guestFilled.isEmpty()) item(key = "add1") {
+                        AddTile(onClick = { addAsGuest() }, label = stringResource(tv.own.owntv.core.R.string.guest_add_first),
+                            modifier = Modifier.focusRequester(addFocus))
+                    }
+                    if (guestFilled.size < tv.own.owntv.core.profile.GuestPolicy.MAX_GUESTS) item(key = "add2") {
+                        AddTile(onClick = { addAsGuest() }, label = stringResource(tv.own.owntv.core.R.string.guest_add_second),
+                            modifier = if (guestFilled.isEmpty()) Modifier else Modifier.focusRequester(addFocus))
+                    }
+                    if (accountService != null && accountSession == null) item(key = "register") {
+                        AddTile(onClick = { showAccount = true }, label = stringResource(tv.own.owntv.core.R.string.guest_create_account),
+                            icon = OwnTVIcon.PERSON)
+                    }
+                    items(localProfiles.filter { it.id !in guestIds }, key = { it.id }) { p ->
                         ProfileTile(
                             profile = p,
                             modifier = Modifier.focusRequester(profileFocus.getOrPut(p.id) { FocusRequester() }),
@@ -231,10 +259,10 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                         )
                     }
                 }
-                LaunchedEffect(Unit) {
+                LaunchedEffect(guestFilled) {
                     kotlinx.coroutines.delay(50)
-                    val first = visibleProfiles.firstOrNull { it.id == guestId } ?: localProfiles.firstOrNull()
-                    first?.let { runCatching { profileFocus[it.id]?.requestFocus() } }
+                    val target = guestFilled.firstOrNull()?.let { profileFocus[it] } ?: addFocus
+                    runCatching { target.requestFocus() }
                 }
             } else LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(28.dp),
@@ -265,7 +293,7 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
                 if (visibleProfiles.none { it.id == guestId }) {
                     item {
                         AddTile(
-                            onClick = { if (localProfiles.isNotEmpty()) guestGroupOpen = true else asGuest { vm.enterGuest(guestName, onEnter) } },
+                            onClick = { guestGroupOpen = true },
                             label = guestName,
                             icon = OwnTVIcon.PERSON,
                         )
@@ -397,6 +425,7 @@ fun ProfileGate(onEnter: (Long) -> Unit, onAddProfile: () -> Unit, modifier: Mod
             },
             onDismiss = {
                 pinForEnter = null
+                tv.own.owntv.core.settings.AddSourceRequest.consume()
                 returnFocusTrigger++
             },
         )
@@ -473,7 +502,9 @@ private fun AddTile(onClick: () -> Unit, label: String = stringResource(R.string
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text(label, style = tv.own.owntv.ui.theme.stageText(32, 600), color = tv.own.owntv.ui.theme.StageColors.Muted)
+        // A long label («Добавить второй плейлист или Stalker-портал») wraps under its own tile.
+        Text(label, style = tv.own.owntv.ui.theme.stageText(32, 600), color = tv.own.owntv.ui.theme.StageColors.Muted,
+            textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 220.dp))
     }
 }
 

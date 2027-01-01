@@ -164,6 +164,8 @@ fun PlayerControls(
     onOtherChannels: (() -> Unit)? = null,
     /** Live only: the channel's other versions (Sources); null hides the button. */
     onSources: (() -> Unit)? = null,
+    /** Turn the picture to landscape and back (п.498); null hides the button. */
+    onRotate: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     // Derived, so the ticking archive state above moves only its readers: the edge is crossed
@@ -199,6 +201,7 @@ fun PlayerControls(
                         watchingWallMs = watchingWallMs,
                         onBack = onBack,
                         matchLine = matchLine,
+                        onRotate = onRotate,
                     )
                     // Under the identity rather than beside it: the guide line is the longest text on
                     // the dock, and a phone has no width to spare on the row the title is already in.
@@ -287,6 +290,7 @@ private fun TopRow(
     watchingWallMs: State<Long?>,
     onBack: () -> Unit,
     matchLine: (@Composable () -> Unit)? = null,
+    onRotate: (() -> Unit)? = null,
 ) {
     val engine by player.engineChip.collectAsStateWithLifecycle()
     val resolution by player.videoRes.collectAsStateWithLifecycle()
@@ -342,6 +346,11 @@ private fun TopRow(
                     contentDescription = sendToTvLabel,
                     tint = OnVideo,
                 )
+            }
+        }
+        if (onRotate != null) {
+            IconButton(onClick = onRotate) {
+                Icon(MobileIcons.ScreenRotate, stringResource(R.string.player_rotate), tint = Color.White)
             }
         }
     }
