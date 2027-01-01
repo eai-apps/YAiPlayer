@@ -301,6 +301,7 @@
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountStore.kt	left_out_pairs
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountStore.kt	profile_picks
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountStore.kt	profiles_unmixed
+2	preference-key	core/src/main/java/tv/own/owntv/core/account/AccountStore.kt	removed_by_user
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountStore.kt	shared_pairs
 2	json	core/src/main/java/tv/own/owntv/core/account/AccountWatched.kt	\0
 1	json	core/src/main/java/tv/own/owntv/core/account/AccountWatched.kt	
