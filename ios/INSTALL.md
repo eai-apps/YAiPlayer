@@ -1,5 +1,15 @@
 # Установка на iPhone и iPad с MacBook
 
+## Одной командой (основной способ)
+
+Xcode установлен, в нём выполнен вход в Apple ID, iPhone подключён кабелем. В Терминале:
+
+`curl -fsSL https://raw.githubusercontent.com/eai-apps/YAiPlayer/test/ios/tools/ios-install/install.sh | bash`
+
+Скрипт берёт готовую сборку из ветки `ios-build`, подписывает и ставит. Проверка: `.github/workflows/ios-install.yml` (без Apple ID и телефона).
+
+## Вручную через Xcode (запасной способ)
+
 Нужны Xcode из App Store, кабель и обычный Apple ID. С бесплатным Apple ID приложение работает 7 дней, потом его ставят заново тем же способом; данные остаются, если приложение не удалять.
 
 1. Скачать `YAiPlayer-iOS-Xcode.zip` из ветки `ios-build`, распаковать, открыть `YAiPlayer.xcodeproj`.
