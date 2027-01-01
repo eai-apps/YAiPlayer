@@ -15,9 +15,9 @@ if (!start.name || !start.version || !start.parameter) errors.push("start.json m
 if (String(start.parameter).indexOf("menu:") !== 0 && String(start.parameter).indexOf("content:") !== 0) errors.push("parameter must start with menu: or content:");
 if (!menu.menu || !menu.menu.length) errors.push("menu.json has no menu");
 const items = (((menu.menu[0] || {}).data || {}).items) || [];
-if (items.length < 3) errors.push("menu needs 3 items");
+if (items.length !== 4) errors.push("menu needs 4 items, one row of the screen");
 if (String(items[0].action || "").indexOf("link:") !== 0) errors.push("first item must be link:");
-if (String(items[2].action || "") !== "cleaning") errors.push("third item must be cleaning");
+if (String(items[items.length - 1].action || "") !== "cleaning") errors.push("last item must be cleaning");
 if (errors.length) {
   console.error(errors.join("\n"));
   process.exit(1);

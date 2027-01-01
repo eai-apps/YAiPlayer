@@ -10,7 +10,10 @@ describe("msx json", () => {
     expect(start.parameter.indexOf("menu:")).toBe(0);
     const items = menu.menu[0].data.items;
     expect(items[0].action.indexOf("link:")).toBe(0);
-    expect(items[1].action).toContain("#/diag");
-    expect(items[2].action).toBe("cleaning");
+    expect(items[0].action).toContain("http://yairadio.duckdns.org:8088/tv/");
+    expect(items[1].action).toContain("link:https://");
+    expect(items[2].action).toContain("#/diag");
+    expect(items[3].action).toBe("cleaning");
+    expect(menu.menu[0].data.template.layout).toBe("0,0,3,6"); // four in a row on the 12-column screen
   });
 });
