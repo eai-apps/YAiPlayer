@@ -162,7 +162,7 @@ fun MobileShell(
     val mipService: tv.own.owntv.core.mip.MipService? = if (tv.own.owntv.mobile.BuildConfig.MIP) koinInject() else null
     val mipScope = androidx.compose.runtime.rememberCoroutineScope()
     // «Видеоклуб» on «Что смотрим?» opens the portal profile on Movies once the shell is there.
-    var mipOpenMovies by remember { mutableStateOf(false) }
+    var mipOpenLibrary by remember { mutableStateOf<MobileDestination?>(null) }
     if (mipService != null) {
         val mipSession by mipService.session.collectAsStateWithLifecycle()
         // Every start: pick up a changed playlist / portal / expiry from the panel.
@@ -237,7 +237,7 @@ fun MobileShell(
             // miptv (owner 28.11): «Что смотрим?» — playlist / Stalker portal / video club / radio / exit.
             tv.own.owntv.mobile.ui.mip.MipChooser(
                 onEnter = { id, pick ->
-                    if (pick == tv.own.owntv.mobile.ui.mip.MipPick.VIDEOCLUB) mipOpenMovies = true
+                    mipOpenLibrary = mipDestination(pick)
                     mainMenu = false
                     gateSession.unlock(id)
                 },
@@ -264,7 +264,7 @@ fun MobileShell(
             if (mipService != null) {
                 tv.own.owntv.mobile.ui.mip.MipChooser(
                     onEnter = { id, pick ->
-                        if (pick == tv.own.owntv.mobile.ui.mip.MipPick.VIDEOCLUB) mipOpenMovies = true
+                        mipOpenLibrary = mipDestination(pick)
                         gateSession.unlock(id)
                         choosingProfile = false
                     },
@@ -374,8 +374,8 @@ fun MobileShell(
     val startupLive: StartupLiveSelection = koinInject()
     val startupUnavailable = stringResource(tv.own.owntv.mobile.R.string.settings_startup_channel_unavailable)
     var startupHandled by remember { mutableStateOf(false) }
-    LaunchedEffect(mipOpenMovies) {
-        if (mipOpenMovies) { mipOpenMovies = false; navController.navigateToTab(MobileDestination.MOVIES) }
+    LaunchedEffect(mipOpenLibrary) {
+        mipOpenLibrary?.let { mipOpenLibrary = null; navController.navigateToTab(it) }
     }
     // Reaching this point already means the setup flow and the profile chooser are both behind us —
     // that is what the branches above guarantee — so there is nothing left to wait for.
@@ -1133,4 +1133,11 @@ fun NavHostController.navigateToTab(destination: MobileDestination) {
         launchSingleTop = true
         restoreState = true
     }
+}
+
+/** Where «Видеоклуб» on «Что смотрим?» leads: films or series. */
+private fun mipDestination(pick: tv.own.owntv.mobile.ui.mip.MipPick): MobileDestination? = when (pick) {
+    tv.own.owntv.mobile.ui.mip.MipPick.VIDEOCLUB -> MobileDestination.MOVIES
+    tv.own.owntv.mobile.ui.mip.MipPick.SERIES -> MobileDestination.SERIES
+    else -> null
 }

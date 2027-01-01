@@ -93,7 +93,7 @@ fun SettingsEpgSourcesPage(
     // "‹ Settings · Sources & guide · 2 feeds", + Add EPG, the feeds, then the note on addresses.
     SettingsCrumb(pluralStringResource(R.plurals.settings_epg_feed_count, sources.size, sources.size), SettingsGroup.SOURCES)
     SettingsStagePage(modifier) {
-        item(key = "add") {
+        if (!tv.own.owntv.core.CoreBuildInfo.operatorEdition) item(key = "add") {
             Box(Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
                 StageButton(onClick = { addSource = true }, text = stringResource(R.string.settings_epg_sources_add), icon = MobileIcons.Add, small = true)
             }

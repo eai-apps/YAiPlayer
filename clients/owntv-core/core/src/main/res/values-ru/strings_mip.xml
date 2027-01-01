@@ -75,4 +75,12 @@
     <string name="mip_startup_title">Обновлять при включении</string>
     <string name="mip_startup_on">да: каналы и телепрограмма, в фоне</string>
     <string name="mip_startup_off">нет</string>
+    <string name="mip_library_title">Обновление видеоклуба</string>
+    <string name="mip_library_daily">Каждый день</string>
+    <string name="mip_library_weekly">Раз в неделю</string>
+    <string name="mip_library_manual">Только вручную</string>
+    <string name="mip_library_about">Когда сами подгружаются новые фильмы и сериалы портала</string>
+    <string name="mip_library_refresh">Обновить портал</string>
+    <string name="mip_library_refresh_sub">Проверить новые фильмы и сериалы</string>
+    <string name="mip_fb_about">Что не работает, что добавить или просто сообщение</string>
 </resources>

@@ -106,12 +106,19 @@ class AutoRefresh(
         fun olderThan(at: Long?, gapMs: Long) = nowMs - (at ?: 0L) !in 0 until gapMs
         val switchOnPrefs = org.koin.core.context.GlobalContext.get().get<android.content.Context>()
             .getSharedPreferences("mip_switch_on", android.content.Context.MODE_PRIVATE)
+        val appContext = org.koin.core.context.GlobalContext.get().get<android.content.Context>()
         val playlists = active.map { source ->
             val mode = playlistModes[source.id] ?: PlaylistRefresh.OFF
-            val due = shouldRefresh(mode, source.lastSyncAt, nowMs, startupRefresh) ||
+            val portal = source.type == tv.own.owntv.core.model.SourceType.STALKER
+            var due = shouldRefresh(mode, source.lastSyncAt, nowMs, startupRefresh) ||
                 // Owner 27.11: «Ежедневное обновление» — quietly every morning (default) or offered once a day.
                 (staleCatchUp && !dailyOffer && dailyChannels && WeeklySchedule.isCatalogDue(source.lastSyncAt, nowMs, hour = dailyHour))
-            val portal = source.type == tv.own.owntv.core.model.SourceType.STALKER
+            // miptv (owner 1.01): films and series on their own schedule; the channels alone, once a day, otherwise.
+            val channelsOnly = tv.own.owntv.core.mip.MipLibrary.channelsOnly(appContext, portal, source.lastSyncAt, nowMs)
+            if (due && channelsOnly) {
+                due = WeeklySchedule.isCatalogDue(tv.own.owntv.core.mip.MipLibrary.channelsAt(appContext, source.id), nowMs, hour = dailyHour)
+                if (due) tv.own.owntv.core.mip.MipLibrary.markChannels(appContext, source.id, nowMs)
+            }
             // A portal's films and series stay with the morning refresh; a source never loaded yet is not this refresh's job.
             val lightDue = switchOn && !due && source.lastSyncAt != null &&
                 olderThan(if (portal) switchOnPrefs.getLong("live_" + source.id, 0L) else source.lastSyncAt, SWITCH_ON_GAP_MS)
@@ -119,8 +126,8 @@ class AutoRefresh(
             val counts = if (due || lightDue) importFinalizer.contentCounts(source.id) else null
             PlaylistInfo(
                 source.id, true, due || lightDue,
-                counts?.let { if (lightDue && portal) it.channels else it.channels + it.movies + it.series } ?: 0,
-                epgRepository.guideUrls(source), liveOnly = lightDue && portal,
+                counts?.let { if ((lightDue && portal) || channelsOnly) it.channels else it.channels + it.movies + it.series } ?: 0,
+                epgRepository.guideUrls(source), liveOnly = (lightDue && portal) || (due && channelsOnly),
             )
         } + others.map { PlaylistInfo(it.id, false, false, 0, epgRepository.guideUrls(it)) }
         val epgModes = settings.epgAutoRefresh.first()
@@ -200,11 +207,22 @@ class AutoRefresh(
     suspend fun refreshNow(sources: List<tv.own.owntv.core.database.entity.SourceEntity>) {
         if (sources.isEmpty()) return
         val epgRepository = org.koin.core.context.GlobalContext.get().get<tv.own.owntv.core.repository.EpgRepository>()
+        val appContext = org.koin.core.context.GlobalContext.get().get<android.content.Context>()
+        val now = System.currentTimeMillis()
         val playlists = sources.map { source ->
             val counts = importFinalizer.contentCounts(source.id)
-            PlaylistInfo(source.id, true, true, counts.channels + counts.movies + counts.series, epgRepository.guideUrls(source))
+            val channelsOnly = tv.own.owntv.core.mip.MipLibrary.channelsOnly(
+                appContext, source.type == tv.own.owntv.core.model.SourceType.STALKER, source.lastSyncAt, now,
+            )
+            // Opened again a few minutes later: the channels are fresh, nothing to fetch.
+            val due = !channelsOnly || now - tv.own.owntv.core.mip.MipLibrary.channelsAt(appContext, source.id) !in 0 until SWITCH_ON_GAP_MS
+            if (due && channelsOnly) tv.own.owntv.core.mip.MipLibrary.markChannels(appContext, source.id, now)
+            PlaylistInfo(
+                source.id, true, due, if (channelsOnly) counts.channels else counts.channels + counts.movies + counts.series,
+                epgRepository.guideUrls(source), liveOnly = channelsOnly,
+            )
         }
-        val urls = playlists.flatMap { it.guideUrls }.map { it.trim().lowercase() }.toSet()
+        val urls = playlists.filter { it.due }.flatMap { it.guideUrls }.map { it.trim().lowercase() }.toSet()
         val feeds = epgSourceStore.getAll().filter { !it.builtin && it.url.trim().lowercase() in urls }.map { src ->
             GuideFeedInfo(src.id, src.url, false, true, epgDao.countForSources(listOf(src.id)))
         }

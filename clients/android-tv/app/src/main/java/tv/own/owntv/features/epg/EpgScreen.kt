@@ -588,7 +588,7 @@ fun EpgScreen(
                 !state.hasEpgSources && state.channels.isEmpty() -> GuideEmpty(
                     title = stringResource(R.string.content_epg_empty),
                     body = stringResource(R.string.content_epg_add_description),
-                    action = stringResource(R.string.content_epg_add), onAction = onAddEpg,
+                    action = if (tv.own.owntv.core.CoreBuildInfo.operatorEdition) null else stringResource(R.string.content_epg_add), onAction = onAddEpg,
                 )
                 // The guide's channel ids aren't the playlist's: Auto-match pairs them by name, so offer it
                 // right here rather than leave the button in the toolbar for someone to find.

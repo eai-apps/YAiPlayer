@@ -38,7 +38,6 @@ import org.koin.compose.koinInject
 import tv.own.owntv.core.R as CoreR
 import tv.own.owntv.core.mip.MipService
 import tv.own.owntv.core.mip.firstLoadNotice
-import tv.own.owntv.core.mip.feedbackFlow
 import tv.own.owntv.core.mip.logoutFlow
 import tv.own.owntv.core.nav.MainSection
 import tv.own.owntv.ui.components.OwnTVIcon
@@ -63,6 +62,16 @@ fun MipChooser(onEnter: (profileId: Long, section: MainSection?) -> Unit, modifi
         tv.own.owntv.features.radio.RadioFeature.Screen(onBack = { showRadio = false })
         return
     }
+    // Owner 1.01: «Настройки» instead of «Сообщение оператору», which is inside now.
+    var showSettings by remember { mutableStateOf(false) }
+    if (showSettings) {
+        tv.own.owntv.features.profiles.GateSettings(
+            profiles = all, current = all.firstOrNull { it.id == mip.playlistProfileId } ?: all.firstOrNull(), guestId = -1L,
+            onBack = { showSettings = false },
+        )
+        return
+    }
+    var showLibrary by remember { mutableStateOf(false) }
     val settings: tv.own.owntv.core.settings.SettingsRepository = koinInject()
     val lastId by settings.activeProfileId.collectAsStateWithLifecycle(initialValue = -1L)
     val session by mip.session.collectAsStateWithLifecycle()
@@ -109,7 +118,7 @@ fun MipChooser(onEnter: (profileId: Long, section: MainSection?) -> Unit, modifi
                 if (playlistId != null) Tile(stringResource(CoreR.string.mip_source_playlist), OwnTVIcon.PLAYLIST, focus()) { enter(playlistId) }
                 if (portalId != null) {
                     Tile(stringResource(CoreR.string.mip_source_portal), OwnTVIcon.LIVE_TV, focus()) { enter(portalId) }
-                    Tile(stringResource(CoreR.string.mip_videoclub), OwnTVIcon.MOVIES) { enter(portalId, MainSection.MOVIES) }
+                    Tile(stringResource(CoreR.string.mip_videoclub), OwnTVIcon.MOVIES) { showLibrary = true }
                 }
                 if (resumeId != null) {
                     Tile(stringResource(CoreR.string.gate_continue), OwnTVIcon.PLAY, Modifier.focusRequester(resumeFocus), yellow = true) { enter(resumeId, resume = true) }
@@ -117,8 +126,7 @@ fun MipChooser(onEnter: (profileId: Long, section: MainSection?) -> Unit, modifi
                 if (tv.own.owntv.features.radio.RadioFeature.AVAILABLE) {
                     Tile(tv.own.owntv.features.radio.RadioFeature.label(), OwnTVIcon.EQ, focus()) { showRadio = true }
                 }
-                // Owner 28.11: «Сообщение оператору» right here, next to «Выход» — what does not work, what to add, or just a message.
-                Tile(stringResource(CoreR.string.mip_fb_title), OwnTVIcon.INFO, focus()) { scope.launch { runCatching { mip.feedbackFlow(ctx) } } }
+                Tile(stringResource(CoreR.string.gate_settings), OwnTVIcon.SETTINGS, focus()) { showSettings = true }
             }
         }
         // Owner 29.11: «Выход» is a small button in the bottom-right corner, like «Проверить обновления» at the top.
@@ -133,6 +141,48 @@ fun MipChooser(onEnter: (profileId: Long, section: MainSection?) -> Unit, modifi
         MipPhoneQr(Modifier.align(Alignment.TopStart).padding(top = 28.dp, start = 40.dp))
         tv.own.owntv.features.profiles.GateVersionCorner(Modifier.align(Alignment.TopEnd).padding(top = 36.dp, end = 48.dp))
         if (tv.own.owntv.BuildConfig.BETA) MipBetaBadge(Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp))
+    }
+    if (showLibrary && portalId != null) {
+        VideoClubPopup(
+            onFilms = { showLibrary = false; enter(portalId, MainSection.MOVIES) },
+            onSeries = { showLibrary = false; enter(portalId, MainSection.SERIES) },
+            onDismiss = { showLibrary = false },
+        )
+    }
+}
+
+/** «Видеоклуб» (owner 1.01): films, series, and fetching what is new on the portal. */
+@Composable
+private fun VideoClubPopup(onFilms: () -> Unit, onSeries: () -> Unit, onDismiss: () -> Unit) {
+    val mip: MipService = koinInject()
+    val sources: tv.own.owntv.core.database.dao.SourceDao = koinInject()
+    val quick: tv.own.owntv.core.sync.QuickActionsSync = koinInject()
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { first.requestFocus() } }
+    val updated by androidx.compose.runtime.produceState<Long?>(null) { value = runCatching { mip.libraryUpdatedAt(mip.portalProfileId) }.getOrNull() }
+    tv.own.owntv.ui.stage.StagePopup(onDismiss = onDismiss, title = stringResource(CoreR.string.mip_videoclub)) {
+        tv.own.owntv.ui.stage.StagePopupOption(
+            title = stringResource(CoreR.string.common_nav_movies), onClick = onFilms, modifier = Modifier.focusRequester(first),
+            leading = { tv.own.owntv.ui.stage.StagePopupIcon(OwnTVIcon.MOVIES) },
+        )
+        tv.own.owntv.ui.stage.StagePopupOption(
+            title = stringResource(CoreR.string.common_nav_series), onClick = onSeries,
+            leading = { tv.own.owntv.ui.stage.StagePopupIcon(OwnTVIcon.SERIES) },
+        )
+        tv.own.owntv.ui.stage.StagePopupOption(
+            title = stringResource(CoreR.string.mip_library_refresh),
+            subtitle = updated?.let {
+                stringResource(CoreR.string.mip_movies_updated, java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(it)))
+            } ?: stringResource(CoreR.string.mip_library_refresh_sub),
+            onClick = {
+                // The whole portal: only a full pass moves the date shown above.
+                scope.launch { runCatching { sources.getById(mip.portalSourceId) }.getOrNull()?.let(quick::refreshPlaylist) }
+                onDismiss()
+            },
+            leading = { tv.own.owntv.ui.stage.StagePopupIcon(OwnTVIcon.REFRESH) },
+        )
     }
 }
 

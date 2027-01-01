@@ -849,7 +849,8 @@ private fun ChannelRail(
 
 /**
  * Owner 14.12 (п.214, п.222): the channel categories as cards like «Продолжить просмотр» — a 190 dp 16:9 still with the
- * name set large on a soft gradient, and the channel count under it.
+ * name set large on a soft gradient. Owner 31.12 (п.470, parity with the TV): only the channel count under the tile, long words are not
+ * broken, and a wide screen (landscape, tablet) gets more than two across.
  */
 @Composable
 private fun CategoryTiles(
@@ -875,6 +876,9 @@ private fun CategoryTiles(
     var visibleRows by rememberSaveable(openId) { mutableStateOf(10) }
     val channels = opened.first
     val openGuide = opened.second
+    androidx.compose.foundation.layout.BoxWithConstraints {
+    val columns = ((maxWidth - 26.dp) / 210.dp).toInt().coerceAtLeast(2)
+    val tileWidth = (maxWidth - 36.dp - 10.dp * (columns - 1)) / columns
     Column {
         // Owner 18.12 (parity with the TV): a tappable label beside the heading switches what a tap on a category does.
         RowHeading(
@@ -882,7 +886,7 @@ private fun CategoryTiles(
             mode = stringResource(if (expandHere) tv.own.owntv.core.R.string.home_category_tap_expand else tv.own.owntv.core.R.string.home_category_tap_open),
             onMode = { onToggleTap(expandHere) },
         )
-        categories.chunked(2).forEach { pair ->
+        categories.chunked(columns).forEach { pair ->
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -909,7 +913,7 @@ private fun CategoryTiles(
                             ) {
                                 Text(
                                     name,
-                                    style = stageText(19f, 800),
+                                    style = fitLongestWord(name, stageText(19f, 800), tileWidth - 24.dp),
                                     color = Color.White,
                                     textAlign = TextAlign.Center,
                                     maxLines = 3,
@@ -925,7 +929,7 @@ private fun CategoryTiles(
                         )
                     }
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                repeat(columns - pair.size) { Spacer(Modifier.weight(1f)) }
             }
             if (openId != null && pair.any { it.categoryId == openId }) {
                 channels.take(visibleRows).forEach { channel ->
@@ -980,6 +984,24 @@ private fun CategoryTiles(
                     )
                 }
             }
+        }
+    }
+    }
+}
+
+/** [style], made smaller only as far as the longest word of [name] needs to stay on one line. */
+@Composable
+private fun fitLongestWord(name: String, style: androidx.compose.ui.text.TextStyle, room: androidx.compose.ui.unit.Dp): androidx.compose.ui.text.TextStyle {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    return remember(name, style, room, density) {
+        val longest = name.split(' ', '-').maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0
+        val fit = with(density) { room.toPx() } * 0.97f
+        if (longest <= fit) {
+            style
+        } else {
+            val scale = (fit / longest).coerceAtLeast(0.45f)
+            style.copy(fontSize = style.fontSize * scale, lineHeight = style.lineHeight * scale)
         }
     }
 }

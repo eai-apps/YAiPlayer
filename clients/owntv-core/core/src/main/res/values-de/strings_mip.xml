@@ -67,4 +67,12 @@
     <string name="mip_startup_title">Beim Einschalten aktualisieren</string>
     <string name="mip_startup_on">ja: Sender und Programm, im Hintergrund</string>
     <string name="mip_startup_off">nein</string>
+    <string name="mip_library_title">Videothek aktualisieren</string>
+    <string name="mip_library_daily">Jeden Tag</string>
+    <string name="mip_library_weekly">Einmal pro Woche</string>
+    <string name="mip_library_manual">Nur von Hand</string>
+    <string name="mip_library_about">Wann neue Filme und Serien des Portals von selbst geladen werden</string>
+    <string name="mip_library_refresh">Portal aktualisieren</string>
+    <string name="mip_library_refresh_sub">Nach neuen Filmen und Serien suchen</string>
+    <string name="mip_fb_about">Was nicht funktioniert, was fehlt oder einfach eine Nachricht</string>
 </resources>

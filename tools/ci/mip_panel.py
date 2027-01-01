@@ -7,7 +7,7 @@ from urllib.parse import urlparse, parse_qs
 PORT = 8099
 HOST = f"http://10.0.2.2:{PORT}"
 VIDEO = sys.argv[1]
-GROUPS = ["Новости", "Кино", "Спорт", "Музыка", "Детские"]
+GROUPS = ["Новости", "Кино", "Спорт", "Музыка", "Развлекательные"]
 CH = [(i, f"Тест {GROUPS[i % 5]} {i + 1}", GROUPS[i % 5]) for i in range(30)]
 FILMS = [(500 + i, f"Проверочный фильм {i + 1}") for i in range(24)]
 SHOWS = [(700, "Король проверки [01 из 19] [ua] [ru]", [1001000 + n for n in range(1, 6)] + [1002000 + n for n in range(1, 5)]), (701, "Короткий сериал", [1, 2, 3])]

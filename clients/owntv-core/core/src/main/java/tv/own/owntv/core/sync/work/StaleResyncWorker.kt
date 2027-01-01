@@ -72,11 +72,20 @@ class StaleResyncWorker(
             val chosenIds = own.chosenOnly(chosen).map { it.id }.toSet()
             for (source in own) {
                 if (!seenSourceIds.add(source.id)) continue
-                val due = !dailyOffer && dailyChannels && tv.own.owntv.core.sync.WeeklySchedule.isCatalogDue(source.lastSyncAt, nowMs, hour = dailyHour)
+                var due = !dailyOffer && dailyChannels && tv.own.owntv.core.sync.WeeklySchedule.isCatalogDue(source.lastSyncAt, nowMs, hour = dailyHour)
+                // miptv (owner 1.01): films and series on their own schedule.
+                val channelsOnly = tv.own.owntv.core.mip.MipLibrary.channelsOnly(
+                    applicationContext, source.type == tv.own.owntv.core.model.SourceType.STALKER, source.lastSyncAt, nowMs,
+                )
+                if (due && channelsOnly) {
+                    due = tv.own.owntv.core.sync.WeeklySchedule.isCatalogDue(tv.own.owntv.core.mip.MipLibrary.channelsAt(applicationContext, source.id), nowMs, hour = dailyHour)
+                    if (due) tv.own.owntv.core.mip.MipLibrary.markChannels(applicationContext, source.id, nowMs)
+                }
                 val counts = if (due) importFinalizer.contentCounts(source.id) else null
                 playlists += tv.own.owntv.core.sync.PlaylistInfo(
                     source.id, profile.id == activeId && source.id in chosenIds, due,
-                    counts?.let { it.channels + it.movies + it.series } ?: 0, epgRepository.guideUrls(source),
+                    counts?.let { if (channelsOnly) it.channels else it.channels + it.movies + it.series } ?: 0, epgRepository.guideUrls(source),
+                    liveOnly = due && channelsOnly,
                 )
             }
         }

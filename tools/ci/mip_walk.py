@@ -209,21 +209,58 @@ def radio():
     for m in ("Моя страна", "Мне повезёт"):
         if tap(m, part=True, t=4): time.sleep(10); shot(f"radio-{m}"); back(1); time.sleep(2)
     shot("radio-after"); back(2)
+def tiles():
+    """Home's category tiles (owner 1.01): across the whole width, only the count under a tile, long words not broken."""
+    to_chooser(); enter("Плейлист")
+    if TV:
+        key("DPAD_RIGHT", pause=1)
+        for i in range(3): key(*["DPAD_DOWN"] * 2, pause=0.8); shot(f"tiles-{i}")
+    else:
+        for i in range(3): d.swipe(0.5, 0.8, 0.5, 0.35, 0.3); time.sleep(1.5); shot(f"tiles-{i}")
+def gate_settings():
+    to_chooser()
+    if not pick("Настройки"): bad.append("no «Настройки» on the chooser"); return
+    wait("Тема оформления", t=10, part=True); shot("gate-settings")
+    for m in ("Туман", "Обновление видеоклуба", "Быстрый запуск", "Ежедневное обновление", "Сообщение оператору"):
+        if not scroll_to(m, tries=4, part=True): bad.append(f"settings: no «{m}»"); say(bad[-1]); continue
+        if not tap(m, part=True): continue
+        shot(f"gate-{m}")
+        if m == "Обновление видеоклуба": tap("Раз в неделю"); shot("gate-library-weekly")
+        else: back(1)
+        if find("Что смотрим?"): pick("Настройки")
+    for _ in range(6):
+        if find("Тема оформления", part=True): break
+        back(1)
+    shot("gate-settings-bottom")
+def gate_theme(name):
+    to_chooser(); pick("Настройки")
+    for _ in range(6):
+        if find("Тема оформления", part=True): break
+        if TV: key(*["DPAD_UP"] * 6, pause=0.2)
+        else: d.swipe(0.5, 0.35, 0.5, 0.8, 0.3); time.sleep(0.8)
+    tap("Тема оформления", part=True); shot(f"theme-cards-for-{name}"); tap(name, part=True, last=True); time.sleep(5); shot(f"theme-{name}")
+    back(1); enter("Плейлист"); shot(f"home-in-{name}")
+def guide_sources():
+    """No «add a guide» for subscribers (owner 1.01): Vizo's own way to the guide sources."""
+    if not vizo_home(): bad.append("no Vizo home"); return
+    tap("Настройки"); scroll_to("Источники телепрограммы", tries=3); tap("Источники телепрограммы"); time.sleep(4); shot("guide-sources")
+    if find("Добавить", "Добавить источник", "+ Добавить EPG", "С телефона", part=True): bad.append("a guide can still be added"); say(bad[-1])
+    vizo_home()
 def videoclub():
-    to_chooser(); pick("Видеоклуб"); time.sleep(20); dismiss(); shot("videoclub")
-    if tap("Проверочный фильм", part=True, t=20): time.sleep(4); shot("film"); 
-    back(1)
+    for what in ("Сериалы", "Фильмы", "Обновить портал"):
+        to_chooser(); pick("Видеоклуб"); time.sleep(3); shot(f"videoclub-menu-for-{what}")
+        if not tap(what): bad.append(f"video club: no «{what}»"); say(bad[-1]); continue
+        time.sleep(15); dismiss(); shot(f"videoclub-{what}")
+        if what == "Фильмы" and tap("Проверочный фильм", part=True, t=20): time.sleep(4); shot("film"); back(1)
 def portal():
     to_chooser(); enter("Сталкер-портал"); time.sleep(20); shot("portal-later")
 def done():
     open(f"{OUT}/{KIND}-notes.txt", "w").write("\n".join(notes + ["", "PROBLEMS:"] + bad))
     print("PROBLEMS:", bad); sys.exit(1 if bad else 0)
 def finish():
-    to_chooser(); pick("Сообщение оператору"); shot("message"); back(1); to_chooser(); pick("Выход"); shot("logout-question"); tap("Выйти (каналы", part=True); time.sleep(4); shot("after-logout")
+    to_chooser(); pick("Выход"); shot("logout-question"); tap("Выйти (каналы", part=True); time.sleep(4); shot("after-logout")
 
-step(login); step(lambda: enter("Плейлист"))
-if TV: step(lambda: theme("Mate")); step(mate_walk); step(to_chooser); step(lambda: enter("Плейлист"))
-else: step(classic_walk)
-if not TV: step(to_chooser); step(lambda: enter("Плейлист")); step(lambda: theme("Vizo")); step(vizo_walk)  # the television's Classic and Vizo: run 53043493574
-step(portal); step(videoclub); step(radio); step(finish)
+step(login); step(portal); step(videoclub); step(gate_settings); step(tiles)
+step(lambda: gate_theme("Vizo")); step(guide_sources); step(lambda: gate_theme("Classic"))
+step(radio); step(finish)
 done()

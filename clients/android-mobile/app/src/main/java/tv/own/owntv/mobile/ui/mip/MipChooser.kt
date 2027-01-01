@@ -37,14 +37,13 @@ import org.koin.compose.koinInject
 import tv.own.owntv.core.R as CoreR
 import tv.own.owntv.core.mip.MipService
 import tv.own.owntv.core.mip.firstLoadNotice
-import tv.own.owntv.core.mip.feedbackFlow
 import tv.own.owntv.core.mip.logoutFlow
 import tv.own.owntv.mobile.ui.components.MobileIcons
 import tv.own.owntv.mobile.ui.stage.LocalStagePalette
 import tv.own.owntv.mobile.ui.stage.stageText
 
 /** What the person picked on «Что смотрим?»: the profile, and the video club opens on Movies. */
-enum class MipPick { PLAYLIST, PORTAL, VIDEOCLUB }
+enum class MipPick { PLAYLIST, PORTAL, VIDEOCLUB, SERIES }
 
 /**
  * miptv's «Что смотрим?» (owner 28.11) in place of YAiPlayer's «Кто смотрит?»: no account, no guest — the
@@ -70,6 +69,18 @@ fun MipChooser(onEnter: (profileId: Long, pick: MipPick) -> Unit, modifier: Modi
         tv.own.owntv.extras.remote.RemoteHubScreen(onBack = { showRemote = false })
         return
     }
+    // Owner 1.01: «Настройки» instead of «Сообщение оператору», which is inside now.
+    var showSettings by remember { mutableStateOf(false) }
+    if (showSettings) {
+        tv.own.owntv.mobile.ui.profiles.GateSettings(
+            profiles = all, current = all.firstOrNull { it.id == mip.playlistProfileId } ?: all.firstOrNull(), guestId = -1L,
+            onBack = { showSettings = false },
+        )
+        return
+    }
+    var showLibrary by remember { mutableStateOf(false) }
+    val sources: tv.own.owntv.core.database.dao.SourceDao = koinInject()
+    val quick: tv.own.owntv.core.sync.QuickActionsSync = koinInject()
     val settings: tv.own.owntv.core.settings.SettingsRepository = koinInject()
     val lastId by settings.activeProfileId.collectAsStateWithLifecycle(initialValue = -1L)
     val session by mip.session.collectAsStateWithLifecycle()
@@ -108,7 +119,7 @@ fun MipChooser(onEnter: (profileId: Long, pick: MipPick) -> Unit, modifier: Modi
             if (playlistId != null) PickRow(stringResource(CoreR.string.mip_source_playlist), MobileIcons.PlaylistPlay) { enter(playlistId, MipPick.PLAYLIST) }
             if (portalId != null) {
                 PickRow(stringResource(CoreR.string.mip_source_portal), MobileIcons.LiveTv) { enter(portalId, MipPick.PORTAL) }
-                PickRow(stringResource(CoreR.string.mip_videoclub), MobileIcons.Movie) { enter(portalId, MipPick.VIDEOCLUB) }
+                PickRow(stringResource(CoreR.string.mip_videoclub), MobileIcons.Movie) { showLibrary = true }
             }
             if (resumeId != null) {
                 PickRow(stringResource(CoreR.string.gate_continue), MobileIcons.PlayArrow, yellow = true) {
@@ -118,9 +129,30 @@ fun MipChooser(onEnter: (profileId: Long, pick: MipPick) -> Unit, modifier: Modi
             if (tv.own.owntv.extras.radio.RadioFeature.AVAILABLE) PickRow(tv.own.owntv.extras.radio.RadioFeature.label(), MobileIcons.MusicNote) { showRadio = true }
             PickRow(stringResource(tv.own.owntv.core.R.string.remote_tile), MobileIcons.Tv) { showRemote = true }
             Spacer(Modifier.height(8.dp))
-            PickRow(stringResource(CoreR.string.mip_fb_title), MobileIcons.Info) { scope.launch { runCatching { mip.feedbackFlow(ctx) } } }
+            PickRow(stringResource(CoreR.string.gate_settings), MobileIcons.Settings) { showSettings = true }
             PickRow(stringResource(CoreR.string.mip_logout), MobileIcons.Close) { scope.launch { mip.logoutFlow(ctx) } }
         }
+    }
+    // «Видеоклуб» (owner 1.01): films, series, and fetching what is new on the portal.
+    if (showLibrary && portalId != null) {
+        tv.own.owntv.mobile.ui.screens.settings.SettingsChoiceSheet(
+            title = stringResource(CoreR.string.mip_videoclub),
+            choices = listOf(
+                tv.own.owntv.mobile.ui.screens.settings.SettingsChoice(1, stringResource(CoreR.string.common_nav_movies)),
+                tv.own.owntv.mobile.ui.screens.settings.SettingsChoice(2, stringResource(CoreR.string.common_nav_series)),
+                tv.own.owntv.mobile.ui.screens.settings.SettingsChoice(3, stringResource(CoreR.string.mip_library_refresh), stringResource(CoreR.string.mip_library_refresh_sub)),
+            ),
+            selected = 0,
+            onSelect = {
+                when (it) {
+                    1 -> enter(portalId, MipPick.VIDEOCLUB)
+                    2 -> enter(portalId, MipPick.SERIES)
+                    // The whole portal: only a full pass moves the «updated» date.
+                    else -> scope.launch { runCatching { sources.getById(mip.portalSourceId) }.getOrNull()?.let(quick::refreshPlaylist) }
+                }
+            },
+            onDismiss = { showLibrary = false },
+        )
     }
 }
 

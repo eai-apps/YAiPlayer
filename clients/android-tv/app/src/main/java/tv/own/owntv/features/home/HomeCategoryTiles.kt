@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -27,7 +29,10 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -46,8 +51,8 @@ import tv.own.owntv.ui.theme.stageText
 
 /**
  * Owner 14.12 (п.214, п.222; 18.12, п.232–233): the channel categories on Home are cards of the same look as
- * «Продолжить просмотр» — a still with the category's name set large inside it and the channel count underneath —
- * laid out as a grid of five across that scrolls DOWN with the page, not as one row to the side. Only names and
+ * «Продолжить просмотр» — a still with the category's name set large inside it (31.12, п.471: only the channel count under it) —
+ * laid out as a grid across the whole width (five, more on a wider layout) that scrolls DOWN with the page, not as one row to the side. Only names and
  * numbers are drawn, so a 4,000-channel playlist no longer loads a logo and a programme for every card.
  * OK opens Live TV on the category, or — when [expandHere] is on (Settings → Home screen) — opens that
  * category's channels right under its row of tiles; OK on the same tile closes them again.
@@ -85,7 +90,15 @@ internal fun HomeCategoryTiles(
             list to loadGuide(list)
         }
     }
-    Column(modifier) {
+    // Owner 31.12 (п.470): on some TVs the layout is wider than the design, and fixed-width tiles left a gap at the
+    // right. The tiles now share the real width; a layout with room for another one gets it.
+    BoxWithConstraints(modifier) {
+    val room = maxWidth - start - 64.mpx
+    val columns = columnsIn(room, TILE_WIDTH.mpx, 20.mpx, TILES_PER_ROW)
+    val tileWidth = (room - 20.mpx * (columns - 1)) / columns
+    val channelColumns = columnsIn(room, CHANNEL_WIDTH.mpx, 16.mpx, CHANNELS_PER_ROW)
+    val channelWidth = (room - 16.mpx * (channelColumns - 1)) / channelColumns
+    Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             HomeRowHeader(title, small = categories.size.toString(), start = start)
             // Owner 18.12: a small switch right here — what a tap on a category does — so it need not be hunted for in Settings.
@@ -96,7 +109,7 @@ internal fun HomeCategoryTiles(
                 modifier = Modifier.padding(start = 24.mpx).onFocusChanged { if (it.hasFocus) { onFocus(); onFirstLine() } },
             )
         }
-        categories.chunked(TILES_PER_ROW).forEachIndexed { rowIndex, chunk ->
+        categories.chunked(columns).forEachIndexed { rowIndex, chunk ->
             Row(
                 horizontalArrangement = Arrangement.spacedBy(20.mpx),
                 modifier = Modifier.padding(start = start, end = 64.mpx, bottom = 20.mpx).focusRestorer().focusGroup(),
@@ -104,14 +117,14 @@ internal fun HomeCategoryTiles(
                 chunk.forEachIndexed { col, rail ->
                     val name = ProviderTags.parse(rail.title).name.ifBlank { rail.title }
                     StageStill(
-                        title = name,
+                        title = null,
                         line = if (rail.count > 0) pluralStringResource(R.plurals.content_live_channel_count, rail.count, rail.count) else null,
                         onClick = {
                             if (expandHere) expanded = if (expanded == rail.categoryId) null else rail.categoryId
                             else onOpenCategory(rail.categoryId)
                         },
-                        width = 300.mpx,
-                        height = 169.mpx,
+                        width = tileWidth,
+                        height = tileWidth * 9f / 16f,
                         titleSize = 19,
                         lineSize = 15,
                         modifier = Modifier
@@ -119,7 +132,7 @@ internal fun HomeCategoryTiles(
                             .tracked(track = track)
                             .onFocusChanged { if (it.hasFocus) { onFocus(); if (rowIndex == 0) onFirstLine() } },
                     ) {
-                        CategoryArtwork(name, rail.categoryId)
+                        CategoryArtwork(name, rail.categoryId, tileWidth)
                     }
                 }
             }
@@ -131,8 +144,8 @@ internal fun HomeCategoryTiles(
                     // Owner 18.12: the channels go DOWN under the tile row, smaller cards, six across: three lines
                     // first, then «Загрузить ещё» adds three more (so the page never builds hundreds of cards at once)
                     // beside «Перейти в прямой эфир», which opens the category in Live TV.
-                    val shown = list.take(visibleLines * CHANNELS_PER_ROW)
-                    shown.chunked(CHANNELS_PER_ROW).forEach { line ->
+                    val shown = list.take(visibleLines * channelColumns)
+                    shown.chunked(channelColumns).forEach { line ->
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(16.mpx),
                             modifier = Modifier.padding(start = start, end = 64.mpx, bottom = 14.mpx).focusGroup(),
@@ -144,7 +157,7 @@ internal fun HomeCategoryTiles(
                                         .lastOrNull { guide.now in it.startMs until it.stopMs },
                                     now = guide.now,
                                     onClick = { onPlayChannel(channel.id, list) },
-                                    width = 246.mpx,
+                                    width = channelWidth,
                                     height = 108.mpx,
                                     oneLine = true,
                                     modifier = Modifier.onFocusChanged { if (it.hasFocus) onFocus() },
@@ -160,7 +173,7 @@ internal fun HomeCategoryTiles(
                             title = androidx.compose.ui.res.stringResource(R.string.home_category_load_more),
                             line = pluralStringResource(R.plurals.content_live_channel_count, list.size - shown.size, list.size - shown.size),
                             onClick = { visibleLines += LINES_STEP },
-                            width = 246.mpx,
+                            width = channelWidth,
                             height = 108.mpx,
                             titleSize = 17,
                             lineSize = 13,
@@ -170,7 +183,7 @@ internal fun HomeCategoryTiles(
                             title = androidx.compose.ui.res.stringResource(R.string.home_category_all_channels),
                             line = null,
                             onClick = { onOpenCategory(openId) },
-                            width = 246.mpx,
+                            width = channelWidth,
                             height = 108.mpx,
                             titleSize = 17,
                             lineSize = 13,
@@ -181,10 +194,17 @@ internal fun HomeCategoryTiles(
             }
         }
     }
+    }
 }
 
+/** How many cards of at least [card] fit in [room], never fewer than the design's [least]. */
+private fun columnsIn(room: Dp, card: Dp, gap: Dp, least: Int): Int =
+    ((room + gap) / (card + gap)).toInt().coerceAtLeast(least)
+
 private const val TILES_PER_ROW = 5
+private const val TILE_WIDTH = 300
 private const val CHANNELS_PER_ROW = 6
+private const val CHANNEL_WIDTH = 246
 private const val FIRST_LINES = 3
 private const val LINES_STEP = 3
 
@@ -198,7 +218,7 @@ private fun ArtworkIcon(icon: OwnTVIcon) {
 
 /** The still of a category card: a soft gradient (its hue follows the category, so neighbours differ) and the name. */
 @Composable
-private fun CategoryArtwork(name: String, categoryId: Long) {
+private fun CategoryArtwork(name: String, categoryId: Long, width: Dp) {
     val hue = ((categoryId * 47L) % 360L).toFloat().let { if (it < 0f) it + 360f else it }
     val base = stageStillBack
     Box(
@@ -209,12 +229,24 @@ private fun CategoryArtwork(name: String, categoryId: Long) {
     ) {
         Text(
             name,
-            style = stageText(32, 800),
+            style = fitLongestWord(name, stageText(32, 800), width - 44.mpx),
             color = Color.White,
             textAlign = TextAlign.Center,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 22.mpx),
         )
+    }
+}
+
+/** [style], made smaller only as far as the longest word of [name] needs to stay on one line (owner 31.12: «Развлекательны-е»). */
+@Composable
+private fun fitLongestWord(name: String, style: TextStyle, room: Dp): TextStyle {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(name, style, room, density) {
+        val longest = name.split(' ', '-').maxOfOrNull { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width } ?: 0
+        val fit = with(density) { room.toPx() } * 0.97f
+        if (longest <= fit) style else style.copy(fontSize = style.fontSize * (fit / longest).coerceAtLeast(0.45f))
     }
 }

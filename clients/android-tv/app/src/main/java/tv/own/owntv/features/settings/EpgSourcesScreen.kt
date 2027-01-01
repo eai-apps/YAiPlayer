@@ -157,6 +157,8 @@ fun EpgSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnA
         onBack = onBack,
         modifier = modifier,
         toolbar = {
+            // miptv (owner 1.01): the operator's guide is built in; nothing is added by hand.
+            if (!tv.own.owntv.core.CoreBuildInfo.operatorEdition) {
             tv.own.owntv.ui.stage.StageTool(
                 stringResource(R.string.content_epg_add), onClick = { adding = true },
                 icon = OwnTVIcon.ADD, boxed = true, modifier = Modifier.focusRequester(addFocus),
@@ -165,6 +167,7 @@ fun EpgSourcesScreen(onBack: () -> Unit, modifier: Modifier = Modifier, startOnA
                 stringResource(R.string.setup_from_phone), onClick = { remoteAdding = true },
                 icon = OwnTVIcon.PHONE, boxed = true,
             )
+            }
         },
     ) {
         if (sources.isEmpty()) StageSettingsNote(stringResource(R.string.settings_epg_sources_empty), null)

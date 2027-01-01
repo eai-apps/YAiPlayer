@@ -127,6 +127,7 @@ class MipService(
     /** The profiles made from the panel: the playlist first, then the portal (ids, -1 = none). */
     val playlistProfileId get() = store.playlistProfileId
     val portalProfileId get() = store.portalProfileId
+    val portalSourceId get() = store.portalSourceId
     fun ownsProfile(id: Long) = id >= 0 && (id == store.playlistProfileId || id == store.portalProfileId)
 
     /**

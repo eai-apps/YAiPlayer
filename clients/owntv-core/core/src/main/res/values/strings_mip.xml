@@ -76,4 +76,12 @@
     <string name="mip_startup_title">Refresh when switched on</string>
     <string name="mip_startup_on">on: channels and guide, in the background</string>
     <string name="mip_startup_off">off</string>
+    <string name="mip_library_title">Video library updates</string>
+    <string name="mip_library_daily">Every day</string>
+    <string name="mip_library_weekly">Once a week</string>
+    <string name="mip_library_manual">By hand only</string>
+    <string name="mip_library_about">When new films and series of the portal are fetched by themselves</string>
+    <string name="mip_library_refresh">Update the portal</string>
+    <string name="mip_library_refresh_sub">Check for new films and series</string>
+    <string name="mip_fb_about">What does not work, what to add, or just a message</string>
 </resources>

@@ -73,4 +73,12 @@
     <string name="settings_line_category_tap">Co udělá stisk dlaždice kategorie na úvodní obrazovce</string>
     <string name="home_category_all_channels">Přejít na živé vysílání</string>
     <string name="home_category_load_more">Načíst další</string>
+    <string name="mip_library_title">Aktualizace videotéky</string>
+    <string name="mip_library_daily">Každý den</string>
+    <string name="mip_library_weekly">Jednou týdně</string>
+    <string name="mip_library_manual">Jen ručně</string>
+    <string name="mip_library_about">Kdy se samy načítají nové filmy a seriály portálu</string>
+    <string name="mip_library_refresh">Aktualizovat portál</string>
+    <string name="mip_library_refresh_sub">Zkontrolovat nové filmy a seriály</string>
+    <string name="mip_fb_about">Co nefunguje, co přidat nebo jen zpráva</string>
 </resources>

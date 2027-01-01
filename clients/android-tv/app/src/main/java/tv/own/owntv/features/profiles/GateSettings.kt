@@ -32,6 +32,7 @@ import org.koin.compose.koinInject
 import tv.own.owntv.R
 import tv.own.owntv.core.R as CoreR
 import tv.own.owntv.core.database.entity.ProfileEntity
+import tv.own.owntv.core.mip.feedbackFlow
 import tv.own.owntv.core.settings.GuideRetention
 import tv.own.owntv.core.settings.SettingsRepository
 import tv.own.owntv.core.sync.DailyRefresh
@@ -46,7 +47,7 @@ import tv.own.owntv.ui.stage.StagePopup
 import tv.own.owntv.ui.stage.StagePopupOption
 import tv.own.owntv.ui.theme.mpx
 
-private enum class GateItem { THEME, PROFILE_THEMES, PROFILE_THEME, FOG, LIGHT, QUICK, SLEEP, PARENTAL, PARENTAL_FOR, SYNC, DAILY, HOUR, GUIDE_SOURCE, AHEAD, PAST, RADIO, ABOUT, UPDATE, NEWS, LOG }
+private enum class GateItem { THEME, PROFILE_THEMES, PROFILE_THEME, FOG, LIGHT, QUICK, SLEEP, PARENTAL, PARENTAL_FOR, SYNC, DAILY, HOUR, GUIDE_SOURCE, AHEAD, PAST, RADIO, ABOUT, UPDATE, NEWS, LOG, LIBRARY, MESSAGE }
 
 /**
  * «Настройки» of the main menu (owner 25.12, п.285–297): the most important settings, set before a profile is entered.
@@ -55,7 +56,14 @@ private enum class GateItem { THEME, PROFILE_THEMES, PROFILE_THEME, FOG, LIGHT, 
 @Composable
 internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?, guestId: Long, onBack: () -> Unit) {
     val modes = LocalShellModes.current
-    val signedIn = tv.own.owntv.core.account.AccountConfig.ENABLED && accountSignedIn()
+    // miptv (owner 1.01): these are the quick settings behind «Настройки» on «Что смотрим?». No account, no guest, no
+    // themes per profile and no guide choices there; the video library's schedule and «Сообщение оператору» instead.
+    val mip = tv.own.owntv.core.CoreBuildInfo.operatorEdition
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    var library by remember { mutableStateOf(tv.own.owntv.core.mip.MipLibrary.mode(appContext)) }
+    val mipService: tv.own.owntv.core.mip.MipService? = if (mip) koinInject() else null
+    // «signedIn» = the theme picked here is the general one.
+    val signedIn = mip || (tv.own.owntv.core.account.AccountConfig.ENABLED && accountSignedIn())
     val settings: SettingsRepository = koinInject()
     val shellVm: ShellViewModel = koinViewModel()
     val quick: tv.own.owntv.core.sync.QuickActionsSync = koinInject()
@@ -103,7 +111,7 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
         VizoSettingGroup(stringResource(CoreR.string.gate_group_look), listOfNotNull(
             // The accent: this is the line people come here for (п.294).
             row(GateItem.THEME, VizoIcon.PALETTE, stringResource(VizoR.string.shell_appearance), stringResource(modes.gateTheme(signedIn, guestId).title), stringResource(CoreR.string.gate_about_theme), selected = true),
-            row(GateItem.PROFILE_THEMES, VizoIcon.USER, stringResource(CoreR.string.gate_theme_profiles),
+            if (mip) null else row(GateItem.PROFILE_THEMES, VizoIcon.USER, stringResource(CoreR.string.gate_theme_profiles),
                 profiles.count { it.id in modes.ownThemes }.takeIf { it > 0 }?.let { stringResource(CoreR.string.gate_theme_own_count, it) }, stringResource(CoreR.string.gate_about_profile_themes)),
             row(GateItem.FOG, VizoIcon.FOG, stringResource(CoreR.string.gate_fog), stringResource(modes.fogLabel), stringResource(CoreR.string.gate_about_fog)),
             row(GateItem.LIGHT, VizoIcon.BOLT, stringResource(R.string.light_mode_title), if (light) on else off, stringResource(CoreR.string.gate_about_light)),
@@ -114,16 +122,18 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
             row(GateItem.SLEEP, VizoIcon.MOON, stringResource(CoreR.string.gate_sleep), if (sleep > 0) stringResource(R.string.player_duration_minutes, sleep) else off, stringResource(CoreR.string.gate_about_sleep)),
             row(GateItem.PARENTAL, VizoIcon.LOCK, stringResource(CoreR.string.parental_title), null, stringResource(CoreR.string.gate_about_parental)),
         )),
-        VizoSettingGroup(stringResource(CoreR.string.gate_group_refresh), listOf(
+        VizoSettingGroup(stringResource(CoreR.string.gate_group_refresh), listOfNotNull(
             row(GateItem.SYNC, VizoIcon.SYNC, stringResource(CoreR.string.gate_sync), source?.name?.take(18) ?: "—", stringResource(CoreR.string.gate_about_sync)),
             row(GateItem.DAILY, VizoIcon.UPDATE, stringResource(CoreR.string.daily_refresh_title), stringResource(daily.label), stringResource(CoreR.string.gate_about_daily)),
             row(GateItem.HOUR, VizoIcon.CLOCK, stringResource(CoreR.string.daily_hour_title), stringResource(CoreR.string.daily_hour_value, hour), stringResource(CoreR.string.gate_about_hour)),
-            row(GateItem.GUIDE_SOURCE, VizoIcon.GUIDE, stringResource(CoreR.string.gate_guide_source), null, stringResource(CoreR.string.gate_about_guide_source)),
+            if (mip) row(GateItem.LIBRARY, VizoIcon.FILM, stringResource(CoreR.string.mip_library_title), stringResource(library.label), stringResource(CoreR.string.mip_library_about)) else null,
+            if (mip) null else row(GateItem.GUIDE_SOURCE, VizoIcon.GUIDE, stringResource(CoreR.string.gate_guide_source), null, stringResource(CoreR.string.gate_about_guide_source)),
             row(GateItem.AHEAD, VizoIcon.STEP_FORWARD, stringResource(CoreR.string.gate_guide_ahead), pluralStringResource(R.plurals.settings_epg_guide_days_value, ahead, ahead), stringResource(CoreR.string.gate_about_ahead)),
-            row(GateItem.PAST, VizoIcon.REWIND, stringResource(CoreR.string.gate_guide_past), stringResource(pastLabel(past)), stringResource(CoreR.string.gate_about_past)),
+            if (mip) null else row(GateItem.PAST, VizoIcon.REWIND, stringResource(CoreR.string.gate_guide_past), stringResource(pastLabel(past)), stringResource(CoreR.string.gate_about_past)),
         )),
         // Owner 25.12 (п.319–322): the version, the updates and the error log without entering a profile.
         VizoSettingGroup(stringResource(CoreR.string.gate_group_app), listOfNotNull(
+            if (mip) row(GateItem.MESSAGE, VizoIcon.INFO, stringResource(CoreR.string.mip_fb_title), null, stringResource(CoreR.string.mip_fb_about)) else null,
             row(GateItem.ABOUT, VizoIcon.INFO, stringResource(R.string.settings_about), tv.own.owntv.core.CoreBuildInfo.displayVersion, stringResource(CoreR.string.gate_about_app)),
             if (tv.own.owntv.BuildConfig.SELF_UPDATE) row(GateItem.UPDATE, VizoIcon.DOWNLOAD, stringResource(R.string.settings_check_updates), null, stringResource(CoreR.string.gate_about_update)) else null,
             if (tv.own.owntv.BuildConfig.SELF_UPDATE) row(GateItem.NEWS, VizoIcon.NEWS, stringResource(R.string.update_whats_new), null, stringResource(CoreR.string.gate_about_news)) else null,
@@ -131,7 +141,7 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
         )),
     )
     VizoSettingsPage(
-        title = stringResource(CoreR.string.gate_settings), hint = current?.let { stringResource(CoreR.string.gate_settings_hint, it.name) }, groups = groups,
+        title = stringResource(CoreR.string.gate_settings), hint = current?.takeIf { !mip }?.let { stringResource(CoreR.string.gate_settings_hint, it.name) }, groups = groups,
         palette = tv.own.owntv.features.shell.tvVizoPalette(), television = true, backLabel = stringResource(R.string.common_back),
         changeHint = stringResource(VizoR.string.vizo_settings_change), onBack = onBack, focus = first, focusId = last,
     )
@@ -163,6 +173,13 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
         )
         GateItem.UPDATE, GateItem.NEWS -> tv.own.owntv.features.update.UpdateDialog(onDismiss = close, checkOnOpen = true)
         GateItem.ABOUT, GateItem.LOG -> Unit // pages of their own, above
+        GateItem.LIBRARY -> pick(stringResource(CoreR.string.mip_library_title), stringResource(CoreR.string.mip_library_about),
+            tv.own.owntv.core.mip.MipLibraryMode.entries.map { it to stringResource(it.label) }, library,
+        ) { v -> tv.own.owntv.core.mip.MipLibrary.set(appContext, v); library = v }
+        GateItem.MESSAGE -> LaunchedEffect(Unit) {
+            open = null
+            scope.launch { runCatching { mipService?.feedbackFlow(appContext) } }
+        }
         GateItem.FOG -> pick(stringResource(CoreR.string.gate_fog), stringResource(CoreR.string.gate_about_fog),
             FogMode.entries.map { it to stringResource(it.title) }, modes.fogMode, modes::pickFog)
         GateItem.LIGHT -> tv.own.owntv.features.shell.components.LightModeDialog(light, { v -> scope.launch { settings.setLightModeEnabled(v) } }, close)
