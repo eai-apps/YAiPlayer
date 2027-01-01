@@ -94,7 +94,10 @@ extension AppStore {
     private func sourceIssue(_ source: SourceRecord) -> String? {
         let others = sourcesForCurrent().filter { $0.id != source.id && !$0.isDemo }
         if others.contains(where: { $0.kind == source.kind && $0.url == source.url && $0.login == source.login && $0.mac == source.mac }) { return t("duplicateSource") }
-        if currentProfile?.guest == true, !source.shared, !source.isDemo, !sources.contains(where: { $0.id == source.id }), guestSlot(source.profileId) == nil {
+        let added = !source.isDemo && !sources.contains { $0.id == source.id }
+        if added && guestFull { return t("src_guest_two") }
+        // С аккаунтом гость держит один источник, лишний получает следующий гость.
+        if added && account.session != nil && currentProfile?.guest == true && !source.shared && guestSlot(source.profileId) == nil {
             return t("src_guest_limit")
         }
         return nil
@@ -135,7 +138,7 @@ extension AppStore {
 
             // У гостя уже есть свой источник: новый получает следующий гость.
             var target = profile
-            if old == nil, profile.guest, !saved.shared, !saved.isDemo, let slot = guestSlot(profile.id), slot != profile.id {
+            if old == nil, account.session != nil, profile.guest, !saved.shared, !saved.isDemo, let slot = guestSlot(profile.id), slot != profile.id {
                 ensureGuest(slot)
                 saved.profileId = slot
                 target = profiles.first { $0.id == slot } ?? profile
@@ -164,6 +167,7 @@ extension AppStore {
             episodes = episodes.filter { !$0.key.hasPrefix(saved.prefix) }.merging(filtered.episodes) { _, new in new }
             cacheEpisodes()
             save()
+            account.sourceRestored(saved.id)
             account.changed()
 
             if target.id != profile.id { select(target); UserDefaults.standard.set(source, forKey: "active." + target.id) }
@@ -298,7 +302,7 @@ extension AppStore {
     /// Общий плейлист видят все профили, свой — только этот.
     func setShared(_ source: SourceRecord, _ shared: Bool) {
         guard let profile = currentProfile, let i = sources.firstIndex(where: { $0.id == source.id }) else { return }
-        if !shared && profile.guest && guestSlot(profile.id) != profile.id { errorText = t("src_guest_limit"); return }
+        if !shared && account.session != nil && profile.guest && guestSlot(profile.id) != profile.id { errorText = t("src_guest_limit"); return }
         sources[i].profileId = shared ? SourceRecord.everyone : profile.id
         save()
     }
@@ -510,7 +514,7 @@ extension AppStore {
         guard let source = source(of: channel.id), source.kind == "stalker", source.enabled, channel.catchup else { return false }
         if let asked = pastAsked[channel.id], Date().timeIntervalSince(asked) < 1800 { return false }
         pastAsked[channel.id] = Date()
-        let limit = keepDays == 0 ? 14 : keepDays
+        let limit = keepDays == 0 ? 14 : max(7, keepDays)
         let days = min(limit, (channel.archiveDays ?? 0) > 0 ? channel.archiveDays! : limit)
         guard let config = try? providerConfig(source),
               let rows = try? await CoreBridge.shared.portalPast(config: config, key: String(channel.id.dropFirst(source.prefix.count)), days: Int32(days)),
@@ -541,7 +545,8 @@ extension AppStore {
         else { list = await Task.detached { [catalog] in catalog.channels(source: id, profile: "") }.value }
         // Старше самого длинного архива не качаем и не храним: иначе база росла бы без пользы.
         let archive = list.lazy.filter(\.catchup).map { ($0.archiveDays ?? 0) > 0 ? $0.archiveDays! : 7 }.max() ?? 0
-        let past = keepDays == 0 ? min(14, max(3, archive)) : keepDays
+        // Прошлое храним не меньше недели у всех каналов, дальше — по глубине архива провайдера.
+        let past = keepDays == 0 ? min(14, max(7, archive)) : max(7, keepDays)
         let from = now - Double(past) * 86_400, to = now + Double(futureDays) * 86_400
         let writer = GuideWriter(catalog: catalog, source: id)
         var failure = "", portalFilled = Set<String>()
@@ -739,7 +744,7 @@ extension AppStore {
             s.skipAdult = item["skipAdult"] == "1"
             s.excludedGroups = item["excludedGroups"]?.split(separator: "\n").map(String.init)
             guard sourceIssue(s) == nil else { continue }
-            if profile.guest, let slot = guestSlot(profile.id) { ensureGuest(slot); s.profileId = slot }
+            if profile.guest, account.session != nil, let slot = guestSlot(profile.id) { ensureGuest(slot); s.profileId = slot }
             sources.append(s)
             added += 1
         }

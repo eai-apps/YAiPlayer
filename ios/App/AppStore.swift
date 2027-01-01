@@ -62,6 +62,8 @@ final class AppStore: ObservableObject {
     @Published var wifiOnly = false
     /// Сколько прошедших дней хранить; 0 — сколько даёт провайдер.
     @Published var keepDays = 0
+    /// Плитки после выбора «Гость».
+    @Published var guestStart = false
     @Published var futureDays = UserDefaults.standard.object(forKey: "guideFuture") as? Int ?? 7 {
         didSet { UserDefaults.standard.set(futureDays, forKey: "guideFuture") }
     }
@@ -120,7 +122,6 @@ final class AppStore: ObservableObject {
             ]
             save()
         }
-        splitGuests()
         shell = sharedShell
         startRefreshLoop()
         loadEpisodes()
@@ -189,6 +190,7 @@ final class AppStore: ObservableObject {
     }
 
     func select(_ profile: Profile) {
+        guestStart = false
         closePlayer()
         unlockedGroups = []
         activeSeries = nil
@@ -266,6 +268,12 @@ final class AppStore: ObservableObject {
 
     private func owned(by guest: String) -> [SourceRecord] { sources.filter { $0.profileId == guest && !$0.isDemo } }
 
+    /// Без регистрации гостю два источника (плейлисты или портал); уже добавленные сверх этого остаются.
+    static let guestLimit = 2
+    var unregisteredGuest: Bool { currentProfile?.guest == true && account.session == nil }
+    var guestSourceCount: Int { sources.filter { ($0.shared || Profile.guests.contains($0.profileId)) && !$0.isDemo }.count }
+    var guestFull: Bool { unregisteredGuest && guestSourceCount >= Self.guestLimit }
+
     /// Кому отдать новый источник: сам гость, если у него пусто, иначе следующий свободный. nil — все четыре заняты.
     func guestSlot(_ current: String) -> String? { ([current] + Profile.guests).first { owned(by: $0).isEmpty } }
 
@@ -276,37 +284,6 @@ final class AppStore: ObservableObject {
         profiles.insert(guest, at: place)
     }
 
-    /// Раньше гость держал плейлист и портал вместе, и списки смешивались. Разводим один раз:
-    /// открытый остаётся, остальные получают следующие гости вместе с избранным и историей.
-    private func splitGuests() {
-        for guest in Profile.guests {
-            let own = owned(by: guest)
-            guard own.count > 1 else { continue }
-            let open = UserDefaults.standard.string(forKey: "active." + guest)
-            let stays = own.first { $0.id == open } ?? own[0]
-            for source in own where source.id != stays.id {
-                guard let free = guestSlot(guest), let i = sources.firstIndex(where: { $0.id == source.id }) else { return }
-                ensureGuest(free)
-                sources[i].profileId = free
-                handOver(source, from: guest, to: free)
-            }
-        }
-        save()
-    }
-
-    private func handOver(_ source: SourceRecord, from: String, to: String) {
-        catalog.handOver(prefix: source.prefix, from: from, to: to)
-        let moved = (recentMap[from] ?? []).filter { $0.hasPrefix(source.prefix) }
-        recentMap[from]?.removeAll { $0.hasPrefix(source.prefix) }
-        recentMap[to] = moved + (recentMap[to] ?? [])
-        let defaults = UserDefaults.standard
-        for (key, value) in defaults.dictionaryRepresentation() {
-            for kind in ["position.", "episode."] where key.hasPrefix(kind + from + "." + source.prefix) {
-                defaults.set(value, forKey: kind + to + "." + key.dropFirst((kind + from + ".").count))
-                defaults.removeObject(forKey: key)
-            }
-        }
-    }
 
     // MARK: Оформление
 
@@ -373,7 +350,7 @@ final class AppStore: ObservableObject {
         sharedShell = snap.shell
         mode = snap.mode
         wifiOnly = snap.wifiOnly
-        keepDays = [0, 1, 3, 7, 14].contains(snap.keepDays) ? snap.keepDays : 0
+        keepDays = [0, 7, 14].contains(snap.keepDays) ? snap.keepDays : [1, 3].contains(snap.keepDays) ? 7 : 0
         parentalHash = snap.parentalHash ?? ""
         refreshHours = snap.refreshHours ?? 72
         hiddenGroups = snap.hiddenGroups

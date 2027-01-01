@@ -317,7 +317,7 @@ struct SettingsView: View {
             Toggle(isOn: $refreshLaunch) { caption("refresh_launch", store.t("refresh_launch_hint")) }.tint(Theme.accent).accessibilityIdentifier("settings-refresh-launch")
             Toggle(store.t("wifi"), isOn: $store.wifiOnly).tint(Theme.accent).accessibilityIdentifier("settings-wifi")
             choice("guide_future", $store.futureDays, [1, 3, 7, 14].map { ($0, days($0)) }, hint: store.t("guide_future_hint"), id: "settings-future")
-            choice("x_guide_past", $store.keepDays, [0, 1, 3, 7, 14].map { ($0, $0 == 0 ? store.t("guide_past_all") : days($0)) }, hint: store.t("x_guide_past_hint"), id: "settings-days")
+            choice("x_guide_past", $store.keepDays, [0, 7, 14].map { ($0, $0 == 0 ? store.t("guide_past_all") : days($0)) }, hint: store.t("x_guide_past_hint"), id: "settings-days")
         }
         Section(store.t("guide")) {
             if let source = store.activeSource {

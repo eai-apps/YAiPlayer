@@ -4,6 +4,44 @@ import AVKit
 import MediaPlayer
 import SwiftUI
 
+/// Какие повороты разрешены: кнопка в плеере разворачивает экран и при включённой блокировке ориентации.
+final class Orientation: NSObject, UIApplicationDelegate {
+    private static var forced: UIInterfaceOrientationMask?
+
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        Self.forced ?? (UIDevice.current.userInterfaceIdiom == .pad ? .all : .allButUpsideDown)
+    }
+
+    @MainActor static func turn() {
+        guard let scene = scene else { return }
+        let mask: UIInterfaceOrientationMask = scene.interfaceOrientation.isLandscape ? .portrait : .landscapeRight
+        forced = mask
+        request(mask, scene)
+    }
+
+    /// После плеера телефон снова поворачивается как обычно.
+    @MainActor static func release() {
+        guard forced != nil, let scene = scene else { return }
+        forced = nil
+        request(.portrait, scene)
+    }
+
+    @MainActor private static var scene: UIWindowScene? {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+    }
+
+    @MainActor private static func request(_ mask: UIInterfaceOrientationMask, _ scene: UIWindowScene) {
+        for window in scene.windows {
+            var controller = window.rootViewController
+            while let current = controller {
+                current.setNeedsUpdateOfSupportedInterfaceOrientations()
+                controller = current.presentedViewController
+            }
+        }
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: mask)) { _ in }
+    }
+}
+
 struct PlayerView: View {
     @EnvironmentObject var store: AppStore
     @Environment(\.dismiss) private var dismiss
@@ -35,6 +73,7 @@ struct PlayerView: View {
     @State private var clock = ""
 
     @State private var track = ""
+    @State private var programme = false
     @State private var tone = false
     @State private var manuallyPaused = false
     @State private var stallSeconds = 0
@@ -67,6 +106,11 @@ struct PlayerView: View {
         videoCanvas
             .background(Color.black.ignoresSafeArea())
             .sheet(isPresented: $tone, onDismiss: updateSound) { soundPanel }
+            .sheet(isPresented: $programme) {
+                if let channel = store.playing {
+                    NavigationStack { StationSchedule(channel: store.index.byID[channel.id] ?? channel) }.environmentObject(store)
+                }
+            }
             .sheet(isPresented: $finding) {
                 if let movie = store.playingMovie { SubtitleSheet(movie: movie) { file in attach(file) }.environmentObject(store) }
             }
@@ -192,6 +236,10 @@ struct PlayerView: View {
                 Text(engineName).accessibilityIdentifier(outputIdentifier).font(Onest.caption).foregroundStyle(.white.opacity(0.7))
             }
             Spacer()
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                Button { Orientation.turn() } label: { Image(systemName: "rotate.right").frame(width: 44, height: 44) }
+                    .accessibilityLabel(store.t("player_rotate")).accessibilityIdentifier("player-rotate")
+            }
             Button { tone = true } label: { Image(systemName: "slider.horizontal.3").frame(width: 44, height: 44) }.accessibilityLabel(store.t("eq")).accessibilityIdentifier("player-eq")
 
         }
@@ -236,6 +284,8 @@ struct PlayerView: View {
                             .font(Onest.caption2).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
                     }
                 }
+                .contentShape(Rectangle())
+                .onTapGesture { if isLive && store.playing != nil { programme = true } }
                 Spacer()
                 if isLive {
                     Text(store.t("onAir")).font(Onest.captionB).padding(.horizontal, 8).padding(.vertical, 4)
@@ -262,6 +312,7 @@ struct PlayerView: View {
                     if isLive {
                     control("backward.end.fill", "player-prev") { store.zap(-1) }
                     control("forward.end.fill", "player-next") { store.zap(1) }
+                    control("calendar", "player-guide") { programme = true }
                     }
                     if isLive, let channel = store.playing, channel.catchup, let event = store.currentProgramme(channel.id) {
                         control("arrow.counterclockwise", "player-startover") { store.openChannel(store.index.byID[channel.id] ?? channel, programme: event) }
@@ -311,6 +362,7 @@ struct PlayerView: View {
 
     private func label(_ id: String) -> String {
         switch id {
+        case "player-guide": return "program"
         case "player-startover": return "from_start"
         case "player-golive": return "vizo_to_live"
         case "player-back": return "remote_back"

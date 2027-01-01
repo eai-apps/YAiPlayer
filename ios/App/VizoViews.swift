@@ -228,7 +228,7 @@ struct VizoHome: View {
                 Text(String(entry.count)).font(Onest.subheadlineB).foregroundStyle(store.palette.secondary)
             }
             Spacer(minLength: 8)
-            Text(entry.title).font(Onest.headline).foregroundStyle(store.palette.text).lineLimit(2).multilineTextAlignment(.leading).minimumScaleFactor(0.8)
+            Text(entry.title).font(Onest.headline).foregroundStyle(store.palette.text).lineLimit(entry.title.contains(" ") ? 2 : 1).multilineTextAlignment(.leading).minimumScaleFactor(0.5)
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
         .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
@@ -352,6 +352,7 @@ struct VizoChannels: View {
     @AppStorage("vizoView") private var view = "tile"
     @AppStorage("vizoBorder") private var frames = true
     @AppStorage("channelOrder") private var order = "default"
+    @AppStorage("favoriteRows") private var favoriteRows = false
     @State private var query = ""
     @State private var searching = false
     @State private var archiveOnly = false
@@ -395,6 +396,10 @@ struct VizoChannels: View {
             if ready && channels.isEmpty {
                 Text(store.t(archiveOnly ? "vizo_no_archive" : category == ChannelLists.favorites ? "favorites_hint" : "vizo_no_channels")).font(Onest.body).foregroundStyle(store.palette.secondary).padding(.horizontal, 20)
                 Spacer()
+            } else if category == ChannelLists.favorites && !favoriteRows {
+                ScrollView {
+                    FavoriteTiles(channels: channels) { store.openChannel($0, from: channels) }.padding(.horizontal, 16).padding(.vertical, 8).padding(.bottom, 20)
+                }
             } else { list }
         }
         .padding(.top, 6)
@@ -412,6 +417,7 @@ struct VizoChannels: View {
             HStack(spacing: 8) {
                 action("magnifyingglass", "vizo_search", "search", searching) { searching.toggle(); if !searching { query = "" } }
                 action("line.3.horizontal.decrease", "vizo_order", "order") { sorting = true }
+                if category == ChannelLists.favorites { FavoriteViewButton() }
                 Button { view = Self.next(view) } label: { chip("square.grid.2x2", store.t("vizo_view", store.t(Self.title(view))), false) }.accessibilityIdentifier("vizo-view")
                 action("clock.arrow.circlepath", "vizo_only_archive", "archive-only", archiveOnly) { archiveOnly.toggle() }
                 action("calendar", "vizo_guide", "guide") { openGuide() }

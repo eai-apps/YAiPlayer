@@ -34,6 +34,8 @@ struct SourcesView: View {
         } message: { Text(message ?? "") }
         .confirmationDialog(store.t("library_delete_source"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible, presenting: deleting) { source in
             Button(store.t("delete"), role: .destructive) { store.deleteSource(source) }
+        } message: { source in
+            if store.account.session != nil && source.rev != nil { Text(store.t("delete_everywhere")) }
         }
     }
 
@@ -107,6 +109,8 @@ struct SourceEditor: View {
     @State private var shared = false
     @State private var guides = [""]
     @State private var clearing = false
+    @State private var signing = false
+    @Environment(\.openURL) private var openURL
     @FocusState private var typing: Bool
 
     private func optional(_ key: WritableKeyPath<SourceRecord, String?>, _ fallback: String = "") -> Binding<String> {
@@ -117,7 +121,9 @@ struct SourceEditor: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    if choosing {
+                    if fresh && store.guestFull {
+                        limit
+                    } else if choosing {
                         kindCard("m3u", "byFile", "square.stack", store.palette.accent)
                         kindCard("xtream", "byServer", "lock.fill", store.palette.accent)
                         kindCard("stalker", "byPortal", "tv", .pink)
@@ -128,7 +134,7 @@ struct SourceEditor: View {
             .scrollDismissesKeyboard(.interactively)
             .foregroundStyle(store.palette.text)
             .background(CanvasBackground())
-            .safeAreaInset(edge: .bottom) { if !choosing { actions } }
+            .safeAreaInset(edge: .bottom) { if !choosing && !(fresh && store.guestFull) { actions } }
             .safeAreaInset(edge: .top) {
                 if let status {
                     Text(status).font(Onest.subheadline).foregroundStyle(status == "OK" ? Color.green : Color.red)
@@ -143,6 +149,7 @@ struct SourceEditor: View {
                         .accessibilityLabel(store.t("cancel")).accessibilityIdentifier("source-cancel")
                 }
             }
+            .sheet(isPresented: $signing) { NavigationStack { SignInView() }.environmentObject(store).environmentObject(store.account) }
             .sheet(isPresented: $scanning) {
                 QrScan { text in
                     if let server = QrScan.xtream(text), fresh { source.kind = "xtream"; source.url = server.server; source.login = server.login; source.password = server.password }
@@ -161,6 +168,16 @@ struct SourceEditor: View {
         shared = source.shared
         open = fresh || store.activeSourceID == source.id
         guides = source.epgUrls.isEmpty ? [""] : source.epgUrls
+    }
+
+    /// Без регистрации два источника: дальше предлагаем аккаунт.
+    private var limit: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(store.t("src_guest_two")).font(Onest.headline)
+            Button(store.t("guest_site")) { if let url = URL(string: YaiRoutes.site) { openURL(url) } }
+                .buttonStyle(GlassChip()).accessibilityIdentifier("guest-site")
+            Button(store.t("guest_account")) { signing = true }.buttonStyle(GlassChip()).accessibilityIdentifier("guest-signin")
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading).glass(24).accessibilityIdentifier("guest-limit")
     }
 
     // MARK: Поля

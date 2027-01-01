@@ -4,6 +4,7 @@ import SwiftUI
 /// Mate — тема для iPad в горизонтали: меню, категории, каналы и карточка передачи рядом, одним экраном.
 struct MateShell: View {
     @EnvironmentObject var store: AppStore
+    @AppStorage("favoriteRows") private var favoriteRows = false
     @State private var level = "categories"
     @State private var category = ChannelLists.all
     @State private var channels: [ChannelItem] = []
@@ -166,11 +167,14 @@ struct MateShell: View {
                 Text(title).font(Onest.headline).lineLimit(1)
                 Text(String(channels.count)).font(Onest.subheadline).foregroundStyle(store.palette.accent)
                 Spacer()
+                if category == ChannelLists.favorites { FavoriteViewButton() }
                 if store.loading || store.guideLoading { ProgressView() }
             }.buttonStyle(.plain)
             ScrollViewReader { proxy in
                 ScrollView(showsIndicators: false) {
-                    LazyVStack(spacing: 8) { ForEach(channels) { row($0) } }.padding(.vertical, 4).padding(.horizontal, 3)
+                    if category == ChannelLists.favorites && !favoriteRows {
+                        FavoriteTiles(channels: channels) { item in if channel?.id == item.id { store.openChannel(item, from: channels) } else { chosen = item.id } }.padding(.horizontal, 3)
+                    } else { LazyVStack(spacing: 8) { ForEach(channels) { row($0) } }.padding(.vertical, 4).padding(.horizontal, 3) }
                 }
                 .onChange(of: store.returned) { _ in if let chosen { proxy.scrollTo(chosen, anchor: .center) } }
             }
@@ -333,6 +337,7 @@ struct NowPane: View {
 struct MatePhone: View {
     @EnvironmentObject var store: AppStore
     @Environment(\.verticalSizeClass) private var tall
+    @AppStorage("favoriteRows") private var favoriteRows = false
     @State private var category = ChannelLists.all
     @State private var channels: [ChannelItem] = []
     @State private var chosen: String?
@@ -436,7 +441,13 @@ struct MatePhone: View {
         ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
                 if store.catalogReady && channels.isEmpty { Text(store.t(category == ChannelLists.favorites ? "favorites_hint" : "vizo_no_channels")).font(Onest.subheadline).foregroundStyle(store.palette.secondary).padding(.top, 20) }
-                LazyVStack(spacing: 8) { ForEach(channels) { row($0) } }.padding(.vertical, 4).padding(.horizontal, 3)
+                if category == ChannelLists.favorites && !favoriteRows {
+                    FavoriteViewButton().frame(maxWidth: .infinity, alignment: .trailing)
+                    FavoriteTiles(channels: channels) { item in if channel?.id == item.id { store.openChannel(item, from: channels) } else { chosen = item.id } }
+                } else {
+                    if category == ChannelLists.favorites { FavoriteViewButton().frame(maxWidth: .infinity, alignment: .trailing) }
+                    LazyVStack(spacing: 8) { ForEach(channels) { row($0) } }.padding(.vertical, 4).padding(.horizontal, 3)
+                }
             }
             .onChange(of: store.returned) { _ in if let chosen { proxy.scrollTo(chosen, anchor: .center) } }
         }

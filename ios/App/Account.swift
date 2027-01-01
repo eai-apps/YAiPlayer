@@ -119,6 +119,7 @@ final class Account: ObservableObject {
     func deleteAccount(password: String) async throws {
         guard let session else { return }
         _ = try await AccountAPI.call("DELETE", "/v1/account", ["password": password], token: session.token)
+        removed = removed.filter { $0.value["account"] != session.id }
         forget()
     }
 
@@ -129,7 +130,6 @@ final class Account: ObservableObject {
         dataKey = nil
         records = [:]
         cursor = 0
-        removed = [:]
         lastSync = nil
         requests = []
         Vault.write("session", nil)
@@ -301,10 +301,18 @@ final class Account: ObservableObject {
         }
     }
 
+    /// Удаление помним, пока сервер его не принял: и после выхода из аккаунта, и для плейлиста «для всех».
     func sourceRemoved(_ source: SourceRecord) {
-        guard let rev = source.rev, rev > 0, let owner = store?.profiles.first(where: { $0.id == source.profileId })?.serverID else { return }
-        removed[source.id] = ["profile": owner, "rev": String(rev)]
+        guard let rev = source.rev else { return }
+        let owner = store?.profiles.first(where: { $0.id == source.profileId })?.serverID
+        removed[source.id] = ["profile": owner ?? "", "rev": String(rev), "account": session?.id ?? ""]
         changed()
+    }
+
+    /// Человек добавил тот же плейлист заново: прежнее удаление отменяется.
+    func sourceRestored(_ id: String) {
+        guard removed[id] != nil else { return }
+        removed[id] = nil
     }
 
     func sync() async {
@@ -442,9 +450,13 @@ final class Account: ObservableObject {
     private func pushSources() async throws {
         guard let store else { return }
         var changes = [[String: Any]](), prints = [String: String]()
+        var left = removed
         for (id, info) in removed {
-            guard let profile = info["profile"] else { continue }
-            changes.append(["id": id, "profileId": profile, "kind": "source", "deleted": true, "baseRev": rev(id) > 0 ? rev(id) : Int(info["rev"] ?? "") ?? 0])
+            if let owner = info["account"], !owner.isEmpty, owner != session?.id { continue }
+            // Записи на сервере нет или она уже удалена: помнить больше нечего.
+            guard let record = live(id) else { left[id] = nil; continue }
+            let profile = record["profileId"] as? String ?? info["profile"] ?? ""
+            changes.append(["id": id, "profileId": profile, "kind": "source", "deleted": true, "baseRev": rev(id)])
         }
         for source in store.sources {
             guard let owner = store.profiles.first(where: { $0.id == source.profileId })?.serverID, let (data, secret) = Self.record(source) else { continue }
@@ -457,14 +469,19 @@ final class Account: ObservableObject {
             changes.append(made)
             prints[source.id] = print
         }
-        guard !changes.isEmpty else { return }
+        guard !changes.isEmpty else { removed = left; return }
         let applied = try await push(changes)
-        var left = removed
         for (id, number) in applied {
             if let print = prints[id] { store.markSynced(id, number, print) } else { left[id] = nil }
         }
-        // Удалённое здесь, но изменённое в другом месте, вернётся записью сервера.
-        for change in changes where change["deleted"] as? Bool == true { if let id = change["id"] as? String { left[id] = nil } }
+        // Плейлист успели изменить в другом месте: удаляем ещё раз поверх новой версии.
+        let refused = changes.compactMap { change -> [String: Any]? in
+            guard change["deleted"] as? Bool == true, let id = change["id"] as? String, applied[id] == nil, live(id) != nil else { return nil }
+            var again = change
+            again["baseRev"] = rev(id)
+            return again
+        }
+        if !refused.isEmpty { for id in try await push(refused).keys { left[id] = nil } }
         removed = left
         if applied.count < changes.count { applySources() }
     }

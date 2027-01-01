@@ -35,6 +35,7 @@ struct ChannelCollection: View {
     @EnvironmentObject var store: AppStore
     let mode: String
 
+    @AppStorage("favoriteRows") private var favoriteRows = false
     @State private var groups = [ChannelLists.Part]()
     @State private var loading = true
     @State private var minute = 0
@@ -72,7 +73,19 @@ struct ChannelCollection: View {
                 else if groups.isEmpty { Text(store.t(mode == "favorites" ? "favorites_hint" : "empty")).foregroundStyle(store.palette.secondary).padding() }
                 // Очередь — всё, что на экране: плеер идёт дальше своей категории.
                 let everything = groups.flatMap(\.items)
-                ForEach(groups) { part in
+                if mode == "favorites" && !groups.isEmpty { FavoriteViewButton().frame(maxWidth: .infinity, alignment: .trailing) }
+                if mode == "favorites" && !favoriteRows {
+                    FavoriteTiles(channels: everything, idPrefix: "collection-") { store.openChannel($0, from: everything) }
+                } else if mode == "favorites" {
+                    ForEach(groups) { part in
+                        if !part.name.isEmpty { Text(store.groupName(part.name)).font(Onest.title3).accessibilityAddTraits(.isHeader).accessibilityIdentifier("favorite-heading") }
+                        ForEach(part.items) { ch in
+                            Button { store.openChannel(ch, from: everything) } label: {
+                                HStack { StationIcon(channel: ch); VStack(alignment: .leading, spacing: 4) { Text(ch.name).bold(); ProgrammeSummary(channel: ch) }; Spacer() }.padding(10).glass()
+                            }.buttonStyle(.plain).accessibilityIdentifier("collection-" + ch.id)
+                        }
+                    }
+                } else { ForEach(groups) { part in
                     if !part.name.isEmpty { Text(store.groupName(part.name)).font(Onest.title3).accessibilityAddTraits(.isHeader).accessibilityIdentifier("favorite-heading") }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150))]) {
                         ForEach(part.items) { ch in
@@ -85,7 +98,7 @@ struct ChannelCollection: View {
                             }.buttonStyle(.plain).accessibilityIdentifier("collection-" + ch.id)
                         }
                     }
-                }
+                } }
             }.padding()
         }.navigationTitle(store.t(mode)).background(CanvasBackground())
         .task(id: [mode, store.index.identity.uuidString, store.guideRevision.uuidString, String(minute)] + store.recent) {
@@ -169,5 +182,61 @@ private struct VideoTile: View {
             }
             .onChange(of: audible) { player.isMuted = !$0 }
             .onDisappear { player.pause(); player.replaceCurrentItem(with: nil) }
+    }
+}
+
+/// Избранное «Плиткой»: крупно значок, что идёт и сколько осталось, по категориям.
+struct FavoriteTiles: View {
+    @EnvironmentObject var store: AppStore
+    let channels: [ChannelItem]
+    var idPrefix = "live-"
+    let open: (ChannelItem) -> Void
+
+    var body: some View {
+        LazyVStack(alignment: .leading, spacing: 12) {
+            ForEach(ChannelLists.parts(channels, category: ChannelLists.favorites, order: "default")) { part in
+                if !part.name.isEmpty {
+                    Text(store.groupName(part.name)).font(Onest.title3).foregroundStyle(store.palette.text)
+                        .accessibilityAddTraits(.isHeader).accessibilityIdentifier("favorite-heading")
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 155, maximum: 280), spacing: 12)], spacing: 12) {
+                    ForEach(part.items) { channel in tile(channel) }
+                }
+            }
+        }
+    }
+
+    private func tile(_ channel: ChannelItem) -> some View {
+        Button { open(channel) } label: {
+            TimelineView(.periodic(from: Date(timeIntervalSinceReferenceDate: 0), by: 60)) { context in
+                let event = store.currentProgramme(channel.id)
+                let now = context.date.timeIntervalSince1970
+                VStack(alignment: .leading, spacing: 7) {
+                    ChannelLogo(channel: channel, width: 110, height: 62).frame(maxWidth: .infinity)
+                    Text(channel.name).font(Onest.subheadlineB).lineLimit(1)
+                    if let event {
+                        Text(event.title).font(Onest.caption).foregroundStyle(store.palette.secondary).lineLimit(2)
+                        ProgressView(value: min(1, max(0, (now - event.start) / max(1, event.stop - event.start)))).tint(Theme.accent)
+                        Text(store.t("minutes_left", String(max(0, Int((event.stop - now) / 60))))).font(Onest.caption2).foregroundStyle(store.palette.accent)
+                    }
+                }
+                .padding(12).frame(maxWidth: .infinity, minHeight: 172, alignment: .topLeading)
+                .foregroundStyle(store.palette.text).glass(20).contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain).hoverEffect(.highlight).id(channel.id).accessibilityIdentifier(idPrefix + channel.id)
+        .contextMenu { Button { store.toggleFavorite(channel) } label: { Label(store.t("favorites"), systemImage: "heart.slash") } }
+    }
+}
+
+/// Кнопка «Рядами / Плиткой» над избранным.
+struct FavoriteViewButton: View {
+    @EnvironmentObject var store: AppStore
+    @AppStorage("favoriteRows") private var rows = false
+
+    var body: some View {
+        Button { rows.toggle() } label: {
+            Label(store.t(rows ? "fav_tiles" : "fav_rows"), systemImage: rows ? "square.grid.2x2" : "list.bullet")
+        }.buttonStyle(GlassChip()).accessibilityIdentifier("favorite-view")
     }
 }

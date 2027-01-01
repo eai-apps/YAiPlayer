@@ -75,6 +75,8 @@ struct WhoView: View {
             return
         }
         store.select(profile)
+        // Гостю без регистрации, пока источников меньше двух, сначала плитки.
+        if profile.guest && account.session == nil && !store.guestFull { store.guestStart = true }
     }
 
     private func ring(_ symbol: String) -> some View {
@@ -90,6 +92,59 @@ struct WhoView: View {
                 Text(title).font(Onest.headline).lineLimit(1).minimumScaleFactor(0.8)
                 if let detail { Text(detail).font(Onest.caption).foregroundStyle(store.palette.secondary).lineLimit(1) }
             }.frame(maxWidth: .infinity).contentShape(Rectangle())
+        }.buttonStyle(.plain).hoverEffect(.lift).accessibilityElement(children: .ignore).accessibilityLabel(title).accessibilityAddTraits(.isButton).accessibilityIdentifier(id)
+    }
+}
+
+/// Что сделать гостю: первый плейлист, второй плейлист или портал, аккаунт.
+struct GuestStartView: View {
+    @EnvironmentObject var store: AppStore
+    @EnvironmentObject var account: Account
+    @State private var editing: SourceRecord?
+    @State private var signing = false
+
+    private var mine: [SourceRecord] { store.sourcesForCurrent().filter { !$0.isDemo } }
+
+    var body: some View {
+        GeometryReader { area in
+            ScrollView {
+                VStack(spacing: 20) {
+                    Brand(size: 38)
+                    Text(store.t("w_guest_hint")).font(Onest.subheadline).foregroundStyle(store.palette.secondary).multilineTextAlignment(.center)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 220, maximum: 300), spacing: 14)], spacing: 14) {
+                        slot(0, "guest_first", "square.stack", "guest-first")
+                        slot(1, "guest_second", "tv", "guest-second")
+                        tile(store.t("guest_account"), store.t("guest_account_hint"), "person.badge.plus", "guest-account") { signing = true }
+                    }.frame(maxWidth: 940)
+                    Button(store.t("guest_continue")) { store.guestStart = false }.buttonStyle(GlassChip()).accessibilityIdentifier("guest-continue")
+                    Button(store.t("cancel")) { store.leaveProfile() }.font(Onest.subheadline).foregroundStyle(store.palette.secondary).accessibilityIdentifier("guest-back")
+                }.padding(20).frame(maxWidth: .infinity, minHeight: area.size.height)
+            }
+        }
+        .foregroundStyle(store.palette.text)
+        .background(CanvasBackground())
+        .fullScreenCover(item: $editing, onDismiss: { store.clearVerification() }) { source in
+            SourceEditor(source: source) { editing = nil }.environmentObject(store)
+        }
+        .sheet(isPresented: $signing) { NavigationStack { SignInView() }.environmentObject(store).environmentObject(account) }
+        .onChange(of: account.session?.id) { id in if id != nil { store.leaveProfile() } }
+    }
+
+    private func slot(_ number: Int, _ key: String, _ symbol: String, _ id: String) -> some View {
+        let source = number < mine.count ? mine[number] : nil
+        return tile(source?.name ?? store.t(key), source.map { store.t($0.kind) }, source == nil ? symbol : "checkmark.circle.fill", id) {
+            if let source { store.activate(source); store.guestStart = false }
+            else { editing = .blank(profile: store.currentProfile?.id ?? "guest") }
+        }
+    }
+
+    private func tile(_ title: String, _ detail: String?, _ symbol: String, _ id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 10) {
+                Image(systemName: symbol).font(.system(size: 30, weight: .light)).foregroundStyle(store.palette.accent)
+                Text(title).font(Onest.headline).multilineTextAlignment(.center).lineLimit(3)
+                if let detail { Text(detail).font(Onest.caption).foregroundStyle(store.palette.secondary).multilineTextAlignment(.center) }
+            }.padding(16).frame(maxWidth: .infinity, minHeight: 136).glass(22).contentShape(Rectangle())
         }.buttonStyle(.plain).hoverEffect(.lift).accessibilityElement(children: .ignore).accessibilityLabel(title).accessibilityAddTraits(.isButton).accessibilityIdentifier(id)
     }
 }

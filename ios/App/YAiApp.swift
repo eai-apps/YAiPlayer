@@ -56,6 +56,7 @@ enum Stalls {
 
 @main
 struct YAiApp: App {
+    @UIApplicationDelegateAdaptor(Orientation.self) private var orientation
     @StateObject private var store: AppStore
 
     init() {

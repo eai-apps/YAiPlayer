@@ -206,15 +206,6 @@ final class CatalogStore: @unchecked Sendable {
         }
     }
 
-    /// Избранное и просмотренное источника переходят к другому профилю.
-    func handOver(prefix: String, from: String, to: String) {
-        queue.async { [self] in
-            for table in ["favorites", "watched"] {
-                run("UPDATE OR REPLACE \(table) SET profile = ? WHERE profile = ? AND instr(id, ?) = 1;", [to, from, prefix])
-            }
-        }
-    }
-
     func forget(profile: String) {
         queue.async { [self] in
             for table in ["favorites", "watched", "marks"] { run("DELETE FROM \(table) WHERE profile = ?;", [profile]) }
@@ -235,7 +226,7 @@ final class CatalogStore: @unchecked Sendable {
                 }
             }
         }
-        if windows.count > 1 { for key in out.keys { out[key]?.sort { $0.start < $1.start } } }
+        for key in out.keys { out[key] = Self.unique(out[key] ?? []) }
         return out
     }
 
@@ -245,8 +236,24 @@ final class CatalogStore: @unchecked Sendable {
             query("SELECT channel, start, stop, title, detail, event FROM programmes WHERE source = ? AND channel = ? ORDER BY start;", [source, channel]) {
                 out.append(programme($0))
             }
-            return out
+            return Self.unique(out)
         }
+    }
+
+    /// Несколько источников программы дают одну передачу с разницей в минуты: оставляем одну.
+    static func unique(_ items: [ProgrammeItem]) -> [ProgrammeItem] {
+        var out = [ProgrammeItem]()
+        out.reserveCapacity(items.count)
+        for item in items.sorted(by: { $0.start < $1.start }) {
+            if let last = out.last, item.start < last.stop,
+               item.start - last.start < 300 || item.title.caseInsensitiveCompare(last.title) == .orderedSame {
+                // Из двух берём с описанием.
+                if last.detail.isEmpty && !item.detail.isEmpty { out[out.count - 1] = item }
+                continue
+            }
+            out.append(item)
+        }
+        return out
     }
 
     /// Новая программа заменяет будущее; прошлое остаётся для архива.

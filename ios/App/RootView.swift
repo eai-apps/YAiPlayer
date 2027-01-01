@@ -25,6 +25,8 @@ struct RootView: View {
         Group {
             if store.currentProfile == nil {
                 WhoView()
+            } else if store.guestStart {
+                GuestStartView()
             } else if store.shell == "mate" && store.mode != "lite" {
                 // Четыре колонки помещаются на iPad в горизонтали; на телефоне те же части стоят друг под другом.
                 GeometryReader { area in
@@ -76,14 +78,17 @@ private struct PlaybackSurface: View {
     @EnvironmentObject var store: AppStore
 
     var body: some View {
-        if let channel = store.playing {
-            let url = store.catchupURL ?? channel.url
-            let live = store.catchupURL == nil
-            PlayerView(title: store.catchupTitle ?? channel.name, url: url, isLive: live)
-                .id((live ? "live-" : "archive-") + url)
-        } else if let movie = store.playingMovie {
-            PlayerView(title: movie.name, url: movie.url, isLive: false).id(movie.id)
+        ZStack {
+            if let channel = store.playing {
+                let url = store.catchupURL ?? channel.url
+                let live = store.catchupURL == nil
+                PlayerView(title: store.catchupTitle ?? channel.name, url: url, isLive: live)
+                    .id((live ? "live-" : "archive-") + url)
+            } else if let movie = store.playingMovie {
+                PlayerView(title: movie.name, url: movie.url, isLive: false).id(movie.id)
+            }
         }
+        .onDisappear { Orientation.release() }
     }
 }
 

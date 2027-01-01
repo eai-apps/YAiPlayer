@@ -617,19 +617,18 @@ struct SearchView: View {
 /// Плитки категорий на главной: на всю ширину, название крупно внутри, под ним число каналов.
 struct HomeCategories: View {
     @EnvironmentObject var store: AppStore
-    @Environment(\.horizontalSizeClass) private var width
 
     private static let tints = [0x1F6F66, 0x274B7A, 0x4A3A86, 0x7A3A5E, 0x7A5324, 0x2F6B3C]
 
     var body: some View {
-        let count = width == .regular ? 4 : 2
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: count), spacing: 12) {
+        // Плитки занимают всю ширину: чем шире экран, тем больше их в ряду.
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 158), spacing: 12)], spacing: 12) {
             ForEach(Array(store.index.names.enumerated()), id: \.element) { place, name in
                 NavigationLink { VizoChannels(category: name, openGuide: { store.requestedTab = "guide" }) } label: {
                     VStack(alignment: .leading, spacing: 5) {
                         Image(systemName: VizoStyle.symbol(store.groupName(name))).font(.system(size: 18, weight: .medium)).foregroundStyle(.white.opacity(0.85))
                         Spacer(minLength: 0)
-                        Text(store.groupName(name)).font(Onest.title3B).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.6).multilineTextAlignment(.leading)
+                        Text(store.groupName(name)).font(Onest.title3B).foregroundStyle(.white).lineLimit(store.groupName(name).contains(" ") ? 2 : 1).minimumScaleFactor(0.45).multilineTextAlignment(.leading)
                         Text(store.t("channels_count", String(store.index.groups[name]?.count ?? 0))).font(Onest.caption).foregroundStyle(.white.opacity(0.75))
                     }
                     .padding(14).frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
