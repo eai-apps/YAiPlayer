@@ -7,10 +7,11 @@ import { PLAYLIST_VALUE, EPG_VALUE } from "../data/refresh";
 import { heardRecords, forgetRecords } from "./reports";
 import { L } from "../app/i18n";
 
+// scope "tv" (SYNC_API §18): this screen only reads the account
 var DEVICE = { name: "Smart TV (MSX)", kind: "tv" };
 
 export async function login(user: string, password: string): Promise<void> {
-  var r = await apiCall("POST", "/v1/auth/login", { login: user.trim().toLowerCase(), password: password, device: DEVICE });
+  var r = await apiCall("POST", "/v1/auth/login", { login: user.trim().toLowerCase(), password: password, device: DEVICE, scope: "tv" });
   var dk: string | null = null;
   if (r.keys) {
     try { dk = b64u(await unlockWithPassword(r.keys.keySalt, r.keys.wrappedByPassword, password)); } catch (e) { dk = null; }
@@ -32,7 +33,7 @@ export interface Pairing { code: string; url: string; until: number; pollToken: 
 
 export async function startPairing(): Promise<Pairing> {
   var k = await newDeviceKeys();
-  var r = await apiCall("POST", "/v1/pair/start", { device: DEVICE, devicePub: k.pub });
+  var r = await apiCall("POST", "/v1/pair/start", { device: DEVICE, devicePub: k.pub, scope: "tv" });
   return { code: r.code, url: r.url, until: Date.now() + (r.expiresIn || 600) * 1000, pollToken: r.pollToken, priv: k.priv };
 }
 

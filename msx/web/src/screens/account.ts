@@ -75,7 +75,7 @@ export function linkScreen(args: any): FEl {
     h("brand", logo(), h("", h("brand-t", "YAi", h("thin", "Player")), h("dim", L("Современный IPTV-плеер для Android TV, смартфонов и Smart TV", "A modern IPTV player for Android TV, phones and Smart TV", "Moderner IPTV-Player für Android TV, Smartphones und Smart TV")))),
     h("two",
       h("card glass", h("h2", L("Вход с телефона", "Sign in with your phone", "Mit dem Telefon anmelden")), h("txt", L("Наведите камеру на код и подтвердите вход.", "Point the camera at the code and confirm.", "Kamera auf den Code richten und bestätigen.")), box),
-      h("card glass main", h("h2", L("Логин и пароль", "Login and password", "Login und Passwort")), user.el, pass.el, err, go2,
+      h("card glass main", h("h2", L("Логин и пароль", "Login and password", "Login und Passwort")), h("txt", L("Логин для ТВ создаётся на сайте, в личном кабинете.", "Create the TV login on the website, in your account.", "Den TV-Login erstellen Sie auf der Website in Ihrem Konto.")), user.el, pass.el, err, go2,
         f("btn wide", "in-skip", function () { back(); S.welcomed = true; save(); if (args.first) reset("home"); else go("home"); }, L("Продолжить без аккаунта", "Continue without an account", "Ohne Konto fortfahren")))));
 }
 function logo(): HTMLElement { var i = document.createElement("img"); i.src = "/tv/msx-logo.png"; i.alt = ""; return i; }
