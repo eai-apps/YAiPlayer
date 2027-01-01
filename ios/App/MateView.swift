@@ -258,8 +258,9 @@ struct NowPane: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let channel {
-                picture(channel)
-                card(channel)
+                // Картинка первой берёт всю ширину: иначе список под ней отбирает высоту и она ужимается.
+                picture(channel).frame(maxWidth: .infinity).layoutPriority(2)
+                card(channel).layoutPriority(1)
                 HStack(spacing: 10) {
                     Button { store.openChannel(channel) } label: { Label(store.t("watchNow"), systemImage: "play.fill") }.buttonStyle(MainButton()).accessibilityIdentifier("mate-watch")
                     round(channel.favorite ? "heart.fill" : "heart", "favorites") { store.toggleFavorite(channel) }
@@ -403,7 +404,7 @@ struct MatePhone: View {
         }.buttonStyle(.plain)
     }
 
-    private var pane: some View { NowPane(channel: channel, refresh: { Task { await store.refreshActive() } }, guide: { go(.guide) }, brief: true) }
+    private var pane: some View { NowPane(channel: channel, refresh: { Task { await store.refreshActive() } }, guide: { go(.guide) }, brief: true).fixedSize(horizontal: false, vertical: true) }
 
     private func go(_ route: VizoRoute) { store.pausePreview(); page = route }
 
