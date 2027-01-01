@@ -90,7 +90,9 @@ export function plan(urls: string[], live: boolean, choice: string, w: World, au
     } else if (k === "file") {
       if (audioOk) { add("native", "direct"); if (abs) { add("native", "pass"); add("native", "cf"); } }
     } else {
-      if (!w.tv) add("ts", "direct");
+      // an http page: the TV takes the stream from the provider itself, nothing goes through our server
+      if (w.tv && !w.https && abs && audioOk) add("native", "direct");
+      if (!w.tv || !w.https) add("ts", "direct");
       if (abs && !(rec && w.gw)) { if (audioOk) add("ts", "pass"); add("ts", "cf"); }
     }
     if (abs && rec && w.gw && k === "ts") {

@@ -1,7 +1,18 @@
+/** Our page on its own Cloudflare address (or a developer's computer) has the account door next to it. */
+var HOME = /^https:|^http:\/\/(127\.0\.0\.1|localhost):(4173|5173)$/;
+var GW = String((import.meta as any).env.VITE_GW || "https://yairadio.duckdns.org:8445");
+var CF = String((import.meta as any).env.VITE_CF || "https://yai-msx.pages.dev");
+
 export var config = {
-  api: "/api",
+  /**
+   * Doors to the account, in the order tried. On the plain http page (and in a widget) they are full https addresses,
+   * so a password never travels in the open: first our server, then Cloudflare, which is often blocked in Russia.
+   */
+  doors: typeof location === "undefined" || HOME.test(location.protocol === "https:" ? "https:" : location.origin) ? ["/api"] : [GW + "/api", CF + "/api"],
   /** Stream gateway on our own server (msx/gateway). Fixed at build time: tickets must not go anywhere else. */
-  gw: String((import.meta as any).env.VITE_GW || "https://yairadio.duckdns.org:8445"),
+  gw: GW,
+  /** Passing a picture or a playlist on without our server. */
+  cf: typeof location === "undefined" || HOME.test(location.protocol === "https:" ? "https:" : location.origin) ? "/api" : CF + "/api",
   version: "0.2.0",
   buildDate: "",
   client: "yai/msx/2"

@@ -10,8 +10,9 @@ import * as get from "../functions/api/get.js";
 import { spawn } from "node:child_process";
 import * as check from "../functions/api/check.js";
 import * as portal from "../functions/api/portal.js";
+import * as middle from "../functions/api/_middleware.js";
 
-const gw = spawn(process.env.GW_EXE || "/tmp/gw/msx-gateway", ["-listen", "127.0.0.1:4186", "-inner", "127.0.0.1:18891", "-check", "http://127.0.0.1:4173/api/check", "-bin", process.env.GW_BIN || "/tmp/gw/bin", "-tmp", "/tmp/gwseg", "-test-allow-loopback"], { stdio: "inherit" });
+const gw = spawn(process.env.GW_EXE || "/tmp/gw/msx-gateway", ["-listen", "127.0.0.1:4186", "-inner", "127.0.0.1:18891", "-check", "http://127.0.0.1:4173/api/check", "-bin", process.env.GW_BIN || "/tmp/gw/bin", "-tmp", "/tmp/gwseg", "-web", "127.0.0.1:4187", "-webhost", "127.0.0.1:4187", "-site", "http://127.0.0.1:4173", "-test-allow-loopback"], { stdio: "inherit" });
 process.on("exit", () => gw.kill());
 for (const s of ["SIGTERM", "SIGINT"]) process.on(s, () => process.exit());
 
@@ -52,7 +53,7 @@ async function forDevice(devicePub) {
 const env = {
   TICKET_KEY: "local-test-key-local-test-key-local",
   API: { fetch: async (url, init = {}) => {
-    const p = new URL(url).pathname.slice(4), H = new Headers(init.headers), J = (o, s = 200) => new Response(JSON.stringify(o), { status: s });
+    const p = new URL(url).pathname.slice(4), H = new Headers(init.headers), J = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "Content-Type": "application/json" } });
     const body = init.body ? JSON.parse(init.body) : {};
     const acc = { id: "acc", login: "demo" };
     if (p === "auth/login") return body.login === "demo" && body.password === "demo-pass" ? J({ token: TOKEN, account: acc, keys: { keySalt: b64u(salt), wrappedByPassword } }) : J({ error: { code: "bad_login" } }, 401);
@@ -77,12 +78,13 @@ http.createServer(async (q, r) => {
     const ac = new AbortController(); r.on("close", () => ac.abort());
     const request = new Request(u, { method: q.method, headers: q.headers, body: chunks.length ? Buffer.concat(chunks) : undefined, signal: ac.signal });
     const c = { request, env, params: {} };
-    let res;
-    if (u.pathname.startsWith("/api/v1/")) { c.params.path = u.pathname.slice(8).split("/"); res = await v1.onRequest(c); }
-    else if (u.pathname === "/api/ticket") res = await ticket.onRequestPost(c);
-    else if (u.pathname === "/api/check") res = await check.onRequestGet(c);
-    else if (u.pathname === "/api/get") res = await get.onRequestGet(c);
-    else res = await portal.onRequestPost(c);
+    const res = await middle.onRequest({ request, env, next: async () => {
+      if (u.pathname.startsWith("/api/v1/")) { c.params.path = u.pathname.slice(8).split("/"); return v1.onRequest(c); }
+      if (u.pathname === "/api/ticket") return ticket.onRequestPost(c);
+      if (u.pathname === "/api/check") return check.onRequestGet(c);
+      if (u.pathname === "/api/get") return get.onRequestGet(c);
+      return portal.onRequestPost(c);
+    } });
     r.writeHead(res.status, Object.fromEntries(res.headers));
     try { if (res.body) for await (const x of res.body) if (!r.destroyed) r.write(x); } catch { /* player left */ }
     r.end();

@@ -333,3 +333,35 @@ test.describe("plain http", () => {
     await expect(page.locator(".menu")).not.toContainText("нужен вход");
   });
 });
+
+// The page served by our own gateway over http, the account behind its https door (here: two local ports).
+test.describe("page from our server", () => {
+  const H = "http://127.0.0.1:4187/tv/";
+  async function loginAt(p: Page) {
+    await p.goto(H);
+    await id(p, "in-user").click(); await p.keyboard.type("demo");
+    await id(p, "in-pass").click(); await p.keyboard.type("demo-pass"); await p.keyboard.press("Enter");
+    await expect(p.locator(".person")).toHaveCount(3);
+    await id(p, "pf-0").click();
+    await expect(p.locator(".hero")).toContainText("Икс 1");
+  }
+
+  test("sign in goes through the gateway's door, never through the page's own address", async ({ page }) => {
+    const api: string[] = [];
+    page.on("request", (r) => { if (r.url().indexOf("/api/") > 0) api.push(new URL(r.url()).origin); });
+    await loginAt(page);
+    await id(page, "h-play").click(); await playing(page); await leave(page);
+    await id(page, "src").click(); await id(page, "opt-1").click();
+    await id(page, "nav-tv").click(); await expect(id(page, "c-0")).toContainText("Портал 7");
+    await id(page, "c-0").click(); await playing(page);
+    expect(Array.from(new Set(api))).toEqual(["http://127.0.0.1:4186"]);
+  });
+
+  test("when our door is shut, Cloudflare's opens", async ({ page }) => {
+    await page.route("http://127.0.0.1:4186/api/**", (r) => r.abort());
+    const api: string[] = [];
+    page.on("request", (r) => { if (r.method() !== "OPTIONS" && r.url().indexOf("127.0.0.1:4173/api/") > 0) api.push(r.url()); });
+    await loginAt(page);
+    expect(api.length).toBeGreaterThan(0);
+  });
+});

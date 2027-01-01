@@ -1,5 +1,6 @@
 import { S } from "../app/state";
 import { config } from "../app/config";
+import { door } from "../app/door";
 import { b64u } from "../account/crypto";
 import { L } from "../app/i18n";
 
@@ -35,7 +36,7 @@ export function getTicket(): Promise<string> {
   if (!S.token) return Promise.reject(new NetError("need_login"));
   if (ticket && ticketExp - 600 > Date.now() / 1000) return Promise.resolve(ticket);
   if (!asking) {
-    asking = fetch(config.api + "/ticket", { method: "POST", headers: { Authorization: "Bearer " + S.token } }).then(function (r) {
+    asking = door("/ticket", { method: "POST", headers: { Authorization: "Bearer " + S.token } }).then(function (r) {
       if (!r.ok) throw new NetError(r.status === 401 ? "ticket" : "network");
       return r.json();
     }).then(function (j: any) { ticket = j.ticket; ticketExp = j.exp; asking = null; return ticket; }, function (e) { asking = null; throw e; });
@@ -60,7 +61,7 @@ export function gwUrl(path: string, url: string, more?: string): string {
 export function relayNow(url: string, stream?: boolean): string {
   if (!ticket) return "";
   if (gwUp) return gwUrl("/get", url, stream ? "&m=stream" : "");
-  return config.api + "/get?" + (stream ? "m=stream&" : "") + "t=" + encodeURIComponent(ticket) + "&u=" + b64u(new TextEncoder().encode(url));
+  return config.cf + "/get?" + (stream ? "m=stream&" : "") + "t=" + encodeURIComponent(ticket) + "&u=" + b64u(new TextEncoder().encode(url));
 }
 export function relay(url: string, stream?: boolean): Promise<string> {
   return getTicket().then(function () { return relayNow(url, stream); });
@@ -79,7 +80,7 @@ export async function addresses(url: string): Promise<string[]> {
   if (!S.token) return [url];
   await wakeGateway();
   await getTicket();
-  var cf = config.api + "/get?t=" + encodeURIComponent(ticket) + "&u=" + b64u(new TextEncoder().encode(url));
+  var cf = config.cf + "/get?t=" + encodeURIComponent(ticket) + "&u=" + b64u(new TextEncoder().encode(url));
   if (cf.charAt(0) === "/") cf = location.origin + cf;
   return gwUp ? [gwUrl("/get", url), cf] : [cf];
 }
@@ -126,7 +127,7 @@ export async function portalCall(api: string, mac: string, token: string | null,
   var r: Response;
   var o = { method: "POST", headers: { "Content-Type": "application/json", "X-Ticket": t }, body: JSON.stringify({ api: api, mac: mac, token: token || "", tz: tz, params: params }) };
   // portal and stream must come from one address: many portals tie the link to it
-  try { r = await fetch((gwUp ? config.gw : config.api) + "/portal", o); }
+  try { r = await fetch((gwUp ? config.gw : config.cf) + "/portal", o); }
   catch (e) { throw new NetError("network"); }
   var j: any = await r.json().catch(function () { return null; });
   if (!r.ok || !j) throw new NetError((j && j.error && j.error.code) || "http_" + r.status);

@@ -182,3 +182,12 @@ describe("portal 31.12", () => {
     expect(bare("Кино & <3")).toBe("Кино & <3");
   });
 });
+
+describe("http page on a TV (п.511)", () => {
+  it("takes Astra and portal streams from the provider itself before asking our server", () => {
+    const tv: World = { tv: true, avplay: false, mse: true, hls: true, https: false, token: true, gw: true };
+    const steps = plan(["http://a.b/play/a1"], true, "auto", tv, true).map((s) => s.how + "/" + s.kind);
+    expect(steps.slice(0, 3)).toEqual(["direct/native", "direct/ts", "pass/ts"]);
+    expect(plan(["http://a.b/play/a1"], true, "auto", { ...tv, https: true }, true).some((s) => s.how === "direct")).toBe(false);
+  });
+});

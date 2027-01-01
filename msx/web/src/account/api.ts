@@ -1,5 +1,6 @@
 import { L } from "../app/i18n";
 import { config } from "../app/config";
+import { door } from "../app/door";
 
 export class AccountApiError extends Error {
   status: number;
@@ -21,7 +22,7 @@ export async function apiCall(method: string, path: string, body?: any, token?: 
   if (method !== "GET" && method !== "DELETE") init.body = JSON.stringify(body || {});
   var res: Response;
   try {
-    res = await fetch(config.api + path, init);
+    res = await door(path, init);
   } catch (e) {
     throw new AccountApiError(0, "network", "network");
   }

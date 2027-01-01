@@ -1272,6 +1272,8 @@ func main() {
 	m.HandleFunc("/stop", need(hStop))
 	m.HandleFunc("/log", need(hLog))
 	m.HandleFunc("/hls/", hFile)
+	m.HandleFunc("/api/", hDoor)
+	serveWeb()
 	s := &http.Server{Addr: *listen, Handler: m, ReadHeaderTimeout: 15 * time.Second, IdleTimeout: 90 * time.Second, ErrorLog: log.New(io.Discard, "", 0)}
 	log.Printf("msx-gateway on %s", *listen)
 	if *certFile == "" {
