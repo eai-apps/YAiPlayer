@@ -81,4 +81,5 @@
     <string name="mip_library_refresh">Aktualizovat portál</string>
     <string name="mip_library_refresh_sub">Zkontrolovat nové filmy a seriály</string>
     <string name="mip_fb_about">Co nefunguje, co přidat nebo jen zpráva</string>
+    <string name="mip_quick_about">Zapnuto: při spuštění se přeskočí «Na co se podíváme?» a otevře se poslední kanál naposledy použité sekce. Vypnuto: sekci vybíráte při každém spuštění.</string>
 </resources>

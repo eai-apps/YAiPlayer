@@ -75,4 +75,5 @@
     <string name="mip_library_refresh">Portal aktualisieren</string>
     <string name="mip_library_refresh_sub">Nach neuen Filmen und Serien suchen</string>
     <string name="mip_fb_about">Was nicht funktioniert, was fehlt oder einfach eine Nachricht</string>
+    <string name="mip_quick_about">Ein: Beim Start wird «Was schauen wir?» übersprungen und der letzte Sender des zuletzt genutzten Bereichs geöffnet. Aus: Sie wählen den Bereich bei jedem Start.</string>
 </resources>

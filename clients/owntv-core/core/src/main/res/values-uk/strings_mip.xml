@@ -75,4 +75,5 @@
     <string name="mip_library_refresh">Оновити портал</string>
     <string name="mip_library_refresh_sub">Перевірити нові фільми й серіали</string>
     <string name="mip_fb_about">Що не працює, що додати чи просто повідомлення</string>
+    <string name="mip_quick_about">Увімкнено — під час запуску застосунок пропускає «Що дивимось?» і одразу відкриває останній канал розділу, де ви були. Вимкнено — розділ обираєте під час кожного запуску.</string>
 </resources>

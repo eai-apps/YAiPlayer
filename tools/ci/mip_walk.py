@@ -221,17 +221,15 @@ def gate_settings():
     to_chooser()
     if not pick("Настройки"): bad.append("no «Настройки» on the chooser"); return
     wait("Тема оформления", t=10, part=True); shot("gate-settings")
-    for m in ("Туман", "Обновление видеоклуба", "Быстрый запуск", "Ежедневное обновление", "Сообщение оператору"):
-        if not scroll_to(m, tries=4, part=True): bad.append(f"settings: no «{m}»"); say(bad[-1]); continue
+    # in the order of the screen: scroll_to only goes down
+    for m in ("Туман", "Быстрая загрузка", "Ежедневное обновление", "Обновление видеоклуба", "Сообщение оператору"):
+        if not scroll_to(m, tries=12, part=True): bad.append(f"settings: no «{m}»"); say(bad[-1]); continue
+        shot(f"gate-row-{m}")
         if not tap(m, part=True): continue
         shot(f"gate-{m}")
-        if m == "Обновление видеоклуба": tap("Раз в неделю"); shot("gate-library-weekly")
+        if m == "Обновление видеоклуба": tap("Раз в неделю"); time.sleep(1); shot("gate-library-weekly")
         else: back(1)
-        if find("Что смотрим?"): pick("Настройки")
-    for _ in range(6):
-        if find("Тема оформления", part=True): break
-        back(1)
-    shot("gate-settings-bottom")
+    shot("gate-settings-bottom"); back(1)
 def gate_theme(name):
     to_chooser(); pick("Настройки")
     for _ in range(6):
@@ -261,6 +259,6 @@ def finish():
     to_chooser(); pick("Выход"); shot("logout-question"); tap("Выйти (каналы", part=True); time.sleep(4); shot("after-logout")
 
 step(login); step(portal); step(videoclub); step(gate_settings); step(tiles)
-step(lambda: gate_theme("Vizo")); step(guide_sources); step(lambda: gate_theme("Classic"))
+step(lambda: gate_theme("Vizo")); step(guide_sources); step(lambda: gate_theme("Классика"))
 step(radio); step(finish)
 done()

@@ -119,7 +119,7 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
             if (modes.radioAllowed) row(GateItem.RADIO, VizoIcon.RADIO, stringResource(VizoR.string.vizo_radio_in_themes), if (modes.radioInThemes) on else off, stringResource(VizoR.string.vizo_radio_in_themes_about)) else null,
         )),
         VizoSettingGroup(stringResource(R.string.gate_group_start), listOf(
-            row(GateItem.QUICK, VizoIcon.PLAY, stringResource(R.string.quick_start_title), if (quickStart) on else off, stringResource(R.string.gate_about_quick)),
+            row(GateItem.QUICK, VizoIcon.PLAY, stringResource(R.string.quick_start_title), if (quickStart) on else off, stringResource(if (mip) R.string.mip_quick_about else R.string.gate_about_quick)),
             row(GateItem.SLEEP, VizoIcon.MOON, stringResource(R.string.gate_sleep), if (sleep > 0) stringResource(R.string.player_duration_minutes, sleep) else off, stringResource(R.string.gate_about_sleep)),
             row(GateItem.PARENTAL, VizoIcon.LOCK, stringResource(R.string.parental_title), null, stringResource(R.string.gate_about_parental)),
         )),

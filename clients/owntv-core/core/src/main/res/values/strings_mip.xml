@@ -84,4 +84,5 @@
     <string name="mip_library_refresh">Update the portal</string>
     <string name="mip_library_refresh_sub">Check for new films and series</string>
     <string name="mip_fb_about">What does not work, what to add, or just a message</string>
+    <string name="mip_quick_about">On: the app skips «What are we watching?» at start and opens the last channel of the section used last. Off: you choose the section at every start.</string>
 </resources>
