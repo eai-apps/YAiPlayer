@@ -185,7 +185,7 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
         GateItem.LIGHT -> tv.own.owntv.features.shell.components.LightModeDialog(light, { v -> scope.launch { settings.setLightModeEnabled(v) } }, close)
         // «The profile used last»: whichever it will be, so the switch is for all of them. A PIN is still asked.
         GateItem.QUICK -> tv.own.owntv.features.shell.components.OnOffDialog(
-            title = stringResource(R.string.quick_start_title), body = stringResource(R.string.quick_start_hint), enabled = quickStart,
+            title = stringResource(R.string.quick_start_title), body = if (mip) stringResource(CoreR.string.mip_quick_about) else stringResource(R.string.quick_start_hint), enabled = quickStart,
             onSet = { v -> scope.launch { profiles.forEach { settings.setQuickStart(it.id, v) } } }, onDismiss = close,
         )
         GateItem.SLEEP -> pick(stringResource(CoreR.string.gate_sleep), stringResource(CoreR.string.gate_sleep_hint),

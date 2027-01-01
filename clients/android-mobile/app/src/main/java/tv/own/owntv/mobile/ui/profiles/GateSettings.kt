@@ -188,7 +188,7 @@ internal fun GateSettings(profiles: List<ProfileEntity>, current: ProfileEntity?
         )
         GateItem.LIGHT -> LightModeSheet(enabled = light, onSet = { v -> scope.launch { settings.setLightModeEnabled(v) } }, onDismiss = close)
         GateItem.QUICK -> OnOffSheet(
-            title = stringResource(R.string.quick_start_title), description = stringResource(R.string.quick_start_hint), enabled = quickStart,
+            title = stringResource(R.string.quick_start_title), description = stringResource(if (mip) R.string.mip_quick_about else R.string.quick_start_hint), enabled = quickStart,
             onSet = { v -> scope.launch { profiles.forEach { settings.setQuickStart(it.id, v) } } }, onDismiss = close,
         )
         GateItem.SLEEP -> SettingsChoiceSheet(
