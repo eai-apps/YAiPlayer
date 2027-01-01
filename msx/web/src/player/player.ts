@@ -24,6 +24,8 @@ var root: HTMLElement, box: FEl | null = null, v: HTMLVideoElement, osd: FEl, ba
 var item: Item, eng: Engine | null = null, run = 0, tries = 0, hideT = 0, tick = 0, numT = 0, digits = "", direct = "", offEpg: (() => void) | null = null, closed: () => void = function () { /* set on open */ }, opening: () => void = closed;
 var lastSave = 0, used = "", want = false, seenAt = 0, seenT = -1, nudged = 0;
 var screen = "d" + Math.random().toString(36).slice(2, 12);
+/** The number of the start that has a stream passing through the server. */
+var passed = 0;
 /** What our server says about a film: length and sound tracks. */
 interface Info { dur: number; streams: { kind: string; codec: string; h?: number; label?: string }[] }
 var about: Info | null = null, base = 0, total = 0, step0: Step | null = null, aud = 0, jobId = "", pausedAt = 0, bad: { [k: string]: boolean } = {}, firstT = 0;
@@ -122,6 +124,7 @@ export function rest(away: boolean): void {
 function stop(): void {
   if (eng) eng.destroy();
   eng = null;
+  if (passed) { fetch(gwUrl("/stop", "", "&d=" + screen + "&n=" + passed)).then(undefined, function () { /* the next stream drops it anyway */ }); passed = 0; }
   if (jobId) { fetch(gwUrl("/stop", "", "&j=" + jobId)).then(undefined, function () { /* it ends by itself in 40 s */ }); jobId = ""; }
 }
 function converted(): boolean { return !!step0 && (step0.how === "ts" || step0.how === "hls"); }
@@ -152,7 +155,7 @@ async function hasHls(url: string): Promise<boolean> {
   return astra[host];
 }
 /** What did not work is remembered: a hand-over for this channel only, since the next one may have other sound. */
-function way(x: Step): string { return x.how + x.kind + kindOf(x.url) + (x.how === "pass" ? item.src.id + "/" + item.rid : ""); }
+function way(x: Step): string { return x.how + x.kind + kindOf(x.url) + (x.how === "pass" ? item.src.id + "/" + item.rid : x.how === "direct" && x.kind === "ts" ? x.url.split("/")[2] : ""); }
 
 async function start(force: string, at?: number, only?: Step): Promise<void> {
   var my = ++run, last: any = null, i = item, notes: string[] = [], asked = false;
@@ -199,6 +202,8 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
         var url = p.url, seeks = !i.arc || kindOf(p.url) === "hls" && p.how !== "hls" && p.how !== "ts";
         if (i.arc && !seeks) { base = cuts ? off : 0; total = len; }
         if (p.how === "pass" || p.how === "cf") url = await relay(p.url, true);
+        // one live stream per screen: the server drops the one before, which an old TV does not always close itself
+        if (p.how === "pass" && i.live) { passed = my; url += "&d=" + screen + "&n=" + my; }
         if (p.how === "hls" || p.how === "ts") {
           var more = "&d=" + screen + "&a=" + aud + "&ac=" + sounds(p.how === "ts" ? "ts" : p.kind).join(",") + (i.live ? "&live=1" : "&ss=" + (cuts ? 0 : at) + (tracks.length && about ? "&k=" + tracks.map(function (x) { return x.codec; }).join(",") + "&kd=" + (about.dur || 0) : ""));
           if (!i.live) { base = cuts ? off : at; total = len || (about ? about.dur : 0); }
@@ -236,6 +241,8 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
         if (my !== run) return;
         last = e;
         notes.push(p.how + "/" + p.kind + ": " + String((e as any).message || e).slice(0, 60));
+        // a provider that does not let the page read it will not let it for the next channel either
+        if (p.how === "direct" && p.kind === "ts" && /NetworkError/i.test(String((e as any).message || e))) slow[way(p)] = true;
         stop();
         if ((e as any).netCode === "need_login" || (e as any).netCode === "ticket") throw e;
       }
@@ -608,10 +615,11 @@ export function key(a: string, digit?: number): boolean {
   if (a === "info") { wake(); return true; }
   if (a === "digit") { number(digit || 0); return true; }
   var arrow = a === "up" || a === "down" || a === "left" || a === "right";
+  if (item.live && !hasDialog() && (a === "up" || a === "down")) return zap(a === "up" ? 1 : -1);
   if (!shown()) {
     if (a === "ok") { wake("p-play"); return true; }
     if (!arrow) return false;
-    if (item.live) { if (a === "up") step(1); else if (a === "down") step(-1); else if (a === "left" && item.list) channels(); else if (a === "right" && item.ch) programme(); else wake(); }
+    if (item.live) { if (a === "left" && item.list) channels(); else if (a === "right" && item.ch) programme(); else wake(); }
     else if (a === "left") seek(-10); else if (a === "right") seek(10); else wake();
     return true;
   }

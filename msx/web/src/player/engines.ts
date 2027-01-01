@@ -56,9 +56,9 @@ export function sounds(kind: Kind): string[] {
 
 /** pass: the stream as it is; hls / ts: repacked by our server (picture untouched, sound made playable). */
 export interface Step { url: string; kind: Kind; how: "direct" | "pass" | "hls" | "ts" | "cf" }
-export interface World { tv: boolean; avplay: boolean; mse: boolean; hls: boolean; https: boolean; token: boolean; gw: boolean }
+export interface World { tizen?: boolean; tv: boolean; avplay: boolean; mse: boolean; hls: boolean; https: boolean; token: boolean; gw: boolean }
 export function world(token: boolean, gw: boolean): World {
-  return { tv: isTv(), avplay: hasAvplay(), mse: mse(), hls: nativeHls() || isTv(), https: location.protocol === "https:", token: token, gw: gw && token };
+  return { tizen: /tizen/i.test(navigator.userAgent), tv: isTv(), avplay: hasAvplay(), mse: mse(), hls: nativeHls() || isTv(), https: location.protocol === "https:", token: token, gw: gw && token };
 }
 
 /**
@@ -92,7 +92,8 @@ export function plan(urls: string[], live: boolean, choice: string, w: World, au
       if (audioOk) { add("native", "direct"); if (abs) { add("native", "pass"); add("native", "cf"); } }
     } else {
       // an http page: the TV takes the stream from the provider itself, nothing goes through our server
-      if (w.tv && !w.https && abs && audioOk) add("native", "direct");
+      // Samsung's own <video> shows one frame of a bare TS and stands still (journal 01.01), so not there
+      if (w.tv && !w.tizen && !w.https && abs && audioOk) add("native", "direct");
       if (!w.tv || !w.https) add("ts", "direct");
       if (abs && !(rec && w.gw)) { if (audioOk) add("ts", "pass"); add("ts", "cf"); }
     }

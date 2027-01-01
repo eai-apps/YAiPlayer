@@ -8,7 +8,8 @@ import { shell, go, repaint } from "./shell";
 import { leaveAccount } from "./account";
 import { engineList, engineName, aspectName } from "../player/player";
 import { externals } from "../player/external";
-import { forgetAll, live } from "../data/catalog";
+import { forgetAll, live, put } from "../data/catalog";
+import { reset as portalReset } from "../data/portal";
 import { forgetGuide, forgetAsked, loadGuide } from "../data/epg";
 import { dbClear } from "../data/db";
 import { sync } from "../account/account";
@@ -84,16 +85,24 @@ function account(): void {
   menu(S.login || L("Аккаунт", "Account", "Konto"), o, L("Избранное и плейлисты, добавленные здесь, пока остаются только на этом экране.", "Favourites and playlists added here stay on this screen for now.", "Hier hinzugefügte Favoriten und Playlists bleiben vorerst auf diesem Bildschirm."));
 }
 
-function refresh(): void {
-  var s = curSource();
+/** Everything anew: the account, then the channels of the playlist in use. */
+var renewing = false;
+export function refresh(): void {
+  if (renewing) return;
+  renewing = true;
   toast(L("Обновляем…", "Refreshing…", "Wird aktualisiert…"));
-  if (!s) return;
-  if (s.type === "file") { toast(L("Файл обновляется повторным добавлением", "Add the file again to update it", "Datei erneut hinzufügen")); return; }
-  var src = s;
-  live(src, true).then(function (c) {
+  var done = function (): void { renewing = false; };
+  (S.token ? sync().then(undefined, function () { /* the playlist is still renewed */ }) : Promise.resolve()).then(function (): any {
+    var src = curSource();
+    if (!src) return;
+    if (src.type === "file") { toast(L("Файл обновляется повторным добавлением", "Add the file again to update it", "Datei erneut hinzufügen")); return; }
+    var s = src;
+    portalReset(s.id);
     // the other lists are dropped only after the new channels have arrived
-    return dbClear().then(function () { forgetAll(); forgetGuide(); return import("../data/catalog"); }).then(function (m) { m.put(src.id, c); loadGuide(src, c, true); toast(L("Каналов: ", "Channels: ", "Kanäle: ") + c.channels.length); });
-  }).then(undefined, function (e) { toast(netText(e)); });
+    return live(s, true).then(function (c) {
+      return dbClear().then(function () { forgetAll(); forgetGuide(); put(s.id, c); loadGuide(s, c, true); toast(L("Каналов: ", "Channels: ", "Kanäle: ") + c.channels.length); repaint(); });
+    });
+  }).then(done, function (e) { done(); toast(netText(e)); });
 }
 
 export function diagScreen(): FEl {

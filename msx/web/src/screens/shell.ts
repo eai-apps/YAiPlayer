@@ -8,6 +8,7 @@ import { menu, closeAll, toast } from "../ui/layers";
 import { netText } from "../data/net";
 import { back as sessionBack } from "./account";
 import { sync } from "../account/account";
+import { refresh } from "./settings";
 import { errorText } from "../account/api";
 
 export interface Route { name: string; args?: any; focus?: string; keep?: any }
@@ -63,6 +64,8 @@ export function shell(tab: string, title: string, body: Kid, tools?: Kid): FEl {
   };
   var rail = h("rail glass", TABS.map(function (t) { return f("tab" + (t === tab ? " sel" : ""), "nav-" + t, function () { go(t); }, icon(names[t][1]), h("tab-t", names[t][0])); }));
   rail.setAttribute("data-group", "rail");
+  // renewing the playlist is wanted often enough to have its own button above the settings
+  rail.insertBefore(f("tab", "nav-refresh", refresh, icon("refresh"), h("tab-t", L("Обновить всё", "Refresh all", "Alles aktualisieren"))), rail.lastChild);
   var src = curSource(), many = mySources().length > 1;
   clock = h("clock", hm(Date.now()));
   var logo = document.createElement("img");

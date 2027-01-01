@@ -259,6 +259,50 @@ func leave(sub string) {
 	open.Unlock()
 }
 
+// screens holds the one stream that passes to each screen: a new one, or /stop, drops it. A television that
+// forgets to close the old one would otherwise choke its own connection to us.
+type passing struct {
+	n    int
+	drop func()
+}
+
+var screens = struct {
+	sync.Mutex
+	m map[string]*passing
+}{m: map[string]*passing{}}
+
+// drop ends the stream of a screen that is not newer than n.
+func drop(key string, n int) {
+	screens.Lock()
+	defer screens.Unlock()
+	if p := screens.m[key]; p != nil && p.n <= n {
+		p.drop()
+		delete(screens.m, key)
+	}
+}
+
+// only registers a stream as the screen's one and returns the request to use for it.
+func only(w http.ResponseWriter, r *http.Request, key string, n int) (*http.Request, func()) {
+	ctx, cancel := context.WithCancel(r.Context())
+	rc := http.NewResponseController(w)
+	me := &passing{n: n, drop: func() {
+		cancel()
+		rc.SetWriteDeadline(time.Now()) // also frees a write that waits for a TV which reads no more
+	}}
+	drop(key, n)
+	screens.Lock()
+	screens.m[key] = me
+	screens.Unlock()
+	return r.WithContext(ctx), func() {
+		screens.Lock()
+		if screens.m[key] == me {
+			delete(screens.m, key)
+		}
+		screens.Unlock()
+		cancel()
+	}
+}
+
 var uriAttr = regexp.MustCompile(`URI="([^"]+)"`)
 
 func rewrite(text string, base *url.URL, link func(string) string) string {
@@ -400,6 +444,13 @@ func hGet(w http.ResponseWriter, r *http.Request, sub string) {
 		link = func(a string) string {
 			return "/get?m=stream&t=" + t + "&u=" + base64.RawURLEncoding.EncodeToString([]byte(a))
 		}
+	}
+	q := r.URL.Query()
+	if d := q.Get("d"); d != "" && stream {
+		n, _ := strconv.Atoi(q.Get("n"))
+		var done func()
+		r, done = only(w, r, sub+"/"+d, n)
+		defer done()
 	}
 	f := &flow{}
 	began := time.Now()
@@ -1157,6 +1208,10 @@ func hFile(w http.ResponseWriter, r *http.Request) {
 }
 
 func hStop(w http.ResponseWriter, r *http.Request, sub string) {
+	if d := r.URL.Query().Get("d"); d != "" {
+		n, _ := strconv.Atoi(r.URL.Query().Get("n"))
+		drop(sub+"/"+d, n)
+	}
 	jobs.Lock()
 	if j := jobs.m[r.URL.Query().Get("j")]; j != nil && j.sub == sub {
 		j.cancel()
