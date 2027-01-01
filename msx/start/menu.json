@@ -16,12 +16,17 @@
           {
             "title": "YAiPlayer",
             "image": "https://__MSX_HOST__/msx/msx-logo.png",
+            "action": "link:http://yairadio.duckdns.org:8088/tv/?msx=1"
+          },
+          {
+            "title": "YAiPlayer (HTTPS)",
+            "icon": "msx-white-soft:lock",
             "action": "link:https://__WEB_HOST__/tv/?msx=1"
           },
           {
             "title": "Диагностика",
             "icon": "msx-white-soft:settings",
-            "action": "link:https://__WEB_HOST__/tv/?msx=1#/diag"
+            "action": "link:http://yairadio.duckdns.org:8088/tv/?msx=1#/diag"
           },
           {
             "title": "Сбросить кэш",
