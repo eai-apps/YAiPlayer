@@ -1,4 +1,5 @@
 // Every way this page can play a stream. "auto" walks through the suitable ones until a picture appears.
+import { part } from "../app/parts";
 import { S } from "../app/state";
 import { config } from "../app/config";
 import { langName, extraLang } from "./lang";
@@ -183,7 +184,7 @@ class Native extends Base {
 class Hls extends Base {
   name = "hls"; h: any = null;
   async start(url: string, live: boolean): Promise<void> {
-    var H: any = (await import("hls.js"))["default"];
+    var H: any = (await part(import("hls.js")))["default"];
     if (!H.isSupported()) throw new Error("no MSE");
     var self = this;
     var h = this.h = new H({ enableWorker: !isTv(), maxBufferLength: S.settings.buffer, maxMaxBufferLength: S.settings.buffer * 3, backBufferLength: isTv() ? 10 : 30, maxBufferSize: (isTv() ? 24 : 60) * 1e6, liveSyncDurationCount: 3, startPosition: live ? -1 : 0 });
@@ -217,7 +218,7 @@ class Hls extends Base {
 class Ts extends Base {
   name = "ts"; p: any = null; odd = false;
   async start(url: string, live: boolean): Promise<void> {
-    var m: any = await import("mpegts.js");
+    var m: any = await part(import("mpegts.js"));
     m = m["default"] || m;
     if (!m.isSupported()) throw new Error("no MSE");
     var self = this, up = false, speed = -1, frames = 0, info = 0;

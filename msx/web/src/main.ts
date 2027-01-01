@@ -23,6 +23,7 @@ import { sync, AccountApiError } from "./account/account";
 import { wakeGateway } from "./data/net";
 import { signOut } from "./app/state";
 import { blocked, showNote } from "./platform/gate";
+import { warm } from "./app/parts";
 
 var root = document.getElementById("app") as HTMLElement, lastMove = 0;
 
@@ -58,6 +59,7 @@ function start(): void {
   else { reset("home"); if (want && /^(tv|guide|movies|series|radio|favs|search|settings|diag|sources|add)$/.test(want)) go(want); }
 
   if (S.token) wakeGateway();
+  warm(6000); // the engines are taken in before a release can remove them
   if (S.token) sync().then(function () {
     if (player.isOpen() || hasDialog()) return;
     // the chosen profile is gone: ask again instead of showing everybody's playlists
