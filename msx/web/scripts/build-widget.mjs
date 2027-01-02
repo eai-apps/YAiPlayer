@@ -89,6 +89,47 @@ function zip(dir) {
 fs.mkdirSync(path.join(dist, "widget"), { recursive: true });
 const wgt = zip(out);
 fs.writeFileSync(path.join(dist, "widget", "YAiPlayer.wgt"), wgt);
+// ---- the LG (webOS) package: the same player, an .ipk is an ar archive with two tar.gz inside ----
+const LG = "com.yaiplayer.tv", lgVer = "1.0." + ver;
+const appDir = "usr/palm/applications/" + LG + "/", own = walk(out).map((f) => path.relative(out, f).split(path.sep).join("/")).filter((n) => !["config.xml", "index.html", "icon.png"].includes(n));
+const lgFiles = [
+  ...own.map((n) => [appDir + n, fs.readFileSync(path.join(out, n))]),
+  [appDir + "index.html", Buffer.from(html)],
+  [appDir + "icon.png", fs.readFileSync(path.join(W, "webos", "icon.png"))],
+  [appDir + "largeIcon.png", fs.readFileSync(path.join(W, "webos", "largeIcon.png"))],
+  [appDir + "appinfo.json", Buffer.from(JSON.stringify({ id: LG, version: lgVer, vendor: "YAiPlayer", type: "web", main: "index.html", title: "YAiPlayer", icon: "icon.png", largeIcon: "largeIcon.png", iconColor: "#04060c", bgColor: "#04060c", resolution: "1920x1080", disableBackHistoryAPI: true }))],
+  ["usr/palm/packages/" + LG + "/packageinfo.json", Buffer.from(JSON.stringify({ id: LG, version: lgVer, app: LG }))]
+];
+function targz(entries) {
+  const blocks = [], seen = new Set();
+  const add = (name, data, dir) => {
+    const h = Buffer.alloc(512), oct = (v, at, len) => h.write(v.toString(8).padStart(len - 1, "0"), at, len - 1);
+    if (Buffer.byteLength(name) > 99) throw new Error("name too long for the package: " + name);
+    h.write(name, 0); oct(dir ? 0o755 : 0o644, 100, 8); oct(0, 108, 8); oct(0, 116, 8); oct(data.length, 124, 12); oct(seq, 136, 12);
+    h.fill(" ", 148, 156); h.write(dir ? "5" : "0", 156); h.write("ustar\u000000", 257);
+    oct(h.reduce((a, b) => a + b, 0), 148, 7); h[154] = 0;
+    blocks.push(h, data, Buffer.alloc((512 - (data.length % 512)) % 512));
+  };
+  for (const [name, data] of entries) {
+    const parts = name.split("/");
+    for (let i = 1; i < parts.length; i++) { const d = parts.slice(0, i).join("/") + "/"; if (!seen.has(d)) { seen.add(d); add(d, Buffer.alloc(0), true); } }
+    add(name, data, false);
+  }
+  blocks.push(Buffer.alloc(1024));
+  return zlib.gzipSync(Buffer.concat(blocks), { level: 9 });
+}
+function ar(members) {
+  const parts = [Buffer.from("!<arch>\n")];
+  for (const [name, data] of members) {
+    parts.push(Buffer.from(name.padEnd(16) + String(seq).padEnd(12) + "0".padEnd(6) + "0".padEnd(6) + "100644".padEnd(8) + String(data.length).padEnd(10) + "`\n"), data);
+    if (data.length % 2) parts.push(Buffer.from("\n"));
+  }
+  return Buffer.concat(parts);
+}
+const control = ["Package: " + LG, "Version: " + lgVer, "Section: misc", "Priority: optional", "Architecture: all", "Installed-Size: " + lgFiles.reduce((a, f) => a + f[1].length, 0), "Maintainer: YAiPlayer", "Description: YAiPlayer", "webOS-Package-Format-Version: 2", "webOS-Packager-Version: x.y.x", ""].join("\n");
+const ipk = ar([["debian-binary", Buffer.from("2.0\n")], ["control.tar.gz", targz([["control", Buffer.from(control)]])], ["data.tar.gz", targz(lgFiles)]]);
+fs.writeFileSync(path.join(dist, "widget", "YAiPlayer.ipk"), ipk);
+console.log("lg package", lgVer, "bytes", ipk.length);
 fs.rmSync(tmp, { recursive: true, force: true });
 if (!process.env.WIDGET_OUT) fs.rmSync(out, { recursive: true, force: true });
 console.log("widget", "1.0." + ver, "bytes", wgt.length, "app.js", files["app.js"].length, "loader.js", loader.length);
