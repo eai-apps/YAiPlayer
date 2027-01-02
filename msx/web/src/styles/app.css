@@ -91,7 +91,7 @@ html:not(.lite) .rail{transition:width .2s ease-out}
 .art{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;flex:none;border-radius:.8rem}
 .art img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;padding:8%;opacity:0}
 .art.has{background:rgba(255,255,255,.12)!important}.art.has img{opacity:1}.art.has .art-t{opacity:0}
-.art.ico-a:not(.has){visibility:hidden}.in-a:not(.has),.he-a:not(.has),.p-art:not(.has){display:none}
+.art.ico-a:not(.has){visibility:hidden}.ch-a.ico-a:not(.has){display:none}.logos .ch-a.ico-a:not(.has){display:block}.in-a:not(.has),.he-a:not(.has),.p-art:not(.has){display:none}
 .art-t{font-weight:700;font-size:1.15rem;color:rgba(255,255,255,.95);letter-spacing:.03em}
 .a0{background:linear-gradient(140deg,#0e7fc0,#2743b8)}.a1{background:linear-gradient(140deg,#4457e8,#7434c9)}.a2{background:linear-gradient(140deg,#0b8fa3,#1d5fc2)}
 .a3{background:linear-gradient(140deg,#7b3fe0,#b0338f)}.a4{background:linear-gradient(140deg,#2563c9,#5a2fb5)}.a5{background:linear-gradient(140deg,#0a7a8c,#4338ca)}

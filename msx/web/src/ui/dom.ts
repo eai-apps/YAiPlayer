@@ -58,7 +58,12 @@ function picture(el: FEl, src: string, end?: () => void): void {
   var im = document.createElement("img"), fin = function () { if (end) end(); end = undefined; };
   im.alt = "";
   im.setAttribute("decoding", "async");
-  im.onload = function () { seen[src] = 1; el.classList.add("has"); fin(); };
+  im.onload = function () {
+    seen[src] = 1; el.classList.add("has"); fin();
+    // a list where some channels do have a picture keeps the room for it in every row, so the names stand in one line
+    for (var p = el.parentNode as HTMLElement | null; p && p.classList; p = p.parentNode as HTMLElement | null)
+      if (p.classList.contains("vl") || p.classList.contains("fav-g")) { p.classList.add("logos"); break; }
+  };
   im.onerror = function () { seen[src] = 2; if (im.parentNode) im.parentNode.removeChild(im); fin(); };
   if (end) setTimeout(fin, 8000);
   im.src = src;
