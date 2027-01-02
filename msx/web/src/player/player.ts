@@ -152,7 +152,7 @@ async function addresses(i: Item, off: number): Promise<string[]> {
   return urls;
 }
 /** Asked once per server: does this Astra give HLS itself? Then nobody has to repack anything. */
-var astra: { [host: string]: boolean } = kept("yai.astra");
+var astra: { [host: string]: boolean } = kept("yai.astra2");
 function kept(key: string): any { try { return JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (e) { return {}; } }
 function keep(key: string, val: any): void { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* private mode */ } }
 /** The way that showed a picture last time from this provider: tried first, so the next channel does not wait for the others. */
@@ -162,8 +162,8 @@ function ofStep(x: Step): string { return x.how + "/" + x.kind + "/" + kindOf(x.
 async function hasHls(url: string): Promise<boolean> {
   var host = url.split("/")[2];
   if (astra[host] === undefined) {
-    try { astra[host] = /^\s*#EXTM3U/.test(await (await net(url, 2500)).text()); } catch (e) { astra[host] = false; }
-    keep("yai.astra", astra);
+    try { astra[host] = /^\s*#EXTM3U/.test(await (await net(url, 2500)).text()); } catch (e) { astra[host] = false; return false; } // a slow answer is not a «no» to be remembered
+    if (astra[host]) keep("yai.astra2", astra);
   }
   return astra[host];
 }
@@ -262,6 +262,7 @@ async function start(force: string, at?: number, only?: Step): Promise<void> {
       } catch (e) {
         if (my !== run) return;
         last = e;
+        if (i.live && wins[provider(direct)] === ofStep(p)) { delete wins[provider(direct)]; keep("yai.ways", wins); } // what worked before does not now: not first again
         notes.push(p.how + "/" + p.kind + ": " + String((e as any).message || e).slice(0, 60) + (eng && eng.why ? eng.why() : ""));
         // a provider that does not let the page read it will not let it for the next channel either
         if (p.how === "direct" && p.kind === "ts" && /NetworkError/i.test(String((e as any).message || e))) slow[way(p)] = true;
