@@ -39,12 +39,15 @@ BUTTONS = {
     # Desktop (owner 19.12): Windows and macOS are downloaded from the same bot; weekly on Saturday.
     # Release 5.0 (owner 31.12), sent once by hand.
     # VIZO and Mate themes (owner 31.12, п.486), sent once by hand after he has seen it.
+    # Smart TV: Samsung, LG, Media Station X (owner 02.01.2027), weekly on Sunday.
+    "smarttv": [[{"text": "📥 Скачать плеер", "url": BOT}, {"text": "📻 Радио", "url": "https://yaiplay-radio.pages.dev/"}], [{"text": "🌐 Наш сайт", "url": SITE + "#/smarttv"}, {"text": "💬 Чат", "url": CHAT}]],
     "themes": [[{"text": "📥 Скачать YAiPlayer", "url": BOT}], [{"text": "🌐 Наш сайт", "url": SITE}, {"text": "📻 YAiPlay Radio", "url": "https://yaiplay-radio.pages.dev/"}], [{"text": "💬 Чат", "url": CHAT}]],
     "release50": [[{"text": "📥 Скачать YAiPlayer 5.0", "url": BOT}], [{"text": "🌐 Наш сайт", "url": SITE}, {"text": "📻 YAiPlay Radio", "url": "https://yaiplay-radio.pages.dev/"}], [{"text": "💬 Чат", "url": CHAT}]],
     "desktop": [[{"text": "⬇️ Windows в боте", "url": BOT}, {"text": "⬇️ macOS в боте", "url": BOT}],
                 [{"text": "🌐 Наш сайт", "url": SITE + "#/download"}, {"text": "📻 YAiPlay Radio", "url": "https://yaiplay-radio.pages.dev/"}]],
 }
 FALLBACK_TITLE = {
+    "smarttv": "📺 <b>YAiPlayer теперь на Smart TV</b>",
     "themes": "🎨 <b>VIZO и Mate: новое лицо вашего телевизора</b>",
     "release50": "🎄 <b>Обновление YAiPlayer до версии 5.0</b>",
     "tv": "📺 <b>YAiPlayer на приставке</b>",
