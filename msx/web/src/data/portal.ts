@@ -70,6 +70,15 @@ function groups(js: any): Group[] {
   return (Array.isArray(js) ? js : []).filter(function (g: any) { return str(g.id) !== "*"; }).map(function (g: any) { return { id: str(g.id), name: bare(str(g.title)) }; });
 }
 function origin(s: Source): string { var m = /^https?:\/\/[^/]+/i.exec(s.url); return m ? m[0] : ""; }
+/** Channel logos: Ministra often names only the file in its logo folder (the same rule as in the Android app). */
+export function logoUrl(portal: string, u: any): string {
+  var v = str(u).trim();
+  if (!v || v === "0" || /^(https?:)?\/\//i.test(v)) return v.charAt(0) === "/" ? "http:" + v : v === "0" ? "" : v;
+  var base = portal.trim().replace(/[?#].*$/, "").replace(/\/+$/, ""), m = /^https?:\/\/[^/]+/i.exec(base);
+  if (v.charAt(0) === "/") return m ? m[0] + v : "";
+  var root = base.replace(/\/c(\/[^/]*\.(php|html))?$/i, "");
+  return v.indexOf("/") >= 0 ? root + "/" + v : root + "/misc/logos/320/" + v;
+}
 function img(s: Source, u: any): string {
   var v = str(u);
   if (!v || /^https?:/.test(v)) return v;
@@ -86,7 +95,7 @@ export async function live(s: Source): Promise<Catalog> {
   var rows = Array.isArray(js) ? js : (js && js.data) || [];
   var ch = rows.map(function (x: any, i: number): Channel {
     return {
-      id: str(x.id), name: bare(str(x.name)), num: str(x.number || i + 1), group: str(x.tv_genre_id), url: "", cmd: str(x.cmd), logo: img(s, x.logo), epg: str(x.xmltv_id),
+      id: str(x.id), name: bare(str(x.name)), num: str(x.number || i + 1), group: str(x.tv_genre_id), url: "", cmd: str(x.cmd), logo: logoUrl(s.url, x.logo), epg: str(x.xmltv_id),
       arch: [x.enable_tv_archive, x.archive, x.tv_archive].some(function (v) { return Number(v) > 0; }) ? archDays(x.tv_archive_duration) : 0
     };
   }).filter(function (c: Channel) { return !!c.name; });

@@ -36,7 +36,16 @@ export function vlist(o: VOpts): VList {
     if (top - edge < el.scrollTop) el.scrollTop = Math.max(0, top - edge);
     else if (top + rh + edge > el.scrollTop + view) el.scrollTop = top + rh + edge - view;
     draw();
-    if (take && live[at]) focus(live[at], true);
+    var x = live[at];
+    if (x) fit(x);
+    if (take && x) focus(x, true);
+  }
+  /** Old TV engines may size rows differently from the arithmetic above: what is really drawn decides, and the row stays on the screen. */
+  function fit(x: FEl): void {
+    var a = x.getBoundingClientRect(), b = el.getBoundingClientRect(), bottom = Math.min(b.bottom, window.innerHeight || b.bottom);
+    if (!a.height || bottom - b.top < a.height) return;
+    var pad = Math.min(a.height * 0.5, (bottom - b.top - a.height) / 2), by = a.bottom > bottom - pad ? a.bottom - bottom + pad : a.top < b.top + pad ? a.top - b.top - pad : 0;
+    if (Math.abs(by) > 2) { el.scrollTop += by; draw(); }
   }
   var wait = 0;
   el.addEventListener("scroll", function () { if (!wait) wait = window.requestAnimationFrame(function () { wait = 0; draw(); }); });

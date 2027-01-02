@@ -10,7 +10,7 @@ import { registerTizenKeys } from "./platform/keys-tizen";
 import { exitToHost } from "./platform/exit";
 import { initNav, move, press, focus, hit, current } from "./ui/nav";
 import { initLayers, closeTop, hasDialog, typeInto, confirm } from "./ui/layers";
-import { initShell, go, goBack, reset, repaint, mark, paintAgain, route } from "./screens/shell";
+import { initShell, go, goBack, canGoBack, reset, repaint, mark, paintAgain, route } from "./screens/shell";
 import { linkScreen, whoScreen } from "./screens/account";
 import { sourcesScreen, addScreen } from "./screens/sources";
 import { tvScreen, guideScreen, vodScreen, titleScreen, homeScreen, favScreen, searchScreen } from "./screens/watch";
@@ -18,6 +18,7 @@ import { settingsScreen, diagScreen } from "./screens/settings";
 import * as player from "./player/player";
 import { radioScreen, radioGenreScreen } from "./screens/radio";
 import { radioOn, toggleRadio, stopRadio, now as radioNow } from "./player/radio";
+import { touchBack } from "./ui/touch-back";
 import { script, isTv } from "./player/engines";
 import { sync, AccountApiError } from "./account/account";
 import { wakeGateway } from "./data/net";
@@ -73,6 +74,9 @@ function start(): void {
     if (player.isOpen()) { player.back(); return; }
     if (!goBack()) confirm(L("Выйти из YAiPlayer?", "Leave YAiPlayer?", "YAiPlayer beenden?"), "", L("Выйти", "Leave", "Beenden"), exitToHost);
   }
+
+  // a phone has no Back key, and inside Media Station X the swipe does not reach the page
+  if (!isTv() && ("ontouchstart" in window || (navigator as any).maxTouchPoints > 0)) touchBack(root, back, function () { return hasDialog() || player.isOpen() || canGoBack(); });
 
   window.addEventListener("keydown", function (ev) {
     var last = document.getElementById("lastkey");

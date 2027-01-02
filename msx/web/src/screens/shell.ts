@@ -47,6 +47,7 @@ export function go(name: string, args?: any): void {
 }
 export function reset(name: string, args?: any): void { stack = [{ name: name, args: args }]; paint(); }
 export function repaint(): void { leave(); paint(); }
+export function canGoBack(): boolean { return stack.length > 1; }
 /** false: nothing to go back to, so the app may be closed. */
 export function goBack(): boolean {
   if (route().name === "link") sessionBack();

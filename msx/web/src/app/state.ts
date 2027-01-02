@@ -109,8 +109,13 @@ export function subProfile(): Profile | null {
 export function curSource(): Source | null {
   var list = mySources();
   for (var i = 0; i < list.length; i++) if (list[i].id === S.sourceId) return list[i];
-  for (var j = 0; j < list.length; j++) if (!list[j].locked) return list[j];
-  return null;
+  // Nothing chosen here yet: the source the profile stands for (picked on the site, else its own), not whatever comes first in the account.
+  var picked = (S.picks && S.profileId && S.picks[S.profileId]) || [], best: Source | null = null, rank = 0;
+  list.forEach(function (x) {
+    var r = x.locked ? 0 : picked.indexOf(x.id) >= 0 ? 3 : x.profileId === S.profileId ? 2 : 1;
+    if (r > rank) { rank = r; best = x; }
+  });
+  return best;
 }
 
 function same(f: Fav, src: string, t: string, rid: string, name: string): boolean {

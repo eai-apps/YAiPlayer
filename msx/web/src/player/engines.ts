@@ -41,6 +41,8 @@ export function kindOf(url: string): "hls" | "ts" | "dash" | "file" {
 function mse(): boolean { return !!((window as any).MediaSource || (window as any).WebKitMediaSource || (window as any).ManagedMediaSource); }
 export function hasAvplay(): boolean { var w = (window as any).webapis; return !!(w && w.avplay); }
 export function nativeHls(): boolean { return !!document.createElement("video").canPlayType("application/vnd.apple.mpegurl"); }
+/** iPhone and iPad (a new iPad calls itself a Mac). They play HLS and MP4 with their own player only. */
+export function isIos(): boolean { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && (navigator as any).maxTouchPoints > 1); }
 export function isTv(): boolean { return /tizen|web0?s|smart-?tv|hbbtv|netcast|viera|vidaa/i.test(navigator.userAgent); }
 
 /** Astra gives the same channel as HLS too, if its owner has switched that on: /play/<id> and /play/<id>/index.m3u8. */
@@ -71,9 +73,9 @@ export function sounds(kind: Kind): string[] {
 
 /** pass: the stream as it is; hls / ts: repacked by our server (picture untouched, sound made playable). */
 export interface Step { url: string; kind: Kind; how: "direct" | "pass" | "hls" | "ts" | "cf" }
-export interface World { video?: boolean; tizen?: boolean; tv: boolean; avplay: boolean; mse: boolean; hls: boolean; https: boolean; token: boolean; gw: boolean }
+export interface World { video?: boolean; tizen?: boolean; tv: boolean; avplay: boolean; mse: boolean; hls: boolean; https: boolean; token: boolean; gw: boolean; ios?: boolean }
 export function world(token: boolean, gw: boolean): World {
-  return { video: config.video, tizen: /tizen/i.test(navigator.userAgent), tv: isTv(), avplay: hasAvplay(), mse: mse(), hls: nativeHls() || isTv(), https: location.protocol === "https:", token: token, gw: gw && token };
+  return { video: config.video, tizen: /tizen/i.test(navigator.userAgent), tv: isTv(), avplay: hasAvplay(), mse: mse(), hls: nativeHls() || isTv(), https: location.protocol === "https:", token: token, gw: gw && token, ios: isIos() };
 }
 
 /**
@@ -98,7 +100,7 @@ export function plan(urls: string[], live: boolean, choice: string, w: World, au
     add("avplay", "direct");
     if (k === "hls") {
       // jsFirst: portal channels, which the Samsung's own player opens and then stands still (journal 31.12)
-      var one: Kind = w.tv && w.hls && !(jsFirst && w.mse) ? "native" : "hls", two: Kind = one === "native" ? "hls" : "native";
+      var one: Kind = w.ios || (w.tv && w.hls && !(jsFirst && w.mse)) ? "native" : "hls", two: Kind = one === "native" ? "hls" : "native";
       if (!http) { add(one, "direct"); add(two, "direct"); }
       if (abs) { add(one, "pass"); add(two, "pass"); add(one, "cf"); add(two, "cf"); }
     } else if (k === "dash") {
@@ -176,6 +178,8 @@ class Native extends Base {
     var r = this.ready(15000), self = this;
     this.v.src = url;
     this.v.load();
+    // an iPhone does not start reading a stream until it is told to play
+    if (isIos()) { var p: any = this.v.play(); if (p && p.then) p.then(undefined, function () { /* the player asks again */ }); }
     await r;
     // it can also break after the first picture
     this.late = function () { self.onFatal("media " + (self.v.error ? self.v.error.code : "")); };

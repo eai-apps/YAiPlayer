@@ -7,12 +7,12 @@ import { schedule, Schedule, dayName } from "../ui/schedule";
 import { NetError, netText, pic, getTicket, gateway, wakeGateway, gwUrl, relay, report, open as net } from "../data/net";
 import { config } from "../app/config";
 import { L } from "../app/i18n";
-import { h, f, FEl, clear, fmt, hm, art } from "../ui/dom";
+import { h, f, FEl, clear, fmt, hm, art, icoArt } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { current, focus, focusId, move } from "../ui/nav";
 import { menu, Opt, toast, dialog, closeTop, hasDialog } from "../ui/layers";
 import { vlist } from "../ui/vlist";
-import { Engine, Step, make, plan, world, sounds, hasAvplay, isTv, kindOf, astraHls, flussonicHls } from "./engines";
+import { Engine, Step, make, plan, world, sounds, hasAvplay, isTv, isIos, kindOf, astraHls, flussonicHls } from "./engines";
 import { externals } from "./external";
 import { stopRadio } from "./radio";
 
@@ -340,7 +340,7 @@ function broken(e: any): void {
   var pic0 = about ? about.streams.filter(function (x) { return x.kind === "video"; })[0] : null;
   dialog("ask err", [
     h("h2", L("Не удалось открыть", "Could not open", "Konnte nicht geöffnet werden")),
-    h("txt", http && !config.video && !config.widget && isTv() ? L("Телевизор не берёт этот поток напрямую в Media Station X. Такие каналы открывает приложение YAiPlayer для Samsung: на сайте раздел «Smart TV».", "The TV cannot take this stream directly in Media Station X. The YAiPlayer app for Samsung opens such channels: see “Smart TV” on the website.", "Der Fernseher kann diesen Stream in Media Station X nicht direkt öffnen. Die YAiPlayer-App für Samsung kann es: siehe „Smart TV“ auf der Website.") : http ? L("Ни один встроенный плеер не смог показать этот поток: он недоступен или в формате, который браузер не понимает.", "No built-in player could show this stream: it is unavailable or in a format the browser does not support.", "Kein eingebauter Player konnte diesen Stream zeigen: nicht verfügbar oder ein nicht unterstütztes Format.") : netText(e)),
+    h("txt", http && !config.video && !config.widget && isTv() ? L("Телевизор не берёт этот поток напрямую в Media Station X. Такие каналы открывает приложение YAiPlayer для Samsung: на сайте раздел «Smart TV».", "The TV cannot take this stream directly in Media Station X. The YAiPlayer app for Samsung opens such channels: see “Smart TV” on the website.", "Der Fernseher kann diesen Stream in Media Station X nicht direkt öffnen. Die YAiPlayer-App für Samsung kann es: siehe „Smart TV“ auf der Website.") : isIos() ? L("iPhone и iPad играют только HLS и MP4. Чаще всего канал или фильм не открывается, когда он идёт в другом формате (TS, MKV).", "iPhone and iPad play only HLS and MP4. Usually a channel or film does not open because it is sent in another format (TS, MKV).", "iPhone und iPad spielen nur HLS und MP4. Meist öffnet sich ein Sender oder Film nicht, weil er ein anderes Format hat (TS, MKV).", "iPhone та iPad відтворюють лише HLS і MP4. Найчастіше канал або фільм не відкривається, коли він іде в іншому форматі (TS, MKV).") : http ? L("Ни один встроенный плеер не смог показать этот поток: он недоступен или в формате, который браузер не понимает.", "No built-in player could show this stream: it is unavailable or in a format the browser does not support.", "Kein eingebauter Player konnte diesen Stream zeigen: nicht verfügbar oder ein nicht unterstütztes Format.") : netText(e)),
     http && e ? h("dim small", (pic0 ? L("Видео: ", "Video: ", "Video: ") + pic0.codec.toUpperCase() + (pic0.h ? " " + pic0.h + "p" : "") + " · " : "") + String(e.message || e).slice(0, 90)) : null,
     h("row",
       f("btn pri", "er-again", function () { closeTop(); tries = 0; start(""); }, icon("refresh"), L("Повторить", "Try again", "Erneut")),
@@ -456,7 +456,7 @@ function texts(): void {
   if (!box) return;
   title.textContent = item.name;
   clear(logo);
-  logo.appendChild(art("p-art" + (item.t === "LIVE" ? "" : " tall"), pic(item.img), item.name));
+  logo.appendChild(icoArt("p-art" + (item.t === "LIVE" ? "" : " tall"), pic(item.img), item.name));
   var s = item.sub || "";
   if (item.live && item.ch) {
     var e = nowNext(item.src.id, item.ch);

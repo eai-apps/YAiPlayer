@@ -1,6 +1,6 @@
 import { S, curSource, isFav, toggleFav, recentOf, Source, Recent, Fav, mySources } from "../app/state";
 import { L } from "../app/i18n";
-import { h, f, FEl, Kid, art, clear, hm, fmt } from "../ui/dom";
+import { h, f, FEl, Kid, art, icoArt, clear, hm, fmt } from "../ui/dom";
 import { icon } from "../ui/icons";
 import { vlist, VList } from "../ui/vlist";
 import { current, focusFirst } from "../ui/nav";
@@ -56,7 +56,7 @@ function progress(p: Prog): FEl {
 
 function chRow(s: Source, c: Channel, id: string, ok: () => void): FEl {
   var b = h("ch-b", h("ch-t", c.name)), shown: Prog | null = null;
-  var el = f("ch", id, ok, h("ch-n", c.num), art("ch-a", pic(c.logo), c.name), b, c.arch ? icon("archive", "dim s") : null, isFav(s.id, "LIVE", c.id, c.name) ? icon("heart", "love s") : null);
+  var el = f("ch", id, ok, h("ch-n", c.num), icoArt("ch-a", pic(c.logo), c.name), b, c.arch ? icon("archive", "dim s") : null, isFav(s.id, "LIVE", c.id, c.name) ? icon("heart", "love s") : null);
   // a new programme changes two lines of the row, not the row
   el._epg = function () {
     var e = nowNext(s.id, c).now;
@@ -94,7 +94,7 @@ export function tvScreen(args: any, r: Route): FEl {
       var c = sel;
       if (!c) { info.appendChild(h("center", h("bubble", icon("tv")), h("dim", L("В этой группе нет каналов", "No channels in this group", "Keine Kanäle in dieser Gruppe")))); return; }
       var e = nowNext(src.id, c), fav = isFav(src.id, "LIVE", c.id, c.name), ch = c;
-      [h("in-h", art("in-a", pic(c.logo), c.name), h("", h("h2", c.name), h("dim", L("Канал ", "Channel ", "Kanal ") + c.num))),
+      [h("in-h", icoArt("in-a", pic(c.logo), c.name), h("", h("h2", c.name), h("dim", L("Канал ", "Channel ", "Kanal ") + c.num))),
         e.now ? h("in-now", h("in-t", e.now.t), h("dim", hm(e.now.a) + " – " + hm(e.now.b)), progress(e.now), e.now.d ? h("txt clamp", e.now.d) : null) : h("dim", L("Программы для канала нет", "No guide for this channel", "Kein Programm für diesen Kanal")),
         e.next ? h("in-next", h("accent", hm(e.next.a)), e.next.t) : null, h("grow"),
         h("row", f("btn pri", "in-play", function () { watch(src, ch, list); }, icon("play"), L("Смотреть", "Watch", "Ansehen")),
@@ -303,7 +303,7 @@ export function homeScreen(): FEl {
     var draw = function (): void {
       var had = current() && hero.contains(current()) ? current()!.getAttribute("data-fid") : null, e = nowNext(src.id, c);
       clear(hero);
-      [art("he-a", pic(c.logo), c.name), h("he-b", h("accent", lastR ? L("Вы смотрели", "You were watching", "Zuletzt gesehen") : L("Начните с этого", "Start with this", "Los geht's")), h("h1", c.name),
+      [icoArt("he-a", pic(c.logo), c.name), h("he-b", h("accent", lastR ? L("Вы смотрели", "You were watching", "Zuletzt gesehen") : L("Начните с этого", "Start with this", "Los geht's")), h("h1", c.name),
         e.now ? h("he-n", e.now.t) : null, e.now ? progress(e.now) : null,
         h("row", f("btn pri", "h-play", function () { watch(src, c, same); }, icon("play"), L("Смотреть", "Watch", "Ansehen")), f("btn", "h-tv", function () { go("tv"); }, icon("tv"), L("Все каналы", "All channels", "Alle Kanäle"))))
       ].forEach(function (k) { hero.appendChild(k); });
@@ -316,14 +316,14 @@ export function homeScreen(): FEl {
     var favs = cat.channels.filter(function (x) { return isFav(src.id, "LIVE", x.id, x.name); }).slice(0, 30);
     var tile = function (ch: Channel, i: number, p: string, list: Channel[]): FEl {
       var e = nowNext(src.id, ch).now;
-      return f("tile glass", p + i, function () { watch(src, ch, list); }, art("tl-a", pic(ch.logo), ch.name), h("tl-t", ch.name), h("dim small one", e ? e.t : ""));
+      return f("tile glass", p + i, function () { watch(src, ch, list); }, icoArt("tl-a", pic(ch.logo), ch.name), h("tl-t", ch.name), h("dim small one", e ? e.t : ""));
     };
     return h("sy home", hero,
       rowOf(L("Продолжить просмотр", "Continue watching", "Weiterschauen"), cont.map(function (r, i) {
         var bar = r.pos && r.dur ? h("track", h("fill")) : null;
         if (bar) (bar.firstChild as HTMLElement).style.width = r.pos! / r.dur! * 100 + "%";
         var name = r.t === "SERIES" ? label(r.name) : r.name;
-        return f("tile glass", "r-" + i, function () { openRecent(r); }, art("tl-a", pic(r.img), name), h("tl-t", name), bar || h("dim small", r.t === "LIVE" ? L("Канал", "Channel", "Kanal") : ""));
+        return f("tile glass", "r-" + i, function () { openRecent(r); }, (r.t === "LIVE" ? icoArt : art)("tl-a", pic(r.img), name), h("tl-t", name), bar || h("dim small", r.t === "LIVE" ? L("Канал", "Channel", "Kanal") : ""));
       })),
       rowOf(L("Избранные каналы", "Favourite channels", "Lieblingskanäle"), favs.map(function (x, i) { return tile(x, i, "f-", favs); })),
       rowOf(L("Группы", "Groups", "Gruppen"), cat.groups.slice(0, 24).map(function (g, i) { return f("gtile glass a" + i % 6, "gr-" + i, function () { go("tv", { g: g.id }); }, h("", g.name)); })),
@@ -350,7 +350,7 @@ export function favScreen(): FEl {
   };
   var part = function (t: string, name: string): Kid {
     var l = list.filter(function (x) { return x.t === t; });
-    return l.length ? [h("h3", name), h("fav-g", l.map(function (x, i) { return f("line glass", t + i, function () { open(x); }, art("ch-a", "", x.t === "SERIES" ? label(x.name) : x.name), h("line-b", h("line-t", x.t === "SERIES" ? label(x.name) : x.name), h("dim small", srcs[x.src].name)), icon("next", "dim s")); }))] : null;
+    return l.length ? [h("h3", name), h("fav-g", l.map(function (x, i) { return f("line glass", t + i, function () { open(x); }, (x.t === "LIVE" ? icoArt : art)("ch-a", "", x.t === "SERIES" ? label(x.name) : x.name), h("line-b", h("line-t", x.t === "SERIES" ? label(x.name) : x.name), h("dim small", srcs[x.src].name)), icon("next", "dim s")); }))] : null;
   };
   return shell("favs", title, h("sy", part("LIVE", L("Каналы", "Channels", "Kanäle")), part("MOVIE", L("Фильмы", "Movies", "Filme")), part("SERIES", L("Сериалы", "Series", "Serien"))));
 }

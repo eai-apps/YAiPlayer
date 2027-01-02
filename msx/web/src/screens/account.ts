@@ -1,4 +1,4 @@
-import { S, save, signOut } from "../app/state";
+import { S, save, signOut, curSource } from "../app/state";
 import { L } from "../app/i18n";
 import { config } from "../app/config";
 import { h, f, FEl, clear } from "../ui/dom";
@@ -85,7 +85,7 @@ function logo(): HTMLElement { var i = document.createElement("img"); i.src = co
 
 export function whoScreen(): FEl {
   return h("solo mid", h("h1", L("Кто смотрит?", "Who is watching?", "Wer schaut?")), h("who main", S.profiles.map(function (p, i) {
-    return f("person" + (p.id === S.profileId ? " sel" : ""), "pf-" + i, function () { S.profileId = p.id; S.sourceId = null; save(); reset("home"); }, h("face a" + i % 6, p.name.slice(0, 1).toUpperCase()), h("person-t", p.name));
+    return f("person" + (p.id === S.profileId ? " sel" : ""), "pf-" + i, function () { S.profileId = p.id; S.sourceId = null; save(); reset("home"); var s = curSource(); if (s) toast(L("Плейлист: ", "Playlist: ", "Playlist: ", "Плейлист: ") + s.name); }, h("face a" + i % 6, p.name.slice(0, 1).toUpperCase()), h("person-t", p.name));
   })));
 }
 

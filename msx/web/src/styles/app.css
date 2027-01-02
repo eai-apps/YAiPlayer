@@ -91,6 +91,7 @@ html:not(.lite) .rail{transition:width .2s ease-out}
 .art{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;flex:none;border-radius:.8rem}
 .art img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;padding:8%;opacity:0}
 .art.has{background:rgba(255,255,255,.12)!important}.art.has img{opacity:1}.art.has .art-t{opacity:0}
+.art.ico-a:not(.has){visibility:hidden}.in-a:not(.has),.he-a:not(.has),.p-art:not(.has){display:none}
 .art-t{font-weight:700;font-size:1.15rem;color:rgba(255,255,255,.95);letter-spacing:.03em}
 .a0{background:linear-gradient(140deg,#0e7fc0,#2743b8)}.a1{background:linear-gradient(140deg,#4457e8,#7434c9)}.a2{background:linear-gradient(140deg,#0b8fa3,#1d5fc2)}
 .a3{background:linear-gradient(140deg,#7b3fe0,#b0338f)}.a4{background:linear-gradient(140deg,#2563c9,#5a2fb5)}.a5{background:linear-gradient(140deg,#0a7a8c,#4338ca)}
@@ -260,3 +261,9 @@ html.av #app>.layer:first-child:not(.player){visibility:hidden}
 .eq.on-air>div{animation:eq .9s ease-in-out infinite alternate}.eq.on-air>div:nth-child(2){animation-delay:.2s}.eq.on-air>div:nth-child(3){animation-delay:.45s}.eq.on-air>div:nth-child(4){animation-delay:.1s}.eq.on-air>div:nth-child(5){animation-delay:.35s}
 @keyframes eq{from{height:.4rem}to{height:2rem}}
 .lite .eq.on-air>div{animation:none;height:1.2rem}
+.tback{position:absolute;top:.5rem;left:.5rem;z-index:90;display:flex;align-items:center;height:2.9rem;padding:0 1.1rem 0 .7rem;border-radius:1.5rem;background:rgba(18,26,56,.92);border:1px solid rgba(126,220,255,.45);font-weight:700;cursor:pointer}
+.tback .ic{margin-right:.3rem}
+html.has-back .logo{visibility:hidden}html.has-back .side{top:4rem}
+html.has-back .top{padding-left:3rem}
+/* a phone held sideways: the whole side menu has to fit under the Back button */
+@media (max-height:500px){.logo{display:none}.side-l{padding-top:2.4rem}.tab{height:2.3rem;margin-bottom:0}.page{padding-top:.8rem}}

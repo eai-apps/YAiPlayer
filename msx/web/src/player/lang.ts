@@ -2,7 +2,7 @@
 const NAMES: [string, string][] = [
   ["rus ru", "Русский"], ["ukr uk", "Українська"], ["eng en", "English"], ["deu ger de", "Deutsch"], ["fra fre fr", "Français"], ["spa es", "Español"], ["ita it", "Italiano"],
   ["por pt", "Português"], ["pol pl", "Polski"], ["tur tr", "Türkçe"], ["nld dut nl", "Nederlands"], ["ces cze cs", "Čeština"], ["slk slo sk", "Slovenčina"], ["hun hu", "Magyar"],
-  ["ron rum ro", "Română"], ["bul bg", "Български"], ["srp sr", "Српски"], ["hrv hr", "Hrvatski"], ["ell gre el", "Ελληνικά"], ["lit lt", "Lietuvių"], ["lav lv", "Latviešu"],
+  ["ron rum ro", "Română"], ["bul bg", "Български"], ["srp sr", "Српски"], ["hrv hr", "Hrvatski"], ["ell gre el", "Ελληνικά"], ["lit lt li", "Lietuvių"], ["lav lv la", "Latviešu"],
   ["est et", "Eesti"], ["bel be", "Беларуская"], ["kaz kk", "Қазақша"], ["uzb uz", "Oʻzbekcha"], ["kat geo ka", "ქართული"], ["hye arm hy", "Հայերեն"], ["aze az", "Azərbaycanca"],
   ["heb he", "עברית"], ["ara ar", "العربية"], ["zho chi zh", "中文"], ["jpn ja", "日本語"], ["kor ko", "한국어"], ["hin hi", "हिन्दी"], ["swe sv", "Svenska"], ["nor no", "Norsk"],
   ["dan da", "Dansk"], ["fin fi", "Suomi"], ["qaa", "Original"]

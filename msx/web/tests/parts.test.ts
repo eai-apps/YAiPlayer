@@ -25,3 +25,15 @@ describe("a part of the player that is gone", function () {
     expect(reload).not.toHaveBeenCalled();
   });
 });
+import { logoUrl } from "../src/data/portal";
+import { plan, World } from "../src/player/engines";
+it("a portal names only the logo file", () => {
+  expect(logoUrl("http://h/stalker_portal/c/", "212.png")).toBe("http://h/stalker_portal/misc/logos/320/212.png");
+  expect(logoUrl("http://h:8080/c/", "/a/b.png")).toBe("http://h:8080/a/b.png");
+  expect(logoUrl("http://h/c/", "http://x/y.png")).toBe("http://x/y.png");
+  expect(logoUrl("http://h/c/", "")).toBe("");
+});
+it("an iPhone gets its own HLS player first", () => {
+  const w: World = { video: false, tv: false, avplay: false, mse: true, hls: true, https: false, token: true, gw: false, ios: true };
+  expect(plan(["http://h/a/index.m3u8"], true, "auto", w, true)[0].kind).toBe("native");
+});

@@ -27,7 +27,8 @@ export function fmt(sec: number): string {
   return (hh ? hh + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (x < 10 ? "0" : "") + x;
 }
 export function hm(t: number): string { var d = new Date(t); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); }
-export function rem(): number { return parseFloat(document.documentElement.style.fontSize) || 16; }
+/** The size the TV really uses: some raise or round the one that was asked for. */
+export function rem(): number { var d = document.documentElement; return parseFloat(getComputedStyle(d).fontSize) || parseFloat(d.style.fontSize) || 16; }
 
 function initials(name: string): string {
   var w = name.replace(/[^\wа-яё ]/gi, " ").trim().split(/\s+/);
@@ -39,6 +40,13 @@ export function art(cls: string, src: string, name: string): FEl {
   for (var i = 0; i < name.length; i++) c = (c * 31 + name.charCodeAt(i)) % 6;
   var el = h(cls + " art a" + c, h("art-t", initials(name)));
   if (src) { if (seen[src] === 1) picture(el, src); else if (!seen[src]) { queue.push({ el: el, src: src, n: 0 }); later(80); } }
+  return el;
+}
+
+/** A channel's icon: nothing at all where there is none, no square with letters. */
+export function icoArt(cls: string, src: string, name: string): FEl {
+  var el = art(cls, src, name);
+  el.classList.add("ico-a");
   return el;
 }
 
